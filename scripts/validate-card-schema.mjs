@@ -1,0 +1,412 @@
+const ALLOWED_CHARACTER_KEYS = new Set([
+  'key',
+  'name',
+  'blurb',
+  'innateText',
+  'exceedText',
+  'exceedCost',
+  'exceedIsPenalty',
+  'gaugeCostsFree',
+  'gaugeIsBoostArmory',
+  'canGoFaceUp',
+  'sealsUltras',
+  'isStreetFighter',
+  'isCustom',
+  'overdrive',
+  'revertOnNonStrikeTurn',
+  'freePassThroughMove',
+  'mayStrikeOnMovePassThrough',
+  'mayStrikeAfterContinuousBoost',
+  'mayStrikeAfterChangeCards',
+  'mayRetreatAfterBoost',
+  'canExceedAction',
+  'maxHandSize',
+  'lowHandThreshold',
+  'selfMoveCap',
+  'normalsRangeBonus',
+  'normalsRangeMinBonus',
+  'normalsStatMods',
+  'normalsHitHook',
+  'normalsAfterHook',
+  'attackRangeBonus',
+  'attackStatMods',
+  'attackBeforeHook',
+  'attackHitHook',
+  'attackAfterHook',
+  'faceUpStatBonus',
+  'chargedStatBonus',
+  'rangeConditionalStatBonus',
+  'specialsUltrasStatModsIfAtEdge',
+  'wildSwingStatMods',
+  'wildSwingCriticalStatMods',
+  'wildSwingDeckPurge',
+  'extraCriticalStatsIfOpponentAtRange1',
+  'freeCriticalMinRange',
+  'grantsMutualCriticalPow',
+  'powBonusIfCanceledThisTurn',
+  'sideSwapRangeInclude',
+  'exceededSideSwapHit',
+  'edgePushLifeLoss',
+  'multiCancelBurst',
+  'ultraCostAdjust',
+  'changeCardsForceBonus',
+  'actionForceCost',
+  'actionStrikePowBonus',
+  'actionStrikeHitHook',
+  'invalidStrikeCard',
+  'setTimeOption',
+  'usesEddie',
+  'specialsRangeFromEddie',
+  'hasKunai',
+  'startingKunai',
+  'maxKunai',
+  'hasFuha',
+  'hasChargeZone',
+  'usesWhirlwind',
+  'usesPoison',
+  'cardCleanupFor',
+  'onStartingHand',
+  'onExceed',
+  'onCancel',
+  'onReshuffle',
+  'onStrikeCleanup',
+  'onAfterStrike',
+  'onEndOfTurnDraw',
+  'onPassThroughOpponent',
+  'onWasHitAtRange1',
+  'action',
+  'specials',
+  'normals',
+  // AI / Presentation metadata
+  'persona',
+  'overdrivePreference',
+  'prefersRangeDiversity',
+  'preferredExceedReserveGauge',
+  'optionalExceedLifeThreshold',
+  'stunGatedPayoff',
+  'silhouettePose',
+]);
+
+const ALLOWED_CARD_KEYS = new Set([
+  'key',
+  'name',
+  'type',
+  'owner',
+  'copies',
+  'range',
+  'pow',
+  'spd',
+  'arm',
+  'grd',
+  'gaugeCost',
+  'forceCost',
+  'text',
+  'boostText',
+  'criticalText',
+  'exBonusPow',
+  'exExtraGaugeCost',
+  'isAstral',
+  'canInitiateFaceUp',
+  'sealAfterUse',
+  'neverLeavesPlay',
+  'freeIfEmptyHand',
+  'keepsEddieOnCleanup',
+  'alwaysMiss',
+  'noHitWithoutContinuousBoost',
+  'guardEqualsHandSize',
+  'spdPerGaugeCard',
+  'rangeIncludeIfSideSwapped',
+  'allowsExtraFuhaSpend',
+  'hooks',
+  'critical',
+  'boost',
+  'fuha',
+  'notes',
+]);
+
+const ALLOWED_HOOK_KEYS = new Set([
+  'before',
+  'hit',
+  'after',
+  'afterStunCheck',
+  'afterInteractiveMove',
+  'afterLoseAllArmor',
+  'afterSelfMove',
+  'beforeInteractiveMove',
+  'beforeOptionalForceSpendForPow',
+  'beforeOptionalKunaiSpend',
+  'hitOptionalKunaiSpend',
+  'interactiveAfter',
+  'interactiveHit',
+  'liveStatMods',
+  'liveRangePowBonus',
+  'statMods',
+  'statModsVsOpponentAttack',
+  'fromChargedCardStatMods',
+  'dynamicRangeMaxBonus',
+  'powBonusIfInitiating',
+  'spdBonusIfInitiating',
+  'spdBonusIfDefending',
+  'armBonusIfDefending',
+  'rangeMaxBonusIfInitiating',
+  'rangeMaxBonus',
+  'rangeMinBonus',
+  'optionalDiscardBoost',
+  'powBonusIfOwnContinuousBoost',
+  'powAndGuardBonusIfOppMoved',
+  'spdBonusPerRangeAtSetTime',
+  'bonusIfSideSwapped',
+  'doublePositivePowBonuses',
+  'ignoreArmor',
+  'ignoreGuard',
+  'stunImmune',
+  'movementImmune',
+  'rangeImmuneRanges',
+  'blocksOpponentPassThrough',
+  'hitImmuneToFasterAttacks',
+  'immuneToMinRangeAtLeast',
+  'selfArmorZero',
+  'goesToGaugeEvenOnMiss',
+  'selfBoostAndSustainAfterHit',
+  'thenPush',
+  'moveMin',
+  'moveMax',
+  'moveForceDirection',
+  'optionalForceSpendForPow',
+  'optionalGaugeSpend',
+  'optionalRetreat',
+  'onWasHitAtRange1',
+  'inlineEffect',
+]);
+
+const ALLOWED_BOOST_KEYS = new Set([
+  'force',
+  'continuous',
+  'cancelable',
+  'choice',
+  'resolve',
+  'onHit',
+  'onEndOfStrike',
+  'onEndOfStrikeMaxRange',
+  'onCleanupIfWasHit',
+  'onWasHitAtRange1',
+  'statMods',
+  'initiatorStatMods',
+  'defenderStatMods',
+  'liveStatModsVsOpponentAttack',
+  'conditionalAttackBuff',
+  'opponentPowMod',
+  'rangeMaxBonus',
+  'doublePositivePowBonuses',
+  'powPerGaugeCardMax',
+  'spdBonusIfBonusPowAtLeast',
+  'ignoreArmor',
+  'ignoreGuard',
+  'stunImmune',
+  'movementImmune',
+  'rangeImmuneRanges',
+  'blocksOpponentPassThrough',
+  'opponentCannotMove',
+  'triggersStrike',
+  'bonusAction',
+  'nowClose',
+  'nowDraw',
+  'conditionalTriggersStrikeIfCharged',
+  'conditionalMayTriggerStrike',
+  'forcesFreeCritical',
+  'forcesOpponentWildSwingOnInitiate',
+  'grantsBeforeAdvance',
+  'grantsBeforeClose',
+  'grantsBeforeRetreat',
+  'grantsBeforeCloseWithBonus',
+  'grantsNormalsBeforeAdvance',
+  'grantsBurstAction',
+  'moveSpec',
+  'wallJumpEdgeBonus',
+  'statModsIfOppPoisoned',
+  'afterPoisonIfNotHit',
+  'afterRetreat',
+  'afterMove',
+  'normalsStatMods',
+  'normalsIgnoreGuard',
+  'afterLifeLossIfOppPoisoned',
+  'afterPlacePoisonCloudOnSelf',
+  'hitOptionalDetonatePoison',
+  'gaugeBattery',
+  'toGaugeInstead',
+  'toGaugeAfterStrike',
+  'toGaugeIfHitThisStrike',
+  'toGaugeIfWasHitThisStrike',
+  'toFuhaInstead',
+  'sealAfterUse',
+  'sustainIfNotStunned',
+  'sustainIfNotStunnedCost',
+  'sustainIfNoNormalUsed',
+  'sustainOnHitGaugeCost',
+  'expireToGaugeAfterTurns',
+  'expireToGaugeAtStartOfNextTurn',
+  'discardsAnyContinuousBoost',
+  'discardsAllContinuousBoosts',
+  'discardsOppBoost',
+  'advantageIfOpponentStunnedThisStrike',
+  'drawIfOpponentStunnedThisStrike',
+  'drawOnPassThrough',
+  'afterLoseAllArmor',
+  'optionalForceSpend',
+  'optionalForceSpendForPowOnHit',
+]);
+
+const ALLOWED_FUHA_KEYS = new Set(['statMods', 'rangeMaxBonus', 'ignoreArmor', 'after']);
+
+const CHOICE_ALLOWED_FIELDS = {
+  card_name: new Set(['kind']),
+  normal_name: new Set(['kind']),
+  range_name: new Set(['kind']),
+  push_pull: new Set(['kind']),
+  direction: new Set(['kind', 'amount']),
+  deck_look: new Set(['kind']),
+  optional_hand_to_gauge: new Set(['kind']),
+  discard_boost: new Set(['kind']),
+  any_space: new Set(['kind']),
+  boost_target: new Set(['kind', 'includeSelf']),
+  self_advance: new Set(['kind', 'min', 'max', 'retreatFirst']),
+  self_close: new Set(['kind', 'min', 'max']),
+  deck_arrange: new Set(['kind', 'count', 'pickToHand']),
+  self_move_up_to: new Set(['kind', 'max']),
+  teleport_space: new Set(['kind', 'maxDist']),
+  opp_hand_discard: new Set(['kind']),
+  whirlwind_scouter: new Set(['kind']),
+  poison_clouds: new Set(['kind', 'minRange', 'maxRange', 'maxCount']),
+  eddie_space: new Set(['kind']),
+};
+
+function validateHookObject(hookObj, label, errors, hasChargeZone) {
+  if (!hookObj || typeof hookObj !== 'object') return;
+  for (const k of Object.keys(hookObj)) {
+    if (!ALLOWED_HOOK_KEYS.has(k)) {
+      errors.push(`${label}: disallowed hook key "${k}"`);
+    }
+  }
+  if (hookObj.fromChargedCardStatMods !== undefined && !hasChargeZone) {
+    errors.push(`${label}: uses hooks.fromChargedCardStatMods without charDef.hasChargeZone`);
+  }
+}
+
+function validateCard(card, label, errors, { hasFuha = true, hasChargeZone = true } = {}) {
+  if (!card || typeof card !== 'object') {
+    errors.push(`${label}: card entry must be an object`);
+    return;
+  }
+  for (const k of Object.keys(card)) {
+    if (!ALLOWED_CARD_KEYS.has(k)) {
+      errors.push(`${label}: disallowed top-level card key "${k}"`);
+    }
+  }
+  if (typeof card.boostText === 'string' && card.boostText.includes('\u2014')) {
+    errors.push(`${label}: boostText contains forbidden em-dash (U+2014)`);
+  }
+  if (card.fuha !== undefined) {
+    if (!hasFuha) {
+      errors.push(`${label}: defines card.fuha without charDef.hasFuha`);
+    }
+    if (!card.fuha || typeof card.fuha !== 'object') {
+      errors.push(`${label}: card.fuha must be an object`);
+    } else {
+      for (const fk of Object.keys(card.fuha)) {
+        if (!ALLOWED_FUHA_KEYS.has(fk)) {
+          errors.push(`${label}: disallowed fuha key "${fk}"`);
+        }
+      }
+    }
+  }
+  if (card.hooks) {
+    validateHookObject(card.hooks, `${label}.hooks`, errors, hasChargeZone);
+  }
+  if (card.critical) {
+    validateHookObject(card.critical, `${label}.critical`, errors, hasChargeZone);
+  }
+  if (card.boost) {
+    const b = card.boost;
+    for (const bk of Object.keys(b)) {
+      if (!ALLOWED_BOOST_KEYS.has(bk)) {
+        errors.push(`${label}.boost: disallowed boost key "${bk}"`);
+      }
+    }
+    if (b.toFuhaInstead && !hasFuha) {
+      errors.push(`${label}.boost: uses toFuhaInstead without charDef.hasFuha`);
+    }
+    if (b.choice !== undefined) {
+      const ch = b.choice;
+      if (!ch || typeof ch !== 'object' || typeof ch.kind !== 'string') {
+        errors.push(`${label}.boost.choice: must be an object with string kind`);
+      } else if (!(ch.kind in CHOICE_ALLOWED_FIELDS)) {
+        errors.push(`${label}.boost.choice: unknown choice kind "${ch.kind}"`);
+      } else {
+        const allowed = CHOICE_ALLOWED_FIELDS[ch.kind];
+        for (const ck of Object.keys(ch)) {
+          if (!allowed.has(ck)) {
+            errors.push(`${label}.boost.choice.${ch.kind}: disallowed subfield "${ck}"`);
+          }
+        }
+        if (ch.kind === 'self_move_up_to' && (!Number.isInteger(ch.max) || ch.max < 1)) {
+          errors.push(`${label}.boost.choice.self_move_up_to: max must be integer >= 1 (got ${ch.max})`);
+        }
+        if (ch.kind === 'self_advance' && (!Number.isInteger(ch.max) || ch.max < 1)) {
+          errors.push(`${label}.boost.choice.self_advance: max must be integer >= 1 (got ${ch.max})`);
+        }
+        if (ch.kind === 'self_close' && (!Number.isInteger(ch.max) || ch.max < 1)) {
+          errors.push(`${label}.boost.choice.self_close: max must be integer >= 1 (got ${ch.max})`);
+        }
+        if (ch.kind === 'direction' && (!Number.isInteger(ch.amount) || ch.amount < 1)) {
+          errors.push(`${label}.boost.choice.direction: amount must be integer >= 1`);
+        }
+        if (ch.kind === 'deck_arrange' && (!Number.isInteger(ch.count) || ch.count < 1)) {
+          errors.push(`${label}.boost.choice.deck_arrange: count must be integer >= 1`);
+        }
+        if (ch.kind === 'teleport_space' && (!Number.isInteger(ch.maxDist) || ch.maxDist < 1)) {
+          errors.push(`${label}.boost.choice.teleport_space: maxDist must be integer >= 1`);
+        }
+      }
+    }
+  }
+}
+
+export function validateCardCatalog(catalog) {
+  const errors = [];
+  if (!catalog || typeof catalog !== 'object') {
+    return { ok: false, errors: ['Catalog must be an object'] };
+  }
+
+  const normals = Array.isArray(catalog.NORMALS) ? catalog.NORMALS : [];
+  const ggNormals = Array.isArray(catalog.GG_NORMALS) ? catalog.GG_NORMALS : [];
+
+  for (const c of normals) {
+    validateCard(c, `NORMALS:${c?.key ?? 'unknown'}`, errors, { hasFuha: false, hasChargeZone: false });
+  }
+  for (const c of ggNormals) {
+    validateCard(c, `GG_NORMALS:${c?.key ?? 'unknown'}`, errors, { hasFuha: false, hasChargeZone: false });
+  }
+
+  const chars = catalog.CHARACTERS ?? {};
+  for (const [entryKey, ch] of Object.entries(chars)) {
+    if (!ch || typeof ch !== 'object') {
+      errors.push(`CHARACTERS["${entryKey}"]: must be an object`);
+      continue;
+    }
+    if (ch.key !== entryKey) {
+      errors.push(`CHARACTERS["${entryKey}"].key must equal "${entryKey}" (got "${ch.key}")`);
+    }
+    for (const pk of Object.keys(ch)) {
+      if (!ALLOWED_CHARACTER_KEYS.has(pk)) {
+        errors.push(`CHARACTERS["${entryKey}"]: disallowed character key "${pk}"`);
+      }
+    }
+    const hasFuha = Boolean(ch.hasFuha);
+    const hasChargeZone = Boolean(ch.hasChargeZone);
+    for (const sp of ch.specials ?? []) {
+      validateCard(sp, `${entryKey}:${sp?.key ?? 'unknown'}`, errors, { hasFuha, hasChargeZone });
+    }
+  }
+
+  return { ok: errors.length === 0, errors };
+}

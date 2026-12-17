@@ -1,0 +1,213 @@
+# Exceed Revival
+
+Digital implementation and AI engine for the Exceed Fighting System card game.
+
+## Language
+
+**Arena Space**:
+One of the nine linear positions (`0` through `8` internally, displayed as `1` through `9`) occupied by fighters and board tokens.
+_Avoid_: Tile, square, slot
+
+**Range**:
+The relative distance (`1` through `8`) between two fighters on the arena, distinct from **Arena Space** (`0` through `8`).
+_Avoid_: Distance, spaces away
+
+**Card Key**:
+The canonical template identifier of a card (e.g., `sweep`, `hadoken`) shared by all physical copies of that card, used across the **Information Set** and **Modern Planner** Worker boundary instead of runtime instance UIDs.
+_Avoid_: Card ID, UID
+
+**Classic JS**:
+The frozen legacy JavaScript planner retained strictly as a reproducible **Strength Benchmark** baseline until retired by the **Promotion Gate**.
+_Avoid_: Legacy AI, old CPU
+
+**Modern Planner**:
+The game-theoretic planner powering the **Enemy CPU** and **Trainer** via exact belief modeling, zero-sum Strike equilibrium, and information-set neutral search directly over the **Rules Oracle**.
+_Avoid_: Modern Native, Rust bot, new AI
+
+**Headless Forward Model**:
+Silent, side-effect-free cloned execution of the **Rules Oracle** used by the **Modern Planner** to simulate candidate Strike exchanges and multi-turn trajectories without mutating live match or UI state.
+_Avoid_: Shadow simulator, fake engine, regex evaluator
+
+**Promotion Gate**:
+The release bar requiring strict **Information Set** isolation, zero illegal actions, overall **Strength Benchmark** superiority, and Quadrant I/III archetype recovery against the frozen **Classic JS** baseline before **Classic JS** is retired.
+_Avoid_: Action parity check, Differential Promotion Gate, DSL parity gate
+
+**Information Set**:
+The complete set of public game state plus a player's own private hand, unordered remaining own-deck card composition, and known deck top or bottom cards, excluding hidden own-deck order and all hidden opponent cards.
+_Avoid_: Game state, private state
+
+**Enemy CPU**:
+The opponent seat's decision-making at the selected **Difficulty Tier**, restricted to its own **Information Set**, and distinct from the **Trainer** and **Beginner Coach**, which may reuse its analysis but never act for a seat.
+_Avoid_: CPU AI, opponent AI, bot
+
+**Difficulty Tier**:
+A named strength setting of the **Enemy CPU** (`Student`, `Warrior`, `Champion`), scaling from predictable, **Character Persona**-driven play at lower tiers to unexploitable, bias-free expert play at `Champion` without injecting artificial randomness.
+_Avoid_: AI level, randomness setting
+
+**Character Persona**:
+A fighter's declarative, lore- and kit-grounded combat tendencies (preferred **Range** band, stance, and signature moves) that shape predictable **Enemy CPU** habits on lower **Difficulty Tiers** and drop to zero at `Champion`.
+_Avoid_: AI script, character hack, personality table
+
+**Rules Oracle**:
+The single canonical rules engine that defines legal actions and state transitions for both live play and the **Modern Planner**'s **Headless Forward Model**, prohibiting duplicate or regex-approximated rules engines.
+_Avoid_: Shadow evaluator, AI simulator, quick eval
+
+**Strength Benchmark**:
+A reproducible, checked-in self-play measurement of an **Enemy CPU** configuration's win rate against a fixed baseline across a fixed set of matchups and game counts.
+_Avoid_: Playtest feel, rating guess
+
+**Trainer**:
+The human-perspective advisory engine that evaluates positions at full-strength GTO strictly from the player's Information Set.
+_Avoid_: Hint engine, advisor
+
+**Beginner Coach**:
+The plain-language onboarding presentation layer offering on-demand move tips and contextual mode guidance without raw search metrics.
+_Avoid_: Onboarding tips, tutorial mode
+
+**Study Mode**:
+The opt-in glass-box presentation layer exposing search lines, Nash mixes, opponent hand-threat probabilities, and post-strike EV review.
+_Avoid_: Debug overlay, pro HUD
+
+**Strike Preview**:
+A pure, fog-of-war-safe projection of a candidate attack's post-`Before` Arena Space, Range coverage, projected damage, and lethal status derived solely from the active player's `Information Set`.
+_Avoid_: Attack sim, hover calc
+
+**Public-State Lethal**:
+A pre-reveal indicator that a playable attack deals damage greater than or equal to the opponent's remaining life against currently visible board modifiers, before hidden opponent responses are known.
+_Avoid_: Guaranteed kill, sure lethal
+
+**Confirmed Lethal**:
+A post-reveal KO state verified by deterministic Strike resolution after both attacks are face-up.
+_Avoid_: Hover lethal, predicted KO
+
+**Trigger Timeline**:
+The ordered two-pass sequence of Strike resolution phases (`Reveal & Speed`, `Faster: Before -> Range -> Hit & Damage -> After`, `Slower: Before -> Range -> Hit & Damage -> After or STUNNED`, `Cleanup`).
+_Avoid_: Combat log, beat list
+
+**Force**:
+The spendable resource generated by discarding cards from Hand or Gauge to pay for Move, Boosts, Change Cards, and Force-cost effects; Normals and Specials generate 1 Force, and Ultras generate 2 Force.
+_Avoid_: Mana, energy, discard cost
+
+**Force Overpayment**:
+Paying a Force cost with cards whose total Force exceeds the requirement (such as pitching a 2-Force Ultra for a 1-Force cost), with any excess Force lost.
+_Avoid_: Exact Force only, overcharge
+
+**Gauge**:
+The face-up resource zone populated primarily by attacks that connect during Cleanup, spent to pay for Ultras, Exceeding, Criticals, and Cancels, or discarded as Force.
+_Avoid_: Meter, super bar
+
+**Ultra**:
+A high-impact signature card whose Strike side costs Gauge to reveal and counts as 2 Force when discarded from Hand or Gauge to pay a Force cost.
+_Avoid_: Super, finisher
+
+**Advantage**:
+A Strike-granted priority state giving the holder the next turn regardless of who initiated; if multiple Advantage grants occur in one Strike, the most recent grant wins.
+_Avoid_: Priority, extra turn
+
+**Stun**:
+The interruption state triggered immediately when a faster attack deals damage strictly greater than the defender's effective Guard, discarding the slower card before it can activate.
+_Avoid_: Guard break, cancel
+
+**Place**:
+Repositioning a fighter or board token directly to a target **Arena Space** (such as teleporting or placing Eddie), distinct from moving — does not count as a Move, does not trigger pass-through effects, and does not count as having moved during a Strike.
+_Avoid_: Teleport move, warp step
+
+**Life Loss**:
+Direct reduction of a fighter's life total from a non-attack effect, distinct from attack damage — bypasses Armor and cannot cause **Stun**.
+_Avoid_: Burn damage, true damage, chip damage
+
+**Custom Fighter**:
+A community or homebrew fighter created specifically for *Exceed Revival* rather than adapted from an official published Exceed set, tagged with `isCustom` and optionally hideable on Fighter Select.
+_Avoid_: Mod fighter, OC, fan character
+
+**Reshuffle**:
+Returning the discard pile to form a new deck, allowed once per game (either manually or automatically on an empty-deck draw/Wild Swing); needing a second reshuffle loses the game immediately.
+_Avoid_: Deck-out, mill loss
+
+**Overdrive**:
+BlazBlue mechanic where Gauge spent to Exceed is placed into an Overdrive stack instead of Discard; at the start of each subsequent turn, one Overdrive card discards to trigger the fighter's Overdrive bonus, and the fighter automatically Reverts when the stack empties.
+_Avoid_: Super mode, overdrive gauge
+
+**Astral Heat**:
+A BlazBlue fighter's single-copy finisher that begins outside the deck and enters hand in place of the end-of-turn draw when the fighter takes the manual Reshuffle action (not an automatic empty-deck reshuffle).
+_Avoid_: Ultimate card, astral finish
+
+**Revert**:
+Flipping an Exceeded fighter back to their Innate side (for example when BlazBlue Overdrive empties or via a fighter's rules).
+_Avoid_: Un-exceed, de-transform
+
+**Critical**:
+Street Fighter mechanic allowing a fighter to spend 1 Gauge when setting a Strike to unlock printed `Critical:` bonuses on that card (or legally spend 1 Gauge on a card without Critical text as a bluff).
+_Avoid_: Crit meter, bonus trigger
+
+**Cancel**:
+Guilty Gear Strive mechanic allowing a fighter to spend 1 Gauge immediately after resolving a Cancelable (`⏱ 1`) Boost to take another action on the same turn, repeatable while Gauge remains.
+_Avoid_: Roman cancel, free action
+
+**Sustain**:
+Keeping a Continuous Boost in play past normal end-of-Strike cleanup (free, conditional, or paid depending on card text).
+_Avoid_: Keep boost, hold boost
+
+**Seal**:
+Removing a card from play into the sealed zone for the remainder of the match so it does not go to Discard or Gauge and cannot return on Reshuffle.
+_Avoid_: Exile, banish, burn
+
+**EX Strike**:
+Setting two matching copies of the same card together for `+1` Power, `+1` Speed, `+1` Armor, and `+1` Guard, discarding the second copy on reveal.
+_Avoid_: Double attack, pair strike
+
+**Wild Swing**:
+Setting the top card of the deck face-down sight unseen as a Strike; always legal and mandatory when hand is empty or a set attack is unaffordable/illegal.
+_Avoid_: Blind attack, topdeck strike
+
+**Turn**:
+A single player's active decision window (1-indexed), spanning any chained Cancels or Extra Actions until turn control passes or a Strike concludes, distinct from individual log action entries.
+_Avoid_: Round, step
+
+**Match Event**:
+A typed, engine-emitted record of a state transition during play that feeds the combat log, visual effects, Strike breakdown, and UI/audio observers, distinct from **Trigger Timeline** snapshots.
+_Avoid_: FX item, log entry
+
+**Interaction Mode**:
+The single active human decision state currently awaiting input from the player, paired with its contextual help copy.
+_Avoid_: UI mode, modal flag
+
+**Source Art**:
+The raw, uncropped uploaded or generated fighter image archived before backdrop removal, cropping, or encoding.
+_Avoid_: Raw upload, input photo
+
+**Fighter Portrait**:
+The processed visual identity pair for a fighter, consisting of a **Full Portrait** and a `4:5` **Headshot** derived from **Source Art**.
+_Avoid_: Player portrait, avatar, thumbnail
+
+**Full Portrait**:
+The waist-up or full-figure processed fighter image used on Fighter Select cards and info panels.
+_Avoid_: Full photo, card image
+
+**Headshot**:
+The `4:5` face-centered processed fighter image used across HUD squares, Arena tokens, and zoomed Fighter Select views.
+_Avoid_: Face crop, bust, icon
+
+**Portrait Manifest**:
+The checked-in per-fighter recipe and approval-lock record governing how **Source Art** is transformed into **Fighter Portraits**.
+_Avoid_: Batch JSON, import config
+
+**Pipeline-Damaged**:
+A **Fighter Portrait** defect introduced by automated backdrop removal, cropping, or encoding while the underlying **Source Art** remains intact.
+_Avoid_: Broken cutout, bad export
+
+**Source-Damaged**:
+A defect inherent in the raw **Source Art** itself (such as anatomy flaws, style mismatch, or low resolution) that requires replacement artwork.
+_Avoid_: Bad art, ugly raw
+
+**Locale Overlay**:
+A bundled language dictionary keyed by **Card Key**, fighter ID, and message key that supplies localized display text at render time without mutating canonical English card data or the **Rules Oracle**.
+_Avoid_: Translation fork, inline bilingual card, runtime JSON pack
+
+**Structured Log Spec**:
+A language-neutral `{ key, params }` descriptor attached to a **Match Event** alongside canonical English fallback text so the Fight Log can re-render historical entries live when switching languages.
+_Avoid_: Formatted log string, translated event
+
+**Board Token**:
+An arena-bound non-fighter entity (such as Zato-1's Eddie or Rashid's Whirlwind) occupying an **Arena Space** that does not block movement, may share a space with either fighter, and is placed or moved solely by character or card rules.
+_Avoid_: Puppet slot, hazard tile

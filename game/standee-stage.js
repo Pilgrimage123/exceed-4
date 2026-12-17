@@ -1,0 +1,4945 @@
+// ============================================================
+// STANDEE STAGE — WebGL2 4x6 Deformable Mesh + Canvas2D Fallback + VFX
+// ============================================================
+// Persistent 60 FPS stage mounted in #standee-stage-root (outside #app so
+// paint() DOM replacements never tear down GL context or clip active motion).
+// Layer z-index (50) renders above the stone board (.board z=2..6), beneath
+// drawers/modals (z>=95) and foreground sparks/callouts (#fx-overlay-root z=1120).
+
+const StandeeStage = (() => {
+  const GRID_COLS = 4;
+  const GRID_ROWS = 6;
+  const VERTEX_COLS = GRID_COLS + 1; // 5
+  const VERTEX_ROWS = GRID_ROWS + 1; // 7
+  const VERTEX_COUNT = VERTEX_COLS * VERTEX_ROWS; // 35
+  const FLOATS_PER_VERTEX = 8; // [x, y, u0, v0, u1, v1, h, alpha]
+  const INDEX_COUNT = GRID_COLS * GRID_ROWS * 6; // 144
+
+  let mounted = false;
+  let rootEl = null;
+  let glCanvas = null;
+  let vfxCanvas = null;
+  let gl = null;
+  let vfxCtx = null;
+  let fallback2dCtx = null;
+  let useWebGL2 = false;
+
+  // WebGL2 program & pre-allocated Zero-GC geometry buffers
+  let program = null;
+  let vao = null;
+  let vbo = null;
+  let ibo = null;
+  let uniforms = {};
+  let vertexBuf = null;
+  let indexBuf = null;
+  const textures = new Map(); // characterKey -> { tex, width, height }
+  const textureLru = [];
+  const MAX_CACHED_TEXTURES = 96;
+
+  let rafId = 0;
+  let lastTimeMs = 0;
+  let stageClockSec = 0;
+  let viewportW = 1280;
+  let viewportH = 720;
+  let dpr = 1;
+
+  let dimmerAlpha = 0;
+  let dimmerTarget = 0;
+  let boardBounds = null;
+  let spaceRects = []; // index 0..8 -> { left, top, width, height, cx, groundY }
+  let domMetricsDirty = true;
+  let lastDomSyncMs = 0;
+  let inStrikePlayback = false;
+  let strikeSpaces = { p1: null, p2: null };
+  let lastKnownActors = new Set();
+  let clashSparkTimer = 0;
+  let exceedSequence = null; // { pid, charKey, space, x, groundY, width, height, battleCry, subCry, elapsed, duration }
+  let cameraZoomCur = 0;
+  let cameraZoomTarget = 0;
+  let cameraTiltCur = 0;
+  let cameraTiltTarget = 0;
+  let cameraPanXCur = 0;
+  let cameraPanXTarget = 0;
+
+  const afterimages = []; // pooled-style active trail records
+  const projectiles = [];
+  const stageVfx = [];
+  const stageParticles = []; // live physics particles for Hadoken/Metsu charge, flight, muzzle, and detonation
+  const MAX_STAGE_PARTICLES = 420;
+
+  const fighters = {
+    p1: createFighterRuntime('p1'),
+    p2: createFighterRuntime('p2'),
+  };
+
+  // Scratch objects reused inside rAF to keep GC zero
+  const _spineOut = { dx: 0, dy: 0, rotRad: 0, scaleX: 1 };
+  const _vertOut = { x: 0, y: 0 };
+  const _meshParams = {
+    anchorXRatio: 0.5,
+    footBottomRatio: 0.98,
+    width: 120,
+    height: 180,
+    anchorX: 0,
+    groundY: 0,
+    facingScale: 1,
+    spine: _spineOut,
+    spring: null,
+    shearPx: 0,
+    hopOffsetY: 0,
+    wholeRotRad: 0,
+    pivotHRatio: 0.38,
+  };
+
+  function createFighterRuntime(pid) {
+    return {
+      pid,
+      charKey: null,
+      initialized: false,
+      active: false,
+      exceeded: false,
+      activeBoostCount: 0,
+      activeBoostLabel: '',
+      wildSwingHazard: false,
+      domAnchor: null,
+      space: 0,
+      x: 0,
+      startX: 0,
+      targetX: 0,
+      moveElapsed: 0,
+      moveDuration: 0.32,
+      moving: false,
+      moveKind: 'advance',
+      vx: 0,
+      groundY: 0,
+      width: 120,
+      height: 180,
+      facingSign: pid === 'p1' ? 1 : -1,
+      flipStartSign: pid === 'p1' ? 1 : -1,
+      flipTargetSign: pid === 'p1' ? 1 : -1,
+      flipElapsed: 1,
+      flipDuration: 0.18,
+      flipping: false,
+      flipHopHeight: 18,
+      spring: (typeof StandeeRigMath !== 'undefined')
+        ? StandeeRigMath.createSpringState()
+        : { scaleX: 1, scaleY: 1, velX: 0, velY: 0 },
+      springStiffness: 360,
+      springDamping: 22,
+      spineKnots: (typeof StandeeRigMath !== 'undefined')
+        ? StandeeRigMath.createFourKnotSpine()
+        : [{ dx: 0, dy: 0, rotRad: 0, scaleX: 1 }, { dx: 0, dy: 0, rotRad: 0, scaleX: 1 }, { dx: 0, dy: 0, rotRad: 0, scaleX: 1 }, { dx: 0, dy: 0, rotRad: 0, scaleX: 1 }],
+      choreo: null,
+      choreoElapsed: 0,
+      choreoDuration: 0,
+      choreoTargetDistPx: 0,
+      additiveChoreo: null, // Track 2 additive hit-flinch / super-armor grit
+      additiveElapsed: 0,
+      additiveDuration: 0,
+      hitstopRemaining: 0,
+      pendingHitstopSec: 0,
+      hitstopTriggerU: 0.16,
+      flashRemaining: 0,
+      flashDuration: 0.065,
+      flashColorRgb: [1, 1, 1],
+      auraFlare: 0,
+      exceedTrailTimer: 0,
+      desaturateAmount: 0,
+      shudderRemaining: 0,
+      shudderHz: 0,
+      afterimageCooldown: 0,
+      afterimageLeft: 0,
+      afterimageCfg: null,
+      ironWallChainsTimer: 0,
+      cammyCrossUpFlashTimer: 0,
+      lastSideSwapped: false,
+      activeFrameKey: 'idle',
+      zPriority: pid === 'p1' ? 2 : 2,
+    };
+  }
+
+  function isReducedMotion() {
+    if (typeof UXSettings !== 'undefined' && UXSettings.get && UXSettings.get('reducedHitStop')) return true;
+    if (typeof window !== 'undefined' && window.matchMedia) {
+      try {
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return true;
+      } catch (_) {}
+    }
+    return false;
+  }
+
+  function canUseDom() {
+    return (
+      typeof document !== 'undefined' &&
+      typeof window !== 'undefined' &&
+      typeof document.createElement === 'function' &&
+      typeof requestAnimationFrame === 'function'
+    );
+  }
+
+  function buildMeshIndexBuffer() {
+    if (typeof Uint16Array === 'undefined') return null;
+    const idx = new Uint16Array(INDEX_COUNT);
+    let ptr = 0;
+    for (let r = 0; r < GRID_ROWS; r++) {
+      for (let c = 0; c < GRID_COLS; c++) {
+        const i0 = r * VERTEX_COLS + c;
+        const i1 = i0 + 1;
+        const i2 = i0 + VERTEX_COLS;
+        const i3 = i2 + 1;
+        idx[ptr++] = i0; idx[ptr++] = i2; idx[ptr++] = i1;
+        idx[ptr++] = i1; idx[ptr++] = i2; idx[ptr++] = i3;
+      }
+    }
+    return idx;
+  }
+
+  function compileShader(context, type, source) {
+    const sh = context.createShader(type);
+    if (!sh) return null;
+    context.shaderSource(sh, source);
+    context.compileShader(sh);
+    if (!context.getShaderParameter(sh, context.COMPILE_STATUS)) {
+      context.deleteShader(sh);
+      return null;
+    }
+    return sh;
+  }
+
+  function initWebGL2(canvas) {
+    if (!canvas || !canvas.getContext) return false;
+    let ctx = null;
+    try {
+      ctx = canvas.getContext('webgl2', {
+        alpha: true,
+        premultipliedAlpha: true,
+        antialias: true,
+        powerPreference: 'high-performance',
+      });
+    } catch (_) {
+      ctx = null;
+    }
+    if (!ctx) return false;
+
+    const vsSrc = `#version 300 es
+      precision highp float;
+      uniform vec2 u_resolution;
+      layout(location = 0) in vec2 a_pos;
+      layout(location = 1) in vec2 a_uv0;
+      layout(location = 2) in vec2 a_uv1;
+      layout(location = 3) in float a_h;
+      layout(location = 4) in float a_alpha;
+      out vec2 v_uv0;
+      out float v_h;
+      out float v_alpha;
+      void main() {
+        vec2 zeroToOne = a_pos / u_resolution;
+        vec2 clip = zeroToOne * 2.0 - 1.0;
+        gl_Position = vec4(clip.x, -clip.y, 0.0, 1.0);
+        v_uv0 = a_uv0;
+        v_h = a_h;
+        v_alpha = a_alpha;
+      }
+    `;
+
+    const fsSrc = `#version 300 es
+      precision mediump float;
+      uniform sampler2D u_tex;
+      uniform vec3 u_flashColor;
+      uniform float u_flashAmount;
+      uniform vec3 u_tintColor;
+      uniform float u_tintAmount;
+      uniform vec3 u_rimColor;
+      uniform float u_rimStrength;
+      uniform float u_desaturate;
+      uniform float u_reflectFade;
+      in vec2 v_uv0;
+      in float v_h;
+      in float v_alpha;
+      out vec4 fragColor;
+      void main() {
+        vec4 texel = texture(u_tex, v_uv0);
+        if (texel.a < 0.005) discard;
+        vec3 rgb = texel.rgb / texel.a;
+        if (u_desaturate > 0.0) {
+          float luma = dot(rgb, vec3(0.299, 0.587, 0.114));
+          rgb = mix(rgb, vec3(luma), u_desaturate);
+        }
+        if (u_tintAmount > 0.0) {
+          rgb = mix(rgb, u_tintColor, u_tintAmount);
+        }
+        // Fresnel / Rim-Lighting Edge Glow: illuminates outer silhouette contour
+        // while keeping interior face, limbs, and gi details 100% crisp.
+        if (u_rimStrength > 0.0) {
+          float aN = texture(u_tex, v_uv0 + vec2(0.0, -0.007)).a;
+          float aS = texture(u_tex, v_uv0 + vec2(0.0,  0.007)).a;
+          float aE = texture(u_tex, v_uv0 + vec2( 0.007, 0.0)).a;
+          float aW = texture(u_tex, v_uv0 + vec2(-0.007, 0.0)).a;
+          float minNeighborA = min(min(aN, aS), min(aE, aW));
+          float rimEdge = clamp((texel.a - minNeighborA) * 1.75 + (1.0 - texel.a) * 0.65, 0.0, 1.0);
+          float rimMask = smoothstep(0.12, 0.88, rimEdge) * clamp(u_rimStrength, 0.0, 1.5);
+          rgb = mix(rgb, u_rimColor, clamp(rimMask * 0.78, 0.0, 0.92)) + u_rimColor * (rimMask * 0.42);
+        }
+        if (u_flashAmount > 0.0) {
+          rgb = mix(rgb, u_flashColor, u_flashAmount);
+        }
+        float fade = (u_reflectFade > 0.0) ? clamp(1.0 - v_h * u_reflectFade, 0.0, 1.0) : 1.0;
+        float outAlpha = clamp(texel.a * v_alpha * fade, 0.0, 1.0);
+        fragColor = vec4(rgb * outAlpha, outAlpha);
+      }
+    `;
+
+    const vs = compileShader(ctx, ctx.VERTEX_SHADER, vsSrc);
+    const fs = compileShader(ctx, ctx.FRAGMENT_SHADER, fsSrc);
+    if (!vs || !fs) return false;
+
+    const prog = ctx.createProgram();
+    ctx.attachShader(prog, vs);
+    ctx.attachShader(prog, fs);
+    ctx.linkProgram(prog);
+    ctx.deleteShader(vs);
+    ctx.deleteShader(fs);
+    if (!ctx.getProgramParameter(prog, ctx.LINK_STATUS)) {
+      ctx.deleteProgram(prog);
+      return false;
+    }
+
+    gl = ctx;
+    program = prog;
+    uniforms = {
+      u_resolution: gl.getUniformLocation(prog, 'u_resolution'),
+      u_tex: gl.getUniformLocation(prog, 'u_tex'),
+      u_flashColor: gl.getUniformLocation(prog, 'u_flashColor'),
+      u_flashAmount: gl.getUniformLocation(prog, 'u_flashAmount'),
+      u_tintColor: gl.getUniformLocation(prog, 'u_tintColor'),
+      u_tintAmount: gl.getUniformLocation(prog, 'u_tintAmount'),
+      u_rimColor: gl.getUniformLocation(prog, 'u_rimColor'),
+      u_rimStrength: gl.getUniformLocation(prog, 'u_rimStrength'),
+      u_desaturate: gl.getUniformLocation(prog, 'u_desaturate'),
+      u_reflectFade: gl.getUniformLocation(prog, 'u_reflectFade'),
+    };
+
+    if (typeof Float32Array !== 'undefined') {
+      vertexBuf = new Float32Array(VERTEX_COUNT * FLOATS_PER_VERTEX);
+    }
+    indexBuf = buildMeshIndexBuffer();
+
+    vao = gl.createVertexArray();
+    vbo = gl.createBuffer();
+    ibo = gl.createBuffer();
+
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, vertexBuf ? vertexBuf.byteLength : VERTEX_COUNT * FLOATS_PER_VERTEX * 4, gl.DYNAMIC_DRAW);
+
+    const stride = FLOATS_PER_VERTEX * 4;
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, stride, 0);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 2, gl.FLOAT, false, stride, 8);
+    gl.enableVertexAttribArray(2);
+    gl.vertexAttribPointer(2, 2, gl.FLOAT, false, stride, 16);
+    gl.enableVertexAttribArray(3);
+    gl.vertexAttribPointer(3, 1, gl.FLOAT, false, stride, 24);
+    gl.enableVertexAttribArray(4);
+    gl.vertexAttribPointer(4, 1, gl.FLOAT, false, stride, 28);
+
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indexBuf, gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+
+    return true;
+  }
+
+  function resize() {
+    if (!glCanvas || !vfxCanvas) return;
+    viewportW = Math.max(1, window.innerWidth || 1280);
+    viewportH = Math.max(1, window.innerHeight || 720);
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    const wPx = Math.round(viewportW * dpr);
+    const hPx = Math.round(viewportH * dpr);
+    if (glCanvas.width !== wPx || glCanvas.height !== hPx) {
+      glCanvas.width = wPx;
+      glCanvas.height = hPx;
+    }
+    if (vfxCanvas.width !== wPx || vfxCanvas.height !== hPx) {
+      vfxCanvas.width = wPx;
+      vfxCanvas.height = hPx;
+    }
+  }
+
+  function getOrUploadTexture(charKey, frameKey = 'idle') {
+    if (!useWebGL2 || !gl || !charKey) return null;
+    const fKey = frameKey || 'idle';
+    const cacheKey = fKey === 'idle' ? charKey : `${charKey}:${fKey}`;
+    if (textures.has(cacheKey)) {
+      const entry = textures.get(cacheKey);
+      // Touch LRU
+      const idx = textureLru.indexOf(cacheKey);
+      if (idx !== -1) {
+        textureLru.splice(idx, 1);
+        textureLru.push(cacheKey);
+      }
+      return entry;
+    }
+    const surface = (typeof StandeeAssets !== 'undefined')
+      ? (StandeeAssets.getFrameSurface
+        ? StandeeAssets.getFrameSurface(charKey, fKey)
+        : (StandeeAssets.getSurface ? StandeeAssets.getSurface(charKey) : null))
+      : null;
+    if (!surface) {
+      if (fKey !== 'idle' && typeof StandeeAssets !== 'undefined' && StandeeAssets.ensureFrameLoaded) {
+        StandeeAssets.ensureFrameLoaded(charKey, fKey);
+        return getOrUploadTexture(charKey, 'idle');
+      }
+      return null;
+    }
+
+    // If getFrameSurface fell back to the idle surface while a non-idle frame is still loading,
+    // return the cached idle texture rather than caching the idle pixels under the non-idle key.
+    if (fKey !== 'idle' && typeof StandeeAssets !== 'undefined' && StandeeAssets.getSurface) {
+      const idleSurface = StandeeAssets.getSurface(charKey);
+      if (idleSurface && surface === idleSurface) {
+        if (StandeeAssets.ensureFrameLoaded) StandeeAssets.ensureFrameLoaded(charKey, fKey);
+        return getOrUploadTexture(charKey, 'idle');
+      }
+    }
+
+    if (textureLru.length >= MAX_CACHED_TEXTURES) {
+      const oldest = textureLru.shift();
+      const oldEntry = textures.get(oldest);
+      if (oldEntry && oldEntry.tex) {
+        try { gl.deleteTexture(oldEntry.tex); } catch (_) {}
+      }
+      textures.delete(oldest);
+    }
+
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, surface);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+
+    const entry = { tex, width: surface.width || 512, height: surface.height || 768 };
+    textures.set(cacheKey, entry);
+    textureLru.push(cacheKey);
+    return entry;
+  }
+
+  function mount() {
+    if (mounted || !canUseDom()) return;
+    rootEl = document.getElementById('standee-stage-root');
+    if (!rootEl || typeof rootEl.appendChild !== 'function') return;
+
+    glCanvas = document.createElement('canvas');
+    glCanvas.id = 'standee-stage-canvas';
+    glCanvas.className = 'standee-stage-canvas';
+    glCanvas.setAttribute('data-testid', 'standee-stage');
+
+    vfxCanvas = document.createElement('canvas');
+    vfxCanvas.id = 'standee-vfx-canvas';
+    vfxCanvas.className = 'standee-vfx-canvas';
+
+    rootEl.appendChild(glCanvas);
+    rootEl.appendChild(vfxCanvas);
+
+    useWebGL2 = initWebGL2(glCanvas);
+    if (!useWebGL2) {
+      fallback2dCtx = glCanvas.getContext ? glCanvas.getContext('2d') : null;
+    }
+    vfxCtx = vfxCanvas.getContext ? vfxCanvas.getContext('2d') : null;
+
+    resize();
+    window.addEventListener('resize', resize);
+
+    if (typeof StandeeAssets !== 'undefined' && StandeeAssets.onReady) {
+      StandeeAssets.onReady(() => {
+        syncAfterRender();
+      });
+    }
+
+    bindEvents();
+    mounted = true;
+    startLoop();
+  }
+
+  function hexToRgbNorm(hex) {
+    if (!hex || typeof hex !== 'string') return [1, 1, 1];
+    const clean = hex.replace('#', '');
+    if (clean.length === 3) {
+      const r = parseInt(clean[0] + clean[0], 16) / 255;
+      const g = parseInt(clean[1] + clean[1], 16) / 255;
+      const b = parseInt(clean[2] + clean[2], 16) / 255;
+      return [r, g, b];
+    }
+    if (clean.length >= 6) {
+      const r = parseInt(clean.slice(0, 2), 16) / 255;
+      const g = parseInt(clean.slice(2, 4), 16) / 255;
+      const b = parseInt(clean.slice(4, 6), 16) / 255;
+      return [r, g, b];
+    }
+    return [1, 1, 1];
+  }
+
+  function computeSharedOffset(pid, p1Space, p2Space) {
+    if (p1Space == null || p2Space == null || p1Space !== p2Space) return 0;
+    const cell = spaceRects[p1Space];
+    const w = cell ? cell.width : 84;
+    return pid === 'p1' ? -w * 0.24 : w * 0.24;
+  }
+
+  function spaceToX(pid, space, p1Space, p2Space) {
+    const cell = spaceRects[space];
+    if (!cell) return null;
+    return cell.cx + computeSharedOffset(pid, p1Space, p2Space);
+  }
+
+  function setFighterFacing(f, targetSign, hopHeight = 18) {
+    if (f.facingSign === targetSign && !f.flipping) return;
+    if (f.flipTargetSign === targetSign && f.flipping) return;
+    if (!f.initialized || isReducedMotion()) {
+      f.facingSign = targetSign;
+      f.flipStartSign = targetSign;
+      f.flipTargetSign = targetSign;
+      f.flipping = false;
+      return;
+    }
+    f.flipStartSign = f.facingSign;
+    f.flipTargetSign = targetSign;
+    f.flipElapsed = 0;
+    f.flipDuration = 0.13;
+    f.flipHopHeight = hopHeight;
+    f.flipping = true;
+  }
+
+  function triggerCameraEffect(zoomPunch = 0, tiltDeg = 0, panX = 0) {
+    if (isReducedMotion()) return;
+    if (zoomPunch > 0) cameraZoomTarget = Math.max(cameraZoomTarget, zoomPunch);
+    if (tiltDeg) cameraTiltTarget = tiltDeg;
+    if (panX) cameraPanXTarget = panX;
+  }
+
+  function stepCameraEffects(dt) {
+    if (typeof document === 'undefined') return;
+    const frameEl = document.querySelector('.arena-board-frame');
+    if (!frameEl || !frameEl.style) return;
+    if (isReducedMotion()) {
+      if (cameraZoomCur !== 0 || cameraTiltCur !== 0 || cameraPanXCur !== 0) {
+        cameraZoomCur = 0; cameraTiltCur = 0; cameraPanXCur = 0;
+        frameEl.style.transform = '';
+      }
+      return;
+    }
+    cameraZoomCur += (cameraZoomTarget - cameraZoomCur) * Math.min(1, dt * 16);
+    cameraTiltCur += (cameraTiltTarget - cameraTiltCur) * Math.min(1, dt * 14);
+    cameraPanXCur += (cameraPanXTarget - cameraPanXCur) * Math.min(1, dt * 12);
+    cameraZoomTarget *= Math.max(0, 1 - dt * 5.2);
+    cameraTiltTarget *= Math.max(0, 1 - dt * 4.5);
+    cameraPanXTarget *= Math.max(0, 1 - dt * 5.0);
+    if (Math.abs(cameraZoomCur) < 0.0008 && Math.abs(cameraTiltCur) < 0.03 && Math.abs(cameraPanXCur) < 0.25) {
+      cameraZoomCur = 0; cameraTiltCur = 0; cameraPanXCur = 0;
+      frameEl.style.transform = '';
+    } else {
+      const s = (1 + cameraZoomCur).toFixed(4);
+      const r = cameraTiltCur.toFixed(2);
+      const px = cameraPanXCur.toFixed(1);
+      frameEl.style.transform = `translate3d(${px}px, 0, 0) scale(${s}) rotate(${r}deg)`;
+    }
+  }
+
+  function startChoreography(f, choreo, opts = {}) {
+    if (!choreo) return;
+    const distPx = opts.distanceToTargetPx != null ? opts.distanceToTargetPx : 0;
+    // Track 2 additive hit-flinch / super-armor grit layers on top of Track 1 windup
+    if (choreo.track === 2 && f.choreo && f.choreo.track !== 2) {
+      f.additiveChoreo = choreo;
+      f.additiveElapsed = 0;
+      f.additiveDuration = Math.max(0.14, choreo.durationSec || 0.28);
+    } else {
+      f.choreo = choreo;
+      f.choreoDuration = Math.max(0.14, choreo.durationSec || 0.32);
+      f.choreoElapsed = (choreo.holdAtU != null) ? (choreo.holdAtU * f.choreoDuration) : 0;
+      f.choreoTargetDistPx = distPx;
+      f.wildSwingHazard = !!choreo.wildSwingHazard;
+    }
+    if (choreo.springPreset && typeof StandeeRigMath !== 'undefined') {
+      const sp = choreo.springPreset;
+      f.springStiffness = sp.stiffness || 360;
+      f.springDamping = sp.damping || 22;
+      StandeeRigMath.applySpringImpulse(
+        f.spring,
+        sp.scaleX,
+        sp.scaleY,
+        sp.velImpulseX || 0,
+        sp.velImpulseY || 0
+      );
+    }
+    if (choreo.hitstopSec > 0 && !isReducedMotion()) {
+      if (choreo.phase === 'hit_attack' && Array.isArray(choreo.frameSequence) && choreo.frameSequence.length > 0 && choreo.holdAtU == null) {
+        // Defer hitstop freeze until exact contact frame (hitstopTriggerU) so startup snaps forward
+        // cleanly and u advances strictly monotonically without rewinding backwards after hitstop!
+        f.pendingHitstopSec = choreo.hitstopSec;
+        f.hitstopTriggerU = choreo.hitstopTriggerU != null ? choreo.hitstopTriggerU : 0.16;
+      } else if (choreo.phase === 'hit_defend' && choreo.holdAtU == null) {
+        // Snap defender cleanly into peak recoil and freeze there, then continue monotonically forward
+        f.pendingHitstopSec = 0;
+        if (choreo.track === 2 && f.additiveChoreo === choreo) {
+          f.additiveElapsed = Math.max(f.additiveElapsed, 0.22 * f.additiveDuration);
+        } else {
+          f.choreoElapsed = Math.max(f.choreoElapsed, 0.22 * f.choreoDuration);
+        }
+        f.hitstopRemaining = Math.max(f.hitstopRemaining, choreo.hitstopSec);
+      } else {
+        f.pendingHitstopSec = 0;
+        f.hitstopRemaining = Math.max(f.hitstopRemaining, choreo.hitstopSec);
+      }
+    } else if (choreo.track !== 2) {
+      f.pendingHitstopSec = 0;
+    }
+    if (choreo.track !== 2 || !f.choreo || f.choreo.track === 2) {
+      f.activeFrameKey = getFighterActiveFrameKey(f);
+    }
+    if (choreo.flashWhiteMs > 0 && !isReducedMotion()) {
+      f.flashDuration = choreo.flashWhiteMs / 1000;
+      f.flashRemaining = f.flashDuration;
+      f.flashColorRgb = hexToRgbNorm(choreo.flashColorHex || '#ffffff');
+    }
+    if (choreo.shudderHz > 0 && !isReducedMotion()) {
+      f.shudderHz = choreo.shudderHz;
+      f.shudderRemaining = choreo.durationSec || 0.45;
+    }
+    if (choreo.cameraPunch > 0 || choreo.cameraTiltDeg) {
+      triggerCameraEffect(choreo.cameraPunch || 0, choreo.cameraTiltDeg || 0, 0);
+    }
+    // Dynamic VFX Scaling on Action: only spike elemental auraFlare when Exceeded, Boosted, or Ultra
+    const hasElementalState = !!(f.exceeded || (f.activeBoostCount || 0) > 0 || (choreo.vfx && choreo.vfx.isUltra));
+    if (choreo.phase === 'boost') {
+      f.auraFlare = Math.max(f.auraFlare || 0, 0.95);
+    } else if (choreo.phase === 'exceed') {
+      f.auraFlare = 1.45;
+    } else if (hasElementalState && (choreo.phase === 'reveal' || choreo.phase === 'before' || choreo.phase === 'hit_attack')) {
+      f.auraFlare = Math.max(f.auraFlare || 0, choreo.phase === 'reveal' ? 1.15 : 0.95);
+    }
+    if (choreo.ironWallChains && !isReducedMotion()) {
+      f.ironWallChainsTimer = Math.max(f.ironWallChainsTimer || 0, Math.max(0.72, (choreo.durationSec || 0.42) + 0.35));
+    }
+    if (choreo.cammyCrossUpHeelFlash && !isReducedMotion()) {
+      f.cammyCrossUpFlashTimer = Math.max(f.cammyCrossUpFlashTimer || 0, 0.78);
+    }
+    f.desaturateAmount = choreo.desaturate || f.desaturateAmount || 0;
+    if (choreo.afterimage && !isReducedMotion()) {
+      f.afterimageCfg = choreo.afterimage;
+      f.afterimageLeft = choreo.afterimage.count || 3;
+      f.afterimageCooldown = 0;
+    } else if (choreo.track !== 2) {
+      f.afterimageLeft = 0;
+      f.afterimageCfg = null;
+    }
+  }
+
+  function getFighterPalmPoint(f, preferredFrameKey = null, forwardBoostRatio = 0) {
+    if (!f || !f.active) return { x: 0, y: 0 };
+    const frameKey = preferredFrameKey || getFighterActiveFrameKey(f);
+    const frameSpec = (typeof getStandeeFrameSpec === 'function')
+      ? getStandeeFrameSpec(f.charKey, frameKey)
+      : null;
+    const uvSockets = frameSpec && frameSpec.uvSockets ? frameSpec.uvSockets : null;
+    const lungeOffsetX = computeFighterLungeOffsetX(f);
+    const hopY = computeCurrentHopY(f);
+    if (uvSockets && uvSockets.leadHand && uvSockets.rearHand) {
+      const avgNormX = (uvSockets.leadHand.normX + uvSockets.rearHand.normX) * 0.5;
+      const avgH = (uvSockets.leadHand.h + uvSockets.rearHand.h) * 0.5;
+      return {
+        x: f.x + lungeOffsetX + f.facingSign * ((avgNormX - 0.5) + forwardBoostRatio) * f.width,
+        y: f.groundY + hopY - avgH * f.height,
+      };
+    }
+    const cal = (typeof StandeeAssets !== 'undefined' && StandeeAssets.getCalibration)
+      ? StandeeAssets.getCalibration(f.charKey)
+      : null;
+    const muzzle = cal && cal.muzzleRel ? cal.muzzleRel : { dx: 0.22, h: 0.56 };
+    return {
+      x: f.x + lungeOffsetX + f.facingSign * f.width * (0.25 + Math.max(0, muzzle.dx * 0.4) + forwardBoostRatio),
+      y: f.groundY + hopY - f.height * muzzle.h,
+    };
+  }
+
+  function spawnProjectile(attPid, defPid, cardKey, choreo, onImpactCb = null) {
+    const att = fighters[attPid];
+    const def = fighters[defPid];
+    if (!att || !att.active) return;
+    const spec = choreo.projectile || {};
+    const castFrameKey = (att.charKey === 'ryu' || att.charKey === 'ken') ? 'hadoken_cast' : null;
+    const palm = getFighterPalmPoint(att, castFrameKey, spec.style === 'metsu_denjin' ? 0.03 : 0.02);
+    const startX = palm.x;
+    const startY = palm.y;
+    const defImpactX = (def && def.active) ? (def.x - att.facingSign * def.width * 0.08) : (startX + att.facingSign * 280);
+    const defImpactY = (def && def.active) ? (def.groundY - def.height * 0.56) : startY;
+    const travelDist = Math.max(90, Math.abs(defImpactX - startX));
+    const whiffDist = Math.min(340, Math.max(150, travelDist * 0.72));
+    const endX = spec.whiff ? (startX + att.facingSign * whiffDist) : defImpactX;
+    const endY = spec.whiff ? startY : (startY * 0.35 + defImpactY * 0.65);
+    const releaseAtSec = spec.releaseAtSec != null ? spec.releaseAtSec : 0;
+    const travelDuration = spec.travelDuration != null
+      ? spec.travelDuration
+      : (spec.whiff ? 0.40 : (spec.style === 'metsu_denjin' ? 0.52 : 0.36));
+    const seed = Math.random() * 100 + stageClockSec;
+
+    if (spec.style === 'metsu_denjin' && !isReducedMotion()) {
+      dimmerTarget = Math.max(dimmerTarget, 0.62);
+    }
+
+    projectiles.push({
+      style: spec.style || 'cyan_hadoken',
+      loreVariant: spec.loreVariant || spec.style || 'cyan_hadoken',
+      attPid,
+      defPid,
+      startX,
+      startY,
+      endX,
+      endY,
+      x: startX,
+      y: startY,
+      groundY: att.groundY,
+      dir: att.facingSign,
+      radius: spec.radius || 22,
+      beamWidth: spec.beamWidth || (spec.style === 'metsu_denjin' ? 50 : 0),
+      trailColor: spec.trailColor || '#38bdf8',
+      secondaryColor: spec.secondaryColor || '#38bdf8',
+      accentColor: spec.accentColor || '#e0f2fe',
+      coreColor: spec.coreColor || '#ffffff',
+      denjinCharged: !!spec.denjinCharged,
+      blazeCharged: !!spec.blazeCharged,
+      isUltra: !!spec.isUltra || spec.style === 'metsu_denjin',
+      isExceeded: !!spec.isExceeded,
+      criticalPaid: !!spec.criticalPaid,
+      releaseAtSec,
+      elapsed: (choreo.holdAtU != null)
+        ? (releaseAtSec + choreo.holdAtU * travelDuration)
+        : 0,
+      holdAtT: choreo.holdAtU != null ? choreo.holdAtU : null,
+      duration: travelDuration,
+      whiff: !!spec.whiff,
+      released: releaseAtSec <= 0,
+      impacted: false,
+      onImpactCb: typeof onImpactCb === 'function' ? onImpactCb : null,
+      seed,
+    });
+  }
+
+  function spawnStageVfx(pid, vfxSpec) {
+    const f = fighters[pid];
+    if (!f || !f.active || !vfxSpec) return;
+    const opp = fighters[pid === 'p1' ? 'p2' : 'p1'];
+    const defaultReach = (opp && opp.active) ? Math.abs(opp.x - f.x) : 0;
+    const isSweepSlideVfx = !!(
+      vfxSpec.followSlide ||
+      vfxSpec.type === 'physical_sweep_dust' ||
+      vfxSpec.type === 'ryu_ashi_barai_ki_sweep' ||
+      vfxSpec.type === 'ken_flare_fire_sweep'
+    );
+    const isHadokenChargeOrMuzzle = (
+      vfxSpec.type === 'ryu_hadoken_charge' ||
+      vfxSpec.type === 'ken_hadoken_charge' ||
+      vfxSpec.type === 'ryu_metsu_charge' ||
+      vfxSpec.type === 'ryu_hadoken_muzzle' ||
+      vfxSpec.type === 'ken_hadoken_muzzle' ||
+      vfxSpec.type === 'ryu_metsu_muzzle'
+    );
+    const isHadokenImpact = (
+      vfxSpec.type === 'ryu_hadoken_impact' ||
+      vfxSpec.type === 'ken_hadoken_impact' ||
+      vfxSpec.type === 'ryu_metsu_impact'
+    );
+    const vfxDuration = vfxSpec.durationSec != null
+      ? vfxSpec.durationSec
+      : (vfxSpec.type === 'ryu_metsu_muzzle'
+        ? 0.92
+        : (vfxSpec.type === 'ryu_metsu_impact'
+          ? 0.72
+          : (vfxSpec.type === 'ryu_metsu_charge'
+            ? 0.62
+            : (isHadokenChargeOrMuzzle
+              ? 0.64
+              : (isHadokenImpact
+                ? 0.48
+                : (vfxSpec.isUltra
+                  ? 0.68
+                  : (isSweepSlideVfx ? Math.max(0.62, (f.choreoDuration || 0.72) * 0.90) : 0.54)))))));
+    stageVfx.push({
+      type: vfxSpec.type,
+      fallbackType: vfxSpec.fallbackType || null,
+      color: vfxSpec.color || '#38bdf8',
+      accent: vfxSpec.accent || '#ffffff',
+      style: vfxSpec.style || null,
+      isUltra: !!vfxSpec.isUltra,
+      isExceeded: !!vfxSpec.isExceeded,
+      criticalPaid: !!vfxSpec.criticalPaid,
+      denjinCharged: !!vfxSpec.denjinCharged,
+      blazeCharged: !!vfxSpec.blazeCharged,
+      releaseAtSec: vfxSpec.releaseAtSec || 0,
+      reachPx: vfxSpec.reachPx != null ? vfxSpec.reachPx : defaultReach,
+      followPid: (
+        isSweepSlideVfx ||
+        isHadokenChargeOrMuzzle ||
+        vfxSpec.type === 'cammy_heel_crossup_flash' ||
+        vfxSpec.type === 'evasion_shimmer' ||
+        vfxSpec.type === 'iron_wall_chains' ||
+        vfxSpec.type === 'speed_ring' ||
+        vfxSpec.type === 'cyclone' ||
+        vfxSpec.type === 'prepare_pulse' ||
+        vfxSpec.type === 'boost_install' ||
+        vfxSpec.type === 'exceed_burst' ||
+        vfxSpec.type === 'ken_backflip_fire_wheel' ||
+        vfxSpec.type === 'ryu_backdash_ki_wake'
+      ) ? pid : null,
+      originX: f.x,
+      maxSlideX: f.x,
+      x: vfxSpec.customX != null ? vfxSpec.customX : f.x,
+      y: vfxSpec.customY != null ? vfxSpec.customY : (f.groundY - f.height * 0.56),
+      groundY: vfxSpec.customGroundY != null ? vfxSpec.customGroundY : f.groundY,
+      width: f.width,
+      height: f.height,
+      facingSign: vfxSpec.facingSign != null ? vfxSpec.facingSign : f.facingSign,
+      elapsed: (vfxSpec.holdAtT != null) ? (vfxSpec.holdAtT * vfxDuration) : 0,
+      duration: vfxDuration,
+      holdAtT: vfxSpec.holdAtT != null ? vfxSpec.holdAtT : null,
+      seed: Math.random() * 100 + stageClockSec,
+    });
+  }
+
+  function spawnStageParticle(cfg) {
+    if (stageParticles.length >= MAX_STAGE_PARTICLES) {
+      stageParticles.shift();
+    }
+    stageParticles.push({
+      kind: cfg.kind || 'ki_mote',
+      x: cfg.x || 0,
+      y: cfg.y || 0,
+      vx: cfg.vx || 0,
+      vy: cfg.vy || 0,
+      ax: cfg.ax || 0,
+      ay: cfg.ay || 0,
+      drag: cfg.drag != null ? cfg.drag : 0.96,
+      size: cfg.size || 4,
+      endSize: cfg.endSize != null ? cfg.endSize : 0.4,
+      color: cfg.color || '#38bdf8',
+      coreColor: cfg.coreColor || '#ffffff',
+      alpha: cfg.alpha != null ? cfg.alpha : 0.95,
+      age: 0,
+      life: Math.max(0.08, cfg.life || 0.36),
+      angle: cfg.angle || 0,
+      spin: cfg.spin || 0,
+      stretch: cfg.stretch || 1,
+      wobbleFreq: cfg.wobbleFreq || 0,
+      wobbleAmp: cfg.wobbleAmp || 0,
+      targetX: cfg.targetX != null ? cfg.targetX : null,
+      targetY: cfg.targetY != null ? cfg.targetY : null,
+      pullStrength: cfg.pullStrength || 0,
+      blend: cfg.blend || 'lighter',
+      seed: Math.random() * 100,
+    });
+  }
+
+  function emitHadokenMuzzleBurst(p) {
+    if (isReducedMotion()) return;
+    const x = p.startX;
+    const y = p.startY;
+    const dir = p.dir || 1;
+    if (p.style === 'metsu_denjin') {
+      for (let i = 0; i < 28; i++) {
+        const spread = (Math.random() - 0.5) * 1.45;
+        const spd = 140 + Math.random() * 340;
+        const isSpark = i % 3 === 0;
+        spawnStageParticle({
+          kind: isSpark ? 'denjin_spark' : 'ki_streak',
+          x: x + (Math.random() - 0.5) * 14,
+          y: y + (Math.random() - 0.5) * 26,
+          vx: dir * Math.cos(spread) * spd,
+          vy: Math.sin(spread) * spd,
+          drag: 0.91,
+          size: isSpark ? (3.5 + Math.random() * 3.5) : (4 + Math.random() * 4),
+          color: i % 3 === 0 ? '#ffffff' : (i % 2 === 0 ? '#38bdf8' : '#818cf8'),
+          life: 0.24 + Math.random() * 0.24,
+          stretch: isSpark ? 2.4 : 4.2,
+        });
+      }
+      // Recoil floor pebbles & dust kicked backward off Ryu's feet
+      for (let g = 0; g < 10; g++) {
+        spawnStageParticle({
+          kind: 'ki_mote',
+          x: x - dir * (28 + Math.random() * 44),
+          y: p.groundY - 3 - Math.random() * 6,
+          vx: -dir * (90 + Math.random() * 180),
+          vy: -(30 + Math.random() * 85),
+          ay: 260,
+          drag: 0.95,
+          size: 3 + Math.random() * 3,
+          color: g % 2 === 0 ? '#bae6fd' : '#a5b4fc',
+          alpha: 0.75,
+          life: 0.28 + Math.random() * 0.22,
+        });
+      }
+    } else if (p.style === 'fire_hadoken') {
+      const cnt = p.blazeCharged ? 24 : 16;
+      for (let i = 0; i < cnt; i++) {
+        const spread = (Math.random() - 0.5) * 1.35;
+        const spd = 110 + Math.random() * 250;
+        const isFlame = i % 3 === 0;
+        spawnStageParticle({
+          kind: isFlame ? 'flame_wisp' : 'ember',
+          x: x + (Math.random() - 0.5) * 12,
+          y: y + (Math.random() - 0.5) * 18,
+          vx: dir * Math.cos(spread) * spd,
+          vy: Math.sin(spread) * spd - 20,
+          ay: -120 - Math.random() * 80,
+          drag: 0.92,
+          size: isFlame ? (8 + Math.random() * 7) : (2.6 + Math.random() * 3.0),
+          color: i % 3 === 0 ? '#fde047' : (i % 2 === 0 ? '#ff5a1f' : '#dc2626'),
+          coreColor: '#fffbeb',
+          life: 0.24 + Math.random() * 0.28,
+          wobbleFreq: 16,
+          wobbleAmp: 45,
+        });
+      }
+    } else {
+      const cnt = p.denjinCharged ? 20 : 14;
+      for (let i = 0; i < cnt; i++) {
+        const spread = (Math.random() - 0.5) * 1.1;
+        const spd = 110 + Math.random() * 230;
+        const isDenjin = p.denjinCharged && i % 3 === 0;
+        spawnStageParticle({
+          kind: isDenjin ? 'denjin_spark' : 'ki_streak',
+          x: x + (Math.random() - 0.5) * 10,
+          y: y + (Math.random() - 0.5) * 18,
+          vx: dir * Math.cos(spread) * spd,
+          vy: Math.sin(spread) * spd,
+          drag: 0.91,
+          size: isDenjin ? (3 + Math.random() * 2.5) : (3 + Math.random() * 3),
+          color: isDenjin ? '#ffffff' : (i % 2 === 0 ? '#7dd3fc' : '#0ea5e9'),
+          life: 0.20 + Math.random() * 0.20,
+          stretch: 3.4,
+        });
+      }
+    }
+  }
+
+  function emitHadokenFlightParticles(p, dt) {
+    if (isReducedMotion() || p.holdAtT != null) return;
+    const rateScale = Math.min(2.5, dt * 60);
+    const dir = p.dir || 1;
+    const r = p.radius || 22;
+
+    if (p.style === 'metsu_denjin') {
+      const count = Math.max(4, Math.round(9.0 * rateScale));
+      for (let i = 0; i < count; i++) {
+        const roll = Math.random();
+        if (roll < 0.42) {
+          // High-velocity plasma beam streaks shearing off top & bottom of the colossal wave
+          const along = Math.random() * Math.min(260, Math.abs(p.x - p.startX));
+          spawnStageParticle({
+            kind: 'ki_streak',
+            x: p.x - dir * along,
+            y: p.y + (Math.random() - 0.5) * r * 2.1,
+            vx: -dir * (240 + Math.random() * 290),
+            vy: (Math.random() - 0.5) * 95,
+            drag: 0.93,
+            size: 4.0 + Math.random() * 4.2,
+            color: Math.random() < 0.38 ? '#ffffff' : (Math.random() < 0.55 ? '#38bdf8' : '#818cf8'),
+            life: 0.20 + Math.random() * 0.18,
+            stretch: 5.5,
+          });
+        } else if (roll < 0.72) {
+          // Luminous swirling Metsu plasma orbs shedding off the wave crest
+          spawnStageParticle({
+            kind: 'metsu_orb',
+            x: p.x - dir * (Math.random() * 140),
+            y: p.y + (Math.random() - 0.5) * r * 2.0,
+            vx: -dir * (80 + Math.random() * 165),
+            vy: (Math.random() - 0.5) * 150,
+            drag: 0.95,
+            size: 5.0 + Math.random() * 5.8,
+            color: Math.random() < 0.5 ? '#6366f1' : '#38bdf8',
+            coreColor: '#ffffff',
+            life: 0.26 + Math.random() * 0.24,
+          });
+        } else {
+          // Crackling Denjin electric diamond sparks near beam & skimming stone floor
+          const nearGround = Math.random() < 0.42;
+          spawnStageParticle({
+            kind: 'denjin_spark',
+            x: p.x - dir * (8 + Math.random() * 165),
+            y: nearGround ? (p.groundY - 4 - Math.random() * 14) : (p.y + (Math.random() - 0.5) * r * 2.3),
+            vx: -dir * (95 + Math.random() * 195),
+            vy: nearGround ? -(70 + Math.random() * 135) : ((Math.random() - 0.5) * 210),
+            drag: 0.91,
+            size: 3.6 + Math.random() * 3.8,
+            color: Math.random() < 0.5 ? '#ffffff' : '#bae6fd',
+            life: 0.18 + Math.random() * 0.18,
+            stretch: 3.0,
+          });
+        }
+      }
+    } else if (p.style === 'fire_hadoken') {
+      const mult = p.blazeCharged ? 1.55 : 1.1;
+      const count = Math.max(4, Math.round(7.2 * mult * rateScale));
+      for (let i = 0; i < count; i++) {
+        const roll = Math.random();
+        if (roll < 0.52) {
+          // Buoyant curling embers rising high off Ken's blazing fireball & skimming stone floor
+          const nearFloor = Math.random() < 0.18;
+          spawnStageParticle({
+            kind: 'ember',
+            x: p.x - dir * (Math.random() * 68),
+            y: nearFloor ? (p.groundY - 4 - Math.random() * 10) : (p.y + (Math.random() - 0.5) * r * 1.65),
+            vx: -dir * (75 + Math.random() * 175),
+            vy: nearFloor ? -(65 + Math.random() * 95) : ((Math.random() - 0.5) * 115 - 38),
+            ay: -165 - Math.random() * 110,
+            drag: 0.95,
+            size: (2.8 + Math.random() * 3.6) * (p.blazeCharged ? 1.22 : 1.0),
+            color: Math.random() < 0.45 ? '#fde047' : '#ff4d1a',
+            coreColor: '#ffffff',
+            life: 0.34 + Math.random() * 0.36,
+            wobbleFreq: 14 + Math.random() * 8,
+            wobbleAmp: 70,
+          });
+        } else if (roll < 0.84) {
+          // Billowing flickering flame wisps trailing all the way back toward Ken's hands
+          spawnStageParticle({
+            kind: 'flame_wisp',
+            x: p.x - dir * (6 + Math.random() * 44),
+            y: p.y + (Math.random() - 0.5) * r * 1.35,
+            vx: -dir * (55 + Math.random() * 115),
+            vy: -(34 + Math.random() * 78),
+            ay: -95,
+            drag: 0.93,
+            size: (9 + Math.random() * 9) * (p.blazeCharged ? 1.24 : 1.0),
+            endSize: 1.5,
+            color: Math.random() < 0.45 ? '#fb923c' : '#dc2626',
+            coreColor: '#fde047',
+            alpha: 0.80,
+            life: 0.26 + Math.random() * 0.24,
+          });
+        } else {
+          // Scorching dark-crimson charred ash cinders curling upward
+          spawnStageParticle({
+            kind: 'smoke_ash',
+            x: p.x - dir * (20 + Math.random() * 64),
+            y: p.y + (Math.random() - 0.5) * r * 1.35,
+            vx: -dir * (36 + Math.random() * 65),
+            vy: -(42 + Math.random() * 62),
+            drag: 0.94,
+            size: 6.5 + Math.random() * 6.5,
+            endSize: 15,
+            color: 'rgba(69, 10, 10, 0.56)',
+            alpha: 0.52,
+            life: 0.36 + Math.random() * 0.26,
+            blend: 'source-over',
+          });
+        }
+      }
+    } else {
+      // Ryu Hadoken: Disciplined laminar Ansatsuken ki streaks, luminous pearls, ground wind-shear, & Denjin sparks
+      const mult = p.denjinCharged ? 1.55 : 1.1;
+      const count = Math.max(3, Math.round(5.4 * mult * rateScale));
+      for (let i = 0; i < count; i++) {
+        const roll = Math.random();
+        if (roll < 0.44) {
+          spawnStageParticle({
+            kind: 'ki_streak',
+            x: p.x - dir * (4 + Math.random() * 44),
+            y: p.y + (Math.random() - 0.5) * r * 1.45,
+            vx: -dir * (165 + Math.random() * 215),
+            vy: (Math.random() - 0.5) * 42,
+            drag: 0.93,
+            size: 3.2 + Math.random() * 2.8,
+            color: Math.random() < 0.45 ? '#e0f2fe' : '#38bdf8',
+            coreColor: '#ffffff',
+            life: 0.22 + Math.random() * 0.18,
+            stretch: 4.6,
+          });
+        } else if (p.denjinCharged && roll < 0.82) {
+          // Vivid 4-point electric Denjin diamond sparks bursting off the orb & skimming floor
+          const nearGround = Math.random() < 0.24;
+          spawnStageParticle({
+            kind: 'denjin_spark',
+            x: p.x + (Math.random() - 0.5) * r * 2.2,
+            y: nearGround ? (p.groundY - 4 - Math.random() * 10) : (p.y + (Math.random() - 0.5) * r * 2.0),
+            vx: -dir * (75 + Math.random() * 165) + (Math.random() - 0.5) * 90,
+            vy: nearGround ? -(60 + Math.random() * 90) : ((Math.random() - 0.5) * 185),
+            drag: 0.90,
+            size: 3.6 + Math.random() * 3.4,
+            color: Math.random() < 0.5 ? '#ffffff' : '#bae6fd',
+            life: 0.18 + Math.random() * 0.18,
+            stretch: 2.8,
+          });
+        } else {
+          // Crisp luminous ki pearl motes & floor wind-shear particles
+          const nearFloor = Math.random() < 0.22;
+          spawnStageParticle({
+            kind: 'ki_mote',
+            x: p.x - dir * (6 + Math.random() * 52),
+            y: nearFloor ? (p.groundY - 4 - Math.random() * 8) : (p.y + (Math.random() - 0.5) * r * 1.5),
+            vx: -dir * (65 + Math.random() * 125),
+            vy: nearFloor ? -(20 + Math.random() * 45) : ((Math.random() - 0.5) * 65),
+            drag: 0.95,
+            size: 3.6 + Math.random() * 3.4,
+            color: '#0ea5e9',
+            coreColor: '#ffffff',
+            life: 0.28 + Math.random() * 0.24,
+          });
+        }
+      }
+    }
+  }
+
+  function emitHadokenImpactParticles(p) {
+    if (isReducedMotion()) return;
+    const x = p.endX;
+    const y = p.endY;
+    const dir = p.dir || 1;
+    const isWhiff = !!p.whiff;
+
+    if (p.style === 'metsu_denjin') {
+      const cnt = isWhiff ? 28 : 68;
+      for (let i = 0; i < cnt; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = (isWhiff ? 85 : 160) + Math.random() * (isWhiff ? 165 : 420);
+        const kind = i % 3 === 0 ? 'denjin_spark' : (i % 3 === 1 ? 'ki_streak' : 'metsu_orb');
+        spawnStageParticle({
+          kind,
+          x: x + (Math.random() - 0.5) * 28,
+          y: y + (Math.random() - 0.5) * 34,
+          vx: Math.cos(ang) * spd + dir * (isWhiff ? 25 : 70),
+          vy: Math.sin(ang) * spd - (i % 4 === 0 ? 90 : 0),
+          drag: 0.91,
+          size: kind === 'metsu_orb' ? (5.5 + Math.random() * 6.5) : (4.0 + Math.random() * 4.5),
+          color: i % 4 === 0 ? '#ffffff' : (i % 2 === 0 ? '#38bdf8' : '#818cf8'),
+          coreColor: '#ffffff',
+          life: 0.34 + Math.random() * 0.40,
+          stretch: kind === 'ki_streak' ? 5.2 : 2.8,
+        });
+      }
+    } else if (p.style === 'fire_hadoken') {
+      const cnt = isWhiff ? 22 : (p.blazeCharged ? 54 : 38);
+      for (let i = 0; i < cnt; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = (isWhiff ? 60 : 110) + Math.random() * (isWhiff ? 135 : 310);
+        const isFlame = i % 3 === 0;
+        const isAsh = !isFlame && i % 5 === 0;
+        spawnStageParticle({
+          kind: isAsh ? 'smoke_ash' : (isFlame ? 'flame_wisp' : 'ember'),
+          x: x + (Math.random() - 0.5) * 20,
+          y: y + (Math.random() - 0.5) * 22,
+          vx: Math.cos(ang) * spd + dir * 40,
+          vy: Math.sin(ang) * spd - 40,
+          ay: isAsh ? -65 : -160,
+          drag: 0.92,
+          size: isFlame ? (11 + Math.random() * 10) : (isAsh ? 9.5 : (3.2 + Math.random() * 3.8)),
+          endSize: isAsh ? 18 : 0.6,
+          color: isAsh ? 'rgba(69, 10, 10, 0.56)' : (i % 3 === 0 ? '#fde047' : (i % 2 === 0 ? '#ff5a1f' : '#dc2626')),
+          coreColor: '#fffbeb',
+          alpha: isAsh ? 0.52 : 0.96,
+          life: 0.34 + Math.random() * 0.40,
+          wobbleFreq: 14,
+          wobbleAmp: 58,
+          blend: isAsh ? 'source-over' : 'lighter',
+        });
+      }
+    } else {
+      const cnt = isWhiff ? 18 : (p.denjinCharged ? 44 : 32);
+      for (let i = 0; i < cnt; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = (isWhiff ? 60 : 105) + Math.random() * (isWhiff ? 125 : 285);
+        const isDenjin = p.denjinCharged && i % 3 === 0;
+        const isStreak = !isDenjin && i % 2 === 0;
+        spawnStageParticle({
+          kind: isDenjin ? 'denjin_spark' : (isStreak ? 'ki_streak' : 'ki_mote'),
+          x: x + (Math.random() - 0.5) * 18,
+          y: y + (Math.random() - 0.5) * 20,
+          vx: Math.cos(ang) * spd + dir * 40,
+          vy: Math.sin(ang) * spd,
+          drag: 0.91,
+          size: isDenjin ? (3.6 + Math.random() * 3.2) : (3.4 + Math.random() * 3.6),
+          color: isDenjin ? '#ffffff' : (i % 2 === 0 ? '#7dd3fc' : '#0ea5e9'),
+          coreColor: '#ffffff',
+          life: 0.28 + Math.random() * 0.32,
+          stretch: 4.2,
+        });
+      }
+    }
+  }
+
+  function emitHadokenChargeParticles(v, px, py, dt) {
+    if (isReducedMotion() || v.holdAtT != null) return;
+    const rateScale = Math.min(2.2, dt * 60);
+    if (v.type === 'ryu_metsu_charge') {
+      // Dramatic inward-converging Satsui/Denjin vacuum storm drawn into Ryu's cupped hands
+      const cnt = Math.max(3, Math.round(6.8 * rateScale));
+      for (let i = 0; i < cnt; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const dist = 65 + Math.random() * 115;
+        const sx = px + Math.cos(ang) * dist;
+        const sy = py + Math.sin(ang) * dist;
+        const kind = i % 3 === 0 ? 'denjin_spark' : (i % 2 === 0 ? 'ki_streak' : 'metsu_orb');
+        spawnStageParticle({
+          kind,
+          x: sx,
+          y: sy,
+          vx: -Math.cos(ang) * 210 - Math.sin(ang) * 95,
+          vy: -Math.sin(ang) * 210 + Math.cos(ang) * 95,
+          targetX: px,
+          targetY: py,
+          pullStrength: 14,
+          drag: 0.94,
+          size: kind === 'denjin_spark' ? (3.4 + Math.random() * 2.4) : (3.8 + Math.random() * 3.4),
+          color: kind === 'denjin_spark' ? '#ffffff' : (i % 2 === 0 ? '#818cf8' : '#38bdf8'),
+          coreColor: '#ffffff',
+          life: 0.28 + Math.random() * 0.18,
+          stretch: 3.4,
+        });
+      }
+    } else if (v.type === 'ken_hadoken_charge') {
+      const cnt = Math.max(2, Math.round((v.blazeCharged ? 5.2 : 3.6) * rateScale));
+      for (let i = 0; i < cnt; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const dist = 10 + Math.random() * 28;
+        const isFlame = i % 2 === 0;
+        spawnStageParticle({
+          kind: isFlame ? 'flame_wisp' : 'ember',
+          x: px + Math.cos(ang) * dist,
+          y: py + Math.sin(ang) * dist,
+          vx: (Math.random() - 0.5) * 68,
+          vy: -(55 + Math.random() * 105),
+          ay: -115,
+          drag: 0.94,
+          size: isFlame ? (7 + Math.random() * 6) : (2.6 + Math.random() * 2.8),
+          color: i % 2 === 0 ? '#fde047' : '#ff4d1a',
+          coreColor: '#ffffff',
+          life: 0.26 + Math.random() * 0.26,
+          wobbleFreq: 16,
+          wobbleAmp: 52,
+        });
+      }
+    } else {
+      const cnt = Math.max(2, Math.round((v.denjinCharged ? 4.0 : 2.8) * rateScale));
+      for (let i = 0; i < cnt; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const dist = 42 + Math.random() * 58;
+        spawnStageParticle({
+          kind: (v.denjinCharged && i % 2 === 0) ? 'denjin_spark' : 'ki_streak',
+          x: px + Math.cos(ang) * dist,
+          y: py + Math.sin(ang) * dist,
+          vx: -Math.cos(ang) * 145 - Math.sin(ang) * 65,
+          vy: -Math.sin(ang) * 145 + Math.cos(ang) * 65,
+          targetX: px,
+          targetY: py,
+          pullStrength: 11,
+          drag: 0.94,
+          size: 3.0 + Math.random() * 2.6,
+          color: (v.denjinCharged && i % 2 === 0) ? '#ffffff' : '#38bdf8',
+          life: 0.24 + Math.random() * 0.16,
+          stretch: 2.8,
+        });
+      }
+    }
+  }
+
+  function stepAndRenderStageParticles(c, dt) {
+    if (stageParticles.length === 0) return;
+    for (let i = stageParticles.length - 1; i >= 0; i--) {
+      const pt = stageParticles[i];
+      pt.age += dt;
+      if (pt.age >= pt.life) {
+        stageParticles.splice(i, 1);
+        continue;
+      }
+      const u = pt.age / pt.life;
+      if (pt.targetX != null && pt.targetY != null && pt.pullStrength > 0) {
+        const dx = pt.targetX - pt.x;
+        const dy = pt.targetY - pt.y;
+        pt.vx += dx * pt.pullStrength * dt;
+        pt.vy += dy * pt.pullStrength * dt;
+      }
+      pt.vx += pt.ax * dt;
+      pt.vy += pt.ay * dt;
+      if (pt.wobbleFreq > 0 && pt.wobbleAmp > 0) {
+        pt.vx += Math.sin(stageClockSec * pt.wobbleFreq + pt.seed) * pt.wobbleAmp * dt;
+      }
+      const damp = Math.pow(pt.drag, dt * 60);
+      pt.vx *= damp;
+      pt.vy *= damp;
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.angle += pt.spin * dt;
+
+      const curSize = Math.max(0.5, pt.size + (pt.endSize - pt.size) * u);
+      const fade = u < 0.15 ? (u / 0.15) : (1 - (u - 0.15) / 0.85);
+      const curAlpha = Math.max(0, pt.alpha * fade);
+
+      c.save();
+      c.globalCompositeOperation = pt.blend || 'lighter';
+      c.globalAlpha = curAlpha;
+
+      if (pt.kind === 'ki_streak') {
+        const velAngle = Math.atan2(pt.vy, pt.vx);
+        const len = Math.max(curSize * 1.8, Math.min(44, Math.hypot(pt.vx, pt.vy) * 0.048 * pt.stretch));
+        c.translate(pt.x, pt.y);
+        c.rotate(velAngle);
+        c.strokeStyle = pt.color;
+        c.lineWidth = curSize * 0.85;
+        c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(-len * 0.6, 0);
+        c.lineTo(len * 0.4, 0);
+        c.stroke();
+        c.strokeStyle = pt.coreColor || '#ffffff';
+        c.lineWidth = curSize * 0.35;
+        c.beginPath();
+        c.moveTo(-len * 0.25, 0);
+        c.lineTo(len * 0.38, 0);
+        c.stroke();
+      } else if (pt.kind === 'denjin_spark') {
+        // Sharp 4-point electric star/diamond flash
+        c.translate(pt.x, pt.y);
+        c.rotate(Math.atan2(pt.vy, pt.vx));
+        c.fillStyle = pt.color;
+        c.beginPath();
+        c.moveTo(curSize * 2.1, 0);
+        c.lineTo(0, curSize * 0.55);
+        c.lineTo(-curSize * 2.1, 0);
+        c.lineTo(0, -curSize * 0.55);
+        c.closePath();
+        c.fill();
+        c.fillStyle = '#ffffff';
+        c.beginPath();
+        c.arc(0, 0, curSize * 0.45, 0, Math.PI * 2);
+        c.fill();
+      } else if (pt.kind === 'flame_wisp') {
+        const g = c.createRadialGradient(pt.x, pt.y, curSize * 0.1, pt.x, pt.y, curSize * 1.4);
+        g.addColorStop(0, pt.coreColor || '#fde047');
+        g.addColorStop(0.48, pt.color);
+        g.addColorStop(1, 'rgba(220, 38, 38, 0)');
+        c.fillStyle = g;
+        c.beginPath();
+        c.arc(pt.x, pt.y, curSize * 1.4, 0, Math.PI * 2);
+        c.fill();
+      } else if (pt.kind === 'smoke_ash') {
+        c.fillStyle = pt.color;
+        c.beginPath();
+        c.arc(pt.x, pt.y, curSize, 0, Math.PI * 2);
+        c.fill();
+      } else if (pt.kind === 'ember') {
+        c.fillStyle = pt.color;
+        c.beginPath();
+        c.arc(pt.x, pt.y, curSize * 1.35, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = pt.coreColor || '#fffbeb';
+        c.beginPath();
+        c.arc(pt.x, pt.y, curSize * 0.58, 0, Math.PI * 2);
+        c.fill();
+      } else {
+        // ki_mote / metsu_orb
+        const g = c.createRadialGradient(pt.x, pt.y, curSize * 0.1, pt.x, pt.y, curSize * 1.7);
+        g.addColorStop(0, pt.coreColor || '#ffffff');
+        g.addColorStop(0.45, pt.color);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        c.fillStyle = g;
+        c.beginPath();
+        c.arc(pt.x, pt.y, curSize * 1.7, 0, Math.PI * 2);
+        c.fill();
+      }
+      c.restore();
+    }
+  }
+
+  function getFighterActiveFrameKey(f) {
+    if (!f || !f.choreo) return 'idle';
+    const rawU = f.choreoDuration > 0 ? Math.min(1, f.choreoElapsed / f.choreoDuration) : 1;
+    // Contact-triggered hitstop freezes f.choreoElapsed right at hitstopTriggerU (peak impact);
+    // only clamp upward for legacy non-deferred hit_attack hitstops so u never jumps backwards!
+    const u = (f.hitstopRemaining > 0 && f.pendingHitstopSec <= 0 && f.choreo.phase === 'hit_attack' && rawU < 0.05)
+      ? Math.max(0.25, rawU)
+      : rawU;
+    if (typeof StandeeRigMath !== 'undefined' && StandeeRigMath.resolveActiveFrameKey) {
+      return StandeeRigMath.resolveActiveFrameKey(f.choreo, u);
+    }
+    return f.choreo.frameKey || 'idle';
+  }
+
+  function spawnAfterimage(f, alpha, tintHex) {
+    if (!f || !f.active || afterimages.length >= 24) return;
+    const spinState = computeCurrentSpinState(f);
+    afterimages.push({
+      charKey: f.charKey,
+      frameKey: getFighterActiveFrameKey(f),
+      x: f.x + computeFighterLungeOffsetX(f),
+      groundY: f.groundY,
+      width: f.width,
+      height: f.height,
+      facingSign: f.facingSign * spinState.horizSpinScaleX,
+      scaleX: f.spring.scaleX,
+      scaleY: f.spring.scaleY,
+      alpha: alpha || 0.28,
+      maxAlpha: alpha || 0.28,
+      tint: hexToRgbNorm(tintHex || '#4de6d1'),
+      tintHex: tintHex || '#4de6d1',
+      elapsed: 0,
+      duration: 0.22,
+      knots: f.spineKnots.map(k => ({ ...k })),
+      shearPx: StandeeRigMath.stepHorizontalVelocityShear(f.vx, 1),
+      vx: f.vx,
+      hopOffsetY: computeCurrentHopY(f),
+      wholeRotRad: spinState.wholeRotRad,
+    });
+  }
+
+  function computeCurrentHopY(f) {
+    if (typeof StandeeRigMath === 'undefined') return 0;
+    let hopY = 0;
+    if (f.flipping) {
+      const flipU = Math.min(1, f.flipElapsed / Math.max(0.05, f.flipDuration));
+      const flipState = StandeeRigMath.stepHorizontalFlip(flipU, f.flipStartSign, f.flipTargetSign, f.flipHopHeight);
+      hopY = Math.min(hopY, flipState.hopYPx);
+    }
+    if (f.choreo && f.choreo.hopHeight > 0 && f.choreoDuration > 0) {
+      const u = Math.min(1, f.choreoElapsed / f.choreoDuration);
+      const win = f.choreo.airWindow || [0.22, 0.78];
+      const arc = StandeeRigMath.airborneArcYPx(u, f.choreo.hopHeight, win[0], win[1]);
+      hopY = Math.min(hopY, arc);
+    }
+    return hopY;
+  }
+
+  function computeCurrentSpinRad(f) {
+    if (!f.choreo || !f.choreo.wholeSpinRad || f.choreoDuration <= 0 || isReducedMotion()) return 0;
+    const u = Math.min(1, f.choreoElapsed / f.choreoDuration);
+    const win = f.choreo.spinWindow || [0.15, 0.85];
+    const t = StandeeRigMath.smoothstep(win[0], win[1], u);
+    // When using a dedicated inverted mid-air somersault frame (cross_retreat / ken_backflip.jpg),
+    // the keyframe artwork is already authored at the 180-deg (-pi) apex of the backflip (t = 0.5),
+    // so pitch around the apex (t - 0.5) rather than rotating the inverted drawing 180-deg back upright.
+    if (getFighterActiveFrameKey(f) === 'cross_retreat') {
+      return f.choreo.wholeSpinRad * (t - 0.5) * 0.52 * f.facingSign;
+    }
+    return f.choreo.wholeSpinRad * t * f.facingSign;
+  }
+
+  function computeCurrentSpinState(f) {
+    const rad = computeCurrentSpinRad(f);
+    const plane = (f && f.choreo && f.choreo.spinPlane) ? f.choreo.spinPlane : 'xy';
+    if (plane === 'horizontal_flare' && rad !== 0) {
+      let cosScale = Math.cos(rad);
+      if (Math.abs(cosScale) < 0.18) {
+        cosScale = (cosScale < 0 ? -1 : 1) * 0.18;
+      }
+      return { wholeRotRad: 0, horizSpinScaleX: cosScale };
+    }
+    return { wholeRotRad: rad, horizSpinScaleX: 1 };
+  }
+
+  function syncDomMetrics(force = true) {
+    if (typeof document === 'undefined' || !document.querySelectorAll) return;
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const resized = glCanvas && vfxCanvas && (viewportW !== (window.innerWidth || 1280) || viewportH !== (window.innerHeight || 720) || glCanvas.width <= 300);
+    if (resized) {
+      resize();
+      domMetricsDirty = true;
+    }
+    if (!force && !domMetricsDirty && fighters.p1.active && fighters.p2.active) {
+      if (inStrikePlayback || (now - lastDomSyncMs < 250)) return;
+    }
+    domMetricsDirty = false;
+    lastDomSyncMs = now;
+    const isPlaying = typeof G !== 'undefined' && G && G.mode !== 'game_over' &&
+      (!document.body || !document.body.dataset || document.body.dataset.state === 'playing');
+
+    const boardEl = document.querySelector('.arena-board-frame .board');
+    if (!isPlaying || !boardEl) {
+      boardBounds = null;
+      fighters.p1.active = false;
+      fighters.p2.active = false;
+      return;
+    }
+    boardBounds = boardEl.getBoundingClientRect();
+
+    const cells = document.querySelectorAll('.arena-board-frame .board .cell[data-space]');
+    for (const c of cells) {
+      const sp = Number(c.getAttribute('data-space'));
+      if (!Number.isFinite(sp)) continue;
+      const r = c.getBoundingClientRect();
+      spaceRects[sp] = {
+        left: r.left,
+        top: r.top,
+        width: r.width,
+        height: r.height,
+        cx: r.left + r.width / 2,
+        bottom: r.bottom,
+      };
+    }
+
+    const engine = G && G.engine;
+    const p1 = engine && engine.P ? engine.P('p1') : null;
+    const p2 = engine && engine.P ? engine.P('p2') : null;
+
+    const seenPids = new Set();
+    const tokens = document.querySelectorAll('.arena-board-frame .token.has-standee[data-pid]');
+    for (const tok of tokens) {
+      const pid = tok.getAttribute('data-pid');
+      const f = fighters[pid];
+      if (!f) continue;
+      seenPids.add(pid);
+
+      const charKey = tok.getAttribute('data-char');
+      const spec = (typeof getStandeeSpec === 'function') ? getStandeeSpec(charKey) : null;
+      const anchor = tok.querySelector('.standee-anchor');
+      const spriteEl = tok.querySelector('.standee-sprite');
+      if (!spec || !anchor) {
+        f.active = false;
+        continue;
+      }
+
+      const surface = (typeof StandeeAssets !== 'undefined' && StandeeAssets.getSurface)
+        ? StandeeAssets.getSurface(charKey)
+        : null;
+      const hasSurface = !!surface;
+
+      if (spriteEl && spriteEl.dataset) {
+        spriteEl.dataset.stageRendered = hasSurface ? 'true' : 'false';
+      }
+
+      if (!hasSurface) {
+        if (typeof StandeeAssets !== 'undefined' && StandeeAssets.ensureLoaded) {
+          StandeeAssets.ensureLoaded(charKey);
+        }
+        f.active = false;
+        continue;
+      }
+
+      if (useWebGL2) {
+        getOrUploadTexture(charKey);
+      }
+
+      const rect = anchor.getBoundingClientRect();
+      const playerObj = pid === 'p1' ? p1 : p2;
+      f.charKey = charKey;
+      f.active = true;
+      f.exceeded = !!(playerObj && playerObj.exceeded);
+      const boostsArr = (playerObj && Array.isArray(playerObj.boostsInPlay)) ? playerObj.boostsInPlay : [];
+      f.activeBoostCount = boostsArr.length;
+      if (boostsArr.length > 0) {
+        const lastB = boostsArr[boostsArr.length - 1];
+        f.activeBoostLabel = (lastB && (lastB.boostName || lastB.name)) ? String(lastB.boostName || lastB.name).toUpperCase() : 'BOOST';
+      } else {
+        f.activeBoostLabel = '';
+      }
+      f.domAnchor = anchor;
+      f.height = Math.max(48, rect.height || 180);
+      f.width = f.height * (spec.aspectRatio || (1024 / 1536));
+      const footShiftPx = f.height * ((spec.footOffsetPct || 0) / 100);
+      f.groundY = rect.bottom + footShiftPx;
+
+      const domSpace = playerObj ? playerObj.pos : (pid === 'p1' ? 2 : 6);
+      const activeSpace = (inStrikePlayback && strikeSpaces[pid] != null) ? strikeSpaces[pid] : domSpace;
+      const oppSpace = (inStrikePlayback && strikeSpaces[pid === 'p1' ? 'p2' : 'p1'] != null)
+        ? strikeSpaces[pid === 'p1' ? 'p2' : 'p1']
+        : (pid === 'p1' ? (p2 ? p2.pos : 6) : (p1 ? p1.pos : 2));
+
+      const p1Sp = pid === 'p1' ? activeSpace : oppSpace;
+      const p2Sp = pid === 'p2' ? activeSpace : oppSpace;
+      const resolvedX = spaceToX(pid, activeSpace, p1Sp, p2Sp) ?? (rect.left + rect.width / 2);
+
+      if (!f.initialized) {
+        f.initialized = true;
+        f.space = activeSpace;
+        f.x = resolvedX;
+        f.startX = resolvedX;
+        f.targetX = resolvedX;
+        const initFacing = (pid === 'p1')
+          ? (activeSpace <= oppSpace ? 1 : -1)
+          : (activeSpace < oppSpace ? 1 : -1);
+        f.facingSign = initFacing;
+        f.flipStartSign = initFacing;
+        f.flipTargetSign = initFacing;
+      } else if (!inStrikePlayback) {
+        // Keep aligned smoothly with DOM space if resize or non-animated shift occurred
+        f.space = activeSpace;
+        if (!f.moving && Math.abs(f.targetX - resolvedX) > 2) {
+          f.x = resolvedX;
+          f.targetX = resolvedX;
+        } else {
+          f.targetX = resolvedX;
+        }
+        const desiredFacing = (pid === 'p1')
+          ? (activeSpace <= oppSpace ? 1 : -1)
+          : (activeSpace < oppSpace ? 1 : -1);
+        setFighterFacing(f, desiredFacing, 16);
+      }
+    }
+
+    if (!seenPids.has('p1')) fighters.p1.active = false;
+    if (!seenPids.has('p2')) fighters.p2.active = false;
+    lastKnownActors = seenPids;
+  }
+
+  function notifyBoardMove(info) {
+    if (!info || !info.pid || inStrikePlayback) return;
+    const f = fighters[info.pid];
+    if (!f || !f.active) return;
+    syncDomMetrics();
+
+    const p1Pos = info.p1Pos != null ? info.p1Pos : (fighters.p1.space);
+    const p2Pos = info.p2Pos != null ? info.p2Pos : (fighters.p2.space);
+    const nextX = spaceToX(info.pid, info.nextSpace, p1Pos, p2Pos);
+    if (nextX == null) return;
+
+    const prevSpace = f.space;
+    f.space = info.nextSpace;
+    const deltaSpaces = Math.abs((info.nextSpace || 0) - (prevSpace || 0));
+    if (Math.abs(nextX - f.x) < 2 && deltaSpaces === 0) return;
+
+    f.startX = f.x;
+    f.targetX = nextX;
+    f.moveElapsed = 0;
+
+    const fxKind = info.fxKind || 'move';
+    const isPushPull = fxKind === 'push' || fxKind === 'pull';
+    const movedForward = (nextX - f.x) * f.facingSign > 0;
+    const moveKind = isPushPull ? fxKind : (movedForward ? 'advance' : 'retreat');
+    f.moveKind = moveKind;
+
+    const opp = fighters[info.pid === 'p1' ? 'p2' : 'p1'];
+    const oppSpace = info.pid === 'p1' ? p2Pos : p1Pos;
+    const movedPastOpponent = !!(opp && opp.active && prevSpace !== oppSpace && info.nextSpace !== oppSpace && ((prevSpace < oppSpace) !== (info.nextSpace < oppSpace)));
+
+    if (typeof resolveStandeeChoreography === 'function') {
+      const choreo = resolveStandeeChoreography(f.charKey, null, 'move', {
+        moveKind,
+        spacesMoved: Math.max(1, deltaSpaces),
+        sideSwapped: movedPastOpponent,
+        exceeded: f.exceeded,
+        reducedHitStop: isReducedMotion(),
+      });
+      f.moveDuration = choreo.durationSec || 0.32;
+      startChoreography(f, choreo);
+      if (choreo.vfx) spawnStageVfx(f.pid, choreo.vfx);
+    } else {
+      f.moveDuration = 0.32;
+    }
+    f.moving = true;
+
+    const nextFacing = (info.pid === 'p1')
+      ? (p1Pos <= p2Pos ? 1 : -1)
+      : (p2Pos < p1Pos ? 1 : -1);
+    setFighterFacing(f, nextFacing, 18);
+  }
+
+  function syncAfterRender() {
+    if (!mounted) mount();
+    if (!mounted) return;
+    domMetricsDirty = true;
+    syncDomMetrics(true);
+  }
+
+  function isFighterActive(pid) {
+    const f = fighters[pid];
+    return !!(mounted && f && f.active);
+  }
+
+  function bindEvents() {
+    if (typeof EventBus === 'undefined' || !EventBus.on) return;
+
+    EventBus.on('OnStrikeReveal', (payload) => {
+      const si = payload && payload.strikeInfo;
+      if (!si || !si.timeline || si.timeline.length === 0) return;
+      inStrikePlayback = true;
+      const firstStep = si.timeline[0];
+      strikeSpaces.p1 = firstStep.p1Pos;
+      strikeSpaces.p2 = firstStep.p2Pos;
+      dimmerTarget = isReducedMotion() ? 0 : 0.48;
+      clashSparkTimer = isReducedMotion() ? 0 : 0.42;
+      syncDomMetrics();
+
+      const firstId = si.firstId;
+      for (const pid of ['p1', 'p2']) {
+        const f = fighters[pid];
+        if (!f || !f.active) continue;
+        const sx = spaceToX(pid, strikeSpaces[pid], strikeSpaces.p1, strikeSpaces.p2);
+        if (sx != null) {
+          f.x = sx;
+          f.startX = sx;
+          f.targetX = sx;
+          f.moving = false;
+        }
+        const fSign = pid === 'p1'
+          ? (strikeSpaces.p1 <= strikeSpaces.p2 ? 1 : -1)
+          : (strikeSpaces.p2 < strikeSpaces.p1 ? 1 : -1);
+        f.facingSign = fSign;
+        f.flipStartSign = fSign;
+        f.flipTargetSign = fSign;
+        f.flipping = false;
+
+        const side = si.sides && si.sides[pid];
+        f.lastSideSwapped = false;
+        const choreo = resolveStandeeChoreography(f.charKey, side && side.cardKey, 'reveal', {
+          isFaster: pid === firstId,
+          criticalPaid: !!(side && side.criticalPaid),
+          isEX: !!(side && side.isEX),
+          exceeded: f.exceeded,
+          fromWildSwing: !!(side && side.fromWildSwing),
+          reducedHitStop: isReducedMotion(),
+        });
+        f.zPriority = pid === firstId ? 4 : 3;
+        startChoreography(f, choreo);
+        if (choreo.vfx) spawnStageVfx(pid, choreo.vfx);
+      }
+    });
+
+    EventBus.on('OnStrikePhase', (payload) => {
+      const step = payload && payload.step;
+      const si = payload && payload.strikeInfo;
+      if (!step || !si) return;
+
+      let stepSwapped = !!step.sideSwapped;
+      let prevP1 = strikeSpaces.p1;
+      let prevP2 = strikeSpaces.p2;
+      if (step.p1Pos != null && step.p2Pos != null) {
+        prevP1 = strikeSpaces.p1;
+        prevP2 = strikeSpaces.p2;
+        strikeSpaces.p1 = step.p1Pos;
+        strikeSpaces.p2 = step.p2Pos;
+        const swapped = (prevP1 != null && prevP2 != null) && ((prevP1 < prevP2) !== (strikeSpaces.p1 < strikeSpaces.p2));
+        if (swapped) stepSwapped = true;
+
+        let anyMoving = false;
+        for (const pid of ['p1', 'p2']) {
+          const f = fighters[pid];
+          if (!f || !f.active) continue;
+          const prevSpace = pid === 'p1' ? prevP1 : prevP2;
+          const curSpace = strikeSpaces[pid];
+          const movedSpace = prevSpace != null && curSpace != null && prevSpace !== curSpace;
+          const nextX = spaceToX(pid, curSpace, strikeSpaces.p1, strikeSpaces.p2);
+          if (nextX != null && movedSpace) {
+            f.startX = f.x;
+            f.targetX = nextX;
+            f.moveElapsed = 0;
+            f.moveDuration = step.phase === 'after' ? 0.38 : 0.32;
+            f.moving = true;
+            f.moveKind = step.phase === 'after' ? 'retreat' : 'advance';
+            anyMoving = true;
+          }
+        }
+        // Only flip immediately when no fighter is actively translating across the opponent;
+        // during cross-up motion, stepFighter flips BOTH fighters cleanly at the exact X-crossover midpoint!
+        if (!swapped || !anyMoving || isReducedMotion()) {
+          for (const pid of ['p1', 'p2']) {
+            const f = fighters[pid];
+            if (!f || !f.active) continue;
+            const nextFacing = pid === 'p1'
+              ? (strikeSpaces.p1 <= strikeSpaces.p2 ? 1 : -1)
+              : (strikeSpaces.p2 < strikeSpaces.p1 ? 1 : -1);
+            setFighterFacing(f, nextFacing, swapped ? 18 : 14);
+          }
+        }
+      }
+
+      const actorId = step.actor;
+      const defId = actorId === 'p1' ? 'p2' : 'p1';
+      const att = fighters[actorId];
+      const def = fighters[defId];
+      const side = actorId && si.sides && si.sides[actorId];
+      const distSpaces = Math.max(1, Math.abs((strikeSpaces.p1 || 0) - (strikeSpaces.p2 || 0)));
+      const distPx = (att && def && att.active && def.active) ? Math.abs(def.x - att.x) : (distSpaces * 92);
+
+      if (step.phase === 'before' && att && att.active) {
+        att.zPriority = 4;
+        if (def) def.zPriority = 3;
+        if (stepSwapped) att.lastSideSwapped = true;
+        const prevActorSpace = actorId === 'p1' ? prevP1 : prevP2;
+        const curActorSpace = strikeSpaces[actorId];
+        const attMovedOnStep = !!((prevActorSpace != null && curActorSpace != null && prevActorSpace !== curActorSpace) || stepSwapped);
+        const cardKeyNorm = String((side && side.cardKey) || '').replace(/^gg_/, '');
+        const hasDedicatedBeforePose = (
+          cardKeyNorm === 'spiral_arrow' ||
+          cardKeyNorm === 'cannonball' ||
+          cardKeyNorm === 'dive_kick' ||
+          cardKeyNorm === 'razors_edge_slicer' ||
+          cardKeyNorm === 'gyro_drive_smasher' ||
+          cardKeyNorm === 'flying_power_bomb' ||
+          cardKeyNorm === 'siberian_blizzard' ||
+          cardKeyNorm === 'dive' ||
+          cardKeyNorm === 'tatsumaki_ryu' ||
+          cardKeyNorm === 'tatsumaki_ken' ||
+          cardKeyNorm === 'guren_senpukyaku' ||
+          cardKeyNorm === 'assault' ||
+          cardKeyNorm === 'axe_kick'
+        );
+        // Only play before-movement dash choreography if the attacker actually translates or uses a dedicated Before-phase card;
+        // otherwise keep their coiled Reveal windup pose (e.g. Sweep's sweep_windup or Cross's cross_strike) ready for Range/Hit!
+        if (attMovedOnStep || hasDedicatedBeforePose) {
+          const choreo = resolveStandeeChoreography(att.charKey, side && side.cardKey, 'before', {
+            sideSwapped: stepSwapped,
+            criticalPaid: !!(side && side.criticalPaid),
+            isEX: !!(side && side.isEX),
+            exceeded: att.exceeded,
+            rangeSpaces: distSpaces,
+            distanceToTargetPx: distPx,
+            reducedHitStop: isReducedMotion(),
+          });
+          startChoreography(att, choreo, { distanceToTargetPx: distPx });
+          if (choreo.vfx) spawnStageVfx(actorId, choreo.vfx);
+        }
+      } else if (step.phase === 'range' && step.hitLanded === false && att && att.active) {
+        att.zPriority = 4;
+        const choreo = resolveStandeeChoreography(att.charKey, side && side.cardKey, 'range', {
+          hitLanded: false,
+          exceeded: att.exceeded,
+          rangeSpaces: distSpaces,
+          distanceToTargetPx: distPx,
+          reducedHitStop: isReducedMotion(),
+        });
+        startChoreography(att, choreo, { distanceToTargetPx: distPx });
+        if (choreo.projectile) spawnProjectile(actorId, defId, side && side.cardKey, choreo);
+      } else if (step.phase === 'after' && att && att.active) {
+        const prevActorSpace = actorId === 'p1' ? prevP1 : prevP2;
+        const curActorSpace = strikeSpaces[actorId];
+        const attMovedOnAfter = !!((prevActorSpace != null && curActorSpace != null && prevActorSpace !== curActorSpace) || stepSwapped);
+        const choreo = resolveStandeeChoreography(att.charKey, side && side.cardKey, 'after', {
+          criticalPaid: !!(side && side.criticalPaid),
+          isEX: !!(side && side.isEX),
+          exceeded: att.exceeded,
+          sideSwapped: stepSwapped || !!att.lastSideSwapped,
+          reducedHitStop: isReducedMotion(),
+        });
+        // Only start an after-phase choreography if the card has a dedicated after motion (e.g. Cross Retreat 3)
+        // or actually moved spaces; otherwise let active Sweep / Strike follow-through finish fluently!
+        if (attMovedOnAfter || (choreo && choreo.poseKind && choreo.poseKind !== 'recovery')) {
+          if (att.moving && choreo && choreo.durationSec) {
+            att.moveDuration = Math.max(0.42, choreo.durationSec * 0.90);
+          }
+          startChoreography(att, choreo);
+          if (choreo.vfx) spawnStageVfx(actorId, choreo.vfx);
+        }
+      } else if (step.phase === 'cleanup') {
+        dimmerTarget = 0;
+        for (const pid of ['p1', 'p2']) {
+          const f = fighters[pid];
+          if (!f) continue;
+          if (f.choreo && f.choreo.phase === 'reveal') {
+            f.choreo = null;
+            f.choreoElapsed = 0;
+          }
+          f.zPriority = 2;
+          f.desaturateAmount = 0;
+          f.wildSwingHazard = false;
+          f.lastSideSwapped = false;
+        }
+      }
+    });
+
+    EventBus.on('OnStrikeHit', (payload) => {
+      if (!payload) return;
+      const attId = payload.playerId || payload.actor;
+      const defId = payload.defenderId || (attId === 'p1' ? 'p2' : 'p1');
+      const att = fighters[attId];
+      const def = fighters[defId];
+      const si = (typeof G !== 'undefined' && G && G.engine) ? G.engine.lastStrikeInfo : null;
+      const attSide = si && si.sides && si.sides[attId];
+      const defSide = si && si.sides && si.sides[defId];
+      const distSpaces = Math.max(1, Math.abs((strikeSpaces.p1 || (att ? att.space : 2)) - (strikeSpaces.p2 || (def ? def.space : 6))));
+      const distPx = (att && def && att.active && def.active) ? Math.abs(def.x - att.x) : (distSpaces * 92);
+
+      let deferDefendUntilProjectile = false;
+      const triggerDefendRecoil = () => {
+        if (!def || !def.active) return;
+        def.zPriority = 3;
+        const defChoreo = resolveStandeeChoreography(def.charKey, defSide && defSide.cardKey, 'hit_defend', {
+          damageDealt: payload.damage || 0,
+          effectiveArmor: defSide && defSide.effectiveStats ? (defSide.effectiveStats.armor || 0) : 0,
+          effectiveGuard: defSide && defSide.effectiveStats ? (defSide.effectiveStats.guard || 0) : 0,
+          guardBroken: !!payload.guardBroken,
+          exceeded: def.exceeded,
+          reducedHitStop: isReducedMotion(),
+        });
+        startChoreography(def, defChoreo);
+        if (defChoreo.vfx) spawnStageVfx(defId, defChoreo.vfx);
+      };
+
+      if (att && att.active) {
+        att.zPriority = 4;
+        const attChoreo = resolveStandeeChoreography(att.charKey, attSide && attSide.cardKey, 'hit_attack', {
+          damageDealt: payload.damage || 0,
+          guardBroken: !!payload.guardBroken,
+          isEX: !!payload.isEX,
+          criticalPaid: !!payload.criticalPaid,
+          exceeded: att.exceeded,
+          sideSwapped: !!att.lastSideSwapped,
+          rangeSpaces: distSpaces,
+          distanceToTargetPx: distPx,
+          reducedHitStop: isReducedMotion(),
+        });
+        startChoreography(att, attChoreo, { distanceToTargetPx: distPx });
+        if (attChoreo.projectile) {
+          deferDefendUntilProjectile = !isReducedMotion() && !attChoreo.projectile.whiff;
+          spawnProjectile(attId, defId, attSide && attSide.cardKey, attChoreo, deferDefendUntilProjectile ? triggerDefendRecoil : null);
+        }
+        if (attChoreo.vfx) spawnStageVfx(attId, attChoreo.vfx);
+      }
+      if (!deferDefendUntilProjectile) {
+        triggerDefendRecoil();
+      }
+    });
+
+    EventBus.on('OnGuardBreak', (payload) => {
+      const pid = payload && (payload.playerId || payload.stunnedPlayerId);
+      const f = fighters[pid];
+      if (!f || !f.active) return;
+      const choreo = resolveStandeeChoreography(f.charKey, null, 'stunned', {
+        exceeded: f.exceeded,
+        reducedHitStop: isReducedMotion(),
+      });
+      startChoreography(f, choreo);
+    });
+
+    EventBus.on('OnExceedActivated', (payload) => {
+      const pid = payload && payload.playerId;
+      const f = fighters[pid];
+      if (!f || !f.active) return;
+      f.exceeded = true;
+      const choreo = resolveStandeeChoreography(f.charKey, null, 'exceed', {
+        exceeded: true,
+        reducedHitStop: isReducedMotion(),
+      });
+      startChoreography(f, choreo);
+      if (choreo.vfx) spawnStageVfx(pid, choreo.vfx);
+      dimmerTarget = isReducedMotion() ? 0 : 0.54;
+      exceedSequence = {
+        pid,
+        charKey: f.charKey,
+        space: f.space,
+        x: f.x,
+        groundY: f.groundY,
+        width: f.width,
+        height: f.height,
+        battleCry: choreo.battleCry || (f.charKey === 'ken' ? 'SHORYU FLAME!!' : 'DENJIN KIAI!!'),
+        subCry: choreo.subCry || 'EXCEED MODE ACTIVATED',
+        elapsed: 0,
+        duration: choreo.durationSec || 1.55,
+      };
+    });
+
+    EventBus.on('OnNeutralAction', (payload) => {
+      const pid = payload && payload.playerId;
+      const f = fighters[pid];
+      if (!f || !f.active) return;
+      const phaseKind = payload.kind || 'prepare';
+      const choreo = resolveStandeeChoreography(f.charKey, payload.cardKey || null, phaseKind, {
+        exceeded: f.exceeded,
+        reducedHitStop: isReducedMotion(),
+      });
+      startChoreography(f, choreo);
+      if (choreo.vfx) spawnStageVfx(pid, choreo.vfx);
+      syncDomMetrics();
+    });
+
+    EventBus.on('OnStrikePlaybackEnd', () => {
+      inStrikePlayback = false;
+      strikeSpaces.p1 = null;
+      strikeSpaces.p2 = null;
+      dimmerTarget = 0;
+      clashSparkTimer = 0;
+      for (const pid of ['p1', 'p2']) {
+        const f = fighters[pid];
+        if (!f) continue;
+        if (f.choreo && f.choreo.phase === 'reveal') {
+          f.choreo = null;
+          f.choreoElapsed = 0;
+        }
+        f.zPriority = 2;
+        f.desaturateAmount = 0;
+        f.wildSwingHazard = false;
+        f.lastSideSwapped = false;
+      }
+      syncDomMetrics();
+    });
+  }
+
+  function stepFighter(f, dt) {
+    if (!f.active) return;
+
+    // Smooth spotlight dimmer convergence
+    if (f.hitstopRemaining > 0) {
+      f.hitstopRemaining = Math.max(0, f.hitstopRemaining - dt);
+    }
+    if (f.flashRemaining > 0) {
+      f.flashRemaining = Math.max(0, f.flashRemaining - dt);
+    }
+    if (f.shudderRemaining > 0) {
+      f.shudderRemaining = Math.max(0, f.shudderRemaining - dt);
+    }
+    if (f.ironWallChainsTimer > 0) {
+      f.ironWallChainsTimer = Math.max(0, f.ironWallChainsTimer - dt);
+    }
+    if (f.cammyCrossUpFlashTimer > 0) {
+      f.cammyCrossUpFlashTimer = Math.max(0, f.cammyCrossUpFlashTimer - dt);
+    }
+
+    // Rig spring pauses during hitstopRemaining > 0; substep at <= 25ms for stability on low-FPS devices
+    if (typeof StandeeRigMath !== 'undefined') {
+      const springSteps = Math.max(1, Math.min(6, Math.ceil(dt / 0.025)));
+      const subDt = dt / springSteps;
+      for (let s = 0; s < springSteps; s++) {
+        StandeeRigMath.stepSpring(f.spring, subDt, f.springStiffness, f.springDamping, f.hitstopRemaining);
+      }
+    }
+
+    // Horizontal translation (monotone cubic Hermite / quintic ease) + Midpoint X-Crossover Flip
+    let prevX = f.x;
+    const opp = fighters[f.pid === 'p1' ? 'p2' : 'p1'];
+    if (f.moving && f.hitstopRemaining <= 0) {
+      f.moveElapsed += dt;
+      const u = Math.min(1, f.moveElapsed / Math.max(0.05, f.moveDuration));
+      const e = (typeof StandeeRigMath !== 'undefined') ? StandeeRigMath.quinticEase(u) : u;
+      f.x = f.startX + (f.targetX - f.startX) * e;
+      f.vx = dt > 0 ? (f.x - prevX) / dt : 0;
+
+      // Exact Midpoint Crossover Flip & Camera Pan when crossing opponent on X-axis
+      if (opp && opp.active) {
+        const prevDiff = prevX - opp.x;
+        const curDiff = f.x - opp.x;
+        if ((prevDiff < 0 && curDiff >= 0) || (prevDiff > 0 && curDiff <= 0)) {
+          const crossSign = curDiff <= 0 ? 1 : -1;
+          setFighterFacing(f, crossSign, 24);
+          setFighterFacing(opp, -crossSign, 18);
+          const crossTrailColor = f.charKey === 'cammy'
+            ? '#10b981'
+            : (f.charKey === 'zangief' ? '#ef4444' : (f.charKey === 'ken' ? '#ffb703' : '#4de6d1'));
+          spawnAfterimage(f, 0.40, crossTrailColor);
+          if (f.charKey === 'cammy' && !isReducedMotion()) {
+            // Cammy's Cross-Up Aura: sharp green flash triggers on her red heels signaling +1 Power & Advantage!
+            f.cammyCrossUpFlashTimer = 0.85;
+            f.lastSideSwapped = true;
+            f.flashDuration = 0.068;
+            f.flashRemaining = 0.068;
+            f.flashColorRgb = hexToRgbNorm('#10b981');
+            spawnStageVfx(f.pid, { type: 'cammy_heel_crossup_flash', color: '#10b981', accent: '#ff2a4b' });
+          }
+          triggerCameraEffect(0.015, 0, -crossSign * 6);
+        }
+      }
+
+      if (u >= 1) {
+        f.x = f.targetX;
+        f.moving = false;
+        f.vx = 0;
+        if (opp && opp.active) {
+          const finalSign = f.pid === 'p1'
+            ? (f.space <= opp.space ? 1 : -1)
+            : (f.space < opp.space ? 1 : -1);
+          setFighterFacing(f, finalSign, 16);
+        }
+        if (f.choreo && f.choreo.springPreset && f.choreo.springPreset.landingScaleX) {
+          StandeeRigMath.applySpringImpulse(
+            f.spring,
+            f.choreo.springPreset.landingScaleX,
+            f.choreo.springPreset.landingScaleY
+          );
+        }
+      }
+    } else {
+      f.vx *= Math.max(0, 1 - dt * 14);
+    }
+
+    // 2.5D Paper-Mario cosine flip
+    if (f.flipping && f.hitstopRemaining <= 0) {
+      f.flipElapsed += dt;
+      const u = Math.min(1, f.flipElapsed / Math.max(0.05, f.flipDuration));
+      if (u >= 1) {
+        f.facingSign = f.flipTargetSign;
+        f.flipping = false;
+      }
+    }
+
+    // Advance Track 1 active choreography timer
+    if (f.choreo && f.hitstopRemaining <= 0) {
+      if (f.choreo.holdAtU != null) {
+        f.choreoElapsed = f.choreo.holdAtU * f.choreoDuration;
+      } else {
+        const prevElapsed = f.choreoElapsed;
+        f.choreoElapsed += dt;
+        // Contact-triggered hitstop: when startup crosses hitstopTriggerU, lock right at peak contact
+        // and fire the freeze frame without ever rewinding u backwards!
+        if (f.pendingHitstopSec > 0 && f.choreoDuration > 0) {
+          const triggerElapsed = (f.hitstopTriggerU != null ? f.hitstopTriggerU : 0.16) * f.choreoDuration;
+          if (prevElapsed < triggerElapsed && f.choreoElapsed >= triggerElapsed) {
+            f.choreoElapsed = triggerElapsed;
+            f.hitstopRemaining = Math.max(f.hitstopRemaining, f.pendingHitstopSec);
+            f.pendingHitstopSec = 0;
+          }
+        }
+        if (f.choreoElapsed >= f.choreoDuration) {
+          if (inStrikePlayback && f.choreo.phase === 'reveal') {
+            f.choreoElapsed = f.choreoDuration;
+          } else {
+            f.choreo = null;
+            f.choreoElapsed = 0;
+            f.pendingHitstopSec = 0;
+            f.desaturateAmount = 0;
+            f.wildSwingHazard = false;
+          }
+        }
+      }
+    }
+
+    // Advance Track 2 additive flinch choreography timer
+    if (f.additiveChoreo && f.hitstopRemaining <= 0) {
+      f.additiveElapsed += dt;
+      if (f.additiveElapsed >= f.additiveDuration) {
+        f.additiveChoreo = null;
+        f.additiveElapsed = 0;
+      }
+    }
+
+    // Spawn sprint / Tatsumaki / backflip afterimages
+    if (f.afterimageLeft > 0 && f.afterimageCfg && f.hitstopRemaining <= 0) {
+      f.afterimageCooldown -= dt;
+      if (f.afterimageCooldown <= 0) {
+        spawnAfterimage(f, f.afterimageCfg.alpha, f.afterimageCfg.color);
+        f.afterimageLeft--;
+        f.afterimageCooldown = (f.afterimageCfg.spacingMs || 28) / 1000;
+      }
+    }
+
+    // Dynamic VFX Scaling decay + Exceeded movement ghost trail
+    if (f.auraFlare > 0) {
+      f.auraFlare = Math.max(0, f.auraFlare - dt * 2.4);
+    }
+    if (f.exceeded && f.moving && !isReducedMotion()) {
+      f.exceedTrailTimer -= dt;
+      if (f.exceedTrailTimer <= 0) {
+        const trailColor = f.charKey === 'ken'
+          ? '#ff5f38'
+          : (f.charKey === 'cammy' ? '#10b981' : (f.charKey === 'zangief' ? '#ef4444' : '#38bdf8'));
+        spawnAfterimage(f, 0.28, trailColor);
+        f.exceedTrailTimer = 0.038;
+      }
+    }
+
+    // Compose 4-Knot Spine targets: Idle breath (with Exceeded lower/tenser crouch) + Track 1 + Track 2
+    const knots = f.spineKnots;
+    StandeeRigMath.resetFourKnotSpine(knots);
+
+    const idleSpec = resolveStandeeChoreography(f.charKey, null, 'idle', { exceeded: f.exceeded });
+    const freq = idleSpec.idleFreqHz || 1.2;
+    const amp = idleSpec.idleAmpScale || 0.015;
+    const lean = idleSpec.idleLeanPx || 1.2;
+    const phaseOff = f.pid === 'p2' ? 1.7 : 0.0;
+    const breath = Math.sin(stageClockSec * Math.PI * 2 * freq + phaseOff);
+    const breath2 = Math.cos(stageClockSec * Math.PI * 2 * freq * 0.5 + phaseOff);
+
+    // Base idle stance crouch/lean (Exceeded mode has lower, tenser crouch)
+    for (let k = 1; k <= 3; k++) {
+      const ik = k === 1 ? idleSpec.pelvis : (k === 2 ? idleSpec.waist : idleSpec.head);
+      if (ik) {
+        knots[k].dx += ik.dx || 0;
+        knots[k].dy += ik.dy || 0;
+        knots[k].rotRad += ik.rotRad || 0;
+        knots[k].scaleX *= (ik.scaleX != null ? ik.scaleX : 1);
+      }
+    }
+
+    // Subtle idle breathing (feet knot[0] stays strictly 0)
+    knots[1].dy += breath * 1.4;
+    knots[2].dy += breath * 2.2;
+    knots[2].dx += breath2 * lean;
+    knots[2].scaleX *= (1 + breath * amp);
+    knots[3].dy += breath * 2.8;
+    knots[3].dx += breath2 * lean * 1.2;
+    knots[3].rotRad += breath2 * 0.012;
+
+    if (f.choreo) {
+      const rawU = f.choreoDuration > 0 ? Math.min(1, f.choreoElapsed / f.choreoDuration) : 1;
+      const u = (f.hitstopRemaining > 0 && f.pendingHitstopSec <= 0 && (f.choreo.phase === 'hit_attack' || f.choreo.phase === 'hit_defend') && rawU < 0.05)
+        ? Math.max(0.28, rawU)
+        : rawU;
+      let env = 1.0;
+      let stumble = 0;
+      if (f.choreo.clipMode === 'attack_3clip' || f.choreo.clipMode === 'whiff_3clip') {
+        const clipEnv = StandeeRigMath.computeClipEnvelope(u, f.choreo.clipMode === 'whiff_3clip');
+        env = clipEnv.poseWeight;
+        stumble = clipEnv.stumbleWeight;
+      } else {
+        env = u < 0.2 ? StandeeRigMath.quinticEase(u / 0.2)
+          : (u > 0.72 ? StandeeRigMath.quinticEase((1 - u) / 0.28) : 1.0);
+      }
+
+      for (let k = 1; k <= 3; k++) {
+        const srcKnot = k === 1 ? f.choreo.pelvis : (k === 2 ? f.choreo.waist : f.choreo.head);
+        if (!srcKnot) continue;
+        knots[k].dx += (srcKnot.dx || 0) * env;
+        knots[k].dy += (srcKnot.dy || 0) * env;
+        knots[k].rotRad += (srcKnot.rotRad || 0) * env;
+        knots[k].scaleX *= (1 + ((srcKnot.scaleX != null ? srcKnot.scaleX : 1) - 1) * env);
+      }
+      if (stumble !== 0) {
+        knots[2].dx += stumble * 12;
+        knots[2].rotRad += stumble * 0.11;
+        knots[3].dx += stumble * 16;
+        knots[3].rotRad += stumble * 0.14;
+      }
+    }
+
+    // Track 2 Additive Flinch ("Super Armor" Grit / Guard Brace on top of active windup)
+    if (f.additiveChoreo) {
+      const rawAu = f.additiveDuration > 0 ? Math.min(1, f.additiveElapsed / f.additiveDuration) : 1;
+      const au = f.hitstopRemaining > 0 ? Math.max(0.5, rawAu) : rawAu;
+      const aEnv = Math.sin(au * Math.PI);
+      for (let k = 1; k <= 3; k++) {
+        const srcKnot = k === 1 ? f.additiveChoreo.pelvis : (k === 2 ? f.additiveChoreo.waist : f.additiveChoreo.head);
+        if (!srcKnot) continue;
+        knots[k].dx += (srcKnot.dx || 0) * aEnv;
+        knots[k].dy += (srcKnot.dy || 0) * aEnv;
+        knots[k].rotRad += (srcKnot.rotRad || 0) * aEnv;
+        knots[k].scaleX *= (1 + ((srcKnot.scaleX != null ? srcKnot.scaleX : 1) - 1) * aEnv);
+      }
+    }
+    f.activeFrameKey = getFighterActiveFrameKey(f);
+  }
+
+  function computeFighterLungeOffsetX(f) {
+    if (!f.choreo || !f.choreoDuration || f.choreoDuration <= 0) return 0;
+    const rawU = Math.min(1, f.choreoElapsed / f.choreoDuration);
+    const u = (f.hitstopRemaining > 0 && f.pendingHitstopSec <= 0 && f.choreo.phase === 'hit_attack' && rawU < 0.05) ? Math.max(0.28, rawU) : rawU;
+    if (f.choreo.dynamicLunge && typeof StandeeRigMath !== 'undefined' && StandeeRigMath.computeDynamicLungeOffset) {
+      const isProj = !!f.choreo.projectile;
+      const isWhiff = f.choreo.clipMode === 'whiff_3clip';
+      let slideReach = f.choreo.slideReach || null;
+      if (slideReach && slideReach.enabled) {
+        const sp0 = spaceRects[1] || spaceRects[0];
+        const sp1 = spaceRects[2] || spaceRects[1];
+        const liveSpaceW = (sp0 && sp1 && Math.abs(sp1.cx - sp0.cx) > 30)
+          ? Math.abs(sp1.cx - sp0.cx)
+          : (sp0 && sp0.width > 30 ? sp0.width : 145);
+        slideReach = {
+          ...slideReach,
+          fighterWidthPx: f.width || 148,
+          spaceWidthPx: liveSpaceW,
+        };
+      }
+      const dist = StandeeRigMath.computeDynamicLungeOffset(u, f.choreo.lungePx || 0, f.choreoTargetDistPx || 0, isProj, isWhiff, slideReach);
+      return dist * f.facingSign;
+    }
+    if (f.choreo.lungePx) {
+      const lungeEnv = Math.sin(Math.min(1, u * 1.35) * Math.PI);
+      return f.choreo.lungePx * lungeEnv * f.facingSign;
+    }
+    return 0;
+  }
+
+  function populateMeshVertices(f, isReflection) {
+    if (!vertexBuf) return;
+    const frameKey = getFighterActiveFrameKey(f);
+    f.activeFrameKey = frameKey;
+    const cal = (typeof StandeeAssets !== 'undefined')
+      ? (StandeeAssets.getFrameCalibration
+        ? StandeeAssets.getFrameCalibration(f.charKey, frameKey)
+        : (StandeeAssets.getCalibration ? StandeeAssets.getCalibration(f.charKey) : null))
+      : null;
+
+    let facingScale = f.facingSign;
+    let hopY = computeCurrentHopY(f);
+    if (f.flipping) {
+      const flipU = Math.min(1, f.flipElapsed / Math.max(0.05, f.flipDuration));
+      const fs = StandeeRigMath.stepHorizontalFlip(flipU, f.flipStartSign, f.flipTargetSign, f.flipHopHeight);
+      facingScale = fs.scaleX;
+    }
+    const spinState = computeCurrentSpinState(f);
+    facingScale *= spinState.horizSpinScaleX;
+
+    const lungeOffsetX = computeFighterLungeOffsetX(f);
+
+    let shudderX = 0;
+    if (f.hitstopRemaining > 0 && f.shudderHz > 0) {
+      shudderX = Math.sin(stageClockSec * Math.PI * 2 * 38) * 5.0;
+    } else if (f.shudderRemaining > 0 && f.shudderHz > 0) {
+      const dec = Math.exp(-4 * (0.45 - Math.min(0.45, f.shudderRemaining)));
+      shudderX = Math.sin(stageClockSec * Math.PI * 2 * f.shudderHz) * 4.5 * dec;
+    }
+
+    const wholeRotRad = spinState.wholeRotRad;
+
+    _meshParams.anchorXRatio = cal ? cal.anchorXRatio : 0.5;
+    _meshParams.footBottomRatio = cal ? cal.footBottomRatio : 0.98;
+    _meshParams.width = f.width;
+    _meshParams.height = f.height;
+    _meshParams.anchorX = f.x + lungeOffsetX + shudderX;
+    _meshParams.groundY = f.groundY;
+    _meshParams.facingScale = facingScale;
+    _meshParams.spring = f.spring;
+    _meshParams.hopOffsetY = isReflection ? -hopY * 0.32 : hopY;
+    _meshParams.wholeRotRad = isReflection ? -wholeRotRad : wholeRotRad;
+
+    const baseAlpha = isReflection ? 0.20 : 1.0;
+
+    let ptr = 0;
+    for (let r = 0; r < VERTEX_ROWS; r++) {
+      const h = r / GRID_ROWS; // 0 (feet) .. 1 (head)
+      const vCoord = 1 - h;
+      StandeeRigMath.evalFourKnotSpine(f.spineKnots, h, _spineOut);
+      const shearPx = StandeeRigMath.stepHorizontalVelocityShear(f.vx, h);
+      _meshParams.shearPx = shearPx;
+
+      for (let c = 0; c < VERTEX_COLS; c++) {
+        const uCoord = c / GRID_COLS;
+        StandeeRigMath.computeDeformedMeshVertex(uCoord, h, _meshParams, _vertOut);
+        let wy = _vertOut.y;
+        if (isReflection) {
+          wy = f.groundY + (f.groundY - wy) * 0.32;
+        }
+        vertexBuf[ptr++] = _vertOut.x;
+        vertexBuf[ptr++] = wy;
+        vertexBuf[ptr++] = uCoord;
+        vertexBuf[ptr++] = vCoord;
+        vertexBuf[ptr++] = uCoord;
+        vertexBuf[ptr++] = vCoord;
+        vertexBuf[ptr++] = h;
+        vertexBuf[ptr++] = baseAlpha;
+      }
+    }
+  }
+
+  function populateAfterimageVertices(ai) {
+    if (!vertexBuf) return;
+    const cal = (typeof StandeeAssets !== 'undefined')
+      ? (StandeeAssets.getFrameCalibration
+        ? StandeeAssets.getFrameCalibration(ai.charKey, ai.frameKey || 'idle')
+        : (StandeeAssets.getCalibration ? StandeeAssets.getCalibration(ai.charKey) : null))
+      : null;
+
+    _meshParams.anchorXRatio = cal ? cal.anchorXRatio : 0.5;
+    _meshParams.footBottomRatio = cal ? cal.footBottomRatio : 0.98;
+    _meshParams.width = ai.width;
+    _meshParams.height = ai.height;
+    _meshParams.anchorX = ai.x;
+    _meshParams.groundY = ai.groundY;
+    _meshParams.facingScale = ai.facingSign;
+    _meshParams.spring = { scaleX: ai.scaleX, scaleY: ai.scaleY };
+    _meshParams.hopOffsetY = ai.hopOffsetY || 0;
+    _meshParams.wholeRotRad = ai.wholeRotRad || 0;
+
+    let ptr = 0;
+    for (let r = 0; r < VERTEX_ROWS; r++) {
+      const h = r / GRID_ROWS;
+      const vCoord = 1 - h;
+      StandeeRigMath.evalFourKnotSpine(ai.knots, h, _spineOut);
+      _meshParams.shearPx = StandeeRigMath.stepHorizontalVelocityShear(ai.vx || 0, h);
+      for (let c = 0; c < VERTEX_COLS; c++) {
+        const uCoord = c / GRID_COLS;
+        StandeeRigMath.computeDeformedMeshVertex(uCoord, h, _meshParams, _vertOut);
+        vertexBuf[ptr++] = _vertOut.x;
+        vertexBuf[ptr++] = _vertOut.y;
+        vertexBuf[ptr++] = uCoord;
+        vertexBuf[ptr++] = vCoord;
+        vertexBuf[ptr++] = uCoord;
+        vertexBuf[ptr++] = vCoord;
+        vertexBuf[ptr++] = h;
+        vertexBuf[ptr++] = ai.alpha;
+      }
+    }
+  }
+
+  function renderWebGL2(activeList) {
+    gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+    gl.disable(gl.SCISSOR_TEST);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+
+    if (activeList.length === 0) return;
+
+    gl.useProgram(program);
+    gl.bindVertexArray(vao);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.uniform2f(uniforms.u_resolution, viewportW, viewportH);
+    gl.uniform1i(uniforms.u_tex, 0);
+
+    // Pass 1A: Scissor-clipped Planar Ground Reflections
+    if (boardBounds && boardBounds.width > 0 && boardBounds.height > 0) {
+      const sx = Math.max(0, Math.floor(boardBounds.left * dpr));
+      const sy = Math.max(0, Math.floor((viewportH - (boardBounds.bottom + 14)) * dpr));
+      const sw = Math.max(1, Math.floor(boardBounds.width * dpr));
+      const sh = Math.max(1, Math.floor((boardBounds.height + 14) * dpr));
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(sx, sy, sw, sh);
+
+      for (const f of activeList) {
+        const frameKey = getFighterActiveFrameKey(f);
+        const texEntry = getOrUploadTexture(f.charKey, frameKey);
+        if (!texEntry) continue;
+        populateMeshVertices(f, true);
+        gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, vertexBuf);
+
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, texEntry.tex);
+        gl.uniform3f(uniforms.u_flashColor, 1, 1, 1);
+        gl.uniform1f(uniforms.u_flashAmount, 0);
+        gl.uniform3f(uniforms.u_tintColor, 0, 0, 0);
+        gl.uniform1f(uniforms.u_tintAmount, 0);
+        gl.uniform3f(uniforms.u_rimColor, 0, 0, 0);
+        gl.uniform1f(uniforms.u_rimStrength, 0);
+        gl.uniform1f(uniforms.u_desaturate, 0.25);
+        gl.uniform1f(uniforms.u_reflectFade, 1.35);
+        gl.drawElements(gl.TRIANGLES, INDEX_COUNT, gl.UNSIGNED_SHORT, 0);
+      }
+      gl.disable(gl.SCISSOR_TEST);
+    }
+
+    // Pass 1B: Motion Afterimages
+    for (const ai of afterimages) {
+      const texEntry = getOrUploadTexture(ai.charKey, ai.frameKey || 'idle');
+      if (!texEntry) continue;
+      populateAfterimageVertices(ai);
+      gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, vertexBuf);
+
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, texEntry.tex);
+      gl.uniform3f(uniforms.u_flashColor, 1, 1, 1);
+      gl.uniform1f(uniforms.u_flashAmount, 0);
+      gl.uniform3f(uniforms.u_tintColor, ai.tint[0], ai.tint[1], ai.tint[2]);
+      gl.uniform1f(uniforms.u_tintAmount, 0.72);
+      gl.uniform3f(uniforms.u_rimColor, ai.tint[0], ai.tint[1], ai.tint[2]);
+      gl.uniform1f(uniforms.u_rimStrength, 0.65);
+      gl.uniform1f(uniforms.u_desaturate, 0.5);
+      gl.uniform1f(uniforms.u_reflectFade, 0);
+      gl.drawElements(gl.TRIANGLES, INDEX_COUNT, gl.UNSIGNED_SHORT, 0);
+    }
+
+    // Pass 1C: Active Standees sorted by zPriority with Fresnel Rim Lighting (Silhouette Saver)
+    for (const f of activeList) {
+      const frameKey = getFighterActiveFrameKey(f);
+      const texEntry = getOrUploadTexture(f.charKey, frameKey);
+      if (!texEntry) continue;
+      populateMeshVertices(f, false);
+      gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, vertexBuf);
+
+      const flashAmt = f.flashRemaining > 0
+        ? Math.min(1, f.flashRemaining / Math.max(0.01, f.flashDuration))
+        : 0;
+      const fc = f.flashColorRgb || [1, 1, 1];
+
+      // Keep interior sprite 100% crisp (tintAmt = 0 unless desaturated by Stun).
+      // Use Fresnel Rim Light (u_rimColor, u_rimStrength) around the outer silhouette edge
+      // for Exceed Mode, Active Boosts, and Startup Flare!
+      let tintR = 0.25, tintG = 0.35, tintB = 0.50, tintAmt = 0;
+      let rimR = 0, rimG = 0, rimB = 0, rimStrength = 0;
+      if (f.desaturateAmount > 0) {
+        tintAmt = 0.22;
+      } else if (f.exceeded || f.activeBoostCount > 0 || f.auraFlare > 0.05) {
+        const isKen = f.charKey === 'ken';
+        const isCammy = f.charKey === 'cammy';
+        const isZangief = f.charKey === 'zangief';
+        const breathFreq = isCammy ? 2.45 : (isKen ? 2.15 : (isZangief ? 1.80 : 1.55));
+        const pulse = 0.5 + 0.5 * Math.sin(stageClockSec * Math.PI * 2 * breathFreq + (f.pid === 'p2' ? 1.4 : 0));
+        const boostStack = Math.min(0.35, (f.activeBoostCount || 0) * 0.16);
+        const flareBoost = (f.auraFlare || 0) * 0.55;
+
+        if (isCammy) {
+          // Cammy: Delta Red Emerald-and-Cyan high-velocity Fresnel rim light
+          rimR = 0.08 + 0.12 * pulse;
+          rimG = 0.86 + 0.14 * pulse;
+          rimB = 0.60 + 0.28 * pulse;
+        } else if (isZangief) {
+          // Zangief: Red Cyclone Crimson-and-Gold Super-Armor Fresnel rim light
+          rimR = 1.0;
+          rimG = 0.20 + 0.34 * pulse;
+          rimB = 0.10;
+        } else if (isKen) {
+          // Ken: Crimson-and-Gold fiery Fresnel rim light
+          rimR = 1.0;
+          rimG = 0.46 + 0.22 * pulse;
+          rimB = 0.12;
+        } else {
+          // Ryu: Focused White-and-Cobalt Denjin electric Fresnel rim light
+          rimR = 0.32 + 0.45 * pulse;
+          rimG = 0.78 + 0.18 * pulse;
+          rimB = 1.0;
+        }
+        const baseRim = f.exceeded ? (0.72 + 0.24 * pulse) : (f.activeBoostCount > 0 ? 0.44 : 0.18);
+        rimStrength = Math.min(1.45, baseRim + boostStack + flareBoost);
+      }
+
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, texEntry.tex);
+      gl.uniform3f(uniforms.u_flashColor, fc[0], fc[1], fc[2]);
+      gl.uniform1f(uniforms.u_flashAmount, flashAmt);
+      gl.uniform3f(uniforms.u_tintColor, tintR, tintG, tintB);
+      gl.uniform1f(uniforms.u_tintAmount, tintAmt);
+      gl.uniform3f(uniforms.u_rimColor, rimR, rimG, rimB);
+      gl.uniform1f(uniforms.u_rimStrength, rimStrength);
+      gl.uniform1f(uniforms.u_desaturate, f.desaturateAmount || 0);
+      gl.uniform1f(uniforms.u_reflectFade, 0);
+      gl.drawElements(gl.TRIANGLES, INDEX_COUNT, gl.UNSIGNED_SHORT, 0);
+    }
+
+    gl.bindVertexArray(null);
+  }
+
+  function renderCanvas2DFallback(activeList) {
+    if (!fallback2dCtx) return;
+    const c = fallback2dCtx;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, viewportW, viewportH);
+
+    // Draw decaying afterimages in fallback mode too
+    for (const ai of afterimages) {
+      const surface = (typeof StandeeAssets !== 'undefined')
+        ? (StandeeAssets.getFrameSurface
+          ? StandeeAssets.getFrameSurface(ai.charKey, ai.frameKey || 'idle')
+          : (StandeeAssets.getSurface ? StandeeAssets.getSurface(ai.charKey) : null))
+        : null;
+      if (!surface) continue;
+      const cal = (typeof StandeeAssets !== 'undefined')
+        ? (StandeeAssets.getFrameCalibration
+          ? StandeeAssets.getFrameCalibration(ai.charKey, ai.frameKey || 'idle')
+          : (StandeeAssets.getCalibration ? StandeeAssets.getCalibration(ai.charKey) : null))
+        : null;
+      const ax = cal ? cal.anchorXRatio : 0.5;
+      const fb = cal ? cal.footBottomRatio : 0.98;
+      c.save();
+      c.globalAlpha = Math.max(0, Math.min(0.45, ai.alpha));
+      c.translate(ai.x, ai.groundY + (ai.hopOffsetY || 0));
+      if (ai.wholeRotRad) {
+        c.translate(0, -ai.height * 0.38);
+        c.rotate(ai.wholeRotRad);
+        c.translate(0, ai.height * 0.38);
+      }
+      c.scale(ai.facingSign * ai.scaleX, ai.scaleY);
+      c.drawImage(surface, -ai.width * ax, -ai.height * fb, ai.width, ai.height);
+      c.restore();
+    }
+
+    for (const f of activeList) {
+      const frameKey = getFighterActiveFrameKey(f);
+      f.activeFrameKey = frameKey;
+      const surface = (typeof StandeeAssets !== 'undefined')
+        ? (StandeeAssets.getFrameSurface
+          ? StandeeAssets.getFrameSurface(f.charKey, frameKey)
+          : (StandeeAssets.getSurface ? StandeeAssets.getSurface(f.charKey) : null))
+        : null;
+      if (!surface) continue;
+      const hopY = computeCurrentHopY(f);
+      const lungeX = computeFighterLungeOffsetX(f);
+      const spinState = computeCurrentSpinState(f);
+      let facingScale = f.facingSign;
+      if (f.flipping) {
+        const flipU = Math.min(1, f.flipElapsed / Math.max(0.05, f.flipDuration));
+        facingScale = StandeeRigMath.stepHorizontalFlip(flipU, f.flipStartSign, f.flipTargetSign, f.flipHopHeight).scaleX;
+      }
+      facingScale *= spinState.horizSpinScaleX;
+      const cal = (typeof StandeeAssets !== 'undefined')
+        ? (StandeeAssets.getFrameCalibration
+          ? StandeeAssets.getFrameCalibration(f.charKey, frameKey)
+          : (StandeeAssets.getCalibration ? StandeeAssets.getCalibration(f.charKey) : null))
+        : null;
+      const ax = cal ? cal.anchorXRatio : 0.5;
+      const fb = cal ? cal.footBottomRatio : 0.98;
+      c.save();
+      c.translate(f.x + lungeX, f.groundY + hopY);
+      if (spinState.wholeRotRad) {
+        c.translate(0, -f.height * 0.38);
+        c.rotate(spinState.wholeRotRad);
+        c.translate(0, f.height * 0.38);
+      }
+      c.scale(facingScale * f.spring.scaleX, f.spring.scaleY);
+      c.drawImage(surface, -f.width * ax, -f.height * fb, f.width, f.height);
+      c.restore();
+    }
+  }
+
+  // Helper to draw jagged Denjin lightning arc between two points (x0,y0) -> (x1,y1)
+  function drawLightningArc(c, x0, y0, x1, y1, segments, jitterPx, seed) {
+    c.beginPath();
+    c.moveTo(x0, y0);
+    for (let s = 1; s < segments; s++) {
+      const t = s / segments;
+      const bx = x0 + (x1 - x0) * t;
+      const by = y0 + (y1 - y0) * t;
+      const n1 = Math.sin(seed * 13.7 + s * 7.3) * jitterPx;
+      const n2 = Math.cos(seed * 19.1 + s * 5.9) * jitterPx;
+      c.lineTo(bx + n1, by + n2);
+    }
+    c.lineTo(x1, y1);
+    c.stroke();
+  }
+
+  function renderVfxLayer(dt, activeList) {
+    if (!vfxCtx) return;
+    const c = vfxCtx;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, viewportW, viewportH);
+
+    // Spotlight backdrop dimmer behind standees during Strike Reveal / Resolution / Exceed Awakening
+    dimmerAlpha += (dimmerTarget - dimmerAlpha) * Math.min(1, dt * 10);
+    if (dimmerAlpha > 0.01 && boardBounds) {
+      const grad = c.createRadialGradient(
+        boardBounds.left + boardBounds.width * 0.5,
+        boardBounds.top + boardBounds.height * 0.55,
+        Math.min(viewportW, viewportH) * 0.14,
+        boardBounds.left + boardBounds.width * 0.5,
+        boardBounds.top + boardBounds.height * 0.55,
+        Math.max(viewportW, viewportH) * 0.65
+      );
+      grad.addColorStop(0, `rgba(6, 9, 18, ${(dimmerAlpha * 0.15).toFixed(3)})`);
+      grad.addColorStop(1, `rgba(4, 6, 14, ${dimmerAlpha.toFixed(3)})`);
+      c.fillStyle = grad;
+      c.fillRect(0, 0, viewportW, viewportH);
+    }
+
+    // 1.55s Exceed Mode Activation Sequence: 9-Space Outward Grid Shockwave + Battle Cry Flare
+    if (exceedSequence) {
+      exceedSequence.elapsed += dt;
+      const et = Math.min(1, exceedSequence.elapsed / Math.max(0.2, exceedSequence.duration));
+      const isKen = exceedSequence.charKey === 'ken';
+      const isCammy = exceedSequence.charKey === 'cammy';
+      const isZangief = exceedSequence.charKey === 'zangief';
+      const waveColor = isCammy ? '#10b981' : (isZangief ? '#ef4444' : (isKen ? '#ff5f38' : '#38bdf8'));
+      const coreColor = isCammy ? '#a7f3d0' : (isZangief ? '#fde047' : (isKen ? '#fde047' : '#e0f2fe'));
+      const fAct = fighters[exceedSequence.pid];
+      const cx = (fAct && fAct.active) ? fAct.x : exceedSequence.x;
+      const gy = (fAct && fAct.active) ? fAct.groundY : exceedSequence.groundY;
+      const fh = (fAct && fAct.active) ? fAct.height : exceedSequence.height;
+
+      c.save();
+      c.globalCompositeOperation = 'lighter';
+
+      // Outward shockwave rippling across the 9-space track
+      const waveFrontSpaces = et * 10.5;
+      for (let sp = 0; sp < 9; sp++) {
+        const sr = spaceRects[sp];
+        if (!sr) continue;
+        const distSp = Math.abs(sp - (exceedSequence.space || 0));
+        const waveDelta = waveFrontSpaces - distSp;
+        if (waveDelta > 0 && waveDelta < 3.2) {
+          const cellAlpha = Math.sin((waveDelta / 3.2) * Math.PI) * (1 - et * 0.45);
+          c.strokeStyle = waveColor;
+          c.lineWidth = 3;
+          c.globalAlpha = Math.max(0, cellAlpha * 0.75);
+          c.strokeRect(sr.left + 2, sr.top + 2, sr.width - 4, sr.height - 4);
+        }
+      }
+
+      // Expanding radial ground shockwave rings
+      for (let rIdx = 0; rIdx < 2; rIdx++) {
+        const rt = Math.max(0, Math.min(1, (et - rIdx * 0.12) / 0.75));
+        if (rt > 0 && rt < 1) {
+          c.strokeStyle = rIdx === 0 ? coreColor : waveColor;
+          c.lineWidth = (1 - rt) * 6;
+          c.globalAlpha = (1 - rt) * 0.85;
+          c.beginPath();
+          c.ellipse(cx, gy - 4, 24 + rt * 260, 8 + rt * 44, 0, 0, Math.PI * 2);
+          c.stroke();
+        }
+      }
+
+      // Vertical Awakening Pillar (subtle silhouette framing so fighter stays crisp) & Auto-Sized Battle Cry Callout
+      const pillarAlpha = et < 0.15 ? (et / 0.15) : (1 - (et - 0.15) / 0.85);
+      if (pillarAlpha > 0.02) {
+        const pGrad = c.createLinearGradient(cx, gy, cx, gy - fh * 1.38);
+        pGrad.addColorStop(
+          0,
+          isCammy
+            ? 'rgba(16, 185, 129, 0.30)'
+            : (isZangief ? 'rgba(239, 68, 68, 0.32)' : (isKen ? 'rgba(255, 95, 56, 0.30)' : 'rgba(56, 189, 248, 0.30)'))
+        );
+        pGrad.addColorStop(
+          0.55,
+          isCammy
+            ? 'rgba(167, 243, 208, 0.14)'
+            : (isZangief ? 'rgba(253, 224, 71, 0.14)' : (isKen ? 'rgba(253, 224, 71, 0.14)' : 'rgba(224, 242, 254, 0.14)'))
+        );
+        pGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        c.globalAlpha = Math.max(0, pillarAlpha * 0.85);
+        c.fillStyle = pGrad;
+        c.beginPath();
+        c.ellipse(cx, gy - fh * 0.56, exceedSequence.width * (0.52 + 0.10 * Math.sin(et * 18)), fh * 0.70, 0, 0, Math.PI * 2);
+        c.fill();
+
+        // Arcade Battle Cry Text above fighter — dynamically sized to text width, crisp & viewport clamped
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = Math.min(1, pillarAlpha * 1.65);
+        c.font = '900 15.5px "Cinzel", "Georgia", serif';
+        const wCry = c.measureText(exceedSequence.battleCry || '').width;
+        c.font = '800 9.5px system-ui, sans-serif';
+        const wSub = c.measureText(exceedSequence.subCry || '').width;
+        const plateW = Math.max(248, Math.ceil(Math.max(wCry, wSub)) + 32);
+        const halfW = plateW * 0.5;
+        const bannerCx = Math.max(halfW + 12, Math.min(viewportW - halfW - 12, cx));
+        const bannerY = Math.max(44, gy - fh - 30 - et * 8);
+
+        c.fillStyle = 'rgba(6, 10, 22, 0.92)';
+        c.strokeStyle = waveColor;
+        c.lineWidth = 1.6;
+        c.beginPath();
+        c.roundRect(bannerCx - halfW, bannerY - 22, plateW, 36, 6);
+        c.fill();
+        c.stroke();
+
+        c.font = '900 15.5px "Cinzel", "Georgia", serif';
+        c.textAlign = 'center';
+        c.fillStyle = coreColor;
+        c.shadowColor = waveColor;
+        c.shadowBlur = 10;
+        c.fillText(exceedSequence.battleCry, bannerCx, bannerY - 5);
+        c.shadowBlur = 0;
+        c.font = '800 9.5px system-ui, sans-serif';
+        c.fillStyle = '#e2e8f0';
+        c.fillText(exceedSequence.subCry, bannerCx, bannerY + 9);
+      }
+      c.restore();
+
+      if (et >= 1) {
+        exceedSequence = null;
+        if (!inStrikePlayback) dimmerTarget = 0;
+      }
+    }
+
+    // Persistent Character-Specific Exceed Aura + Dynamic Action Scaling + Boost/Overdrive Synergy + Passives
+    for (const f of activeList) {
+      const hasExceed = !!f.exceeded;
+      const boostCount = f.activeBoostCount || 0;
+      const flare = f.auraFlare || 0;
+      const isCammy = f.charKey === 'cammy';
+      const isZangief = f.charKey === 'zangief';
+      const isKen = f.charKey === 'ken';
+      const hasIronWallChains = (f.ironWallChainsTimer || 0) > 0;
+      const hasCammyCrossUpFlash = (f.cammyCrossUpFlashTimer || 0) > 0;
+      // Cammy's iconic red boots also emit a subtle kinetic boot-sheen when moving or striking even before Exceed
+      const cammyBootActive = isCammy && (f.moving || !!f.choreo || hasCammyCrossUpFlash);
+      if (!hasExceed && boostCount === 0 && flare <= 0.05 && !cammyBootActive && !hasIronWallChains && !f.wildSwingHazard) continue;
+
+      const hopY = computeCurrentHopY(f);
+      const lungeX = computeFighterLungeOffsetX(f);
+      const fx = f.x + lungeX;
+      const fy = f.groundY + hopY;
+
+      const activeFrameKey = getFighterActiveFrameKey(f);
+      const cal = (typeof StandeeAssets !== 'undefined')
+        ? (StandeeAssets.getFrameCalibration
+          ? StandeeAssets.getFrameCalibration(f.charKey, activeFrameKey)
+          : (StandeeAssets.getCalibration ? StandeeAssets.getCalibration(f.charKey) : null))
+        : null;
+      let facingScale = f.facingSign;
+      if (f.flipping && typeof StandeeRigMath !== 'undefined') {
+        const flipU = Math.min(1, f.flipElapsed / Math.max(0.05, f.flipDuration));
+        const fs = StandeeRigMath.stepHorizontalFlip(flipU, f.flipStartSign, f.flipTargetSign, f.flipHopHeight);
+        facingScale = fs.scaleX;
+      }
+      const spinState = computeCurrentSpinState(f);
+      facingScale *= spinState.horizSpinScaleX;
+      const wholeRotRad = spinState.wholeRotRad;
+      _meshParams.anchorXRatio = cal ? cal.anchorXRatio : 0.5;
+      _meshParams.footBottomRatio = cal ? cal.footBottomRatio : 0.98;
+      _meshParams.width = f.width;
+      _meshParams.height = f.height;
+      _meshParams.anchorX = fx;
+      _meshParams.groundY = f.groundY;
+      _meshParams.facingScale = facingScale;
+      _meshParams.spring = f.spring;
+      _meshParams.hopOffsetY = hopY;
+      _meshParams.wholeRotRad = wholeRotRad;
+
+      function sampleUvSocket(uCoord, hCoord) {
+        if (typeof StandeeRigMath !== 'undefined') {
+          StandeeRigMath.evalFourKnotSpine(f.spineKnots, hCoord, _spineOut);
+          _meshParams.shearPx = StandeeRigMath.stepHorizontalVelocityShear(f.vx, hCoord);
+          StandeeRigMath.computeDeformedMeshVertex(uCoord, hCoord, _meshParams, _vertOut);
+          return { x: _vertOut.x, y: _vertOut.y };
+        }
+        return {
+          x: fx + f.facingSign * (uCoord - 0.5) * f.width,
+          y: fy - hCoord * f.height,
+        };
+      }
+
+      // Per-frame calibrated UV sockets (idle, sweep_windup, sweep_active, cross_strike, cross_retreat)
+      const frameSpec = (typeof getStandeeFrameSpec === 'function')
+        ? getStandeeFrameSpec(f.charKey, activeFrameKey)
+        : null;
+      const uvSockets = frameSpec && frameSpec.uvSockets ? frameSpec.uvSockets : null;
+
+      const leadFist = uvSockets && uvSockets.leadHand
+        ? sampleUvSocket(uvSockets.leadHand.normX, uvSockets.leadHand.h)
+        : (isCammy
+          ? sampleUvSocket(0.83, 0.72)
+          : (isZangief ? sampleUvSocket(0.86, 0.49) : (isKen ? sampleUvSocket(0.74, 0.64) : sampleUvSocket(0.72, 0.62))));
+      const rearFist = uvSockets && uvSockets.rearHand
+        ? sampleUvSocket(uvSockets.rearHand.normX, uvSockets.rearHand.h)
+        : (isCammy
+          ? sampleUvSocket(0.40, 0.63)
+          : (isZangief ? sampleUvSocket(0.30, 0.47) : (isKen ? sampleUvSocket(0.33, 0.58) : sampleUvSocket(0.36, 0.56))));
+      const leadShoulder = uvSockets && uvSockets.chest
+        ? sampleUvSocket(Math.min(0.92, uvSockets.chest.normX + 0.08), Math.min(0.92, uvSockets.chest.h + 0.12))
+        : (isCammy
+          ? sampleUvSocket(0.55, 0.74)
+          : (isZangief ? sampleUvSocket(0.73, 0.78) : (isKen ? sampleUvSocket(0.56, 0.76) : sampleUvSocket(0.56, 0.76))));
+      const rearShoulder = uvSockets && uvSockets.chest
+        ? sampleUvSocket(Math.max(0.08, uvSockets.chest.normX - 0.14), Math.min(0.92, uvSockets.chest.h + 0.11))
+        : (isCammy
+          ? sampleUvSocket(0.42, 0.74)
+          : (isZangief ? sampleUvSocket(0.31, 0.80) : (isKen ? sampleUvSocket(0.36, 0.75) : sampleUvSocket(0.36, 0.75))));
+      const leadBoot = uvSockets && uvSockets.leadFoot
+        ? sampleUvSocket(uvSockets.leadFoot.normX, uvSockets.leadFoot.h)
+        : (isCammy
+          ? sampleUvSocket(0.81, 0.14)
+          : (isZangief ? sampleUvSocket(0.76, 0.12) : sampleUvSocket(0.70, 0.05)));
+      const rearBoot = uvSockets && uvSockets.rearFoot
+        ? sampleUvSocket(uvSockets.rearFoot.normX, uvSockets.rearFoot.h)
+        : (isCammy
+          ? sampleUvSocket(0.14, 0.14)
+          : (isZangief ? sampleUvSocket(0.21, 0.12) : sampleUvSocket(0.28, 0.05)));
+
+      // Dynamic intensity scale: base 1.0 + Startup Flare spike + Boost stack + Movement surge
+      const moveBoost = f.moving ? 0.35 : 0;
+      const scaleMult = 1.0 + flare * 0.75 + Math.min(0.45, boostCount * 0.18) + moveBoost;
+
+      c.save();
+      c.globalCompositeOperation = 'lighter';
+
+      // Cammy Iconic Red Boots Kinetic Trail / Boot Socket Highlight during strikes, cross-ups, or Exceed Mode
+      if (isCammy && (hasExceed || cammyBootActive || flare > 0.05)) {
+        const bootPulse = 0.6 + 0.4 * Math.sin(stageClockSec * 11.5);
+        const bootRadius = (hasExceed ? 15 : 11) * Math.min(1.4, scaleMult);
+        for (const bootPt of [leadBoot, rearBoot]) {
+          const bGrad = c.createRadialGradient(bootPt.x, bootPt.y, 1.5, bootPt.x, bootPt.y, bootRadius);
+          bGrad.addColorStop(0, '#ffffff');
+          bGrad.addColorStop(0.35, '#ff2a4b');
+          bGrad.addColorStop(0.72, '#10b981');
+          bGrad.addColorStop(1, 'rgba(16, 185, 129, 0)');
+          c.fillStyle = bGrad;
+          c.globalAlpha = (hasExceed ? 0.84 : 0.56) * bootPulse;
+          c.beginPath();
+          c.arc(bootPt.x, bootPt.y, bootRadius, 0, Math.PI * 2);
+          c.fill();
+        }
+        // Kinetic red-boot to emerald-spiral ribbon arc connecting rearBoot -> leadBoot during motion/kicks
+        if (f.moving || f.choreo) {
+          c.strokeStyle = '#ff2a4b';
+          c.lineWidth = 2.6;
+          c.globalAlpha = hasExceed ? 0.78 : 0.52;
+          c.beginPath();
+          c.moveTo(rearBoot.x, rearBoot.y);
+          c.quadraticCurveTo(
+            (rearBoot.x + leadBoot.x) * 0.5,
+            Math.min(rearBoot.y, leadBoot.y) - 18,
+            leadBoot.x,
+            leadBoot.y
+          );
+          c.stroke();
+        }
+      }
+
+      // ============================================================
+      // CAMMY CROSS-UP AURA — Sharp Emerald Heel Flash (+1/+2 POW · ADVANTAGE) on Iconic Red Boots
+      // ============================================================
+      if (isCammy && hasCammyCrossUpFlash) {
+        const cfAlpha = Math.min(1, (f.cammyCrossUpFlashTimer || 0) / 0.45);
+        for (const bootPt of [leadBoot, rearBoot]) {
+          const starR = 24 + (1 - cfAlpha) * 14;
+          // Sharp 4-point emerald diamond starburst anchored to each red boot heel
+          c.fillStyle = '#10b981';
+          c.globalAlpha = cfAlpha * 0.92;
+          c.beginPath();
+          c.moveTo(bootPt.x, bootPt.y - starR);
+          c.lineTo(bootPt.x + 5, bootPt.y - 5);
+          c.lineTo(bootPt.x + starR * 1.15, bootPt.y);
+          c.lineTo(bootPt.x + 5, bootPt.y + 5);
+          c.lineTo(bootPt.x, bootPt.y + starR * 0.75);
+          c.lineTo(bootPt.x - 5, bootPt.y + 5);
+          c.lineTo(bootPt.x - starR * 1.15, bootPt.y);
+          c.lineTo(bootPt.x - 5, bootPt.y - 5);
+          c.closePath();
+          c.fill();
+
+          // White-hot diamond core
+          c.fillStyle = '#ffffff';
+          c.beginPath();
+          c.arc(bootPt.x, bootPt.y, 6.5 * cfAlpha, 0, Math.PI * 2);
+          c.fill();
+        }
+
+        // Floating Cross-Up Passive Indicator (suppressed while Exceed Battle Cry banner is active on same fighter)
+        if (!(exceedSequence && exceedSequence.pid === f.pid)) {
+          c.save();
+          c.globalCompositeOperation = 'source-over';
+          c.globalAlpha = cfAlpha;
+          const tagLabel = hasExceed ? 'CROSS-UP · +2 POW · ADV' : 'CROSS-UP · +1 POW · ADV';
+          c.font = '900 10px system-ui, sans-serif';
+          const tagW = Math.max(132, Math.ceil(c.measureText(tagLabel).width) + 20);
+          const tagCx = Math.max(tagW * 0.5 + 8, Math.min(viewportW - tagW * 0.5 - 8, fx));
+          const tagY = Math.max(32, fy - f.height - 16 - (1 - cfAlpha) * 10);
+          c.fillStyle = 'rgba(4, 24, 18, 0.92)';
+          c.strokeStyle = '#10b981';
+          c.lineWidth = 1.6;
+          c.beginPath();
+          c.roundRect(tagCx - tagW * 0.5, tagY - 11, tagW, 20, 4);
+          c.fill();
+          c.stroke();
+          c.textAlign = 'center';
+          c.fillStyle = '#6ee7b7';
+          c.fillText(tagLabel, tagCx, tagY + 3);
+          c.restore();
+        }
+      }
+
+      // ============================================================
+      // ZANGIEF "IRON WALL" PRESENCE — Heavy Forged Foot Chains (Block, Focus, Double Lariat, Siberian Blizzard)
+      // ============================================================
+      if (isZangief && hasIronWallChains) {
+        const iwAlpha = Math.min(1, (f.ironWallChainsTimer || 0) / 0.35);
+        c.save();
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = iwAlpha;
+
+        const leftAnchorX = fx - f.width * 0.44;
+        const rightAnchorX = fx + f.width * 0.44;
+        const floorY = f.groundY + 3;
+
+        // Grounded crimson-steel Immovable Lock Ring beneath his boots
+        c.strokeStyle = '#ef4444';
+        c.lineWidth = 2.6;
+        c.beginPath();
+        c.ellipse(fx, floorY, f.width * 0.50, 10, 0, 0, Math.PI * 2);
+        c.stroke();
+
+        // Draw forged metallic interlocking chain links from floor anchors to both wrestling boots
+        const drawChainSegment = (ax, ay, bx, by) => {
+          const links = 5;
+          for (let l = 0; l < links; l++) {
+            const lt = (l + 0.5) / links;
+            const lx = ax + (bx - ax) * lt;
+            const ly = ay + (by - ay) * lt;
+            const ang = Math.atan2(by - ay, bx - ax);
+            c.save();
+            c.translate(lx, ly);
+            c.rotate(ang);
+            c.strokeStyle = l % 2 === 0 ? '#cbd5e1' : '#94a3b8';
+            c.lineWidth = 3.0;
+            c.beginPath();
+            c.ellipse(0, 0, 6.5, 3.6, 0, 0, Math.PI * 2);
+            c.stroke();
+            c.strokeStyle = '#1e293b';
+            c.lineWidth = 1.0;
+            c.stroke();
+            c.restore();
+          }
+        };
+
+        drawChainSegment(leftAnchorX, floorY, rearBoot.x, rearBoot.y);
+        drawChainSegment(rightAnchorX, floorY, leadBoot.x, leadBoot.y);
+        drawChainSegment(rearBoot.x, rearBoot.y, leadBoot.x, leadBoot.y);
+
+        // Heavy iron ankle cuffs bolted around both red wrestling boots
+        for (const bootPt of [rearBoot, leadBoot]) {
+          c.fillStyle = '#334155';
+          c.strokeStyle = '#e2e8f0';
+          c.lineWidth = 2.0;
+          c.beginPath();
+          c.ellipse(bootPt.x, bootPt.y, 11, 5.5, 0, 0, Math.PI * 2);
+          c.fill();
+          c.stroke();
+          // Crimson bolt rivet
+          c.fillStyle = '#ef4444';
+          c.beginPath();
+          c.arc(bootPt.x, bootPt.y, 2.4, 0, Math.PI * 2);
+          c.fill();
+        }
+
+        // Iron floor anchor bolts
+        for (const ax of [leftAnchorX, rightAnchorX]) {
+          c.fillStyle = '#475569';
+          c.strokeStyle = '#cbd5e1';
+          c.lineWidth = 1.6;
+          c.fillRect(ax - 5, floorY - 4, 10, 8);
+          c.strokeRect(ax - 5, floorY - 4, 10, 8);
+        }
+
+        // Grounded micro-badge positioned cleanly INSIDE the stone arena above the bottom range readout bar
+        const tagCx = Math.max(66, Math.min(viewportW - 66, fx));
+        const maxTagBottom = boardBounds ? (boardBounds.bottom - 24) : (floorY - 4);
+        const tagTop = Math.min(floorY - 16, maxTagBottom - 17);
+        c.fillStyle = 'rgba(28, 10, 12, 0.94)';
+        c.strokeStyle = '#ef4444';
+        c.lineWidth = 1.5;
+        c.beginPath();
+        c.roundRect(tagCx - 56, tagTop, 112, 17, 4);
+        c.fill();
+        c.stroke();
+        c.font = '900 9.5px system-ui, sans-serif';
+        c.textAlign = 'center';
+        c.fillStyle = '#fca5a5';
+        c.fillText('IRON WALL · LOCKED', tagCx, tagTop + 12);
+        c.restore();
+      }
+
+      if (hasExceed) {
+        if (isCammy) {
+          // ============================================================
+          // CAMMY EXCEED AURA — Killer Bee High-Velocity Emerald Spiral Wind Ribbons + Iconic Red Boot Kinetic Flares
+          // ============================================================
+          const windPulse = 0.6 + 0.4 * Math.sin(stageClockSec * 9.5);
+
+          // 1. Emerald Vortex Ground Ring
+          c.strokeStyle = '#10b981';
+          c.lineWidth = 2.4 * scaleMult;
+          c.globalAlpha = Math.min(1, (0.40 + 0.22 * windPulse) * scaleMult);
+          c.beginPath();
+          c.ellipse(fx, f.groundY + 2, f.width * 0.46 * Math.min(1.38, scaleMult), 9.5, 0, 0, Math.PI * 2);
+          c.stroke();
+
+          // 2. Helical Emerald-and-Cyan Wind Ribbons spiraling around Cammy's silhouette
+          const ribbonCount = 4;
+          for (let r = 0; r < ribbonCount; r++) {
+            const rPhase = stageClockSec * 7.5 + r * (Math.PI * 0.5);
+            c.strokeStyle = r % 2 === 0 ? '#10b981' : '#6ee7b7';
+            c.lineWidth = (r % 2 === 0 ? 3.0 : 1.8) * Math.min(1.35, scaleMult);
+            c.globalAlpha = 0.68;
+            c.beginPath();
+            for (let seg = 0; seg <= 10; seg++) {
+              const st = seg / 10;
+              const wx = fx + Math.sin(rPhase + st * Math.PI * 2.4) * (f.width * (0.34 + 0.08 * (1 - st)));
+              const wy = fy - st * f.height * 0.94;
+              if (seg === 0) c.moveTo(wx, wy);
+              else c.lineTo(wx, wy);
+            }
+            c.stroke();
+          }
+
+          // 3. Delta Red Gauntlet Spark on Lead & Rear Fists
+          for (const gPt of [leadFist, rearFist]) {
+            const gR = 11 * Math.min(1.35, scaleMult);
+            const gGrad = c.createRadialGradient(gPt.x, gPt.y, 1, gPt.x, gPt.y, gR);
+            gGrad.addColorStop(0, '#ffffff');
+            gGrad.addColorStop(0.45, '#34d399');
+            gGrad.addColorStop(1, 'rgba(16, 185, 129, 0)');
+            c.fillStyle = gGrad;
+            c.globalAlpha = 0.75;
+            c.beginPath();
+            c.arc(gPt.x, gPt.y, gR, 0, Math.PI * 2);
+            c.fill();
+          }
+        } else if (isZangief) {
+          // ============================================================
+          // ZANGIEF EXCEED AURA — Red Cyclone Vortex + Super-Armor Muscle Steam + Vibrating Arena Gravel
+          // ============================================================
+          const cyclonePulse = 0.6 + 0.4 * Math.sin(stageClockSec * 6.4);
+
+          // 1. Seismic Red Cyclone Ground Shock Rings
+          c.strokeStyle = '#ef4444';
+          c.lineWidth = 3.0 * scaleMult;
+          c.globalAlpha = Math.min(1, (0.44 + 0.22 * cyclonePulse) * scaleMult);
+          c.beginPath();
+          c.ellipse(fx, f.groundY + 2, f.width * 0.52 * Math.min(1.4, scaleMult), 11.5, 0, 0, Math.PI * 2);
+          c.stroke();
+
+          c.strokeStyle = '#fbbf24';
+          c.lineWidth = 1.6;
+          c.beginPath();
+          c.ellipse(fx, f.groundY + 2, f.width * 0.36 * Math.min(1.4, scaleMult), 7.5, 0, 0, Math.PI * 2);
+          c.stroke();
+
+          // 2. Heavy stone chunks lifting and vibrating around Zangief's wrestling boots
+          for (let pIdx = 0; pIdx < 8; pIdx++) {
+            const pSeed = pIdx * 1.49;
+            const cycle = (stageClockSec * 0.95 + pSeed) % 1.0;
+            const px = fx + Math.cos(pSeed * 4.7) * f.width * (0.28 + (pIdx % 3) * 0.10);
+            const py = f.groundY - cycle * (34 * scaleMult);
+            const pr = Math.max(1.8, (3.8 - cycle * 2.4));
+            c.fillStyle = pIdx % 2 === 0 ? '#fbbf24' : '#ef4444';
+            c.globalAlpha = (1 - cycle) * 0.78;
+            c.fillRect(px - pr * 0.5, py - pr * 0.5, pr * 1.35, pr * 1.15);
+          }
+
+          // 3. Swirling Red-and-Gold Cyclone Bands wrapping Zangief's colossal torso (scaled smoothly with facingScale)
+          const zWidthScale = Math.max(0.55, Math.abs(facingScale));
+          for (let band = 0; band < 4; band++) {
+            const by = fy - f.height * (0.24 + band * 0.17);
+            const tilt = Math.sin(stageClockSec * 7.2 + band * 1.4) * 0.16;
+            c.strokeStyle = band % 2 === 0 ? '#ef4444' : '#fde047';
+            c.lineWidth = (band % 2 === 0 ? 3.0 : 1.8) * Math.min(1.3, scaleMult);
+            c.globalAlpha = 0.54;
+            c.beginPath();
+            c.ellipse(fx, by, f.width * (0.42 + band * 0.03) * zWidthScale, 9 + band * 1.2, tilt, 0, Math.PI * 2);
+            c.stroke();
+          }
+
+          // 4. Ignited Gold-and-Crimson Wrestling Bracer Flares on Lead & Rear Fists
+          for (const fistPt of [leadFist, rearFist]) {
+            const fR = (10.5 + 3 * cyclonePulse) * Math.min(1.3, scaleMult);
+            const fGrad = c.createRadialGradient(fistPt.x, fistPt.y, 1.5, fistPt.x, fistPt.y, fR);
+            fGrad.addColorStop(0, '#ffffff');
+            fGrad.addColorStop(0.38, '#fde047');
+            fGrad.addColorStop(0.75, '#ef4444');
+            fGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+            c.fillStyle = fGrad;
+            c.globalAlpha = 0.62;
+            c.beginPath();
+            c.arc(fistPt.x, fistPt.y, fR, 0, Math.PI * 2);
+            c.fill();
+          }
+        } else if (!isKen) {
+          // ============================================================
+          // RYU EXCEED AURA — Focused White-and-Cobalt Ki + Denjin Lightning + Levitating Pebbles
+          // ============================================================
+          const breathPulse = 0.6 + 0.4 * Math.sin(stageClockSec * Math.PI * 2 * 1.55);
+
+          // 1. Ground Pressure Ring & Levitating Courtyard Pebbles / Dust Motes
+          c.strokeStyle = '#38bdf8';
+          c.lineWidth = 2.2 * scaleMult;
+          c.globalAlpha = Math.min(1, (0.34 + 0.18 * breathPulse) * scaleMult);
+          c.beginPath();
+          c.ellipse(fx, f.groundY + 2, f.width * 0.44 * Math.min(1.35, scaleMult), 9, 0, 0, Math.PI * 2);
+          c.stroke();
+
+          c.strokeStyle = '#e0f2fe';
+          c.lineWidth = 1.2;
+          c.beginPath();
+          c.ellipse(fx, f.groundY + 2, f.width * 0.28 * Math.min(1.35, scaleMult), 5.5, 0, 0, Math.PI * 2);
+          c.stroke();
+
+          // Tiny levitating pebbles rising off the courtyard stone around Ryu's feet
+          for (let pIdx = 0; pIdx < 6; pIdx++) {
+            const pSeed = pIdx * 1.37;
+            const cycle = (stageClockSec * 0.85 + pSeed) % 1.0;
+            const px = fx + Math.cos(pSeed * 4.2) * f.width * (0.24 + (pIdx % 3) * 0.09);
+            const py = f.groundY - cycle * (28 * scaleMult);
+            const pr = Math.max(1.2, (2.6 - cycle * 1.8));
+            c.fillStyle = pIdx % 2 === 0 ? '#cbd5e1' : '#7dd3fc';
+            c.globalAlpha = (1 - cycle) * 0.65;
+            c.fillRect(px - pr * 0.5, py - pr * 0.5, pr * 1.2, pr);
+          }
+
+          // 2. Tight, Disciplined White-and-Cobalt Vertical Ki Plumes hugging shoulders & gi
+          const plumeCount = 5;
+          for (let i = 0; i < plumeCount; i++) {
+            const frac = (i / (plumeCount - 1)) - 0.5; // -0.5 .. 0.5
+            const phase = stageClockSec * 4.2 + i * 1.3;
+            const baseX = fx + frac * f.width * 0.52 - (f.moving ? f.vx * 0.025 : 0);
+            const baseY = fy - f.height * (0.22 + Math.abs(frac) * 0.35);
+            const plumeH = f.height * (0.26 + 0.08 * Math.sin(phase)) * Math.min(1.45, scaleMult);
+            const plumeW = (10 + 4 * breathPulse) * Math.min(1.35, scaleMult);
+
+            const pGrad = c.createLinearGradient(baseX, baseY, baseX, baseY - plumeH);
+            pGrad.addColorStop(0, 'rgba(56, 189, 248, 0.36)');
+            pGrad.addColorStop(0.55, 'rgba(224, 242, 254, 0.22)');
+            pGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+            c.fillStyle = pGrad;
+            c.globalAlpha = Math.min(0.85, 0.48 * scaleMult);
+            c.beginPath();
+            c.moveTo(baseX - plumeW, baseY);
+            c.quadraticCurveTo(
+              baseX + Math.sin(phase) * 6,
+              baseY - plumeH * 0.6,
+              baseX - (f.moving ? Math.sign(f.vx) * 10 : 0),
+              baseY - plumeH
+            );
+            c.quadraticCurveTo(baseX - Math.sin(phase) * 5, baseY - plumeH * 0.5, baseX + plumeW, baseY);
+            c.closePath();
+            c.fill();
+          }
+
+          // 3. Sporadic Denjin Lightning Arcs snapping between Lead Fist, Rear Fist, and Shoulders
+          const arcBucket = Math.floor(stageClockSec * (14 + flare * 10));
+          const arcCount = (flare > 0.2 || f.choreo) ? 3 : 2;
+          for (let a = 0; a < arcCount; a++) {
+            const seed = arcBucket + a * 17.3;
+            const srcPt = (a % 2 === 0) ? leadFist : rearFist;
+            const targetPt = (a === 0) ? leadShoulder : (a === 1 ? rearShoulder : leadFist);
+            // Outer cobalt glow arc
+            c.strokeStyle = '#38bdf8';
+            c.lineWidth = 3.2 * Math.min(1.35, scaleMult);
+            c.globalAlpha = 0.72;
+            drawLightningArc(c, srcPt.x, srcPt.y, targetPt.x, targetPt.y, 5, 8 * scaleMult, seed);
+
+            // Inner white-hot Denjin core arc
+            c.strokeStyle = '#ffffff';
+            c.lineWidth = 1.35;
+            c.globalAlpha = 0.92;
+            drawLightningArc(c, srcPt.x, srcPt.y, targetPt.x, targetPt.y, 5, 8 * scaleMult, seed);
+          }
+        } else {
+          // ============================================================
+          // KEN EXCEED AURA — Wild Crimson-and-Gold Dancing Flame Plumes + Drifting Embers & Foot Cinders
+          // ============================================================
+          const flamePulse = 0.55 + 0.45 * Math.sin(stageClockSec * 7.8);
+
+          // 1. Scorching Ground Ring & Trailing Foot Cinders
+          c.strokeStyle = '#ff4d2e';
+          c.lineWidth = 2.6 * scaleMult;
+          c.globalAlpha = Math.min(1, (0.38 + 0.22 * flamePulse) * scaleMult);
+          c.beginPath();
+          c.ellipse(fx, f.groundY + 2, f.width * 0.48 * Math.min(1.4, scaleMult), 10.5, 0, 0, Math.PI * 2);
+          c.stroke();
+
+          // Rising crimson-and-gold flame tongues dancing off Ken's shoulders, fists, and ankles
+          const flameCount = 7;
+          for (let i = 0; i < flameCount; i++) {
+            const frac = (i / (flameCount - 1)) - 0.5;
+            const tPhase = stageClockSec * 6.8 + i * 1.7;
+            const trailLag = f.moving ? (-Math.sign(f.vx || f.facingSign) * (12 + i * 3)) : 0;
+            const bx = fx + frac * f.width * 0.58 + trailLag * 0.35;
+            const by = fy - f.height * (0.14 + Math.abs(frac) * 0.42);
+            const fh = f.height * (0.32 + 0.12 * Math.sin(tPhase)) * Math.min(1.5, scaleMult);
+            const fw = (13 + 5 * Math.cos(tPhase * 0.7)) * Math.min(1.4, scaleMult);
+
+            const fGrad = c.createLinearGradient(bx, by, bx + trailLag, by - fh);
+            fGrad.addColorStop(0, 'rgba(255, 77, 46, 0.46)');
+            fGrad.addColorStop(0.5, 'rgba(251, 191, 36, 0.32)');
+            fGrad.addColorStop(1, 'rgba(255, 77, 46, 0)');
+            c.fillStyle = fGrad;
+            c.globalAlpha = Math.min(0.9, 0.54 * scaleMult);
+            c.beginPath();
+            c.moveTo(bx - fw, by);
+            c.quadraticCurveTo(
+              bx + Math.sin(tPhase) * 11,
+              by - fh * 0.55,
+              bx + trailLag + Math.cos(tPhase) * 6,
+              by - fh
+            );
+            c.quadraticCurveTo(bx - Math.sin(tPhase) * 9, by - fh * 0.45, bx + fw, by);
+            c.closePath();
+            c.fill();
+          }
+
+          // 2. Ignited Fist Flame Cluster around Ken's raised lead glove + chambered rear glove
+          const fistR = (14 + 5 * flamePulse) * Math.min(1.45, scaleMult);
+          const fistGrad = c.createRadialGradient(leadFist.x, leadFist.y, 2, leadFist.x, leadFist.y, fistR * 1.4);
+          fistGrad.addColorStop(0, '#ffffff');
+          fistGrad.addColorStop(0.35, '#fde047');
+          fistGrad.addColorStop(0.7, '#ff4d2e');
+          fistGrad.addColorStop(1, 'rgba(255, 77, 46, 0)');
+          c.fillStyle = fistGrad;
+          c.globalAlpha = 0.82;
+          c.beginPath();
+          c.arc(leadFist.x, leadFist.y, fistR * 1.4, 0, Math.PI * 2);
+          c.fill();
+
+          const rearFistR = fistR * 0.75;
+          const rearGrad = c.createRadialGradient(rearFist.x, rearFist.y, 1.5, rearFist.x, rearFist.y, rearFistR * 1.3);
+          rearGrad.addColorStop(0, '#fde047');
+          rearGrad.addColorStop(0.55, '#ff4d2e');
+          rearGrad.addColorStop(1, 'rgba(255, 77, 46, 0)');
+          c.fillStyle = rearGrad;
+          c.globalAlpha = 0.62;
+          c.beginPath();
+          c.arc(rearFist.x, rearFist.y, rearFistR * 1.3, 0, Math.PI * 2);
+          c.fill();
+
+          // 3. Hot Drifting Embers off his gi and trailing behind his feet
+          const emberCount = f.moving ? 12 : 8;
+          for (let eIdx = 0; eIdx < emberCount; eIdx++) {
+            const eSeed = eIdx * 2.13;
+            const cycle = (stageClockSec * 1.35 + eSeed) % 1.0;
+            const lagX = f.moving ? (-Math.sign(f.vx || f.facingSign) * cycle * 48) : (Math.sin(stageClockSec * 3 + eSeed) * 14);
+            const ex = fx + Math.cos(eSeed * 5.1) * f.width * 0.36 + lagX;
+            const ey = (eIdx < 4 ? f.groundY : fy - f.height * 0.35) - cycle * (f.height * 0.48 * scaleMult);
+            const er = Math.max(1.3, (3.4 - cycle * 2.2) * Math.min(1.3, scaleMult));
+            c.fillStyle = eIdx % 2 === 0 ? '#fde047' : '#ff5f38';
+            c.globalAlpha = (1 - cycle) * 0.85;
+            c.beginPath();
+            c.arc(ex, ey, er, 0, Math.PI * 2);
+            c.fill();
+          }
+        }
+      }
+
+      // ============================================================
+      // BOOST / OVERDRIVE SYNERGY — Orbiting Sparks & Stacked Energy Rings on Fighter
+      // ============================================================
+      if (boostCount > 0) {
+        const ringColor = isCammy ? '#10b981' : (isZangief ? '#ef4444' : (isKen ? '#fbbf24' : '#38bdf8'));
+        const sparkColor = '#fde047';
+        const ringCount = Math.min(3, boostCount);
+        for (let r = 0; r < ringCount; r++) {
+          const ry = fy - f.height * (0.34 + r * 0.16);
+          const tilt = Math.sin(stageClockSec * 3.2 + r) * 0.16;
+          c.strokeStyle = r % 2 === 0 ? ringColor : sparkColor;
+          c.lineWidth = (hasExceed ? 2.8 : 2.0) + boostCount * 0.4;
+          c.globalAlpha = hasExceed ? 0.68 : 0.52;
+          c.beginPath();
+          c.ellipse(fx, ry, f.width * (0.46 + r * 0.06), 8 + r * 2, tilt, 0, Math.PI * 2);
+          c.stroke();
+        }
+        // Orbiting Overdrive Sparks
+        const totalSparks = Math.min(8, 3 + boostCount * 2 + (hasExceed ? 2 : 0));
+        for (let s = 0; s < totalSparks; s++) {
+          const ang = stageClockSec * 4.4 + (s * Math.PI * 2) / totalSparks;
+          const ox = fx + Math.cos(ang) * f.width * 0.48;
+          const oy = fy - f.height * (0.32 + 0.28 * ((s % 3) / 2)) + Math.sin(ang) * 9;
+          c.fillStyle = s % 2 === 0 ? '#fde047' : ringColor;
+          c.globalAlpha = 0.88;
+          c.beginPath();
+          c.arc(ox, oy, hasExceed ? 3.4 : 2.6, 0, Math.PI * 2);
+          c.fill();
+        }
+      }
+
+      // ============================================================
+      // WILD SWING "!" CRACKED-CARD HAZARD BADGE
+      // ============================================================
+      if (f.wildSwingHazard) {
+        const hx = fx;
+        const hy = fy - f.height - 22 + Math.sin(stageClockSec * 18) * 3;
+        c.globalCompositeOperation = 'source-over';
+        c.fillStyle = 'rgba(225, 29, 72, 0.92)';
+        c.strokeStyle = '#fde047';
+        c.lineWidth = 2;
+        c.beginPath();
+        c.moveTo(hx, hy - 16);
+        c.lineTo(hx + 15, hy + 10);
+        c.lineTo(hx - 15, hy + 10);
+        c.closePath();
+        c.fill();
+        c.stroke();
+        c.fillStyle = '#ffffff';
+        c.font = '900 15px system-ui, sans-serif';
+        c.textAlign = 'center';
+        c.fillText('!', hx, hy + 7);
+      }
+
+      c.restore();
+    }
+
+    // Startup Clash Freeze "VS" Lightning Emblem between fighters during Strike Reveal
+    if (clashSparkTimer > 0) {
+      clashSparkTimer = Math.max(0, clashSparkTimer - dt);
+      if (fighters.p1.active && fighters.p2.active) {
+        const mx = (fighters.p1.x + fighters.p2.x) * 0.5;
+        const my = Math.min(fighters.p1.groundY, fighters.p2.groundY) - Math.max(fighters.p1.height, fighters.p2.height) * 0.52;
+        const ct = clashSparkTimer / 0.42;
+        c.save();
+        c.globalCompositeOperation = 'lighter';
+        c.strokeStyle = '#fde047';
+        c.lineWidth = 2.6;
+        c.globalAlpha = Math.min(1, ct * 1.4);
+        drawLightningArc(c, mx - 28, my - 26, mx + 28, my + 26, 5, 6, stageClockSec * 20);
+        drawLightningArc(c, mx + 28, my - 26, mx - 28, my + 26, 5, 6, stageClockSec * 20 + 7);
+        c.beginPath();
+        c.arc(mx, my, 18 + (1 - ct) * 16, 0, Math.PI * 2);
+        c.stroke();
+        c.restore();
+      }
+    }
+
+    // ============================================================
+    // ACTIVE PROJECTILES — Lore-Differentiated Hadoken & Metsu Hadoken
+    // ============================================================
+    for (let i = projectiles.length - 1; i >= 0; i--) {
+      const p = projectiles[i];
+      if (p.holdAtT != null) {
+        p.elapsed = p.releaseAtSec + p.holdAtT * p.duration;
+      } else {
+        p.elapsed += dt;
+      }
+
+      // Wait until the cast frame snaps forward before launching projectile
+      if (p.elapsed < p.releaseAtSec) {
+        continue;
+      }
+      if (!p.released) {
+        p.released = true;
+        // Re-lock launch origin to exact live palm midpoint at instant of release
+        const attLive = fighters[p.attPid];
+        if (attLive && attLive.active) {
+          const castFrame = (attLive.charKey === 'ryu' || attLive.charKey === 'ken') ? 'hadoken_cast' : null;
+          const livePalm = getFighterPalmPoint(attLive, castFrame, p.style === 'metsu_denjin' ? 0.03 : 0.02);
+          p.startX = livePalm.x;
+          p.startY = livePalm.y;
+          p.groundY = attLive.groundY;
+        }
+        if (!isReducedMotion()) {
+          triggerCameraEffect(p.style === 'metsu_denjin' ? 0.044 : 0.016, 0, -p.dir * (p.style === 'metsu_denjin' ? 9 : 4));
+        }
+        emitHadokenMuzzleBurst(p);
+      }
+
+      const flightElapsed = Math.max(0, p.elapsed - p.releaseAtSec);
+      const t = Math.min(1, flightElapsed / Math.max(0.05, p.duration));
+      // Snappy forward acceleration easing (fast out of the palms, crisp travel)
+      const e = p.style === 'metsu_denjin'
+        ? (1 - Math.pow(1 - t, 2.35))
+        : (p.style === 'fire_hadoken' ? (1 - Math.pow(1 - t, 2.1)) : (1 - Math.pow(1 - t, 2.5)));
+      p.x = p.startX + (p.endX - p.startX) * e;
+      p.y = p.startY + (p.endY - p.startY) * e;
+      emitHadokenFlightParticles(p, dt);
+
+      const fadeAlpha = p.whiff
+        ? (t > 0.62 ? Math.max(0, (1 - t) / 0.38) : 1)
+        : (t > 0.92 ? Math.max(0, (1 - t) / 0.08) : 1);
+      const scaleIn = Math.min(1, t * 7.5);
+      const pulse = 0.5 + 0.5 * Math.sin(stageClockSec * 36 + p.seed);
+      const r = p.radius * (0.72 + 0.28 * scaleIn) * (p.whiff ? (1 - t * 0.22) : 1);
+
+      c.save();
+      c.globalCompositeOperation = 'lighter';
+      c.globalAlpha = Math.max(0, fadeAlpha);
+
+      if (p.style === 'metsu_denjin') {
+        // ============================================================
+        // RYU METSU HADOKEN (ULTRA): Cataclysmic Satsui-no-Hado / Denjin Plasma Mega-Wave
+        // ============================================================
+        const beamSpan = Math.max(36, Math.abs(p.x - p.startX));
+        const beamTailX = p.startX + p.dir * Math.max(0, beamSpan - Math.min(beamSpan, 520));
+        const bw = (p.beamWidth || 52) * (0.78 + 0.22 * scaleIn) * (0.94 + 0.12 * pulse);
+
+        // 1. Scorched Electric Indigo-Cyan Ground Glow & Floor Lightning Strikes
+        const groundSpan = Math.max(90, beamSpan * 0.9);
+        const gGrad = c.createRadialGradient(p.x - p.dir * 24, p.groundY - 3, 6, p.x - p.dir * 24, p.groundY - 3, groundSpan * 0.65);
+        gGrad.addColorStop(0, 'rgba(129, 140, 248, 0.55)');
+        gGrad.addColorStop(0.45, 'rgba(56, 189, 248, 0.28)');
+        gGrad.addColorStop(1, 'rgba(79, 70, 229, 0)');
+        c.fillStyle = gGrad;
+        c.beginPath();
+        c.ellipse(p.x - p.dir * 24, p.groundY - 3, groundSpan * 0.62, 18, 0, 0, Math.PI * 2);
+        c.fill();
+
+        // Floor lightning arcs striking pavement beneath the surging mega-wave
+        for (let gl = 0; gl < 2; gl++) {
+          const frac = 0.28 + gl * 0.42;
+          const gx = p.startX + (p.x - p.startX) * frac;
+          const gy = p.y + (Math.sin(stageClockSec * 28 + gl * 4 + p.seed) * bw * 0.3);
+          c.strokeStyle = gl === 0 ? '#e0e7ff' : '#38bdf8';
+          c.lineWidth = 2.4;
+          drawLightningArc(c, gx, gy, gx - p.dir * 22, p.groundY - 3, 5, 11, stageClockSec * 34 + gl * 9);
+        }
+
+        // 2. Sustained Multi-Layer Plasma Beam connecting Ryu's hands to advancing mega-head
+        const outerBeamGrad = c.createLinearGradient(beamTailX, p.y, p.x, p.y);
+        outerBeamGrad.addColorStop(0, 'rgba(79, 70, 229, 0.15)');
+        outerBeamGrad.addColorStop(0.25, 'rgba(99, 102, 241, 0.72)');
+        outerBeamGrad.addColorStop(0.75, 'rgba(56, 189, 248, 0.88)');
+        outerBeamGrad.addColorStop(1, 'rgba(224, 231, 255, 0.95)');
+        c.fillStyle = outerBeamGrad;
+        c.beginPath();
+        c.moveTo(beamTailX, p.y - bw * 0.36);
+        const beamSegs = 8;
+        for (let s = 1; s <= beamSegs; s++) {
+          const sf = s / beamSegs;
+          const sx = beamTailX + (p.x - beamTailX) * sf;
+          const wave = Math.sin(stageClockSec * 42 - sf * 10 + p.seed) * 7 * sf;
+          c.lineTo(sx, p.y - bw * (0.42 + 0.56 * sf) + wave);
+        }
+        c.lineTo(p.x + p.dir * r * 0.8, p.y);
+        for (let s = beamSegs; s >= 1; s--) {
+          const sf = s / beamSegs;
+          const sx = beamTailX + (p.x - beamTailX) * sf;
+          const wave = Math.cos(stageClockSec * 38 - sf * 10 + p.seed) * 7 * sf;
+          c.lineTo(sx, p.y + bw * (0.42 + 0.56 * sf) + wave);
+        }
+        c.lineTo(beamTailX, p.y + bw * 0.36);
+        c.closePath();
+        c.fill();
+
+        // Mid cobalt-cyan high-pressure stream (sculpted smooth beam shaft, no blocky polygon tip)
+        const midGrad = c.createLinearGradient(beamTailX, p.y, p.x, p.y);
+        midGrad.addColorStop(0, 'rgba(56, 189, 248, 0.25)');
+        midGrad.addColorStop(0.38, 'rgba(56, 189, 248, 0.92)');
+        midGrad.addColorStop(1, '#e0f2fe');
+        c.fillStyle = midGrad;
+        c.beginPath();
+        c.moveTo(beamTailX, p.y - bw * 0.18);
+        c.quadraticCurveTo(beamTailX + (p.x - beamTailX) * 0.65, p.y - bw * 0.42, p.x, p.y - bw * 0.46);
+        c.arc(p.x, p.y, bw * 0.46, p.dir > 0 ? -Math.PI * 0.5 : Math.PI * 0.5, p.dir > 0 ? Math.PI * 0.5 : -Math.PI * 0.5, p.dir < 0);
+        c.quadraticCurveTo(beamTailX + (p.x - beamTailX) * 0.65, p.y + bw * 0.42, beamTailX, p.y + bw * 0.18);
+        c.closePath();
+        c.fill();
+
+        // Blinding white laser-ki spine
+        c.strokeStyle = '#ffffff';
+        c.lineWidth = Math.max(9, bw * 0.30);
+        c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(beamTailX + p.dir * 6, p.y);
+        c.lineTo(p.x + p.dir * r * 0.20, p.y);
+        c.stroke();
+
+        // Twin Helical Cobalt-Violet Energy Ribbons coiling along the beam shaft
+        for (let hl = 0; hl < 2; hl++) {
+          const hPhase = stageClockSec * 28 + hl * Math.PI + p.seed;
+          c.strokeStyle = hl === 0 ? '#a5b4fc' : '#7dd3fc';
+          c.lineWidth = 3.4;
+          c.beginPath();
+          const hSteps = 14;
+          for (let hs = 0; hs <= hSteps; hs++) {
+            const hf = hs / hSteps;
+            const hx = beamTailX + (p.x - beamTailX) * hf;
+            const hy = p.y + Math.sin(hPhase - hf * 12) * bw * (0.45 + hf * 0.52);
+            if (hs === 0) c.moveTo(hx, hy);
+            else c.lineTo(hx, hy);
+          }
+          c.stroke();
+        }
+
+        // 3. Mach-Cone Shockwave Rings pulsing along the beam
+        const ringCount = 5;
+        for (let rk = 0; rk < ringCount; rk++) {
+          const rFrac = ((rk / ringCount) + stageClockSec * 2.8) % 1.0;
+          const rx = beamTailX + (p.x - beamTailX) * rFrac;
+          const ryRad = bw * (0.55 + rFrac * 0.92);
+          const rxRad = 9 + rFrac * 13;
+          c.strokeStyle = rk % 2 === 0 ? '#e0e7ff' : '#38bdf8';
+          c.lineWidth = 3.4 - rFrac * 1.1;
+          c.globalAlpha = fadeAlpha * (0.38 + rFrac * 0.55);
+          c.beginPath();
+          c.ellipse(rx, p.y, rxRad, ryRad, 0, 0, Math.PI * 2);
+          c.stroke();
+        }
+        c.globalAlpha = fadeAlpha;
+
+        // 4. Sculpted Rounded Mega-Head Plasma Wave + Twin-Palm Ki Core
+        const outerHalo = c.createRadialGradient(p.x, p.y, r * 0.16, p.x, p.y, r * 2.45);
+        outerHalo.addColorStop(0, '#ffffff');
+        outerHalo.addColorStop(0.26, '#e0e7ff');
+        outerHalo.addColorStop(0.50, '#38bdf8');
+        outerHalo.addColorStop(0.76, 'rgba(99, 102, 241, 0.78)');
+        outerHalo.addColorStop(1, 'rgba(79, 70, 229, 0)');
+        c.fillStyle = outerHalo;
+        c.beginPath();
+        c.arc(p.x, p.y, r * 2.45, 0, Math.PI * 2);
+        c.fill();
+
+        // Smooth incandescent rounded wave dome
+        const domeGrad = c.createRadialGradient(p.x + p.dir * r * 0.16, p.y, r * 0.08, p.x, p.y, r * 1.25);
+        domeGrad.addColorStop(0, '#ffffff');
+        domeGrad.addColorStop(0.52, '#e0f2fe');
+        domeGrad.addColorStop(0.84, '#38bdf8');
+        domeGrad.addColorStop(1, 'rgba(99, 102, 241, 0)');
+        c.fillStyle = domeGrad;
+        c.beginPath();
+        c.ellipse(p.x + p.dir * r * 0.12, p.y, r * 1.28, r * 1.12, 0, 0, Math.PI * 2);
+        c.fill();
+
+        // Bow-shock leading crescent
+        c.strokeStyle = '#ffffff';
+        c.lineWidth = 6.0;
+        c.beginPath();
+        c.arc(p.x + p.dir * r * 0.22, p.y, r * 1.15, p.dir > 0 ? -1.15 : (Math.PI - 1.15), p.dir > 0 ? 1.15 : (Math.PI + 1.15));
+        c.stroke();
+
+        // Iconic glowing twin-palm silhouette pushing inside the Metsu wave core
+        c.save();
+        c.translate(p.x + p.dir * r * 0.16, p.y);
+        c.scale(p.dir, 1);
+        c.fillStyle = 'rgba(255, 255, 255, 0.85)';
+        for (const pySign of [-1, 1]) {
+          c.beginPath();
+          c.ellipse(0, pySign * r * 0.28, r * 0.34, r * 0.20, pySign * 0.24, 0, Math.PI * 2);
+          c.fill();
+          for (let fg = 0; fg < 3; fg++) {
+            c.beginPath();
+            c.ellipse(r * (0.28 + fg * 0.06), pySign * r * (0.14 + fg * 0.11), r * 0.16, r * 0.06, pySign * 0.15, 0, Math.PI * 2);
+            c.fill();
+          }
+        }
+        c.restore();
+
+        // 5. Wild Crackling Denjin Lightning Tendrils coiling around beam & leading head
+        for (let la = 0; la < 5; la++) {
+          const lStart = beamTailX + (p.x - beamTailX) * (0.10 + la * 0.18);
+          const yOff1 = Math.sin(stageClockSec * 30 + la * 2.1 + p.seed) * bw * 0.72;
+          const yOff2 = Math.cos(stageClockSec * 34 + la * 1.7 + p.seed) * r * 1.35;
+          c.strokeStyle = la % 2 === 0 ? '#ffffff' : '#a5b4fc';
+          c.lineWidth = la % 2 === 0 ? 2.8 : 3.6;
+          drawLightningArc(c, lStart, p.y + yOff1, p.x + p.dir * r * 0.75, p.y + yOff2, 6, 16, stageClockSec * 40 + la * 5);
+        }
+      } else if (p.style === 'fire_hadoken') {
+        // ============================================================
+        // KEN HADOKEN: Aggressive, Flashy, Fire-Infused Shoto Fireball
+        // ============================================================
+        const blaze = p.blazeCharged ? 1.28 : 1.0;
+        const tailLen = (88 * blaze + 18 * pulse) * p.dir;
+
+        // 1. Scorched Amber-Red Floor Reflection beneath the blazing fireball
+        const floorGrad = c.createRadialGradient(p.x - p.dir * 12, p.groundY - 4, 4, p.x - p.dir * 12, p.groundY - 4, 72 * blaze);
+        floorGrad.addColorStop(0, 'rgba(251, 146, 60, 0.50)');
+        floorGrad.addColorStop(0.55, 'rgba(220, 38, 38, 0.24)');
+        floorGrad.addColorStop(1, 'rgba(220, 38, 38, 0)');
+        c.fillStyle = floorGrad;
+        c.beginPath();
+        c.ellipse(p.x - p.dir * 12, p.groundY - 4, 68 * blaze, 13, 0, 0, Math.PI * 2);
+        c.fill();
+
+        // 2. Turbulent Licking Flame Tongues streaming behind the fireball
+        const tongueCount = p.blazeCharged ? 7 : 5;
+        for (let fl = 0; fl < tongueCount; fl++) {
+          const frac = (fl / (tongueCount - 1)) * 2 - 1; // -1..1 vertical spread
+          const wave1 = Math.sin(stageClockSec * 38 + fl * 1.9 + p.seed);
+          const wave2 = Math.cos(stageClockSec * 29 + fl * 2.7 + p.seed);
+          const tLen = tailLen * (0.72 + 0.44 * (1 - Math.abs(frac) * 0.55) + 0.14 * wave1);
+          const baseW = r * (0.58 - Math.abs(frac) * 0.22);
+          const tipY = p.y + frac * r * 1.05 + wave2 * 12;
+          const midX = p.x - tLen * 0.48;
+          const midY = p.y + frac * r * 0.52 + wave1 * 10;
+
+          const fGrad = c.createLinearGradient(p.x - tLen, tipY, p.x + p.dir * r * 0.4, p.y);
+          fGrad.addColorStop(0, 'rgba(185, 28, 28, 0)');
+          fGrad.addColorStop(0.35, 'rgba(239, 68, 68, 0.72)');
+          fGrad.addColorStop(0.72, 'rgba(251, 146, 60, 0.90)');
+          fGrad.addColorStop(1, '#fde047');
+          c.fillStyle = fGrad;
+          c.beginPath();
+          c.moveTo(p.x + p.dir * r * 0.25, p.y + frac * r * 0.22 - baseW * 0.5);
+          c.quadraticCurveTo(midX, midY - baseW * 0.65, p.x - tLen, tipY);
+          c.quadraticCurveTo(midX, midY + baseW * 0.65, p.x + p.dir * r * 0.25, p.y + frac * r * 0.22 + baseW * 0.5);
+          c.closePath();
+          c.fill();
+        }
+
+        // 3. Expanding Scorched Heat-Wave Rings behind Ken's fireball
+        for (let hr = 0; hr < 2; hr++) {
+          const hFrac = ((hr * 0.5) + stageClockSec * 3.4) % 1.0;
+          const hx = p.x - p.dir * (14 + hFrac * 58 * blaze);
+          c.strokeStyle = hr === 0 ? '#fde047' : '#ff5a1f';
+          c.lineWidth = (3.2 - hFrac * 2.0) * blaze;
+          c.globalAlpha = fadeAlpha * (1 - hFrac) * 0.72;
+          c.beginPath();
+          c.ellipse(hx, p.y, 7 + hFrac * 9, r * (0.82 + hFrac * 0.62), 0, 0, Math.PI * 2);
+          c.stroke();
+        }
+        c.globalAlpha = fadeAlpha;
+
+        // 4. Roaring Outer Inferno Corona + Spinning Spiral Flame Flares
+        const coronaGrad = c.createRadialGradient(p.x, p.y, r * 0.14, p.x, p.y, r * 1.95 * blaze);
+        coronaGrad.addColorStop(0, '#ffffff');
+        coronaGrad.addColorStop(0.24, '#fef08a');
+        coronaGrad.addColorStop(0.52, '#ff5a1f');
+        coronaGrad.addColorStop(0.78, 'rgba(220, 38, 38, 0.65)');
+        coronaGrad.addColorStop(1, 'rgba(185, 28, 28, 0)');
+        c.fillStyle = coronaGrad;
+        c.beginPath();
+        c.arc(p.x, p.y, r * 1.95 * blaze, 0, Math.PI * 2);
+        c.fill();
+
+        // Spinning turbulent flame arcs licking around the core
+        for (let sa = 0; sa < 3; sa++) {
+          const spinAng = stageClockSec * 16 * p.dir + (sa * Math.PI * 2) / 3 + p.seed;
+          c.strokeStyle = sa === 0 ? '#fef08a' : '#ff4d1a';
+          c.lineWidth = (4.2 - sa * 0.8) * blaze;
+          c.lineCap = 'round';
+          c.beginPath();
+          c.arc(p.x, p.y, r * (0.94 + sa * 0.16), spinAng, spinAng + 1.45);
+          c.stroke();
+        }
+
+        // Jagged fiery leading crest
+        c.fillStyle = '#fffbeb';
+        c.beginPath();
+        const corePts = 10;
+        for (let cp = 0; cp < corePts; cp++) {
+          const a = (cp / corePts) * Math.PI * 2 + stageClockSec * 11;
+          const jitterR = r * (0.62 + 0.18 * Math.sin(cp * 3.1 + stageClockSec * 32));
+          const cx = p.x + Math.cos(a) * jitterR * (Math.cos(a) * p.dir > 0 ? 1.15 : 0.92);
+          const cy = p.y + Math.sin(a) * jitterR * 0.88;
+          if (cp === 0) c.moveTo(cx, cy);
+          else c.lineTo(cx, cy);
+        }
+        c.closePath();
+        c.fill();
+
+        // 5. Shedding Glowing Embers & Rising Cinders trailing behind
+        const emberCount = p.blazeCharged ? 16 : 11;
+        for (let em = 0; em < emberCount; em++) {
+          const eCycle = (stageClockSec * 2.8 + em * 0.27 + p.seed) % 1.0;
+          const ex = p.x - p.dir * (eCycle * 115 * blaze + (em % 3) * 10);
+          const ey = p.y + Math.sin(em * 4.3 + stageClockSec * 14) * r * (0.85 + eCycle * 0.8) - eCycle * 26;
+          const er = Math.max(1.5, (4.2 - eCycle * 3.0) * blaze);
+          c.fillStyle = em % 3 === 0 ? '#ffffff' : (em % 2 === 0 ? '#fde047' : '#ff5a1f');
+          c.globalAlpha = fadeAlpha * (1 - eCycle) * 0.95;
+          c.beginPath();
+          c.arc(ex, ey, er, 0, Math.PI * 2);
+          c.fill();
+        }
+      } else {
+        // ============================================================
+        // RYU HADOKEN: Disciplined Pure Ansatsuken Ki Wave (+ Denjin on Crit/Exceed)
+        // ============================================================
+        const denjin = p.denjinCharged ? 1.18 : 1.0;
+        const tailLen = (86 * denjin + 12 * pulse) * p.dir;
+
+        // 1. Crisp Ground Wind-Wake & Cobalt Floor Sheen beneath the ki orb
+        const windGrad = c.createRadialGradient(p.x - p.dir * 10, p.groundY - 3, 4, p.x - p.dir * 10, p.groundY - 3, 62 * denjin);
+        windGrad.addColorStop(0, 'rgba(56, 189, 248, 0.42)');
+        windGrad.addColorStop(0.55, 'rgba(14, 165, 233, 0.18)');
+        windGrad.addColorStop(1, 'rgba(14, 165, 233, 0)');
+        c.fillStyle = windGrad;
+        c.beginPath();
+        c.ellipse(p.x - p.dir * 10, p.groundY - 3, 58 * denjin, 11, 0, 0, Math.PI * 2);
+        c.fill();
+
+        // Crisp ground air-shear streaks
+        c.strokeStyle = 'rgba(186, 230, 253, 0.65)';
+        c.lineWidth = 1.8;
+        for (let ws = 0; ws < 3; ws++) {
+          const wx = p.x - p.dir * (12 + ws * 26);
+          c.beginPath();
+          c.moveTo(wx, p.groundY - 4 - ws * 3);
+          c.lineTo(wx - p.dir * 26, p.groundY - 2 - ws * 2);
+          c.stroke();
+        }
+
+        // 2. Smooth Laminar Multi-Ribbon Ansatsuken Ki Stream
+        const outerTail = c.createLinearGradient(p.x - tailLen * 1.15, p.y, p.x + p.dir * r * 0.4, p.y);
+        outerTail.addColorStop(0, 'rgba(2, 132, 199, 0)');
+        outerTail.addColorStop(0.35, 'rgba(14, 165, 233, 0.68)');
+        outerTail.addColorStop(0.80, 'rgba(56, 189, 248, 0.92)');
+        outerTail.addColorStop(1, '#e0f2fe');
+        c.fillStyle = outerTail;
+        c.beginPath();
+        c.moveTo(p.x - tailLen * 1.15, p.y);
+        c.quadraticCurveTo(p.x - tailLen * 0.45, p.y - r * 0.98, p.x + p.dir * r * 0.35, p.y - r * 0.72);
+        c.lineTo(p.x + p.dir * r * 0.65, p.y);
+        c.lineTo(p.x + p.dir * r * 0.35, p.y + r * 0.72);
+        c.quadraticCurveTo(p.x - tailLen * 0.45, p.y + r * 0.98, p.x - tailLen * 1.15, p.y);
+        c.closePath();
+        c.fill();
+
+        // Laminar spiraling ki ribbons
+        for (let rb = 0; rb < 2; rb++) {
+          const phase = stageClockSec * 24 + rb * Math.PI + p.seed;
+          c.strokeStyle = rb === 0 ? '#bae6fd' : '#38bdf8';
+          c.lineWidth = 2.6;
+          c.beginPath();
+          for (let seg = 0; seg <= 8; seg++) {
+            const sf = seg / 8;
+            const rx = p.x - tailLen * sf;
+            const ry = p.y + Math.sin(phase - sf * 7.5) * r * 0.56 * (1 - sf * 0.65);
+            if (seg === 0) c.moveTo(rx, ry);
+            else c.lineTo(rx, ry);
+          }
+          c.stroke();
+        }
+
+        // 3. Concentric Vacuum Shock Rings trailing the disciplined ki sphere
+        for (let vr = 0; vr < 3; vr++) {
+          const vFrac = ((vr / 3) + stageClockSec * 3.0) % 1.0;
+          const vx = p.x - p.dir * (10 + vFrac * 68 * denjin);
+          c.strokeStyle = vr === 0 ? '#ffffff' : '#38bdf8';
+          c.lineWidth = 2.6 - vFrac * 1.6;
+          c.globalAlpha = fadeAlpha * (1 - vFrac) * 0.78;
+          c.beginPath();
+          c.ellipse(vx, p.y, 5 + vFrac * 7, r * (0.76 + vFrac * 0.48), 0, 0, Math.PI * 2);
+          c.stroke();
+        }
+        c.globalAlpha = fadeAlpha;
+
+        // 4. Pure Cobalt-Cyan Surging Orb + Swirling Inner Shell + Bow Shock Crescent
+        const orbGrad = c.createRadialGradient(p.x + p.dir * r * 0.12, p.y, r * 0.10, p.x, p.y, r * 1.85 * denjin);
+        orbGrad.addColorStop(0, '#ffffff');
+        orbGrad.addColorStop(0.28, '#e0f2fe');
+        orbGrad.addColorStop(0.55, '#38bdf8');
+        orbGrad.addColorStop(0.80, 'rgba(2, 132, 199, 0.68)');
+        orbGrad.addColorStop(1, 'rgba(2, 132, 199, 0)');
+        c.fillStyle = orbGrad;
+        c.beginPath();
+        c.arc(p.x, p.y, r * 1.85 * denjin, 0, Math.PI * 2);
+        c.fill();
+
+        // Swirling ki energy crescents around sphere
+        for (let sc = 0; sc < 2; sc++) {
+          const ang = stageClockSec * 14 * p.dir + sc * Math.PI + p.seed;
+          c.strokeStyle = sc === 0 ? '#ffffff' : '#7dd3fc';
+          c.lineWidth = 3.2;
+          c.lineCap = 'round';
+          c.beginPath();
+          c.arc(p.x, p.y, r * 0.92, ang, ang + 1.55);
+          c.stroke();
+        }
+
+        // Crisp white-hot leading crescent wave
+        c.strokeStyle = '#ffffff';
+        c.lineWidth = 4.6;
+        c.beginPath();
+        c.arc(p.x + p.dir * r * 0.16, p.y, r * 0.95, p.dir > 0 ? -1.05 : (Math.PI - 1.05), p.dir > 0 ? 1.05 : (Math.PI + 1.05));
+        c.stroke();
+
+        // Iconic subtle twin-palm silhouette inside Ryu's pure Hadoken core
+        c.save();
+        c.translate(p.x + p.dir * r * 0.08, p.y);
+        c.scale(p.dir, 1);
+        c.fillStyle = 'rgba(255, 255, 255, 0.72)';
+        for (const pySign of [-1, 1]) {
+          c.beginPath();
+          c.ellipse(0, pySign * r * 0.25, r * 0.28, r * 0.16, pySign * 0.2, 0, Math.PI * 2);
+          c.fill();
+        }
+        c.restore();
+
+        // 5. Denjin Electric Lightning Storm when Critical (+2 Speed) or Exceeded!
+        if (p.denjinCharged) {
+          // Electric violet-cyan outer corona ring distinguishing Denjin from standard Hadoken
+          c.strokeStyle = '#a5b4fc';
+          c.lineWidth = 3.2;
+          c.beginPath();
+          c.arc(p.x, p.y, r * 1.32, 0, Math.PI * 2);
+          c.stroke();
+
+          // Bold jagged lightning arcs snapping around & ahead of the Denjin orb
+          for (let da = 0; da < 5; da++) {
+            const ang1 = stageClockSec * 18 + da * 1.28;
+            const ax1 = p.x - p.dir * (16 + da * 20);
+            const ay1 = p.y + Math.sin(ang1) * r * 1.25;
+            const ax2 = p.x + p.dir * (r * (0.95 + (da % 2) * 0.65));
+            const ay2 = p.y + Math.cos(ang1 * 1.4) * r * 1.45;
+            c.strokeStyle = da % 2 === 0 ? '#ffffff' : '#93c5fd';
+            c.lineWidth = da === 0 ? 3.2 : 2.4;
+            drawLightningArc(c, ax1, ay1, ax2, ay2, 5, 14, stageClockSec * 36 + da * 7);
+          }
+          // Ground lightning strike snapping from Denjin Hadoken to the dojo tiles
+          c.strokeStyle = '#e0f2fe';
+          c.lineWidth = 2.6;
+          drawLightningArc(c, p.x - p.dir * 8, p.y + r * 0.4, p.x - p.dir * 26, p.groundY - 4, 5, 12, stageClockSec * 32 + 11);
+        }
+      }
+
+      c.restore();
+
+      if (t >= 1 && p.holdAtT == null) {
+        if (!p.impacted) {
+          p.impacted = true;
+          emitHadokenImpactParticles(p);
+          if (!p.whiff) {
+            // Trigger synced defender recoil + lore-matched detonation impact VFX!
+            if (p.onImpactCb) {
+              try { p.onImpactCb(); } catch (_) {}
+            }
+            const impactType = p.style === 'metsu_denjin'
+              ? 'ryu_metsu_impact'
+              : (p.style === 'fire_hadoken' ? 'ken_hadoken_impact' : 'ryu_hadoken_impact');
+            const targetPid = (fighters[p.defPid] && fighters[p.defPid].active) ? p.defPid : p.attPid;
+            spawnStageVfx(targetPid, {
+              type: impactType,
+              color: p.trailColor,
+              accent: p.accentColor,
+              isUltra: p.isUltra,
+              isExceeded: p.isExceeded,
+              denjinCharged: p.denjinCharged,
+              blazeCharged: p.blazeCharged,
+              customX: p.endX,
+              customY: p.endY,
+              customGroundY: p.groundY,
+              facingSign: p.dir,
+            });
+            if (!isReducedMotion()) {
+              triggerCameraEffect(p.isUltra ? 0.062 : 0.024, 0, p.dir * (p.isUltra ? 10 : 5));
+            }
+          }
+        }
+        projectiles.splice(i, 1);
+      }
+    }
+
+    // Active character VFX (Shoryuken, Tatsumaki, Spiral Arrow Vortex, Zangief Ground Crater / SPD Card Shatter / Green Hand, etc.)
+    for (let i = stageVfx.length - 1; i >= 0; i--) {
+      const v = stageVfx[i];
+      if (v.holdAtT != null) {
+        v.elapsed = v.holdAtT * v.duration;
+      } else {
+        v.elapsed += dt;
+      }
+      const t = Math.min(1, v.elapsed / Math.max(0.05, v.duration));
+      if (v.followPid && fighters[v.followPid] && fighters[v.followPid].active) {
+        const ff = fighters[v.followPid];
+        v.x = ff.x + computeFighterLungeOffsetX(ff);
+        v.groundY = ff.groundY + computeCurrentHopY(ff);
+        v.facingSign = ff.facingSign;
+        if (v.originX != null) {
+          const curSpan = (v.x - v.originX) * v.facingSign;
+          const maxSpan = ((v.maxSlideX != null ? v.maxSlideX : v.originX) - v.originX) * v.facingSign;
+          if (curSpan > maxSpan) v.maxSlideX = v.x;
+        }
+      }
+      c.save();
+      c.globalCompositeOperation = 'lighter';
+      c.globalAlpha = Math.max(0, 1 - t);
+
+      if (v.type === 'dragon_uppercut') {
+        const rise = v.height * (v.isUltra ? 1.15 : 0.9) * t;
+        c.strokeStyle = v.color;
+        c.lineWidth = v.isUltra ? 7 : 5;
+        c.beginPath();
+        for (let s = 0; s <= 12; s++) {
+          const st = s / 12;
+          const sx = v.x + Math.sin(st * Math.PI * 3 + t * 8) * (v.width * 0.24) + v.facingSign * 14 * st;
+          const sy = v.groundY - rise * st;
+          if (s === 0) c.moveTo(sx, sy);
+          else c.lineTo(sx, sy);
+        }
+        c.stroke();
+        // Cammy Cannon Spike red-boot accent streak alongside the emerald column
+        if (v.accent) {
+          c.strokeStyle = v.accent;
+          c.lineWidth = 3.2;
+          c.beginPath();
+          for (let s = 0; s <= 12; s++) {
+            const st = s / 12;
+            const sx = v.x - Math.sin(st * Math.PI * 3 + t * 8) * (v.width * 0.18) + v.facingSign * 18 * st;
+            const sy = v.groundY - rise * st;
+            if (s === 0) c.moveTo(sx, sy);
+            else c.lineTo(sx, sy);
+          }
+          c.stroke();
+        }
+      } else if (v.type === 'spiral_vortex') {
+        // Cammy Spiral Arrow / Gyro Drive Smasher horizontal corkscrew drill vortex + red boot lance
+        const reachLen = Math.max(v.width * 0.85, Math.min(340, (v.reachPx || 120) * (v.isUltra ? 1.15 : 0.95)));
+        const cy = v.groundY - v.height * 0.42;
+        const ringCount = v.isUltra ? 7 : 5;
+        c.strokeStyle = v.color || '#10b981';
+        c.lineWidth = v.isUltra ? 4.5 : 3.4;
+        for (let r = 0; r < ringCount; r++) {
+          const rf = (r + 1) / ringCount;
+          const rx = v.x + v.facingSign * reachLen * rf * Math.min(1, t * 1.35);
+          const radY = (1 - rf * 0.55) * (v.height * 0.30);
+          c.beginPath();
+          c.ellipse(rx, cy, 10 + (1 - rf) * 8, Math.max(6, radY), v.facingSign * 0.18, 0, Math.PI * 2);
+          c.stroke();
+        }
+        // Central red-boot drill core lance
+        c.strokeStyle = v.accent || '#ff2a4b';
+        c.lineWidth = v.isUltra ? 5.0 : 3.6;
+        c.beginPath();
+        c.moveTo(v.x, cy);
+        c.lineTo(v.x + v.facingSign * reachLen * Math.min(1, t * 1.4), cy);
+        c.stroke();
+      } else if (v.type === 'ground_crater') {
+        // Zangief Atomic Suplex / Flying Power Bomb / Siberian Blizzard seismic floor crater & flying debris
+        const radiusX = (v.isUltra ? 155 : 105) * (0.35 + t * 0.75);
+        const radiusY = (v.isUltra ? 28 : 19) * (0.35 + t * 0.75);
+        const cx = v.x + v.facingSign * 22;
+        const cy = v.groundY - 2;
+        c.strokeStyle = v.color || '#ef4444';
+        c.lineWidth = (v.isUltra ? 6.5 : 4.8) * (1 - t * 0.4);
+        c.beginPath();
+        c.ellipse(cx, cy, radiusX, radiusY, 0, 0, Math.PI * 2);
+        c.stroke();
+
+        // Radial fracture lines & flying stone shards
+        c.strokeStyle = v.accent || '#fde047';
+        c.fillStyle = v.accent || '#fde047';
+        c.lineWidth = 2.4;
+        for (let s = 0; s < 8; s++) {
+          const ang = (s / 8) * Math.PI * 2;
+          c.beginPath();
+          c.moveTo(cx + Math.cos(ang) * 12, cy + Math.sin(ang) * 4);
+          c.lineTo(cx + Math.cos(ang) * radiusX * 1.12, cy + Math.sin(ang) * radiusY * 1.12);
+          c.stroke();
+          // Flying rock shard
+          const sx = cx + Math.cos(ang) * radiusX * t;
+          const sy = cy - Math.sin(t * Math.PI) * (36 + (s % 3) * 18);
+          c.fillRect(sx - 3, sy - 3, 6, 5);
+        }
+      } else if (v.type === 'green_hand_burst') {
+        // Zangief Banishing Flat ("Green Hand") emerald flame backhand & projectile-banishing wall
+        const reachX = v.x + v.facingSign * Math.max(44, Math.min(180, (v.reachPx || 90) * 0.75));
+        const palmY = v.groundY - v.height * 0.56;
+        const r = 24 + t * 54;
+        const gGrad = c.createRadialGradient(reachX, palmY, 3, reachX, palmY, r);
+        gGrad.addColorStop(0, '#ffffff');
+        gGrad.addColorStop(0.35, v.accent || '#bbf7d0');
+        gGrad.addColorStop(0.7, v.color || '#22c55e');
+        gGrad.addColorStop(1, 'rgba(34, 197, 94, 0)');
+        c.fillStyle = gGrad;
+        c.beginPath();
+        c.arc(reachX, palmY, r, 0, Math.PI * 2);
+        c.fill();
+      } else if (v.type === 'spd_card_shatter') {
+        // Zangief Spinning Piledriver / Ultimate Atomic Buster — helical drill vortex + shattering queued command card shards
+        const cx = v.x + v.facingSign * 20;
+        const cy = v.groundY - 6;
+        c.strokeStyle = v.color || '#ef4444';
+        c.lineWidth = v.isUltra ? 6.0 : 4.5;
+        c.beginPath();
+        c.ellipse(cx, cy, (v.isUltra ? 160 : 115) * t, (v.isUltra ? 30 : 20) * t, 0, 0, Math.PI * 2);
+        c.stroke();
+
+        // Shattered command card fragments spinning outward from impact
+        const shardCount = v.isUltra ? 12 : 8;
+        for (let s = 0; s < shardCount; s++) {
+          const ang = -Math.PI * 0.15 - (s / Math.max(1, shardCount - 1)) * Math.PI * 0.7;
+          const dist = 22 + t * (v.isUltra ? 165 : 115);
+          const sx = cx + Math.cos(ang) * dist;
+          const sy = (cy - 24) + Math.sin(ang) * dist + t * t * 48;
+          c.save();
+          c.translate(sx, sy);
+          c.rotate(t * 7 + s * 1.1);
+          c.fillStyle = s % 2 === 0 ? '#fde047' : '#ef4444';
+          c.strokeStyle = '#ffffff';
+          c.lineWidth = 1.2;
+          c.fillRect(-7, -10, 14, 20);
+          c.strokeRect(-7, -10, 14, 20);
+          c.restore();
+        }
+      } else if (v.type === 'cammy_heel_crossup_flash') {
+        // Cammy Cross-Up Heel Flash burst: emerald diamond shock ring + crimson boot arc
+        const cy = v.groundY - v.height * 0.16;
+        const r = 18 + t * 58;
+        c.strokeStyle = v.color || '#10b981';
+        c.lineWidth = 3.8 * (1 - t * 0.45);
+        c.beginPath();
+        c.moveTo(v.x, cy - r);
+        c.lineTo(v.x + r * 1.15, cy);
+        c.lineTo(v.x, cy + r * 0.7);
+        c.lineTo(v.x - r * 1.15, cy);
+        c.closePath();
+        c.stroke();
+
+        c.strokeStyle = v.accent || '#ff2a4b';
+        c.lineWidth = 2.6;
+        c.beginPath();
+        c.arc(v.x, cy, r * 0.62, 0, Math.PI * 2);
+        c.stroke();
+      } else if (v.type === 'iron_wall_chains') {
+        // Zangief Iron Wall anchor shock clang burst around his boots
+        const cy = v.groundY - 6;
+        const rx = v.width * (0.48 + t * 0.42);
+        const ry = 10 + t * 14;
+        c.strokeStyle = v.color || '#ef4444';
+        c.lineWidth = 4.2 * (1 - t * 0.4);
+        c.beginPath();
+        c.ellipse(v.x, cy, rx, ry, 0, 0, Math.PI * 2);
+        c.stroke();
+
+        c.strokeStyle = v.accent || '#cbd5e1';
+        c.lineWidth = 2.2;
+        for (let s = 0; s < 6; s++) {
+          const ang = (s / 6) * Math.PI * 2 + t * 1.5;
+          c.beginPath();
+          c.moveTo(v.x + Math.cos(ang) * (rx * 0.45), cy + Math.sin(ang) * (ry * 0.45));
+          c.lineTo(v.x + Math.cos(ang) * (rx * 1.05), cy + Math.sin(ang) * (ry * 1.05));
+          c.stroke();
+        }
+      } else if (v.type === 'evasion_shimmer') {
+        // Cammy Dive Kick / CQC cross-up evasion phase ring
+        const cy = v.groundY - v.height * 0.52;
+        c.strokeStyle = v.color || '#34d399';
+        c.lineWidth = 3.2;
+        c.beginPath();
+        c.ellipse(v.x, cy, v.width * (0.42 + t * 0.35), v.height * (0.44 + t * 0.15), 0, 0, Math.PI * 2);
+        c.stroke();
+      } else if (v.type === 'cyclone') {
+        c.strokeStyle = v.color;
+        c.lineWidth = v.isUltra ? 4.5 : 3;
+        for (let ring = 0; ring < 3; ring++) {
+          const ry = v.groundY - v.height * (0.28 + ring * 0.2);
+          c.beginPath();
+          c.ellipse(v.x, ry, v.width * (0.58 + ring * 0.08), 10, Math.sin(t * 14 + ring) * 0.14, 0, Math.PI * 2);
+          c.stroke();
+        }
+      } else if (v.type === 'physical_sweep_dust') {
+        // Normal-State (VFX-free martial arts) low Sweep: full-span floor skid streaks from originX -> live slide contact + contact air-shear crescent
+        c.globalCompositeOperation = 'source-over';
+        const originX = v.originX != null ? v.originX : v.x;
+        const farX = v.maxSlideX != null ? v.maxSlideX : v.x;
+        const slideSpan = Math.abs(farX - originX);
+        const arcY = v.groundY - 10;
+        const isBreakdance = v.style === 'breakdance_flare_slide';
+
+        // Floor skid tracks & rolling stone dust puffs across the full 1-3 space slide path
+        if (slideSpan > 24) {
+          c.strokeStyle = isBreakdance ? 'rgba(226, 214, 198, 0.44)' : 'rgba(226, 232, 240, 0.48)';
+          c.lineWidth = isBreakdance ? 4.4 * (1 - t * 0.45) : 3.4 * (1 - t * 0.45);
+          c.beginPath();
+          c.moveTo(originX, v.groundY - 4);
+          c.lineTo(farX, v.groundY - 4);
+          c.stroke();
+
+          c.strokeStyle = 'rgba(148, 163, 184, 0.34)';
+          c.lineWidth = 2.0 * (1 - t * 0.5);
+          c.beginPath();
+          c.moveTo(originX, v.groundY - 11);
+          c.lineTo(farX, v.groundY - 9);
+          c.stroke();
+
+          const skidPuffs = Math.min(12, Math.max(5, Math.round(slideSpan / 36)));
+          for (let p = 0; p < skidPuffs; p++) {
+            const pf = p / Math.max(1, skidPuffs - 1);
+            const px = originX + (farX - originX) * pf;
+            const py = v.groundY - 4 - Math.sin(pf * Math.PI * 2 + t * 5) * 4 - t * (8 + (p % 3) * 5);
+            const pr = (3.4 + (p % 3) * 1.5) * (1 - t * 0.6);
+            c.fillStyle = p % 2 === 0 ? (v.color || '#cbd5e1') : '#94a3b8';
+            c.beginPath();
+            c.arc(px, py, Math.max(0.9, pr), 0, Math.PI * 2);
+            c.fill();
+          }
+        }
+
+        // Crisp air-shear crescent & heel-dust splash anchored at the live sliding contact zone
+        const localRadius = Math.max(v.width * 0.68, Math.min(v.width * 1.12, 128));
+        const startAng = v.facingSign > 0 ? -0.72 : (Math.PI - 0.56);
+        const endAng = v.facingSign > 0 ? 0.56 : (Math.PI + 0.72);
+        c.strokeStyle = 'rgba(241, 245, 249, 0.66)';
+        c.lineWidth = 3.4 * (1 - t * 0.42);
+        c.beginPath();
+        c.ellipse(v.x + v.facingSign * 20, arcY, localRadius, isBreakdance ? 20 : 15, 0, isBreakdance ? 0 : startAng, isBreakdance ? Math.PI * 2 : endAng);
+        c.stroke();
+
+        for (let d = 0; d < 6; d++) {
+          const df = d / 5;
+          const dx = v.x + v.facingSign * (14 + df * localRadius * (0.45 + 0.55 * t));
+          const dy = v.groundY - 3 - Math.sin(df * Math.PI) * (9 + t * 14);
+          const dr = (3.2 + (d % 3) * 1.4) * (1 - t * 0.65);
+          c.fillStyle = d % 2 === 0 ? (v.color || '#cbd5e1') : '#94a3b8';
+          c.beginPath();
+          c.arc(dx, dy, Math.max(0.8, dr), 0, Math.PI * 2);
+          c.fill();
+        }
+      } else if (v.type === 'physical_cross_snap') {
+        // Normal-State (VFX-free martial arts) Cross punch: sharp kinetic air-compression cone & crisp white knuckle snap lines
+        c.globalCompositeOperation = 'source-over';
+        const reachLen = Math.max(v.width * 0.56, Math.min(220, (v.reachPx || 96) * 0.82));
+        const fistX = v.x + v.facingSign * reachLen * Math.min(1, 0.35 + t * 0.75);
+        const fistY = v.groundY - v.height * 0.63;
+
+        // Crisp kinetic air-shear lines
+        c.strokeStyle = 'rgba(241, 245, 249, 0.72)';
+        c.lineWidth = 2.4 * (1 - t * 0.4);
+        for (let l = -1; l <= 1; l++) {
+          const ly = fistY + l * 9;
+          c.beginPath();
+          c.moveTo(v.x + v.facingSign * 18, ly);
+          c.lineTo(fistX, ly);
+          c.stroke();
+        }
+        // Compact air-snap shock ring at fist contact point
+        c.strokeStyle = '#ffffff';
+        c.lineWidth = 2.2 * (1 - t * 0.5);
+        c.beginPath();
+        c.ellipse(fistX, fistY, 7 + t * 14, 16 + t * 22, 0, 0, Math.PI * 2);
+        c.stroke();
+      } else if (v.type === 'ryu_ashi_barai_ki_sweep') {
+        // Exceeded Ryu Sweep (Ashi Barai): full 3-space Denjin ground-wake lightning + contact Ki crescent blade
+        const originX = v.originX != null ? v.originX : v.x;
+        const farX = v.maxSlideX != null ? v.maxSlideX : v.x;
+        const slideSpan = Math.abs(farX - originX);
+        const localRadius = Math.max(v.width * 0.74, Math.min(v.width * 1.18, 148));
+        const arcY = v.groundY - 12;
+        const startAng = v.facingSign > 0 ? -0.88 : (Math.PI - 0.70);
+        const endAng = v.facingSign > 0 ? 0.70 : (Math.PI + 0.88);
+
+        // Full-span cobalt Denjin skid wake across traversed spaces
+        if (slideSpan > 20) {
+          c.strokeStyle = v.color || '#38bdf8';
+          c.lineWidth = 5.2 * (1 - t * 0.38);
+          c.beginPath();
+          c.moveTo(originX, v.groundY - 6);
+          c.lineTo(farX, v.groundY - 6);
+          c.stroke();
+
+          c.strokeStyle = '#38bdf8';
+          c.lineWidth = 2.8;
+          drawLightningArc(c, originX, arcY + 4, farX, arcY, 7, 10, stageClockSec * 24);
+          c.strokeStyle = '#ffffff';
+          c.lineWidth = 1.5;
+          drawLightningArc(c, originX, arcY + 4, farX, arcY, 7, 10, stageClockSec * 24 + 2.7);
+        }
+
+        // Luminous contact Ki crescent anchored at live sliding Ryu
+        c.strokeStyle = v.color || '#38bdf8';
+        c.lineWidth = 8.0 * (1 - t * 0.3);
+        c.beginPath();
+        c.ellipse(v.x + v.facingSign * 22, arcY, localRadius, 24, 0, startAng, endAng);
+        c.stroke();
+
+        c.strokeStyle = '#ffffff';
+        c.lineWidth = 3.2;
+        c.beginPath();
+        c.ellipse(v.x + v.facingSign * 22, arcY, localRadius * 0.94, 17, 0, startAng, endAng);
+        c.stroke();
+
+        const tipX = v.x + v.facingSign * (22 + localRadius * 0.95);
+        c.strokeStyle = '#38bdf8';
+        c.lineWidth = 2.6;
+        drawLightningArc(c, v.x, arcY, tipX, arcY - 6, 5, 8, stageClockSec * 26);
+      } else if (v.type === 'ken_flare_fire_sweep') {
+        // Exceeded Ken Sweep: scorching 3-space ember skid ribbon + 360° breakdance fire flare ring at live contact zone
+        const originX = v.originX != null ? v.originX : v.x;
+        const farX = v.maxSlideX != null ? v.maxSlideX : v.x;
+        const slideSpan = Math.abs(farX - originX);
+        const localRadius = Math.max(v.width * 0.78, Math.min(v.width * 1.24, 156));
+        const arcY = v.groundY - 11;
+
+        // Scorching crimson-and-gold skid fire ribbon from origin tile to contact zone
+        if (slideSpan > 20) {
+          c.strokeStyle = v.color || '#ff5f38';
+          c.lineWidth = 7.2 * (1 - t * 0.35);
+          c.beginPath();
+          c.moveTo(originX, v.groundY - 5);
+          c.lineTo(farX, v.groundY - 5);
+          c.stroke();
+
+          c.strokeStyle = v.accent || '#fde047';
+          c.lineWidth = 2.8 * (1 - t * 0.4);
+          c.beginPath();
+          c.moveTo(originX, v.groundY - 6);
+          c.lineTo(farX, v.groundY - 6);
+          c.stroke();
+
+          const trailEmbers = Math.min(12, Math.max(5, Math.round(slideSpan / 38)));
+          for (let te = 0; te < trailEmbers; te++) {
+            const ef = te / Math.max(1, trailEmbers - 1);
+            const ex = originX + (farX - originX) * ef;
+            const ey = v.groundY - 6 - t * (16 + (te % 4) * 9) - Math.sin(ef * Math.PI * 3 + t * 8) * 5;
+            c.fillStyle = te % 2 === 0 ? '#fde047' : '#ff4d2e';
+            c.beginPath();
+            c.arc(ex, ey, Math.max(1.2, 3.6 * (1 - t * 0.55)), 0, Math.PI * 2);
+            c.fill();
+          }
+        }
+
+        // Full 360° floor-flare fire vortex ellipse tracking Ken's spinning body at contact
+        c.strokeStyle = v.color || '#ff5f38';
+        c.lineWidth = 8.5 * (1 - t * 0.28);
+        c.beginPath();
+        c.ellipse(v.x + v.facingSign * 18, arcY, localRadius, 26, 0, 0, Math.PI * 2);
+        c.stroke();
+
+        c.strokeStyle = v.accent || '#fde047';
+        c.lineWidth = 3.6;
+        c.beginPath();
+        c.ellipse(v.x + v.facingSign * 18, arcY, localRadius * 0.90, 18, 0, 0, Math.PI * 2);
+        c.stroke();
+
+        // Orbiting flame tongues & flying cinders around Ken's flare spin
+        for (let e = 0; e < 10; e++) {
+          const ang = (e / 10) * Math.PI * 2 + t * 5.6 * v.facingSign;
+          const ex = v.x + v.facingSign * 18 + Math.cos(ang) * localRadius * (0.68 + 0.32 * t);
+          const ey = arcY + Math.sin(ang) * 22 - t * 18;
+          c.fillStyle = e % 2 === 0 ? '#fde047' : '#ff4d2e';
+          c.beginPath();
+          c.arc(ex, ey, 3.8 * (1 - t * 0.5), 0, Math.PI * 2);
+          c.fill();
+        }
+      } else if (v.type === 'ryu_denjin_cross_lance') {
+        // Exceeded Ryu Cross: high-speed cobalt-white Denjin shock-lance & crackling electric cross impact
+        const reachLen = Math.max(v.width * 0.68, Math.min(280, (v.reachPx || 110) * 0.92));
+        const fistY = v.groundY - v.height * 0.63;
+        const endX = v.x + v.facingSign * reachLen;
+
+        c.strokeStyle = v.color || '#38bdf8';
+        c.lineWidth = 7.5 * (1 - t * 0.35);
+        c.beginPath();
+        c.moveTo(v.x + v.facingSign * 14, fistY);
+        c.lineTo(endX, fistY);
+        c.stroke();
+
+        c.strokeStyle = '#ffffff';
+        c.lineWidth = 3.0;
+        c.beginPath();
+        c.moveTo(v.x + v.facingSign * 14, fistY);
+        c.lineTo(endX, fistY);
+        c.stroke();
+
+        drawLightningArc(c, v.x + v.facingSign * 16, fistY - 8, endX, fistY + 6, 6, 10, stageClockSec * 28);
+        c.strokeStyle = '#38bdf8';
+        c.lineWidth = 3.0;
+        c.beginPath();
+        c.ellipse(endX, fistY, 12 + t * 24, 26 + t * 34, 0, 0, Math.PI * 2);
+        c.stroke();
+      } else if (v.type === 'ken_crimson_cross_whip') {
+        // Exceeded Ken Cross: blazing crimson-and-gold flame whip slash + explosive ember burst at fist reach
+        const reachLen = Math.max(v.width * 0.72, Math.min(290, (v.reachPx || 115) * 0.94));
+        const fistY = v.groundY - v.height * 0.65;
+        const endX = v.x + v.facingSign * reachLen;
+
+        c.strokeStyle = v.color || '#ff5f38';
+        c.lineWidth = 8.0 * (1 - t * 0.32);
+        c.beginPath();
+        c.moveTo(v.x + v.facingSign * 12, fistY + 12);
+        c.quadraticCurveTo(v.x + v.facingSign * reachLen * 0.55, fistY - 22, endX, fistY);
+        c.stroke();
+
+        c.strokeStyle = v.accent || '#fde047';
+        c.lineWidth = 3.4;
+        c.beginPath();
+        c.moveTo(v.x + v.facingSign * 12, fistY + 10);
+        c.quadraticCurveTo(v.x + v.facingSign * reachLen * 0.55, fistY - 18, endX, fistY);
+        c.stroke();
+
+        const fGrad = c.createRadialGradient(endX, fistY, 2, endX, fistY, 22 + t * 28);
+        fGrad.addColorStop(0, '#ffffff');
+        fGrad.addColorStop(0.4, '#fde047');
+        fGrad.addColorStop(0.75, '#ff4d2e');
+        fGrad.addColorStop(1, 'rgba(255, 77, 46, 0)');
+        c.fillStyle = fGrad;
+        c.beginPath();
+        c.arc(endX, fistY, 22 + t * 28, 0, Math.PI * 2);
+        c.fill();
+      } else if (v.type === 'ken_backflip_fire_wheel') {
+        // Exceeded Ken Cross Retreat (After: Retreat 3 backflip): airborne flaming somersault wheel
+        const cy = v.groundY - v.height * 0.48;
+        const r = v.width * (0.44 + 0.14 * Math.sin(t * Math.PI));
+        c.strokeStyle = v.color || '#ff5f38';
+        c.lineWidth = 5.5 * (1 - t * 0.35);
+        c.beginPath();
+        c.arc(v.x, cy, r, 0, Math.PI * 2);
+        c.stroke();
+
+        c.strokeStyle = v.accent || '#fde047';
+        c.lineWidth = 2.4;
+        c.beginPath();
+        c.arc(v.x, cy, r * 0.84, 0, Math.PI * 2);
+        c.stroke();
+      } else if (v.type === 'ryu_backdash_ki_wake') {
+        // Exceeded Ryu Cross Retreat (After: Retreat 3 backdash): cobalt-white vacuum wake
+        const cy = v.groundY - v.height * 0.42;
+        c.strokeStyle = v.color || '#38bdf8';
+        c.lineWidth = 3.6 * (1 - t * 0.4);
+        c.beginPath();
+        c.ellipse(v.x + v.facingSign * 18, cy, v.width * (0.38 + t * 0.25), v.height * 0.36, 0, 0, Math.PI * 2);
+        c.stroke();
+      } else if (v.type === 'ryu_hadoken_charge' || v.type === 'ken_hadoken_charge' || v.type === 'ryu_metsu_charge') {
+        // ============================================================
+        // HAND-ANCHORED HADOKEN & METSU HADOKEN CHARGE VORTEX (Reveal Phase)
+        // ============================================================
+        const ff = v.followPid && fighters[v.followPid] && fighters[v.followPid].active ? fighters[v.followPid] : null;
+        const palmPt = ff ? getFighterPalmPoint(ff, null, 0) : { x: v.x + v.facingSign * v.width * 0.14, y: v.groundY - v.height * 0.56 };
+        const px = palmPt.x;
+        const py = palmPt.y;
+        emitHadokenChargeParticles(v, px, py, dt);
+        const build = Math.min(1, t * 1.65);
+        const pulse = 0.88 + 0.22 * Math.sin(stageClockSec * 36 + v.seed);
+        c.globalAlpha = Math.min(1, 0.35 + build * 0.65) * (t > 0.88 ? Math.max(0.25, (1 - t) / 0.12) : 1);
+
+        if (v.type === 'ryu_metsu_charge') {
+          // Ryu Metsu Charge: Intense dark-indigo/cobalt vacuum pull + crackling Denjin arcs + floor shock tremor
+          const coreR = (14 + build * 26) * pulse;
+          const halo = c.createRadialGradient(px, py, 3, px, py, coreR * 2.4);
+          halo.addColorStop(0, '#ffffff');
+          halo.addColorStop(0.28, '#e0e7ff');
+          halo.addColorStop(0.55, '#6366f1');
+          halo.addColorStop(0.82, 'rgba(56, 189, 248, 0.48)');
+          halo.addColorStop(1, 'rgba(79, 70, 229, 0)');
+          c.fillStyle = halo;
+          c.beginPath();
+          c.arc(px, py, coreR * 2.4, 0, Math.PI * 2);
+          c.fill();
+
+          // Converging inward vacuum streams pulled toward Ryu's clenched palms
+          for (let k = 0; k < 10; k++) {
+            const ang = (k / 10) * Math.PI * 2 + stageClockSec * 4.2;
+            const pullFrac = (1 - ((stageClockSec * 2.6 + k * 0.17) % 1.0));
+            const rOuter = coreR * (1.2 + pullFrac * 3.1);
+            const rInner = Math.max(4, rOuter - 26);
+            c.strokeStyle = k % 2 === 0 ? '#a5b4fc' : '#38bdf8';
+            c.lineWidth = 2.4;
+            c.beginPath();
+            c.moveTo(px + Math.cos(ang) * rOuter, py + Math.sin(ang) * rOuter);
+            c.lineTo(px + Math.cos(ang + 0.18) * rInner, py + Math.sin(ang + 0.18) * rInner);
+            c.stroke();
+          }
+
+          // Containment shock rings shrinking inward
+          c.strokeStyle = '#e0e7ff';
+          c.lineWidth = 2.6;
+          c.beginPath();
+          c.arc(px, py, coreR * (1.6 - 0.5 * ((stageClockSec * 3.2) % 1)), 0, Math.PI * 2);
+          c.stroke();
+
+          // Denjin lightning arcs crackling between palms, torso, and stone ground
+          for (let la = 0; la < 3; la++) {
+            const targetX = la === 2 ? (v.x + (Math.sin(stageClockSec * 19) * 32)) : (px + Math.cos(stageClockSec * 14 + la * 2.5) * 64);
+            const targetY = la === 2 ? (v.groundY - 4) : (py + Math.sin(stageClockSec * 14 + la * 2.5) * 58);
+            c.strokeStyle = la === 0 ? '#ffffff' : '#818cf8';
+            c.lineWidth = la === 0 ? 2.4 : 2.0;
+            drawLightningArc(c, px, py, targetX, targetY, 5, 11, stageClockSec * 34 + la * 6);
+          }
+
+          // Ground pressure ring beneath Ryu's braced feet
+          c.strokeStyle = 'rgba(129, 140, 248, 0.72)';
+          c.lineWidth = 3.0;
+          c.beginPath();
+          c.ellipse(v.x, v.groundY - 4, v.width * (0.48 + build * 0.28), 11, 0, 0, Math.PI * 2);
+          c.stroke();
+        } else if (v.type === 'ken_hadoken_charge') {
+          // Ken Hip-Coiled Charge: Swirling crimson-orange-gold flame orb & rising embers right at Ken's hip!
+          const blaze = v.blazeCharged ? 1.28 : 1.0;
+          const coreR = (11 + build * 18) * pulse * blaze;
+          const fHalo = c.createRadialGradient(px, py, 2, px, py, coreR * 2.1);
+          fHalo.addColorStop(0, '#ffffff');
+          fHalo.addColorStop(0.30, '#fde047');
+          fHalo.addColorStop(0.62, '#ff5a1f');
+          fHalo.addColorStop(1, 'rgba(220, 38, 38, 0)');
+          c.fillStyle = fHalo;
+          c.beginPath();
+          c.arc(px, py, coreR * 2.1, 0, Math.PI * 2);
+          c.fill();
+
+          // Flickering mini flame tongues licking upward off Ken's hip-coiled palms
+          for (let fl = 0; fl < 5; fl++) {
+            const ang = -Math.PI * 0.5 + (fl - 2) * 0.55 + Math.sin(stageClockSec * 28 + fl) * 0.22;
+            const len = coreR * (1.2 + 0.65 * Math.sin(stageClockSec * 32 + fl * 1.8));
+            c.fillStyle = fl % 2 === 0 ? 'rgba(253, 224, 71, 0.85)' : 'rgba(255, 77, 26, 0.78)';
+            c.beginPath();
+            c.moveTo(px + Math.cos(ang - 0.35) * coreR * 0.45, py + Math.sin(ang - 0.35) * coreR * 0.45);
+            c.lineTo(px + Math.cos(ang) * len, py + Math.sin(ang) * len);
+            c.lineTo(px + Math.cos(ang + 0.35) * coreR * 0.45, py + Math.sin(ang + 0.35) * coreR * 0.45);
+            c.closePath();
+            c.fill();
+          }
+
+          // Swirling ember sparks orbiting Ken's hands
+          for (let em = 0; em < 8; em++) {
+            const eAng = stageClockSec * 9.5 + (em * Math.PI * 2) / 8;
+            const er = coreR * (0.95 + 0.55 * Math.sin(stageClockSec * 12 + em));
+            c.fillStyle = em % 2 === 0 ? '#fde047' : '#ff4d1a';
+            c.beginPath();
+            c.arc(px + Math.cos(eAng) * er, py + Math.sin(eAng) * er - build * 8, 2.6, 0, Math.PI * 2);
+            c.fill();
+          }
+        } else {
+          // Ryu Hadoken Charge: Disciplined, centered cobalt-cyan ki sphere gathering between cupped palms
+          const denjin = v.denjinCharged ? 1.2 : 1.0;
+          const coreR = (10 + build * 17) * pulse * denjin;
+          const kiHalo = c.createRadialGradient(px, py, 2, px, py, coreR * 2.0);
+          kiHalo.addColorStop(0, '#ffffff');
+          kiHalo.addColorStop(0.32, '#e0f2fe');
+          kiHalo.addColorStop(0.62, '#38bdf8');
+          kiHalo.addColorStop(1, 'rgba(2, 132, 199, 0)');
+          c.fillStyle = kiHalo;
+          c.beginPath();
+          c.arc(px, py, coreR * 2.0, 0, Math.PI * 2);
+          c.fill();
+
+          // Clean laminar inward ki rings
+          for (let rIdx = 0; rIdx < 2; rIdx++) {
+            const ang = stageClockSec * 11 + rIdx * Math.PI;
+            c.strokeStyle = rIdx === 0 ? '#ffffff' : '#38bdf8';
+            c.lineWidth = 2.4;
+            c.beginPath();
+            c.arc(px, py, coreR * (1.1 + rIdx * 0.35), ang, ang + 1.8);
+            c.stroke();
+          }
+
+          if (v.denjinCharged) {
+            c.strokeStyle = '#e0f2fe';
+            c.lineWidth = 2.0;
+            drawLightningArc(c, px - coreR * 1.4, py - coreR * 0.8, px + coreR * 1.4, py + coreR * 0.8, 4, 9, stageClockSec * 36);
+          }
+        }
+      } else if (v.type === 'ryu_hadoken_muzzle' || v.type === 'ken_hadoken_muzzle' || v.type === 'ryu_metsu_muzzle') {
+        // ============================================================
+        // MUZZLE LAUNCH SHOCKWAVE (Pre-release Charge -> Crisp Launch Burst)
+        // ============================================================
+        const ff = v.followPid && fighters[v.followPid] && fighters[v.followPid].active ? fighters[v.followPid] : null;
+        const relSec = v.releaseAtSec || 0;
+        const preRelease = v.elapsed < relSec;
+
+        if (preRelease) {
+          // Final peak compression flash right between palms before release!
+          const preT = Math.min(1, v.elapsed / Math.max(0.02, relSec));
+          const palmPt = ff ? getFighterPalmPoint(ff, null, 0) : { x: v.x + v.facingSign * v.width * 0.14, y: v.groundY - v.height * 0.56 };
+          const isMetsu = v.type === 'ryu_metsu_muzzle';
+          const isKenM = v.type === 'ken_hadoken_muzzle';
+          const compR = (isMetsu ? 34 : 22) * (0.65 + 0.55 * preT);
+          const cg = c.createRadialGradient(palmPt.x, palmPt.y, 2, palmPt.x, palmPt.y, compR * 1.8);
+          cg.addColorStop(0, '#ffffff');
+          cg.addColorStop(0.4, isMetsu ? '#818cf8' : (isKenM ? '#fde047' : '#38bdf8'));
+          cg.addColorStop(1, 'rgba(0,0,0,0)');
+          c.globalAlpha = 0.95;
+          c.fillStyle = cg;
+          c.beginPath();
+          c.arc(palmPt.x, palmPt.y, compR * 1.8, 0, Math.PI * 2);
+          c.fill();
+          if (isMetsu) {
+            c.strokeStyle = '#e0e7ff';
+            c.lineWidth = 2.6;
+            drawLightningArc(c, palmPt.x - 42, palmPt.y - 34, palmPt.x + 42, palmPt.y + 34, 5, 11, stageClockSec * 42);
+            drawLightningArc(c, palmPt.x, palmPt.y, v.x, v.groundY - 4, 5, 12, stageClockSec * 38 + 5);
+          }
+        } else {
+          const postT = Math.min(1, (v.elapsed - relSec) / Math.max(0.08, v.duration - relSec));
+          const castFrame = ff && (ff.charKey === 'ryu' || ff.charKey === 'ken') ? 'hadoken_cast' : null;
+          const palmPt = ff ? getFighterPalmPoint(ff, castFrame, 0.02) : { x: v.x + v.facingSign * v.width * 0.42, y: v.groundY - v.height * 0.70 };
+          const mx = palmPt.x;
+          const my = palmPt.y;
+          const fade = Math.max(0, 1 - postT);
+          c.globalAlpha = fade;
+
+          if (v.type === 'ryu_metsu_muzzle') {
+            // Colossal triple-ring cobalt-violet muzzle blast + ground dust shear
+            for (let mr = 0; mr < 3; mr++) {
+              const expand = postT * (48 + mr * 26);
+              c.strokeStyle = mr === 0 ? '#ffffff' : (mr === 1 ? '#38bdf8' : '#818cf8');
+              c.lineWidth = (6.5 - mr * 1.6) * fade;
+              c.beginPath();
+              c.ellipse(mx + v.facingSign * (mr * 14), my, 12 + expand * 0.34, 34 + expand * 1.05, 0, 0, Math.PI * 2);
+              c.stroke();
+            }
+            // Forward muzzle flash cone
+            const mGrad = c.createRadialGradient(mx, my, 4, mx, my, 74 * (1 - postT * 0.3));
+            mGrad.addColorStop(0, '#ffffff');
+            mGrad.addColorStop(0.45, 'rgba(56, 189, 248, 0.78)');
+            mGrad.addColorStop(1, 'rgba(99, 102, 241, 0)');
+            c.fillStyle = mGrad;
+            c.beginPath();
+            c.arc(mx, my, 74 * (1 - postT * 0.3), 0, Math.PI * 2);
+            c.fill();
+
+            // Violent recoil ground dust shear behind Ryu's planted feet
+            c.strokeStyle = '#bae6fd';
+            c.lineWidth = 3.2 * fade;
+            for (let ds = 0; ds < 4; ds++) {
+              const dx0 = v.x - v.facingSign * (14 + ds * 18 + postT * 46);
+              c.beginPath();
+              c.moveTo(dx0, v.groundY - 4 - ds * 4);
+              c.lineTo(dx0 - v.facingSign * 34, v.groundY - 12 - ds * 6);
+              c.stroke();
+            }
+          } else if (v.type === 'ken_hadoken_muzzle') {
+            // Explosive fiery Shoto muzzle blast cone + radial ember burst
+            const blaze = v.blazeCharged ? 1.25 : 1.0;
+            const kGrad = c.createRadialGradient(mx, my, 3, mx, my, 54 * blaze * (0.6 + postT * 0.6));
+            kGrad.addColorStop(0, '#ffffff');
+            kGrad.addColorStop(0.35, '#fde047');
+            kGrad.addColorStop(0.70, 'rgba(255, 77, 26, 0.75)');
+            kGrad.addColorStop(1, 'rgba(220, 38, 38, 0)');
+            c.fillStyle = kGrad;
+            c.beginPath();
+            c.arc(mx, my, 54 * blaze * (0.6 + postT * 0.6), 0, Math.PI * 2);
+            c.fill();
+
+            // Fiery muzzle shock ring
+            c.strokeStyle = '#fde047';
+            c.lineWidth = 4.2 * fade;
+            c.beginPath();
+            c.ellipse(mx, my, 8 + postT * 16, 22 + postT * 44 * blaze, 0, 0, Math.PI * 2);
+            c.stroke();
+
+            // Spraying hot embers off Ken's flared palms
+            for (let se = 0; se < 10; se++) {
+              const ang = (se - 4.5) * 0.26;
+              const dist = 16 + postT * (78 * blaze + (se % 3) * 18);
+              const ex = mx + v.facingSign * Math.cos(ang) * dist;
+              const ey = my + Math.sin(ang) * dist - postT * 12;
+              c.fillStyle = se % 2 === 0 ? '#fde047' : '#ff5a1f';
+              c.beginPath();
+              c.arc(ex, ey, Math.max(1.4, 3.6 * fade), 0, Math.PI * 2);
+              c.fill();
+            }
+          } else {
+            // Crisp Ansatsuken cobalt-white vacuum ring + disciplined ki burst
+            const denjin = v.denjinCharged ? 1.22 : 1.0;
+            const rGrad = c.createRadialGradient(mx, my, 2, mx, my, 46 * denjin * (0.55 + postT * 0.55));
+            rGrad.addColorStop(0, '#ffffff');
+            rGrad.addColorStop(0.40, '#7dd3fc');
+            rGrad.addColorStop(1, 'rgba(14, 165, 233, 0)');
+            c.fillStyle = rGrad;
+            c.beginPath();
+            c.arc(mx, my, 46 * denjin * (0.55 + postT * 0.55), 0, Math.PI * 2);
+            c.fill();
+
+            for (let rr = 0; rr < 2; rr++) {
+              c.strokeStyle = rr === 0 ? '#ffffff' : '#38bdf8';
+              c.lineWidth = (3.8 - rr * 1.4) * fade;
+              c.beginPath();
+              c.ellipse(mx + v.facingSign * rr * 10, my, 7 + postT * (14 + rr * 8), 20 + postT * (38 + rr * 16) * denjin, 0, 0, Math.PI * 2);
+              c.stroke();
+            }
+            if (v.denjinCharged) {
+              c.strokeStyle = '#e0f2fe';
+              c.lineWidth = 2.2 * fade;
+              drawLightningArc(c, mx - v.facingSign * 12, my - 26, mx + v.facingSign * 28, my + 24, 5, 10, stageClockSec * 40);
+            }
+          }
+        }
+      } else if (v.type === 'ryu_hadoken_impact' || v.type === 'ken_hadoken_impact' || v.type === 'ryu_metsu_impact') {
+        // ============================================================
+        // LORE-MATCHED PROJECTILE ARRIVAL DETONATIONS
+        // ============================================================
+        const ix = v.x;
+        const iy = v.y;
+        const fade = Math.max(0, 1 - t);
+        c.globalAlpha = fade;
+
+        if (v.type === 'ryu_metsu_impact') {
+          // Cataclysmic Vertical Incandescent Plasma Eruption Pillar + Multi-Ring Denjin Detonation
+          const pillarW = (54 + t * 52) * Math.max(0.25, 1 - t * 0.55);
+          const pillarH = 260 + t * 140;
+          const pGrad = c.createLinearGradient(ix - pillarW, iy, ix + pillarW, iy);
+          pGrad.addColorStop(0, 'rgba(99, 102, 241, 0)');
+          pGrad.addColorStop(0.24, 'rgba(99, 102, 241, 0.72)');
+          pGrad.addColorStop(0.42, 'rgba(56, 189, 248, 0.92)');
+          pGrad.addColorStop(0.50, '#ffffff');
+          pGrad.addColorStop(0.58, 'rgba(56, 189, 248, 0.92)');
+          pGrad.addColorStop(0.76, 'rgba(99, 102, 241, 0.72)');
+          pGrad.addColorStop(1, 'rgba(99, 102, 241, 0)');
+          c.fillStyle = pGrad;
+          c.fillRect(ix - pillarW, v.groundY - pillarH, pillarW * 2, pillarH + 6);
+
+          const blastR = 54 + t * 155;
+          const bGrad = c.createRadialGradient(ix, iy, 8, ix, iy, blastR);
+          bGrad.addColorStop(0, '#ffffff');
+          bGrad.addColorStop(0.28, '#e0e7ff');
+          bGrad.addColorStop(0.55, 'rgba(56, 189, 248, 0.88)');
+          bGrad.addColorStop(0.80, 'rgba(99, 102, 241, 0.58)');
+          bGrad.addColorStop(1, 'rgba(79, 70, 229, 0)');
+          c.fillStyle = bGrad;
+          c.beginPath();
+          c.arc(ix, iy, blastR, 0, Math.PI * 2);
+          c.fill();
+
+          // Expanding thick luminous plasma shockwave rings
+          for (let sr = 0; sr < 3; sr++) {
+            c.strokeStyle = sr === 0 ? '#ffffff' : (sr === 1 ? '#38bdf8' : '#818cf8');
+            c.lineWidth = (9.5 - sr * 2.2) * fade;
+            c.beginPath();
+            c.ellipse(ix, iy, (28 + t * (96 + sr * 34)) * 0.72, 38 + t * (128 + sr * 38), 0, 0, Math.PI * 2);
+            c.stroke();
+          }
+
+          // Radial plasma flare rays
+          for (let ray = 0; ray < 12; ray++) {
+            const ang = (ray / 12) * Math.PI * 2 + v.seed;
+            const rLen = 48 + t * 145;
+            c.strokeStyle = ray % 2 === 0 ? '#ffffff' : '#38bdf8';
+            c.lineWidth = (5.0 - t * 2.8);
+            c.beginPath();
+            c.moveTo(ix + Math.cos(ang) * 16, iy + Math.sin(ang) * 16);
+            c.lineTo(ix + Math.cos(ang) * rLen, iy + Math.sin(ang) * rLen);
+            c.stroke();
+          }
+
+          // Violent Denjin lightning cage crackling around impact
+          for (let lc = 0; lc < 5; lc++) {
+            const a1 = lc * 1.25 + stageClockSec * 8;
+            const a2 = a1 + 2.1;
+            const cr = 36 + t * 82;
+            c.strokeStyle = lc % 2 === 0 ? '#ffffff' : '#a5b4fc';
+            c.lineWidth = 3.2 * fade;
+            drawLightningArc(c, ix + Math.cos(a1) * cr, iy + Math.sin(a1) * cr, ix + Math.cos(a2) * cr, iy + Math.sin(a2) * cr, 5, 16, stageClockSec * 36 + lc * 5);
+          }
+
+          // Ground shock ring at defender's feet
+          c.strokeStyle = '#38bdf8';
+          c.lineWidth = 6.0 * fade;
+          c.beginPath();
+          c.ellipse(ix, v.groundY - 4, 34 + t * 135, 12 + t * 20, 0, 0, Math.PI * 2);
+          c.stroke();
+        } else if (v.type === 'ken_hadoken_impact') {
+          // Explosive Fiery Inferno Detonation: crimson-orange-gold bloom, jagged flame bursts, rising embers
+          const blaze = v.blazeCharged ? 1.28 : 1.0;
+          const blastR = (32 + t * 88) * blaze;
+          const fGrad = c.createRadialGradient(ix, iy, 4, ix, iy, blastR);
+          fGrad.addColorStop(0, '#ffffff');
+          fGrad.addColorStop(0.30, '#fde047');
+          fGrad.addColorStop(0.62, 'rgba(255, 77, 26, 0.85)');
+          fGrad.addColorStop(1, 'rgba(185, 28, 28, 0)');
+          c.fillStyle = fGrad;
+          c.beginPath();
+          c.arc(ix, iy, blastR, 0, Math.PI * 2);
+          c.fill();
+
+          // Jagged radial flame tongues exploding outward
+          for (let jf = 0; jf < 8; jf++) {
+            const ang = (jf / 8) * Math.PI * 2 + v.seed * 0.5;
+            const rTip = (34 + t * 82) * blaze;
+            c.fillStyle = jf % 2 === 0 ? 'rgba(253, 224, 71, 0.88)' : 'rgba(255, 77, 26, 0.82)';
+            c.beginPath();
+            c.moveTo(ix + Math.cos(ang - 0.18) * 16, iy + Math.sin(ang - 0.18) * 16);
+            c.lineTo(ix + Math.cos(ang) * rTip, iy + Math.sin(ang) * rTip);
+            c.lineTo(ix + Math.cos(ang + 0.18) * 16, iy + Math.sin(ang + 0.18) * 16);
+            c.closePath();
+            c.fill();
+          }
+
+          // Shower of glowing embers bursting & rising
+          for (let em = 0; em < 14; em++) {
+            const ang = (em / 14) * Math.PI * 2 + v.seed;
+            const dist = 16 + t * (92 * blaze + (em % 3) * 18);
+            c.fillStyle = em % 3 === 0 ? '#ffffff' : (em % 2 === 0 ? '#fde047' : '#ff5a1f');
+            c.beginPath();
+            c.arc(ix + Math.cos(ang) * dist, iy + Math.sin(ang) * dist - t * 26, Math.max(1.5, 4.2 * fade), 0, Math.PI * 2);
+            c.fill();
+          }
+        } else {
+          // Ryu Hadoken Impact: Crisp concentric Ansatsuken cobalt-cyan shock rings + radial ki splash (+ Denjin arcs)
+          const denjin = v.denjinCharged ? 1.24 : 1.0;
+          const blastR = (28 + t * 78) * denjin;
+          const kGrad = c.createRadialGradient(ix, iy, 4, ix, iy, blastR);
+          kGrad.addColorStop(0, '#ffffff');
+          kGrad.addColorStop(0.32, '#e0f2fe');
+          kGrad.addColorStop(0.64, 'rgba(56, 189, 248, 0.80)');
+          kGrad.addColorStop(1, 'rgba(2, 132, 199, 0)');
+          c.fillStyle = kGrad;
+          c.beginPath();
+          c.arc(ix, iy, blastR, 0, Math.PI * 2);
+          c.fill();
+
+          for (let kr = 0; kr < 2; kr++) {
+            c.strokeStyle = kr === 0 ? '#ffffff' : '#38bdf8';
+            c.lineWidth = (5.0 - kr * 1.8) * fade;
+            c.beginPath();
+            c.arc(ix, iy, (18 + t * (62 + kr * 26)) * denjin, 0, Math.PI * 2);
+            c.stroke();
+          }
+
+          for (let sp = 0; sp < 8; sp++) {
+            const ang = (sp / 8) * Math.PI * 2 + v.seed;
+            const d0 = 14 + t * 22;
+            const d1 = 30 + t * 76 * denjin;
+            c.strokeStyle = sp % 2 === 0 ? '#ffffff' : '#7dd3fc';
+            c.lineWidth = 2.6 * fade;
+            c.beginPath();
+            c.moveTo(ix + Math.cos(ang) * d0, iy + Math.sin(ang) * d0);
+            c.lineTo(ix + Math.cos(ang) * d1, iy + Math.sin(ang) * d1);
+            c.stroke();
+          }
+
+          if (v.denjinCharged) {
+            for (let da = 0; da < 2; da++) {
+              c.strokeStyle = da === 0 ? '#ffffff' : '#bae6fd';
+              c.lineWidth = 2.4 * fade;
+              drawLightningArc(c, ix - 42, iy - 32 + da * 56, ix + 42, iy + 32 - da * 56, 5, 12, stageClockSec * 38 + da * 6);
+            }
+          }
+        }
+      } else if (v.type === 'sweep_arc' || v.type === 'strike_slash' || v.type === 'overhead_crash' || v.type === 'armor_pierce') {
+        // Dynamic Ki/Limb Smear Trail: stretches horizontal radius to reachPx so Range 2..3 attacks visually bridge the gap
+        const reachRadius = Math.max(v.width * 0.62, Math.min(310, (v.reachPx || 0) * 0.92));
+        const arcY = v.type === 'sweep_arc' ? (v.groundY - 12) : (v.groundY - v.height * 0.52);
+        const startAng = v.facingSign > 0 ? -0.82 : (Math.PI - 0.65);
+        const endAng = v.facingSign > 0 ? 0.65 : (Math.PI + 0.82);
+
+        c.strokeStyle = v.color;
+        c.lineWidth = v.type === 'sweep_arc' ? 6.5 : 5.0;
+        c.beginPath();
+        c.ellipse(v.x + v.facingSign * 16, arcY, reachRadius, v.type === 'sweep_arc' ? 24 : (v.height * 0.34), 0, startAng, endAng);
+        c.stroke();
+
+        c.strokeStyle = v.accent || '#ffffff';
+        c.lineWidth = 2.0;
+        c.beginPath();
+        c.ellipse(v.x + v.facingSign * 16, arcY, reachRadius * 0.96, v.type === 'sweep_arc' ? 18 : (v.height * 0.30), 0, startAng, endAng);
+        c.stroke();
+      } else if (v.type === 'armor_gold_clang' || v.type === 'guard_grit_spark') {
+        // Golden Metallic Armor flash ring / Super-Armor Grit shield spark
+        const cx = v.x + v.facingSign * 12;
+        const cy = v.groundY - v.height * 0.52;
+        c.strokeStyle = v.color || '#ffd166';
+        c.lineWidth = 4.0 * (1 - t * 0.5);
+        const r = 16 + t * 52;
+        c.beginPath();
+        for (let s = 0; s < 6; s++) {
+          const ang = (s * Math.PI) / 3;
+          const px = cx + Math.cos(ang) * r;
+          const py = cy + Math.sin(ang) * r;
+          if (s === 0) c.moveTo(px, py);
+          else c.lineTo(px, py);
+        }
+        c.closePath();
+        c.stroke();
+      } else if (v.type === 'prepare_pulse' || v.type === 'boost_install') {
+        // Kinetic Neutral Turn upward ki ring
+        const isBoost = v.type === 'boost_install';
+        c.strokeStyle = v.color;
+        c.lineWidth = isBoost ? 4.0 : 2.8;
+        const ry = v.groundY - t * v.height * (isBoost ? 0.88 : 0.55);
+        c.beginPath();
+        c.ellipse(v.x, ry, v.width * (0.42 + t * 0.25), 9 + t * 6, 0, 0, Math.PI * 2);
+        c.stroke();
+      } else if (v.type === 'focus_ink' || v.type === 'exceed_burst' || v.type === 'speed_ring' || v.type === 'ki_shockwave' || v.type === 'clash_spark') {
+        c.strokeStyle = v.color;
+        c.lineWidth = v.type === 'exceed_burst' ? 3.2 : 3.0;
+        const maxExpand = v.type === 'ki_shockwave'
+          ? Math.min(125, Math.max(68, (v.reachPx || 0) * 0.55))
+          : (v.type === 'exceed_burst' ? 74 : 58);
+        const r = 18 + t * maxExpand;
+        c.globalAlpha = Math.max(0, (1 - t) * (v.type === 'exceed_burst' ? 0.65 : 0.85));
+        c.beginPath();
+        c.arc(v.x, v.groundY - v.height * 0.48, r, 0, Math.PI * 2);
+        c.fillStyle = 'rgba(0,0,0,0)';
+        c.stroke();
+      } else if (v.type === 'dust' || v.type === 'skid_sparks' || v.type === 'whiff_dust') {
+        c.fillStyle = v.color;
+        for (let k = -2; k <= 2; k++) {
+          const px = v.x + k * 12 - v.facingSign * t * 24;
+          const py = v.groundY - Math.abs(k) * 4 - t * 14;
+          c.beginPath();
+          c.arc(px, py, 3.5 * (1 - t), 0, Math.PI * 2);
+          c.fill();
+        }
+      }
+      c.restore();
+
+      if (t >= 1) stageVfx.splice(i, 1);
+    }
+
+    // Step & render live physics particles (ki motes, Denjin sparks, Ken embers, flame wisps, Metsu plasma bolts)
+    stepAndRenderStageParticles(c, dt);
+  }
+
+  function tick(nowMs) {
+    rafId = requestAnimationFrame(tick);
+    if (!mounted) return;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+      lastTimeMs = nowMs;
+      return;
+    }
+
+    const rawDt = lastTimeMs > 0 ? Math.max(0.001, (nowMs - lastTimeMs) / 1000) : (1 / 60);
+    const dt = Math.min(0.16, rawDt);
+    lastTimeMs = nowMs;
+    stageClockSec += dt;
+
+    syncDomMetrics(false);
+
+    // Update decaying afterimages
+    for (let i = afterimages.length - 1; i >= 0; i--) {
+      const ai = afterimages[i];
+      ai.elapsed += dt;
+      if (ai.elapsed >= ai.duration) {
+        afterimages.splice(i, 1);
+      } else {
+        ai.alpha = ai.maxAlpha * (1 - ai.elapsed / ai.duration);
+      }
+    }
+
+    stepFighter(fighters.p1, dt);
+    stepFighter(fighters.p2, dt);
+    stepCameraEffects(dt);
+
+    const activeList = [];
+    if (fighters.p1.active) activeList.push(fighters.p1);
+    if (fighters.p2.active) activeList.push(fighters.p2);
+    activeList.sort((a, b) => a.zPriority - b.zPriority);
+
+    if (useWebGL2) {
+      renderWebGL2(activeList);
+    } else {
+      renderCanvas2DFallback(activeList);
+    }
+    renderVfxLayer(dt, activeList);
+  }
+
+  function startLoop() {
+    if (rafId || typeof requestAnimationFrame !== 'function') return;
+    lastTimeMs = 0;
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function getFighterHitPoint(pid, socketKind = 'impact') {
+    const f = fighters[pid];
+    if (!mounted || !f || !f.active) return null;
+    const activeFrameKey = getFighterActiveFrameKey(f);
+    const cal = (typeof StandeeAssets !== 'undefined')
+      ? (StandeeAssets.getFrameCalibration
+        ? StandeeAssets.getFrameCalibration(f.charKey, activeFrameKey)
+        : (StandeeAssets.getCalibration ? StandeeAssets.getCalibration(f.charKey) : null))
+      : null;
+    const rel = socketKind === 'muzzle'
+      ? (cal && cal.muzzleRel ? cal.muzzleRel : { dx: 0.16, h: 0.56 })
+      : (cal && cal.impactRel ? cal.impactRel : { dx: 0.04, h: 0.54 });
+    const hopY = computeCurrentHopY(f);
+    const lungeOffsetX = computeFighterLungeOffsetX(f);
+    return {
+      x: f.x + lungeOffsetX + f.facingSign * f.width * (rel.dx || 0),
+      y: f.groundY + hopY - f.height * (rel.h || 0.54),
+      groundY: f.groundY,
+      facingSign: f.facingSign,
+      space: (inStrikePlayback && strikeSpaces[pid] != null) ? strikeSpaces[pid] : f.space,
+    };
+  }
+
+  function triggerChoreography(pid, cardKey, stepKind, ctx = {}) {
+    const f = fighters[pid];
+    if (!f || !f.active || typeof resolveStandeeChoreography !== 'function') return null;
+    const opp = fighters[pid === 'p1' ? 'p2' : 'p1'];
+    const distPx = (opp && opp.active) ? Math.abs(opp.x - f.x) : 0;
+    const distSpaces = (opp && opp.active) ? Math.max(1, Math.abs((f.space || 0) - (opp.space || 0))) : 1;
+    const mergedCtx = {
+      exceeded: !!f.exceeded,
+      rangeSpaces: distSpaces,
+      distanceToTargetPx: distPx,
+      ...ctx,
+    };
+    const choreo = resolveStandeeChoreography(f.charKey, cardKey, stepKind, mergedCtx);
+    if (!choreo) return null;
+    if (ctx.holdAtU != null) {
+      choreo.holdAtU = ctx.holdAtU;
+      if (choreo.vfx) {
+        choreo.vfx = { ...choreo.vfx, holdAtT: ctx.holdAtU };
+      }
+    }
+    startChoreography(f, choreo, { distanceToTargetPx: distPx });
+    if (choreo.vfx) {
+      spawnStageVfx(pid, choreo.vfx);
+    }
+    if (choreo.projectile) {
+      spawnProjectile(pid, pid === 'p1' ? 'p2' : 'p1', cardKey, choreo);
+    }
+    return choreo;
+  }
+
+  // Auto-mount cleanly when browser DOM is present
+  if (canUseDom()) {
+    if (document.readyState === 'loading' && document.addEventListener) {
+      document.addEventListener('DOMContentLoaded', mount, { once: true });
+    } else {
+      setTimeout(mount, 0);
+    }
+  }
+
+  const api = {
+    mount,
+    syncAfterRender,
+    notifyBoardMove,
+    isFighterActive,
+    getFighterHitPoint,
+    triggerChoreography,
+    getStateSnapshot: () => ({
+      mounted,
+      useWebGL2,
+      inStrikePlayback,
+      p1: {
+        active: fighters.p1.active,
+        charKey: fighters.p1.charKey,
+        activeFrameKey: fighters.p1.activeFrameKey,
+        exceeded: fighters.p1.exceeded,
+        activeBoostCount: fighters.p1.activeBoostCount,
+        auraFlare: fighters.p1.auraFlare,
+        x: fighters.p1.x,
+        lungeOffsetX: computeFighterLungeOffsetX(fighters.p1),
+        groundY: fighters.p1.groundY,
+        pose: fighters.p1.choreo && fighters.p1.choreo.poseKind,
+        additivePose: fighters.p1.additiveChoreo && fighters.p1.additiveChoreo.poseKind,
+      },
+      p2: {
+        active: fighters.p2.active,
+        charKey: fighters.p2.charKey,
+        activeFrameKey: fighters.p2.activeFrameKey,
+        exceeded: fighters.p2.exceeded,
+        activeBoostCount: fighters.p2.activeBoostCount,
+        auraFlare: fighters.p2.auraFlare,
+        x: fighters.p2.x,
+        lungeOffsetX: computeFighterLungeOffsetX(fighters.p2),
+        groundY: fighters.p2.groundY,
+        pose: fighters.p2.choreo && fighters.p2.choreo.poseKind,
+        additivePose: fighters.p2.additiveChoreo && fighters.p2.additiveChoreo.poseKind,
+      },
+      projectiles: projectiles.length,
+      afterimages: afterimages.length,
+    }),
+  };
+
+  if (typeof window !== 'undefined') window.StandeeStage = api;
+  if (typeof globalThis !== 'undefined') globalThis.StandeeStage = api;
+  return api;
+})();
