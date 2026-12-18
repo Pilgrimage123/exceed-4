@@ -84,6 +84,22 @@ const HowToPlayLogic = (() => {
       boostText: 'Move 2, then Strike.',
       boost: { force: 1, continuous: false, triggersStrike: true },
     },
+    gg_dust: {
+      key: 'gg_dust', name: 'Dust', type: 'normal', owner: 'shared',
+      range: [2, 3], pow: 5, spd: 3, arm: 0, grd: 4,
+      ignoreArmor: true, ignoreGuard: true,
+      text: 'Ignore Guard, Armor.',
+      boostText: '[+] +4 GRD. At the start of your turn, add this card to your Gauge.',
+      boost: { force: 0, continuous: true, cancelable: true, statMods: { grd: 4 }, expireToGaugeAtStartOfNextTurn: true },
+    },
+    ragna_black_onslaught: {
+      key: 'ragna_black_onslaught', name: 'Black Onslaught', type: 'ultra', owner: 'ragna',
+      gaugeCost: 4, isAstral: true, copies: 1,
+      range: [2, 3], pow: 6, spd: 6, arm: 0, grd: 0,
+      text: 'Before: If you have exactly 1 life, +6 POW.',
+      boostText: 'Draw 2. Seal this and take another action.',
+      boost: { force: 0, continuous: false, bonusAction: true, sealAfterUse: true },
+    },
   };
 
   function getCatalogCard(key) {
@@ -91,12 +107,238 @@ const HowToPlayLogic = (() => {
       const n = NORMALS.find(c => c.key === key);
       if (n) return n;
     }
-    if (typeof CHARACTERS !== 'undefined' && CHARACTERS.ryu && Array.isArray(CHARACTERS.ryu.specials)) {
-      const s = CHARACTERS.ryu.specials.find(c => c.key === key);
-      if (s) return s;
+    if (typeof GG_NORMALS !== 'undefined' && Array.isArray(GG_NORMALS)) {
+      const g = GG_NORMALS.find(c => c.key === key);
+      if (g) return g;
+    }
+    if (typeof CHARACTERS !== 'undefined' && CHARACTERS && typeof CHARACTERS === 'object') {
+      for (const ch of Object.values(CHARACTERS)) {
+        if (ch && Array.isArray(ch.specials)) {
+          const s = ch.specials.find(c => c.key === key);
+          if (s) return s;
+        }
+      }
     }
     return FALLBACK_CARDS[key] || FALLBACK_CARDS.cross;
   }
+
+  function getCardRegions(card) {
+    if (!card) return [];
+    const regions = [];
+    const typeLabel = card.isAstral
+      ? 'Astral Heat (Ultra)'
+      : card.type === 'ultra'
+        ? 'Ultra'
+        : card.type === 'special'
+          ? 'Special'
+          : 'Normal';
+    const gaugeNote = card.gaugeCost
+      ? `Costs ${card.gaugeCost} Gauge to set as a Strike.`
+      : '0 Gauge to Strike.';
+    const astralNote = card.isAstral
+      ? ' Starts outside your deck (1 copy); unlocked into hand by taking the manual Reshuffle action.'
+      : '';
+    const pitchNote = card.type === 'ultra'
+      ? ' Worth 2 Force when discarded from Hand or Gauge.'
+      : ' Worth 1 Force when discarded from Hand or Gauge.';
+
+    regions.push({
+      id: 'header',
+      label: 'Header & Cost',
+      tag: card.isAstral ? 'ASTRAL · ' + card.gaugeCost + 'G' : (card.gaugeCost ? `${typeLabel} · ${card.gaugeCost}G` : typeLabel),
+      summary: `${card.name} — ${typeLabel}`,
+      detail: `${gaugeNote}${pitchNote}${astralNote}`,
+    });
+
+    regions.push({
+      id: 'stats',
+      label: 'Strike Stats',
+      tag: `R ${formatRange(card.range)} · P${card.pow} · S${card.spd} · A${card.arm} · G${card.grd}`,
+      summary: 'Range · Power · Speed · Armor · Guard',
+      detail: 'R = distance band to hit. P = base damage. S = turn priority (initiator wins ties). A = damage reduction. G = Stun threshold (damage > G cancels slower card).',
+    });
+
+    if (card.text && String(card.text).trim()) {
+      regions.push({
+        id: 'strikeText',
+        label: 'Strike Effects',
+        tag: 'Attack Half',
+        summary: String(card.text).replace(/\n/g, ' '),
+        detail: 'Triggers only when set face-down as an attack. "Before:" runs before Range check; "Hit:" on connect; "After:" after effects unless Stunned.',
+      });
+    }
+
+    if (card.criticalText && String(card.criticalText).trim()) {
+      regions.push({
+        id: 'critical',
+        label: 'Critical Bonus',
+        tag: 'Street Fighter · 1G',
+        summary: String(card.criticalText),
+        detail: 'Pay 1 Gauge when setting this Strike to unlock this bonus. (Paying 1G on a card without Critical text is also legal as a bluff.)',
+      });
+    }
+
+    const boostForce = card.boost ? (card.boost.force || 0) : 0;
+    const isCont = !!(card.boost && card.boost.continuous);
+    const isCancel = !!(card.boost && card.boost.cancelable);
+    const boostTags = [
+      isCont ? 'Continuous' : 'Instant',
+      boostForce > 0 ? `${boostForce} Force` : 'Free',
+    ];
+    if (isCancel) boostTags.push('⏱ 1 Cancel');
+    if (card.boost && card.boost.sealAfterUse) boostTags.push('Seals');
+
+    regions.push({
+      id: 'boost',
+      label: 'Boost Half',
+      tag: boostTags.join(' · '),
+      summary: card.boostText || 'Play face-up for its utility effect.',
+      detail: `Playing the Boost side never costs Gauge — pay ${boostForce > 0 ? `${boostForce} Force from Hand or Gauge` : '0 Force'}. ${isCont ? 'Stays in play until your next Strike ends (unless Sustained or expired).' : 'Resolves immediately and goes to Discard (or Sealed if specified).'}${isCancel ? ' Marked ⏱ 1: spend 1 Gauge after resolving to immediately take another action.' : ''}`,
+    });
+
+    return regions;
+  }
+
+  const MECHANICS_SECTIONS = [
+    {
+      id: 'bb-astral',
+      category: 'seasons',
+      tag: 'BlazBlue · Season 5',
+      title: 'Astral Heat (Reshuffle Finisher)',
+      summary: 'A 1-copy signature finisher that stays outside your deck until you manually Reshuffle.',
+      bullets: [
+        'Starts out of play at match start (never drawn normally or hit by Wild Swing).',
+        'Unlocked specifically by taking the manual Reshuffle action — automatic empty-deck reshuffles do NOT unlock Astral Heat.',
+        'At the end of the turn you manually Reshuffle, Astral Heat enters your hand in place of your normal end-of-turn draw.',
+        'High-Gauge Strike finisher; its Boost side is a free "Draw 2, Seal this, and take another action" burst.',
+      ],
+    },
+    {
+      id: 'bb-overdrive',
+      category: 'seasons',
+      tag: 'BlazBlue · Season 5',
+      title: 'Overdrive & Automatic Revert',
+      summary: 'Exceeding loads Gauge into a ticking Overdrive stack that grants turn-start bonuses until it empties.',
+      bullets: [
+        'When a BlazBlue fighter Exceeds, the Gauge spent moves into their Overdrive stack instead of Discard.',
+        'At the start of each of your subsequent turns, 1 card pops from Overdrive to Discard and triggers your character\'s Overdrive effect.',
+        'When the last Overdrive card leaves, you automatically Revert back to your Innate side.',
+      ],
+    },
+    {
+      id: 'sf-critical',
+      category: 'seasons',
+      tag: 'Street Fighter · Season 3',
+      title: 'Critical (1 Gauge Strike Upgrade)',
+      summary: 'Street Fighter fighters can pay 1 Gauge when setting a Strike to unlock yellow Critical bonuses.',
+      bullets: [
+        'Paid secretly when setting your face-down Strike; revealed together with both attacks.',
+        'Unlocks any printed "Critical:" stat boosts, movement, or Hit/After effects on that card.',
+        'Legal to pay 1 Gauge on a card with no Critical text as a bluff to force respect.',
+        'Guilty Gear and BlazBlue fighters do not use the Critical mechanic.',
+      ],
+    },
+    {
+      id: 'gg-cancel',
+      category: 'seasons',
+      tag: 'Guilty Gear Strive · Season 4',
+      title: 'Cancelable Boosts (⏱ 1) & GG Normals',
+      summary: 'Chain multiple actions in a single turn by spending 1 Gauge after resolving a Cancelable Boost.',
+      bullets: [
+        'Boosts marked ⏱ 1 are Cancelable: after resolving the Boost, spend 1 Gauge to immediately take another action.',
+        'Chainable as long as you have Cancelable Boosts and Gauge to spend (skipping the end-of-turn draw until your chain ends).',
+        'Guilty Gear fighters use the GG Normals pool, where every Normal Boost costs 0 Force and is Cancelable.',
+      ],
+    },
+    {
+      id: 'strike-timeline',
+      category: 'combat',
+      tag: 'Combat Rules',
+      title: 'Exact Strike Trigger Timeline',
+      summary: 'Every Strike resolves in a strict deterministic sequence.',
+      bullets: [
+        '1. Reveal & Speed: Both cards flip. Higher total Speed acts first; ties go to the Strike initiator.',
+        '2. Faster Side: Before effects → Range check → Reactive Block Force (+2 ARM each) → Damage (max(0, POW − ARM)) → Stun check (DMG > GRD) → Hit → After.',
+        '3. Slower Side: If not Stunned, resolves the exact same Before → Range → Damage → Hit → After sequence.',
+        '4. Cleanup: Connected attacks (and non-Stunned Block) go to Gauge; Whiffs/Stunned go to Discard; Continuous Boosts expire or Sustain.',
+      ],
+    },
+    {
+      id: 'ex-wild-options',
+      category: 'combat',
+      tag: 'Combat Rules',
+      title: 'EX Strike, Wild Swing, Set-Time & Face-Up',
+      summary: 'Special ways to set, upgrade, or fallback during a Strike.',
+      bullets: [
+        'EX Strike: Set 2 matching copies of a card for +1 POW, +1 SPD, +1 ARM, +1 GRD (2nd copy discards on reveal).',
+        'Wild Swing: Set the top card of your deck sight unseen. Always legal, and mandatory if your hand is empty or your set attack is unaffordable/illegal.',
+        'Set-Time Options & Face-Up: Certain fighters/cards let you spend Gauge/Force at set-time for extra modes, or reveal your Strike face-up early for bonuses.',
+      ],
+    },
+    {
+      id: 'movement-place',
+      category: 'combat',
+      tag: 'Combat Rules',
+      title: 'Movement Types, Passing & Place',
+      summary: 'Not all repositioning works the same — Advance, Close, Retreat, Push/Pull, and Place have distinct rules.',
+      bullets: [
+        'Advance / Retreat: Move toward or away from opponent. Advancing can pass through the opponent (Move action costs +1 extra Force to pass).',
+        'Close: Moves toward the opponent but stops at Range 1 — never passes through.',
+        'Push / Pull: Forced opponent movement; blocked by Movement Immunity (e.g., Focus).',
+        'Place / Teleport: Moves directly to a target Arena Space; does not count as moving, ignores pass-through, and ignores move-caps.',
+      ],
+    },
+    {
+      id: 'damage-types',
+      category: 'combat',
+      tag: 'Combat Rules',
+      title: 'Attack Damage vs. Life Loss vs. Non-Lethal',
+      summary: 'How different damage sources interact with Armor, Stun, and KO.',
+      bullets: [
+        'Attack Damage: Reduced by Armor (unless Ignore Armor), can Stun if DMG > GRD, and can KO at 0 Life.',
+        'Life Loss: Direct Life reduction from card/ability effects — bypasses Armor completely and cannot cause Stun.',
+        'Non-Lethal Damage: Effect damage that cannot reduce a fighter\'s Life below 1.',
+      ],
+    },
+    {
+      id: 'boosts-sustain-seal',
+      category: 'zones',
+      tag: 'Boosts & Zones',
+      title: 'Continuous Boosts, Sustain & Seal',
+      summary: 'How cards stay in play, convert to Gauge, or leave the match permanently.',
+      bullets: [
+        'Continuous Boosts: Remain active until your next Strike ends, then discard during Cleanup.',
+        'Sustain: Keeps a Continuous Boost in play past Cleanup (always, conditionally, or by paying a cost).',
+        'Timed Expiry: Some Continuous Boosts automatically move to Gauge at start of turn or after N turns.',
+        'Seal: Permanently removes a card from play for the rest of the match — it never enters Discard or Gauge and cannot return on Reshuffle.',
+      ],
+    },
+    {
+      id: 'force-overpay',
+      category: 'zones',
+      tag: 'Boosts & Zones',
+      title: 'Force Economy & Overpayment',
+      summary: 'How Force is generated and spent across Hand and Gauge.',
+      bullets: [
+        'Normals and Specials generate 1 Force; Ultras generate 2 Force when discarded from Hand or Gauge.',
+        'Force Overpayment is legal: you may pitch a 2-Force Ultra to pay a 1-Force cost (any excess Force is lost).',
+        'Advantage: If granted during a Strike, the holder takes the next turn immediately (latest grant wins if both gain it).',
+      ],
+    },
+    {
+      id: 'deck-reshuffle',
+      category: 'deck',
+      tag: 'Deck & Reshuffle',
+      title: 'Reshuffle Limit & Deck-Out Loss',
+      summary: 'You only get one Reshuffle per match — running out a second time loses on the spot.',
+      bullets: [
+        'Once per game, you may manually take the Reshuffle action (or automatically Reshuffle if you must draw/Wild Swing from an empty deck).',
+        'There is no Life loss for Reshuffling — the penalty is that you only get ONE Reshuffle.',
+        'Needing to draw or Wild Swing from an empty deck after your Reshuffle is already spent (or with an empty discard) is an immediate LOSS.',
+        'Opening Mulligan (free before Turn 1) and Hand Limit (7 cards, or 9 for Goldlewis) help you manage deck velocity.',
+      ],
+    },
+  ];
 
   function formatRange(range) {
     if (!range) return 'N/A';
@@ -471,6 +713,18 @@ const HowToPlayLogic = (() => {
     { term: 'Gauge', category: 'Resources', def: 'Built when your attacks hit (and via card/Boost effects). Spent on Ultra Strikes, Exceeding, Criticals, and Cancels.' },
     { term: 'Exceed', category: 'Resources', def: 'Once per game, spend Gauge equal to your fighter\'s Exceed cost to permanently upgrade your Innate into its stronger Exceeded form.' },
     { term: 'Ultra', category: 'Resources', def: 'A fighter\'s strongest attacks. Costs Gauge to Strike with; its Boost side costs Force (or 0), never Gauge.' },
+    { term: 'Astral Heat', category: 'Combat', def: 'BlazBlue single-copy finisher starting outside your deck. Taking the manual Reshuffle action puts it into hand in place of your end-of-turn draw.' },
+    { term: 'Overdrive', category: 'Resources', def: 'BlazBlue Exceed mechanic: Gauge spent to Exceed enters your Overdrive stack and ticks down 1 card per turn start for bonus effects until you Revert.' },
+    { term: 'Revert', category: 'Combat', def: 'Flipping an Exceeded fighter back to their Innate side (such as when BlazBlue Overdrive empties or via fighter rules).' },
+    { term: 'Sustain', category: 'Combat', def: 'Keeping a Continuous Boost in play past normal end-of-Strike cleanup (free, conditional, or paid per card text).' },
+    { term: 'Seal', category: 'Resources', def: 'Removing a card permanently from play for the rest of the match so it cannot enter Discard or Gauge or return on Reshuffle.' },
+    { term: 'Place', category: 'Combat', def: 'Moving directly to a target Arena Space (teleporting or placing tokens). Does not count as moving or trigger pass-through effects.' },
+    { term: 'Life Loss', category: 'Combat', def: 'Direct reduction of Life from a non-attack effect. Bypasses Armor and cannot cause Stun.' },
+    { term: 'Non-Lethal', category: 'Combat', def: 'Effect damage that cannot reduce a fighter\'s Life below 1.' },
+    { term: 'Force Overpayment', category: 'Resources', def: 'Paying a Force cost with cards totaling more Force than required (e.g., pitching a 2-Force Ultra for a 1-Force cost); excess Force is lost.' },
+    { term: 'Reshuffle', category: 'Resources', def: 'Returning Discard to form a new deck once per game (manual or automatic on empty deck). Needing a 2nd reshuffle loses immediately.' },
+    { term: 'Set-Time Option', category: 'Combat', def: 'Optional Gauge or Force cost paid when setting a Strike to unlock extra stats, range, or effects for that clash.' },
+    { term: 'Face-Up Attack', category: 'Combat', def: 'Revealing your Strike card early at set-time for bonus stats or effects (used by fighters like Sagat and Happy Chaos).' },
     // FGC Strategy — Archetypes & Combat Concepts
     { term: 'Shoto', category: 'FGC Strategy', def: 'Balanced all-rounder with a projectile, reversal DP, and strong normals across ranges (e.g., Ryu, Ken).' },
     { term: 'Zoner', category: 'FGC Strategy', def: 'Controls space from long range and forces the opponent to fight through projectiles to get in (e.g., Guile, Sagat).' },
@@ -524,6 +778,7 @@ const HowToPlayLogic = (() => {
 
   return {
     getCatalogCard,
+    getCardRegions,
     formatRange,
     evaluateRangeBenchmarks,
     evaluateClashScenario,
@@ -531,6 +786,7 @@ const HowToPlayLogic = (() => {
     CLASH_CARD_KEYS,
     CLASH_PRESETS,
     NORMALS_SPEED_LADDER,
+    MECHANICS_SECTIONS,
     GLOSSARY_ENTRIES,
   };
 })();
@@ -549,9 +805,10 @@ const HowToPlayUI = (() => {
   const TABS = [
     { id: 'basics', num: '01', label: 'Fight Basics', short: 'Basics' },
     { id: 'cards', num: '02', label: 'Card Anatomy', short: 'Cards' },
-    { id: 'clash', num: '03', label: 'Strike Clash Lab', short: 'Clash Lab' },
-    { id: 'icons', num: '04', label: 'Combat Icons', short: 'Icons' },
-    { id: 'glossary', num: '05', label: 'Glossary & FGC', short: 'Glossary' },
+    { id: 'mechanics', num: '03', label: 'Mechanics & Seasons', short: 'Mechanics' },
+    { id: 'clash', num: '04', label: 'Strike Clash Lab', short: 'Clash Lab' },
+    { id: 'icons', num: '05', label: 'Combat Icons', short: 'Icons' },
+    { id: 'glossary', num: '06', label: 'Glossary & FGC', short: 'Glossary' },
   ];
 
   const LEGACY_TAB_MAP = {
@@ -565,91 +822,67 @@ const HowToPlayUI = (() => {
       cardKey: 'cross',
       label: 'Normal',
       sub: 'Cross',
-      frameLabel: 'NORMAL (BLUE)',
       accentClass: 'normal',
       tactical: {
-        strike: 'Speed 6, Range 1\u20132 \u2014 Fast spacing poke. Retreats 3 after attacking to escape close pressure or set up long-range Specials. Weaker when your back is against the corner.',
-        boost: 'Instant, Free \u2014 Advance up to 3. Primary gap-closer or corner-escape tool. Avoid burning both copies early.',
-        gameplan: 'Use Cross up close to slip back into zoning distance, or keep it in your mulligan to protect your spacing.',
+        strike: 'Speed 6, Range 1\u20132 \u2014 Fast spacing poke. Retreats 3 after attacking to escape close pressure or set up long-range Specials.',
+        boost: 'Instant, Free \u2014 Advance up to 3. Primary gap-closer or corner-escape tool.',
+        tip: 'Normals worth 1 Force when pitched from Hand or Gauge. Two copies in every deck.',
       },
     },
     hadoken_ryu: {
       cardKey: 'hadoken_ryu',
-      label: 'Special',
+      label: 'SF Special',
       sub: 'Hadoken',
-      frameLabel: 'SPECIAL (VIOLET)',
       accentClass: 'special',
       tactical: {
-        strike: 'Speed 4, Range 3\u20136 \u2014 Signature zoning projectile. Recycles back to deck top on hit while feeding discard into Gauge. Paying 1 Gauge for Critical boosts it to Speed 6.',
-        boost: 'Continuous, Free \u2014 +2 Power, +1 Armor. Strong offensive/defensive stat buff when the opponent slips inside zoning range.',
-        gameplan: 'Zone from Range 3\u20136 once you hold 1+ Gauge so the opponent must respect Speed 6 Critical Hadoken.',
+        strike: 'Speed 4, Range 3\u20136 \u2014 Zoning projectile. Recycles to deck top on hit while feeding discard into Gauge. 1G Critical jumps it to Speed 6.',
+        boost: 'Continuous, Free \u2014 +2 Power, +1 Armor until your next Strike ends.',
+        tip: 'Street Fighter cards can hold 1+ Gauge to threaten Critical upgrades (or bluff 1G on any Strike).',
+      },
+    },
+    gg_dust: {
+      cardKey: 'gg_dust',
+      label: 'GGST Card',
+      sub: 'Dust',
+      accentClass: 'gg',
+      tactical: {
+        strike: 'Speed 3, Range 2\u20133 \u2014 Wall-breaker that ignores both Armor and Guard.',
+        boost: 'Continuous, Free, \u23F1 1 Cancelable \u2014 +4 Guard, then moves to your Gauge at the start of your next turn.',
+        tip: 'Spend 1 Gauge after resolving a \u23F1 1 Boost to immediately chain another action on the same turn.',
       },
     },
     metsu_shoryuken: {
       cardKey: 'metsu_shoryuken',
       label: 'Ultra',
       sub: 'Metsu Shoryuken',
-      frameLabel: 'ULTRA (ROSE)',
       accentClass: 'ultra',
       tactical: {
-        strike: 'Speed 5, Range 1, 4 Gauge \u2014 Devastating 7-Power reversal. Jumps to Speed 8 when the opponent initiates, punishing reckless close-range Strikes.',
-        boost: 'Instant, 1 Force \u2014 Move 2, then Strike. High-tempo gap-closer that forces an immediate follow-up Strike (not Cancelable).',
-        gameplan: 'Hold as a Range 1 deterrent once you have 4 Gauge, or spend 1 Force on its Boost to close in for a checkmate.',
+        strike: 'Speed 5, Range 1, 4 Gauge \u2014 7-Power reversal. Jumps to Speed 8 when the opponent initiates.',
+        boost: 'Instant, 1 Force \u2014 Move 2, then Strike immediately.',
+        tip: 'Ultras cost Gauge to Strike, 0 Gauge to Boost, and are worth 2 Force when discarded from Hand or Gauge.',
+      },
+    },
+    ragna_black_onslaught: {
+      cardKey: 'ragna_black_onslaught',
+      label: 'Astral Heat',
+      sub: 'Black Onslaught',
+      accentClass: 'astral',
+      tactical: {
+        strike: 'Speed 6, Range 2\u20133, 4 Gauge \u2014 6-Power finisher that jumps to 12 Power at exactly 1 Life.',
+        boost: 'Instant, Free \u2014 Draw 2, Seal this card permanently, and take another action.',
+        tip: 'Starts outside your deck (1 copy). Unlocked into hand in place of your end-of-turn draw only by taking the manual Reshuffle action.',
       },
     },
   };
 
-  const CARD_ZONES = [
-    {
-      id: 'frame',
-      label: 'Card Frame & Type',
-      rule: 'Border color identifies the card pool immediately: Blue = Normal (shared 8-card pool, 2 copies each), Violet = Special (fighter-unique, 2 copies each), Rose = Ultra (fighter-unique finisher costing Gauge to Strike).',
-    },
-    {
-      id: 'header',
-      label: 'Card Name & Gauge Cost',
-      rule: 'The top title is the Strike headline. Ultras show a [NG] Gauge badge here — you must have that much Gauge to set it as an attack (playing its Boost side never costs Gauge).',
-    },
-    {
-      id: 'stats',
-      label: 'Combat Stat Bar (R / P / S / A / G)',
-      rule: 'R = Range band (exact or span), P = Power (damage before Armor), S = Speed (higher resolves first), A = Armor (subtracts from incoming Power), G = Guard (damage above this Stuns you if slower).',
-    },
-    {
-      id: 'strikeText',
-      label: 'Strike Effects (Before / Hit / After)',
-      rule: 'Abilities that trigger when set face-down as an attack. "Before:" runs prior to checking Range (often moving you in!). "Hit:" fires only if you connect. "After:" fires after damage/effects unless you were Stunned.',
-    },
-    {
-      id: 'critical',
-      label: 'Critical Line (Street Fighter)',
-      rule: 'Street Fighter characters may spend 1 Gauge when setting a Strike to unlock yellow "Critical:" bonuses for that clash. If unpaid, the Critical line does nothing. Cards without one can still pay 1G as a bluff.',
-    },
-    {
-      id: 'split',
-      label: 'Dashed Split Divider',
-      rule: 'Every card is two tools in one: everything ABOVE the dashed line is its face-down Strike attack; everything BELOW is its face-up Boost action.',
-    },
-    {
-      id: 'boostHeader',
-      label: 'Boost Header & Cancel Clock',
-      rule: 'Labeled BOOST in violet. Continuous boosts stay in play until your next Strike ends. Guilty Gear boosts showing \u23F1 1 are Cancelable — spend 1 Gauge after resolving to take another action immediately.',
-    },
-    {
-      id: 'boostText',
-      label: 'Force Cost & Boost Effect',
-      rule: 'A [N Force] badge means you discard cards worth that Force from Hand or Gauge to play the Boost (no badge = free). Every card gives 1 Force except Ultras, which give 2 Force.',
-    },
-  ];
-
   const COMMAND_ACTIONS = [
-    { name: 'Strike', key: 'S', cost: '1 Card', costKind: 'strike', desc: 'Set a card face-down as your attack. Opponent picks a defense, then both flip simultaneously.' },
+    { name: 'Strike', key: 'S', cost: '1 Card', costKind: 'strike', desc: 'Set a card face-down as your attack (or Wild Swing from deck top). Opponent picks a defense, then both reveal simultaneously.' },
     { name: 'Boost', key: 'B', cost: '0\u20132 Force', costKind: 'force', desc: 'Play a card face-up for its bottom Boost effect instead of attacking. Draw 1 at end of turn.' },
-    { name: 'Move', key: 'M', cost: 'Force / Space', costKind: 'force', desc: 'Discard cards from Hand or Gauge to Advance, Retreat, or pass through your opponent.' },
+    { name: 'Move', key: 'M', cost: '1F/Space (+1 pass)', costKind: 'force', desc: 'Spend 1 Force per space moved from Hand or Gauge (+1 extra Force to pass through your opponent).' },
     { name: 'Change Cards', key: '\u2014', cost: 'Any Force', costKind: 'force', desc: 'Spend cards from Hand or Gauge and draw cards equal to the Force spent, plus end-of-turn draw.' },
     { name: 'Prepare', key: '\u2014', cost: 'Free', costKind: 'free', desc: 'Draw 1 card (plus 1 end-of-turn draw) to refill your hand and build Force.' },
-    { name: 'Exceed', key: 'E', cost: '2\u20134 Gauge', costKind: 'gauge', desc: 'Once per game, spend Gauge to permanently flip your fighter into their stronger Exceeded mode.' },
-    { name: 'Reshuffle', key: '\u2014', cost: '1\u00d7 Game', costKind: 'once', desc: 'Shuffle your discard pile back into your deck so you never run dry into forced Wild Swings.' },
+    { name: 'Exceed', key: 'E', cost: '2\u20135 Gauge', costKind: 'gauge', desc: 'Once per game, spend Gauge to flip your fighter into their stronger Exceeded mode (BlazBlue loads Gauge into Overdrive).' },
+    { name: 'Reshuffle', key: '\u2014', cost: '1\u00d7 Game', costKind: 'once', desc: 'Shuffle discard into deck once per game (needing a 2nd reshuffle loses immediately; manual Reshuffle unlocks BlazBlue Astral Heat).' },
     { name: 'Fighter Action', key: '\u2605', cost: 'Varies', costKind: 'special', desc: 'Unique Innate/Exceeded move on select fighters (shown with a star icon in your action bar).' },
   ];
 
@@ -702,7 +935,9 @@ const HowToPlayUI = (() => {
     p1Pos: 2,
     p2Pos: 5,
     archetype: 'cross',
-    activeZone: 'stats',
+    activeZone: 'header',
+    hoverZone: null,
+    mechanicsFilter: 'all',
     clash: {
       presetId: 'speed_stun',
       distance: 1,
@@ -910,17 +1145,20 @@ const HowToPlayUI = (() => {
             <div class="htp-season-box">
               <div class="htp-season-tag sf">Street Fighter</div>
               <h5>Critical (1 Gauge)</h5>
-              <p>Street Fighter characters can pay 1 Gauge when setting a Strike to unlock yellow <strong>Critical:</strong> bonuses (or bluff on a card without one). Guilty Gear and BlazBlue fighters do not use the Critical mechanic.</p>
+              <p>Street Fighter characters can pay 1 Gauge when setting a Strike to unlock yellow <strong>Critical:</strong> bonuses (or bluff on a card without one). Guilty Gear and BlazBlue fighters do not use Critical.</p>
+              <button type="button" class="htp-season-link" onclick="HowToPlayUI.openMechanicsCategory('seasons')">Full rules \u2192</button>
             </div>
             <div class="htp-season-box">
               <div class="htp-season-tag gg">Guilty Gear Strive</div>
               <h5>Cancelable Boosts (\u23F1 1)</h5>
               <p>After resolving a Boost marked <strong>\u23F1 1</strong>, spend 1 Gauge to chain immediately into another action without ending your turn.</p>
+              <button type="button" class="htp-season-link" onclick="HowToPlayUI.openMechanicsCategory('seasons')">Full rules \u2192</button>
             </div>
             <div class="htp-season-box">
               <div class="htp-season-tag bb">BlazBlue</div>
               <h5>Overdrive &amp; Astral Heat</h5>
-              <p>Exceeding loads Gauge into Overdrive that ticks each turn for bonus effects; Reshuffling unlocks your hidden Astral Heat finisher.</p>
+              <p>Exceeding loads Gauge into Overdrive that ticks each turn for bonus effects; taking the manual Reshuffle action unlocks your hidden Astral Heat finisher.</p>
+              <button type="button" class="htp-season-link" onclick="HowToPlayUI.openMechanicsCategory('seasons')">Full rules \u2192</button>
             </div>
           </div>
         </div>
@@ -928,14 +1166,25 @@ const HowToPlayUI = (() => {
     `;
   }
 
+  function formatCardCopyHtml(text) {
+    if (typeof boldCardKeywords === 'function') return boldCardKeywords(text || '');
+    return safeEsc(text || '');
+  }
+
   function renderCardsSection() {
     const meta = CARD_ARCHETYPES[state.archetype] || CARD_ARCHETYPES.cross;
     const card = HowToPlayLogic.getCatalogCard(meta.cardKey);
-    const activeZoneObj = CARD_ZONES.find(z => z.id === state.activeZone) || CARD_ZONES[0];
-    const activeIdx = CARD_ZONES.findIndex(z => z.id === activeZoneObj.id);
-    const hasCritical = !!card.criticalText;
+    const regions = HowToPlayLogic.getCardRegions(card);
+    const validIds = new Set(regions.map(r => r.id));
+    const highlightedZone = validIds.has(state.hoverZone)
+      ? state.hoverZone
+      : (validIds.has(state.activeZone) ? state.activeZone : (regions[0] ? regions[0].id : 'header'));
+
     const boostForce = card.boost ? (card.boost.force || 0) : 0;
     const isContinuous = !!(card.boost && card.boost.continuous);
+    const isCancelable = !!(card.boost && card.boost.cancelable);
+    const hasStrikeText = !!(card.text && String(card.text).trim());
+    const hasCritical = !!(card.criticalText && String(card.criticalText).trim());
 
     const archetypeBtns = Object.entries(CARD_ARCHETYPES).map(([key, info]) => `
       <button type="button"
@@ -947,102 +1196,90 @@ const HowToPlayUI = (() => {
       </button>
     `).join('');
 
-    const zoneHotspotClass = (id) => `htp-card-zone ${state.activeZone === id ? 'is-active' : ''}`;
+    const regionCls = (id) => `htp-region${highlightedZone === id ? ' is-highlighted' : ''}`;
+    const regionEvents = (id) => `data-zone="${id}" onmouseenter="HowToPlayUI.hoverCardZone('${id}')" onmouseleave="HowToPlayUI.hoverCardZone(null)" onclick="HowToPlayUI.setCardZone('${id}')"`;
 
-    const zoneButtonsHTML = CARD_ZONES.map((z, idx) => `
+    const typeBadgeText = card.isAstral ? 'ASTRAL HEAT' : (card.type || 'normal').toUpperCase();
+    const breakdownHTML = regions.map(r => `
       <button type="button"
-        class="htp-zone-index-btn ${state.activeZone === z.id ? 'active' : ''}"
-        onclick="HowToPlayUI.setCardZone('${z.id}')">
-        <span class="htp-zone-num">${idx + 1}</span>
-        <span>${safeEsc(z.label)}</span>
+        class="htp-anatomy-row${highlightedZone === r.id ? ' is-highlighted' : ''}"
+        data-zone="${r.id}"
+        onmouseenter="HowToPlayUI.hoverCardZone('${r.id}')"
+        onmouseleave="HowToPlayUI.hoverCardZone(null)"
+        onclick="HowToPlayUI.setCardZone('${r.id}')">
+        <div class="htp-anatomy-row-top">
+          <span class="htp-anatomy-label">${safeEsc(r.label)}</span>
+          <span class="htp-anatomy-tag">${safeEsc(r.tag)}</span>
+        </div>
+        <div class="htp-anatomy-summary">${safeEsc(r.summary)}</div>
+        <p class="htp-anatomy-detail">${safeEsc(r.detail)}</p>
       </button>
     `).join('');
 
     return `
       <div class="htp-pane" data-testid="htp-pane-cards">
         <div class="htp-section-head">
-          <div class="htp-kicker">02 \u00b7 Interactive Card Anatomy</div>
+          <div class="htp-kicker">02 \u00b7 Card Anatomy</div>
           <h3 class="htp-title">Two Halves in One: Strike Top, Boost Bottom</h3>
-          <p class="htp-lead">Switch between Normal, Special, and Ultra examples, then click any part of the card to inspect what it controls in combat.</p>
+          <p class="htp-lead">Switch between 5 real cards below. Hover or click any part of the card or breakdown to cross-highlight how it works.</p>
         </div>
 
-        <div class="htp-arch-bar" role="group" aria-label="Select card archetype">
+        <div class="htp-arch-bar" role="group" aria-label="Select real card example">
           ${archetypeBtns}
         </div>
 
         <div class="htp-inspector-layout">
           <div class="htp-card-stage">
-            <div class="htp-live-card card-${meta.accentClass} ${state.activeZone === 'frame' ? 'frame-focused' : ''}" data-testid="htp-live-card">
-              <button type="button" class="htp-frame-tab ${state.activeZone === 'frame' ? 'is-active' : ''}" onclick="HowToPlayUI.setCardZone('frame')">
-                <span>${safeEsc(meta.frameLabel)}</span>
-                <span class="htp-zone-dot">1</span>
-              </button>
-
-              <button type="button" class="${zoneHotspotClass('header')} htp-zone-header" onclick="HowToPlayUI.setCardZone('header')">
-                <span class="htp-live-name">${safeEsc(card.name)}</span>
-                ${card.gaugeCost ? `<span class="htp-live-gauge">[${card.gaugeCost}G]</span>` : '<span class="htp-live-free-tag">0G Strike</span>'}
-                <span class="htp-zone-dot">2</span>
-              </button>
-
-              <button type="button" class="${zoneHotspotClass('stats')} htp-zone-stats" onclick="HowToPlayUI.setCardZone('stats')">
-                <div class="htp-live-stat-row">
-                  <div class="htp-stat-cell stat-rng"><span class="htp-stat-k">${typeof statIconSVG === 'function' ? statIconSVG('rng') : ''}R</span><span class="htp-stat-v">${safeEsc(HowToPlayLogic.formatRange(card.range))}</span></div>
-                  <div class="htp-stat-cell stat-pow"><span class="htp-stat-k">${typeof statIconSVG === 'function' ? statIconSVG('pow') : ''}P</span><span class="htp-stat-v">${card.pow}</span></div>
-                  <div class="htp-stat-cell stat-spd"><span class="htp-stat-k">${typeof statIconSVG === 'function' ? statIconSVG('spd') : ''}S</span><span class="htp-stat-v">${card.spd}</span></div>
-                  <div class="htp-stat-cell stat-arm"><span class="htp-stat-k">${typeof statIconSVG === 'function' ? statIconSVG('arm') : ''}A</span><span class="htp-stat-v">${card.arm}</span></div>
-                  <div class="htp-stat-cell stat-grd"><span class="htp-stat-k">${typeof statIconSVG === 'function' ? statIconSVG('grd') : ''}G</span><span class="htp-stat-v">${card.grd}</span></div>
+            <div class="htp-real-card card-${meta.accentClass}" data-testid="htp-real-card">
+              <div class="${regionCls('header')} htp-rc-header" ${regionEvents('header')}>
+                <div class="htp-rc-title-wrap">
+                  <span class="htp-rc-type type-${meta.accentClass}">${safeEsc(typeBadgeText)}</span>
+                  <span class="htp-rc-name">${safeEsc(card.name)}</span>
                 </div>
-                <span class="htp-zone-dot">3</span>
-              </button>
-
-              <button type="button" class="${zoneHotspotClass('strikeText')} htp-zone-text" onclick="HowToPlayUI.setCardZone('strikeText')">
-                <span class="htp-live-body">${safeEsc(card.text || 'Standard Strike attack.')}</span>
-                <span class="htp-zone-dot">4</span>
-              </button>
-
-              <button type="button" class="${zoneHotspotClass('critical')} htp-zone-crit ${hasCritical ? 'has-crit' : 'no-crit'}" onclick="HowToPlayUI.setCardZone('critical')">
-                <span class="htp-live-crit">${hasCritical ? safeEsc(card.criticalText) : 'No Critical line on this card (1G bluff still legal)'}</span>
-                <span class="htp-zone-dot">5</span>
-              </button>
-
-              <button type="button" class="${zoneHotspotClass('split')} htp-zone-split" onclick="HowToPlayUI.setCardZone('split')" aria-label="Inspect Strike and Boost divider">
-                <span class="htp-split-line"></span>
-                <span class="htp-split-tag">STRIKE / BOOST SPLIT</span>
-                <span class="htp-split-line"></span>
-                <span class="htp-zone-dot">6</span>
-              </button>
-
-              <button type="button" class="${zoneHotspotClass('boostHeader')} htp-zone-bhead" onclick="HowToPlayUI.setCardZone('boostHeader')">
-                <span class="htp-live-boost-title">BOOST</span>
-                <span class="htp-live-boost-kind">${isContinuous ? 'Continuous' : 'Instant'}</span>
-                <span class="htp-zone-dot">7</span>
-              </button>
-
-              <button type="button" class="${zoneHotspotClass('boostText')} htp-zone-btext" onclick="HowToPlayUI.setCardZone('boostText')">
-                <div class="htp-live-btext-wrap">
-                  ${boostForce > 0 ? `<span class="htp-live-force">[${boostForce} Force]</span>` : '<span class="htp-live-force free">Free Boost</span>'}
-                  <span class="htp-live-bbody">${safeEsc(card.boostText || '')}</span>
+                <div class="htp-rc-chips">
+                  ${card.gaugeCost ? `<span class="htp-rc-gauge">${card.gaugeCost} Gauge</span>` : '<span class="htp-rc-free">0G</span>'}
                 </div>
-                <span class="htp-zone-dot">8</span>
-              </button>
+              </div>
+
+              <div class="${regionCls('stats')} htp-rc-stats" ${regionEvents('stats')}>
+                <div class="htp-rc-stat stat-rng"><span class="htp-rc-sk">${typeof statIconSVG === 'function' ? statIconSVG('rng') : ''}R</span><span class="htp-rc-sv">${safeEsc(HowToPlayLogic.formatRange(card.range))}</span></div>
+                <div class="htp-rc-stat stat-pow"><span class="htp-rc-sk">${typeof statIconSVG === 'function' ? statIconSVG('pow') : ''}P</span><span class="htp-rc-sv">${card.pow}</span></div>
+                <div class="htp-rc-stat stat-spd"><span class="htp-rc-sk">${typeof statIconSVG === 'function' ? statIconSVG('spd') : ''}S</span><span class="htp-rc-sv">${card.spd}</span></div>
+                <div class="htp-rc-stat stat-arm"><span class="htp-rc-sk">${typeof statIconSVG === 'function' ? statIconSVG('arm') : ''}A</span><span class="htp-rc-sv">${card.arm}</span></div>
+                <div class="htp-rc-stat stat-grd"><span class="htp-rc-sk">${typeof statIconSVG === 'function' ? statIconSVG('grd') : ''}G</span><span class="htp-rc-sv">${card.grd}</span></div>
+              </div>
+
+              ${hasStrikeText ? `
+                <div class="${regionCls('strikeText')} htp-rc-strike" ${regionEvents('strikeText')}>
+                  <div class="htp-rc-body">${formatCardCopyHtml(card.text)}</div>
+                </div>
+              ` : ''}
+
+              ${hasCritical ? `
+                <div class="${regionCls('critical')} htp-rc-crit" ${regionEvents('critical')}>
+                  <div class="htp-rc-crit-text">${formatCardCopyHtml(card.criticalText)}</div>
+                </div>
+              ` : ''}
+
+              <div class="${regionCls('boost')} htp-rc-boost" ${regionEvents('boost')}>
+                <div class="htp-rc-boost-head">
+                  <span class="htp-rc-boost-title">BOOST</span>
+                  <span class="htp-rc-boost-kind">${isContinuous ? 'Continuous' : 'Instant'}</span>
+                  ${isCancelable ? '<span class="htp-rc-cancel">\u23F1 1</span>' : ''}
+                  ${boostForce > 0 ? `<span class="htp-rc-force">${boostForce} Force</span>` : '<span class="htp-rc-force free">Free</span>'}
+                </div>
+                <div class="htp-rc-boost-body">${formatCardCopyHtml(card.boostText || '')}</div>
+              </div>
             </div>
           </div>
 
-          <div class="htp-inspector-readout">
-            <div class="htp-readout-card" data-testid="htp-zone-readout">
-              <div class="htp-readout-top">
-                <span class="htp-readout-step">PART ${activeIdx + 1} OF ${CARD_ZONES.length}</span>
-                <div class="htp-readout-nav">
-                  <button type="button" class="htp-mini-btn" onclick="HowToPlayUI.stepCardZone(-1)">\u2190 Prev</button>
-                  <button type="button" class="htp-mini-btn primary" onclick="HowToPlayUI.stepCardZone(1)">Next Part \u2192</button>
-                </div>
-              </div>
-              <h4 class="htp-readout-title">${safeEsc(activeZoneObj.label)}</h4>
-              <p class="htp-readout-rule">${safeEsc(activeZoneObj.rule)}</p>
+          <div class="htp-anatomy-col">
+            <div class="htp-anatomy-breakdown" data-testid="htp-anatomy-breakdown">
+              ${breakdownHTML}
             </div>
 
             <div class="htp-tactical-box">
-              <div class="htp-tactical-head">Tactical Playbook \u2014 ${safeEsc(card.name)} (${safeEsc(meta.label)})</div>
+              <div class="htp-tactical-head">Playbook \u2014 ${safeEsc(card.name)} (${safeEsc(meta.label)})</div>
               <div class="htp-tactical-row">
                 <span class="htp-tactical-label">Strike Side</span>
                 <p>${safeEsc(meta.tactical.strike)}</p>
@@ -1052,15 +1289,66 @@ const HowToPlayUI = (() => {
                 <p>${safeEsc(meta.tactical.boost)}</p>
               </div>
               <div class="htp-tactical-row">
-                <span class="htp-tactical-label">Gameplan</span>
-                <p>${safeEsc(meta.tactical.gameplan)}</p>
+                <span class="htp-tactical-label">Resource Tip</span>
+                <p>${safeEsc(meta.tactical.tip)}</p>
               </div>
             </div>
-
-            <div class="htp-zone-index" role="group" aria-label="Jump to card part">
-              ${zoneButtonsHTML}
-            </div>
           </div>
+        </div>
+      </div>
+    `;
+  }
+
+  const MECHANICS_CATEGORIES = [
+    { id: 'all', label: 'All Mechanics' },
+    { id: 'seasons', label: 'Season Systems' },
+    { id: 'combat', label: 'Combat Rules' },
+    { id: 'zones', label: 'Boosts & Zones' },
+    { id: 'deck', label: 'Deck & Reshuffle' },
+  ];
+
+  function renderMechanicsSection() {
+    const filter = state.mechanicsFilter || 'all';
+    const items = HowToPlayLogic.MECHANICS_SECTIONS.filter(m => filter === 'all' || m.category === filter);
+
+    const filterBtns = MECHANICS_CATEGORIES.map(c => `
+      <button type="button"
+        class="htp-filter-btn ${filter === c.id ? 'active' : ''}"
+        aria-pressed="${filter === c.id ? 'true' : 'false'}"
+        onclick="HowToPlayUI.setMechanicsFilter('${c.id}')">${safeEsc(c.label)}</button>
+    `).join('');
+
+    const cardsHTML = items.map(item => `
+      <div class="htp-mech-card cat-${safeEsc(item.category)}">
+        <div class="htp-mech-top">
+          <span class="htp-mech-tag cat-${safeEsc(item.category)}">${safeEsc(item.tag)}</span>
+        </div>
+        <h4 class="htp-mech-title">${safeEsc(item.title)}</h4>
+        <p class="htp-mech-summary">${safeEsc(item.summary)}</p>
+        <ul class="htp-mech-list">
+          ${item.bullets.map(b => `<li>${safeEsc(b)}</li>`).join('')}
+        </ul>
+      </div>
+    `).join('');
+
+    return `
+      <div class="htp-pane" data-testid="htp-pane-mechanics">
+        <div class="htp-section-head">
+          <div class="htp-kicker">03 \u00b7 Mechanics &amp; Seasons</div>
+          <h3 class="htp-title">Complete Rules: Seasons, Strike Timing &amp; Zones</h3>
+          <p class="htp-lead">Every systemic mechanic implemented in the engine — from BlazBlue Astral Heat &amp; Overdrive to Guilty Gear Cancels, Street Fighter Criticals, Sustain, Seal, and Reshuffle-loss.</p>
+        </div>
+
+        <div class="htp-filter-bar" role="group" aria-label="Filter mechanics categories">
+          ${filterBtns}
+        </div>
+
+        <div class="htp-mech-grid" data-testid="htp-mech-grid">
+          ${cardsHTML}
+        </div>
+
+        <div class="htp-mech-note">
+          <strong>Fighter-Specific Systems:</strong> Unique character mechanics (such as Zato-1's Eddie, Balrog's Charge Zone, or Juri's Fuha Stocks) are shown directly on each fighter's in-match Character Panel.
         </div>
       </div>
     `;
@@ -1112,7 +1400,7 @@ const HowToPlayUI = (() => {
     return `
       <div class="htp-pane" data-testid="htp-pane-clash">
         <div class="htp-section-head">
-          <div class="htp-kicker">03 \u00b7 Interactive Strike Clash Lab</div>
+          <div class="htp-kicker">04 \u00b7 Interactive Strike Clash Lab</div>
           <h3 class="htp-title">Test Speed, Range, Armor &amp; Stun Live</h3>
           <p class="htp-lead">Pick a scenario or mix your own cards below. Higher <strong>Speed</strong> strikes first; damage exceeding <strong>Guard</strong> Stuns and cancels the slower card.</p>
         </div>
@@ -1224,7 +1512,7 @@ const HowToPlayUI = (() => {
     return `
       <div class="htp-pane" data-testid="htp-pane-icons">
         <div class="htp-section-head">
-          <div class="htp-kicker">04 \u00b7 Visual Combat Callouts</div>
+          <div class="htp-kicker">05 \u00b7 Visual Combat Callouts</div>
           <h3 class="htp-title">Read Every Exchange at a Glance</h3>
           <p class="htp-lead">Board badges float over fighters during Strike playback while log symbols summarize every draw, spend, and state change.</p>
         </div>
@@ -1293,7 +1581,7 @@ const HowToPlayUI = (() => {
     return `
       <div class="htp-pane" data-testid="htp-pane-glossary">
         <div class="htp-section-head">
-          <div class="htp-kicker">05 \u00b7 Rules Reference &amp; FGC Lexicon</div>
+          <div class="htp-kicker">06 \u00b7 Rules Reference &amp; FGC Lexicon</div>
           <h3 class="htp-title">Every Keyword, Shorthand &amp; Fighting-Game Term</h3>
           <p class="htp-lead">Instant lookup for card keywords, community notation, and fighting-game concepts used in Exceed matchups.</p>
         </div>
@@ -1335,6 +1623,7 @@ const HowToPlayUI = (() => {
   function renderActiveBody() {
     switch (state.activeTab) {
       case 'cards': return renderCardsSection();
+      case 'mechanics': return renderMechanicsSection();
       case 'clash': return renderClashSection();
       case 'icons': return renderIconsSection();
       case 'glossary': return renderGlossarySection();
@@ -1392,7 +1681,7 @@ const HowToPlayUI = (() => {
             <span aria-hidden="true">\u00b7</span>
             <span>${safeEsc(_htp('ui.hint_arrows', '\u2190 / \u2192 Switch Section'))}</span>
             <span aria-hidden="true">\u00b7</span>
-            <span>${safeEsc(_htp('ui.hint_jump', '1\u20135 Jump'))}</span>
+            <span>${safeEsc(_htp('ui.hint_jump', '1\u20136 Jump'))}</span>
             <span aria-hidden="true">\u00b7</span>
             <span>${safeEsc(_htp('ui.hint_fs', 'F Fullscreen'))}</span>
           </div>
@@ -1484,17 +1773,38 @@ const HowToPlayUI = (() => {
     renderModal();
   }
 
+  function syncCardZoneHighlight() {
+    if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
+    const activeId = state.hoverZone || state.activeZone;
+    const nodes = document.querySelectorAll('[data-zone]');
+    for (const el of nodes) {
+      const match = el.getAttribute && el.getAttribute('data-zone') === activeId;
+      if (el.classList && typeof el.classList.toggle === 'function') {
+        el.classList.toggle('is-highlighted', !!match);
+      }
+    }
+  }
+
   function setCardZone(zoneId) {
-    if (!CARD_ZONES.some(z => z.id === zoneId)) return;
     state.activeZone = zoneId;
+    playSfx('hoverTick');
+    syncCardZoneHighlight();
+  }
+
+  function hoverCardZone(zoneId) {
+    state.hoverZone = zoneId || null;
+    syncCardZoneHighlight();
+  }
+
+  function setMechanicsFilter(cat) {
+    state.mechanicsFilter = cat || 'all';
     playSfx('hoverTick');
     renderModal();
   }
 
-  function stepCardZone(delta) {
-    const idx = CARD_ZONES.findIndex(z => z.id === state.activeZone);
-    const next = (idx + delta + CARD_ZONES.length) % CARD_ZONES.length;
-    setCardZone(CARD_ZONES[next].id);
+  function openMechanicsCategory(cat) {
+    state.mechanicsFilter = cat || 'all';
+    setTab('mechanics');
   }
 
   function loadClashPreset(presetId) {
@@ -1643,7 +1953,9 @@ const HowToPlayUI = (() => {
     moveRangeDemo,
     setArchetype,
     setCardZone,
-    stepCardZone,
+    hoverCardZone,
+    setMechanicsFilter,
+    openMechanicsCategory,
     loadClashPreset,
     setClashDistance,
     setClashInitiator,

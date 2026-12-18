@@ -97,7 +97,7 @@ const InputManager = (() => {
       if (typeof HowToPlayUI !== 'undefined') {
         if (key === 'ArrowLeft') { ev.preventDefault(); HowToPlayUI.stepTab(-1); return; }
         if (key === 'ArrowRight') { ev.preventDefault(); HowToPlayUI.stepTab(1); return; }
-        if (key >= '1' && key <= '5') { ev.preventDefault(); HowToPlayUI.jumpTabIndex(parseInt(key, 10)); return; }
+        if (key >= '1' && key <= '6') { ev.preventDefault(); HowToPlayUI.jumpTabIndex(parseInt(key, 10)); return; }
       }
       // Block underlying match shortcuts while the Command Manual is open.
       return;

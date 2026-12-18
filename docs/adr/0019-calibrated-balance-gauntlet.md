@@ -1,0 +1,15 @@
+﻿# Calibrated 12-Fighter Official Balance Gauntlet
+
+## Status
+accepted
+
+We adopted a calibrated 12-fighter **Balance Gauntlet** (`ragna`, `akuma`, `ken`, `ino`, `may`, `tager`, `axl`, `guile`, `bang`, `millia`, `ramlethal`, `hakumen`) in `scripts/benchmark-ai.mjs` to serve as the fixed opponent pool for `--mode=balance`, certified via `--mode=gauntlet-rr` (`396` full-budget `Champion` games after AI refinements: `40.9%â€“59.1%` win rates, `0` illegal fallbacks, `0` draws).
+
+## Considered Options
+- **Keep the uncalibrated 12-fighter `BALANCE_GAUNTLET`:** Rejected because it had lopsided season representation (`5` SF, `6` GGST, `1` BB) and had never been self-tested for mutual balance.
+- **Tune official card stats to force fighters into `[40%, 60%]`:** Rejected to preserve fidelity to published Exceed sets; outliers are addressed only via generic **Enemy CPU** fixes in `src/ai/` or swapped for better-balanced official peers in the same archetype.
+- **Include Custom Fighters or `cviper`:** Rejected so homebrew fighters are never measured circularly against each other and known-underpowered outliers (`cviper`) do not skew the baseline.
+
+## Consequences
+- **Balance Gauntlet** membership requires: (1) official published fighters only (no **Custom Fighters**, no `cviper`), (2) `6` archetypes Ă— `2` representatives (`All-Rounder / Footsies`, `Rushdown`, `Grappler / Armored Brawler`, `Zoner`, `Cross-Up / Mobility`, `Setup / Resource / Value`), (3) `>= 3` fighters from each season (Street Fighter, BlazBlue, Guilty Gear Strive), and (4) Stage 2 `Champion` round-robin certification (`40%â€“60%` win rate per fighter, `0` illegal fallbacks, `<= 5%` draws).
+- Any future AI overhaul or roster addition that changes **Balance Gauntlet** membership must re-run `node scripts/benchmark-ai.mjs --mode=gauntlet-rr --runs=3 --rollouts=64` and update [`docs/balance-gauntlet-calibration.md`](../balance-gauntlet-calibration.md).

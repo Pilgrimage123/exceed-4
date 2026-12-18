@@ -8730,6 +8730,581 @@
       },
       "normalsPool": "standard"
     },
+    "fang": {
+      "key": "fang",
+      "name": "F.A.N.G",
+      "exceedCost": 2,
+      "isStreetFighter": true,
+      "isCustom": true,
+      "usesPoison": true,
+      "innateText": "Innate — Poisoned: lose 1 life at end of their turn (min 1); cured if you are Hit. Clouds (max 2, 1/space) trigger on entry/Strike start: Poisoned & -1 life.\n1/turn after damaging Poisoned foe, may Retreat 1.\nAfter Strike if not Hit at Range 1~2, may pay 1 Force to Poison.",
+      "exceedText": "Exceeded — When you Exceed, place 1 Poison Cloud on an empty space at Range 1~3.\nPoisoned is only removed when you are Stunned (instead of when Hit).\nWhile the opponent is Poisoned, your attacks have +1 POW.",
+      "blurb": "Shadaloo's slippery poison assassin. Blankets the arena in toxic Poison Cloud traps and bleeds Poisoned foes down every turn while evading counter-hits.",
+      "specials": [
+        {
+          "key": "fang_nishikyu",
+          "name": "Nishikyu",
+          "type": "special",
+          "owner": "fang",
+          "range": [
+            2,
+            4
+          ],
+          "pow": 3,
+          "spd": 4,
+          "arm": 0,
+          "grd": 0,
+          "text": "Hit: Inflict Poisoned.\nAfter: Place 1 Poison Cloud on the opponent's space.",
+          "boostText": "Place up to 2 Poison Clouds on empty spaces at Range 2~4.",
+          "hooks": {},
+          "boost": {
+            "force": 1,
+            "continuous": false,
+            "choice": {
+              "kind": "poison_clouds",
+              "minRange": 2,
+              "maxRange": 4,
+              "maxCount": 2
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "fang_ryobenda",
+          "name": "Ryobenda",
+          "type": "special",
+          "owner": "fang",
+          "range": [
+            1,
+            3
+          ],
+          "pow": 2,
+          "spd": 5,
+          "arm": 0,
+          "grd": 2,
+          "text": "Before: Place 1 Poison Cloud on an empty space between you and the opponent (if none, place it on the opponent's space).\nHit: Push 2.",
+          "boostText": "[+] +2 GRD. After: If you were not Hit, inflict Poisoned.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "grd": 2
+            },
+            "afterPoisonIfNotHit": true
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "fang_sotoja",
+          "name": "Sotoja",
+          "type": "special",
+          "owner": "fang",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 3,
+          "spd": 5,
+          "arm": 0,
+          "grd": 0,
+          "text": "Before: Close 2.\nHit: If the opponent is Poisoned, +2 POW; otherwise, inflict Poisoned.",
+          "boostText": "[+] Before: Close 2. While the opponent is Poisoned, +1 POW.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "grantsBeforeClose": 2,
+            "statModsIfOppPoisoned": {
+              "pow": 1
+            }
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 2,
+            "upTo": false
+          }
+        },
+        {
+          "key": "fang_nikankyaku",
+          "name": "Nikankyaku",
+          "type": "special",
+          "owner": "fang",
+          "range": [
+            1,
+            1
+          ],
+          "pow": 3,
+          "spd": 6,
+          "arm": 0,
+          "grd": 0,
+          "text": "Before: Advance 2.\nAfter: Retreat 1.",
+          "boostText": "Advance 2 or Retreat 2, then Strike.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": false,
+            "triggersStrike": true,
+            "choice": {
+              "kind": "direction",
+              "amount": 2
+            }
+          },
+          "beforeMove": {
+            "kind": "advance",
+            "amount": 2,
+            "upTo": false
+          }
+        },
+        {
+          "key": "fang_senpukuga",
+          "name": "Senpukuga",
+          "type": "special",
+          "owner": "fang",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 3,
+          "spd": 3,
+          "arm": 2,
+          "grd": 0,
+          "text": "Before: If the opponent's attack has Speed 5 or higher, +2 ARM and +1 POW.\nHit: Push 1 and inflict Poisoned.",
+          "boostText": "[+] +2 ARM. After: Retreat 2.",
+          "hooks": {},
+          "boost": {
+            "force": 1,
+            "continuous": true,
+            "statMods": {
+              "arm": 2
+            },
+            "afterRetreat": 2
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "fang_nishodoku",
+          "name": "Nishodoku",
+          "type": "special",
+          "owner": "fang",
+          "range": [
+            2,
+            5
+          ],
+          "pow": 0,
+          "spd": 4,
+          "arm": 0,
+          "grd": 0,
+          "text": "Hit: Inflict Poisoned. If the opponent was already Poisoned, they lose 2 life.",
+          "boostText": "[+] After: If the opponent is Poisoned, they lose 1 life.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "afterLifeLossIfOppPoisoned": 1
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "fang_sodokuja",
+          "name": "Sodokuja",
+          "type": "special",
+          "owner": "fang",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 4,
+          "spd": 2,
+          "arm": 0,
+          "grd": 4,
+          "text": "Hit: Inflict Poisoned and Push 2.",
+          "boostText": "[+] +2 POW. Hit: If the opponent is Poisoned, you may remove Poisoned to cause the opponent to lose 2 life.",
+          "hooks": {},
+          "boost": {
+            "force": 1,
+            "continuous": true,
+            "statMods": {
+              "pow": 2
+            },
+            "hitOptionalDetonatePoison": 2
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "fang_shishiruirui",
+          "name": "Shishiruirui",
+          "type": "ultra",
+          "owner": "fang",
+          "gaugeCost": 2,
+          "range": [
+            1,
+            2
+          ],
+          "pow": 5,
+          "spd": 5,
+          "arm": 0,
+          "grd": 0,
+          "text": "Before: Close 3.\nHit: If the opponent is Poisoned, +2 POW and Push 2; otherwise, inflict Poisoned.",
+          "boostText": "Advance 2 or Retreat 2, place 1 Poison Cloud on the space you left, then Strike.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": false,
+            "triggersStrike": true,
+            "choice": {
+              "kind": "direction",
+              "amount": 2
+            }
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 3,
+            "upTo": false
+          }
+        },
+        {
+          "key": "fang_dokunomu",
+          "name": "Dokunomu",
+          "type": "ultra",
+          "owner": "fang",
+          "gaugeCost": 2,
+          "range": [
+            1,
+            2
+          ],
+          "pow": 5,
+          "spd": 5,
+          "arm": 0,
+          "grd": 2,
+          "text": "Before: Inflict Poisoned.\nHit: Place 1 Poison Cloud on each empty space adjacent to the opponent.\nAfter: Retreat 2.",
+          "boostText": "[+] +1 SPD, +1 POW. After: Place 1 Poison Cloud on your current space, then Retreat 2.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "spd": 1,
+              "pow": 1
+            },
+            "afterPlacePoisonCloudOnSelf": true,
+            "afterRetreat": 2
+          },
+          "beforeMove": null
+        }
+      ],
+      "persona": {
+        "style": "zoner",
+        "preferredRanges": [
+          2,
+          3,
+          4
+        ],
+        "aggression": 0.56,
+        "defensiveHabit": 0.62,
+        "signatureKeys": [
+          "fang_nishikyu",
+          "fang_ryobenda",
+          "fang_sotoja",
+          "fang_nishodoku"
+        ]
+      },
+      "normalsPool": "standard"
+    },
+    "kimberly": {
+      "key": "kimberly",
+      "name": "Kimberly",
+      "exceedCost": 4,
+      "isStreetFighter": true,
+      "isCustom": true,
+      "innateText": "Innate — Your Normal Attacks have +1 SPD and −1 POW.",
+      "exceedText": "Exceeded — When you Exceed, Advance up to 2. Your Normal Attacks have +1 SPD. Your attacks have +1 POW if you initiated this Strike.",
+      "blurb": "Unstoppable Bushinryu ninja prodigy. Outspeeds every Normal exchange with blistering +1 SPD, traps foes with Shuriken Bomb boosts, and detonates into high-speed Exceed rushdown.",
+      "specials": [
+        {
+          "key": "kimberly_vagabond_edge",
+          "name": "Vagabond Edge",
+          "type": "special",
+          "owner": "kimberly",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 4,
+          "spd": 4,
+          "arm": 0,
+          "grd": 0,
+          "text": "Before: Close 1.\nHit: If you are at Range 1, gain Advantage.",
+          "criticalText": "Critical: +2 POW and Ignore Armor.",
+          "boostText": "[+] Your Normal Attacks have +1 POW and Ignore Guard.",
+          "hooks": {},
+          "critical": {
+            "statMods": {
+              "pow": 2
+            },
+            "ignoreArmor": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "normalsStatMods": {
+              "pow": 1
+            },
+            "normalsIgnoreGuard": true
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 1,
+            "upTo": false
+          }
+        },
+        {
+          "key": "kimberly_sprint",
+          "name": "Sprint",
+          "type": "special",
+          "owner": "kimberly",
+          "range": [
+            1,
+            1
+          ],
+          "pow": 3,
+          "spd": 5,
+          "arm": 0,
+          "grd": 0,
+          "text": "Before: Close 3.\nAfter: Retreat 2.",
+          "criticalText": "Critical: +1 SPD and Ignore Guard.",
+          "boostText": "Move 1, then draw a card.",
+          "hooks": {},
+          "critical": {
+            "statMods": {
+              "spd": 1
+            },
+            "ignoreGuard": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": false,
+            "choice": {
+              "kind": "direction",
+              "amount": 1
+            }
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 3,
+            "upTo": false
+          }
+        },
+        {
+          "key": "kimberly_bushin_senpukyaku",
+          "name": "Bushin Senpukyaku",
+          "type": "special",
+          "owner": "kimberly",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 4,
+          "spd": 5,
+          "arm": 0,
+          "grd": 2,
+          "text": "Before: Close 1.\nHit: Push 2. If the opponent is at the edge of the arena, +2 POW.",
+          "criticalText": "Critical: +1 SPD and +2 GRD.",
+          "boostText": "[+] +1 SPD\nBefore: Advance 2.",
+          "hooks": {},
+          "critical": {
+            "statMods": {
+              "spd": 1,
+              "grd": 2
+            }
+          },
+          "boost": {
+            "force": 1,
+            "continuous": true,
+            "statMods": {
+              "spd": 1
+            },
+            "grantsBeforeAdvance": 2
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 1,
+            "upTo": false
+          }
+        },
+        {
+          "key": "kimberly_hidden_variable",
+          "name": "Hidden Variable",
+          "type": "special",
+          "owner": "kimberly",
+          "range": [
+            1,
+            1
+          ],
+          "pow": 3,
+          "spd": 3,
+          "arm": 0,
+          "grd": 0,
+          "text": "Attacks at Range 3+ do not hit you.\nBefore: Move to an open space adjacent to the opponent.\nHit: Gain Advantage.",
+          "criticalText": "Critical: +2 SPD.",
+          "boostText": "[+] +2 GRD\nAfter: Move 2.",
+          "hooks": {
+            "rangeImmuneRanges": [
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "beforeInteractiveMove": {
+              "kind": "move_adjacent"
+            }
+          },
+          "critical": {
+            "statMods": {
+              "spd": 2
+            }
+          },
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "grd": 2
+            },
+            "afterMove": 2
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "kimberly_shuriken_bomb",
+          "name": "Shuriken Bomb",
+          "type": "special",
+          "owner": "kimberly",
+          "range": [
+            2,
+            4
+          ],
+          "pow": 2,
+          "spd": 5,
+          "arm": 0,
+          "grd": 0,
+          "text": "Hit: Gain Advantage.\nAfter: If this attack did not hit, Retreat 1.",
+          "criticalText": "Critical: +1~1 RNG and +2 POW.",
+          "boostText": "[+] Your Normal Attacks have \"Hit: +2 POW and gain Advantage.\"\nCleanup: If you did not use a Normal Attack, you may sustain this card.",
+          "hooks": {},
+          "critical": {
+            "statMods": {
+              "pow": 2
+            },
+            "rangeMinBonus": 1,
+            "rangeMaxBonus": 1
+          },
+          "boost": {
+            "force": 1,
+            "continuous": true,
+            "sustainIfNoNormalUsed": true
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "kimberly_bushin_beats",
+          "name": "Bushin Beats",
+          "type": "ultra",
+          "owner": "kimberly",
+          "gaugeCost": 2,
+          "range": [
+            1,
+            1
+          ],
+          "pow": 5,
+          "spd": 6,
+          "arm": 0,
+          "grd": 0,
+          "text": "Before: Close 2.\nHit: Push 1. You may discard a Shuriken Bomb boost (Genius at Play) from play. If you do, +3 POW and Ignore Armor.",
+          "boostText": "Close up to 2, then add this card to your Gauge.",
+          "hooks": {
+            "optionalDiscardBoost": {
+              "cardKey": "kimberly_shuriken_bomb",
+              "label": "Genius at Play",
+              "pow": 3,
+              "ignoreArmor": true
+            }
+          },
+          "boost": {
+            "force": 0,
+            "continuous": false,
+            "toGaugeInstead": true,
+            "choice": {
+              "kind": "self_close",
+              "min": 0,
+              "max": 2
+            }
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 2,
+            "upTo": false
+          }
+        },
+        {
+          "key": "kimberly_bushin_scramble",
+          "name": "Bushin Scramble",
+          "type": "ultra",
+          "owner": "kimberly",
+          "gaugeCost": 3,
+          "range": [
+            1,
+            2
+          ],
+          "pow": 6,
+          "spd": 5,
+          "arm": 0,
+          "grd": 3,
+          "text": "Before: Advance 3.\nHit: Push or Pull 2. If you moved past the opponent during this Strike, +2 POW.",
+          "boostText": "Advance up to 3, then Strike.",
+          "hooks": {
+            "interactiveHit": "grasp_move",
+            "moveMin": 2,
+            "moveMax": 2,
+            "bonusIfSideSwapped": {
+              "pow": 2
+            }
+          },
+          "boost": {
+            "force": 1,
+            "continuous": false,
+            "triggersStrike": true,
+            "choice": {
+              "kind": "self_advance",
+              "min": 0,
+              "max": 3
+            }
+          },
+          "beforeMove": {
+            "kind": "advance",
+            "amount": 3,
+            "upTo": false
+          }
+        }
+      ],
+      "persona": {
+        "style": "rushdown",
+        "preferredRanges": [
+          1,
+          2
+        ],
+        "aggression": 0.78,
+        "defensiveHabit": 0.34,
+        "signatureKeys": [
+          "kimberly_vagabond_edge",
+          "kimberly_sprint",
+          "kimberly_bushin_senpukyaku",
+          "kimberly_shuriken_bomb"
+        ]
+      },
+      "normalsPool": "standard"
+    },
     "chipp": {
       "key": "chipp",
       "name": "Chipp Zanuff",
@@ -11923,6 +12498,12 @@
       "dslParity": "partial"
     },
     "rashid": {
+      "dslParity": "partial"
+    },
+    "fang": {
+      "dslParity": "partial"
+    },
+    "kimberly": {
       "dslParity": "partial"
     },
     "chipp": {

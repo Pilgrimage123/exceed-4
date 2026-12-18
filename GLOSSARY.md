@@ -56,6 +56,10 @@ _Avoid_: Shadow evaluator, AI simulator, quick eval
 A reproducible, checked-in self-play measurement of an **Enemy CPU** configuration's win rate against a fixed baseline across a fixed set of matchups and game counts.
 _Avoid_: Playtest feel, rating guess
 
+**Balance Gauntlet**:
+A calibrated set of official archetype-representative fighters verified to be mutually balanced via round-robin self-play, used as the fixed opponent pool when evaluating individual fighter balance.
+_Avoid_: Test roster, benchmark pool, stratified gauntlet
+
 **Trainer**:
 The human-perspective advisory engine that evaluates positions at full-strength GTO strictly from the player's Information Set.
 _Avoid_: Hint engine, advisor

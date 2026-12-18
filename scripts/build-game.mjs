@@ -1,7 +1,10 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
+import { execFileSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
 import { validateCardCatalog } from './validate-card-schema.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
@@ -10,6 +13,7 @@ const SHELL_PATH = path.join(GAME_DIR, 'shell.html');
 const OUT_PATH = path.join(ROOT, 'exceed_poc.html');
 const MANIFEST_PATH = path.join(ROOT, 'assets', 'portraits', 'manifest.json');
 const MODERN_BUNDLE_CACHE = path.join(import.meta.dirname, 'modern-ai-bundle.js');
+const AI_WORKER_ENTRY = path.join(ROOT, 'src', 'ai', 'worker', 'index.ts');
 const MARKER = '<!-- EXCEED_BUNDLE_SCRIPTS -->';
 
 function resolvePortraitAssetRev() {
@@ -21,7 +25,132 @@ function readGameFile(relPath) {
   return fs.readFileSync(path.join(GAME_DIR, relPath), 'utf8').trimEnd();
 }
 
+function collectJsFiles(dir, prefix = '') {
+  const entries = fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
+  const out = [];
+  for (const ent of entries) {
+    const rel = prefix ? `${prefix}/${ent.name}` : ent.name;
+    const full = path.join(dir, ent.name);
+    if (ent.isDirectory()) {
+      out.push(...collectJsFiles(full, rel));
+    } else if (ent.isFile() && ent.name.endsWith('.js')) {
+      out.push({ id: rel, code: fs.readFileSync(full, 'utf8') });
+    }
+  }
+  return out;
+}
+
+export function compileModernAiBundle() {
+  if (!fs.existsSync(AI_WORKER_ENTRY)) {
+    throw new Error(`Missing Modern AI worker entrypoint: ${AI_WORKER_ENTRY}`);
+  }
+  const tscJs = path.join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc');
+  const tscBin = path.join(ROOT, 'node_modules', '.bin', process.platform === 'win32' ? 'tsc.cmd' : 'tsc');
+  if (!fs.existsSync(tscJs) && !fs.existsSync(tscBin)) {
+    throw new Error(`TypeScript compiler binary not found at ${tscBin}`);
+  }
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'exceed-ai-bundle-'));
+  try {
+    const tscArgs = [
+      '--ignoreConfig',
+      '--target', 'ES2022',
+      '--module', 'CommonJS',
+      '--rewriteRelativeImportExtensions',
+      '--rootDir', path.join(ROOT, 'src', 'ai'),
+      '--outDir', tmpDir,
+      '--skipLibCheck',
+      AI_WORKER_ENTRY,
+    ];
+    if (fs.existsSync(tscJs)) {
+      execFileSync(process.execPath, [tscJs, ...tscArgs], { cwd: ROOT, stdio: 'pipe' });
+    } else {
+      execFileSync(tscBin, tscArgs, { cwd: ROOT, stdio: 'pipe', shell: process.platform === 'win32' });
+    }
+
+    const modules = collectJsFiles(tmpDir);
+    if (modules.length === 0) {
+      throw new Error('TypeScript compilation produced zero JS modules for src/ai');
+    }
+
+    const moduleEntries = modules.map(({ id, code }) => {
+      return `  ${JSON.stringify(id)}: function(require, module, exports) {\n${code}\n  }`;
+    });
+
+    const weightsPath = path.join(ROOT, 'src', 'ai', 'calibration', 'weights.json');
+    let weightsDecl = '';
+    if (fs.existsSync(weightsPath)) {
+      const parsedWeights = JSON.parse(fs.readFileSync(weightsPath, 'utf8'));
+      weightsDecl = `  g.__EXCEED_CALIBRATED_WEIGHTS__ = ${JSON.stringify(parsedWeights)};\n`;
+    }
+
+    const bundle = [
+      '(function() {',
+      '  "use strict";',
+      '  const __modules = {',
+      moduleEntries.join(',\n'),
+      '  };',
+      '  const __cache = Object.create(null);',
+      '  function __resolve(fromId, req) {',
+      '    const base = fromId.split("/");',
+      '    base.pop();',
+      '    for (const part of req.split("/")) {',
+      '      if (!part || part === ".") continue;',
+      '      if (part === "..") base.pop();',
+      '      else base.push(part);',
+      '    }',
+      '    const joined = base.join("/");',
+      '    if (Object.prototype.hasOwnProperty.call(__modules, joined)) return joined;',
+      '    if (Object.prototype.hasOwnProperty.call(__modules, joined + ".js")) return joined + ".js";',
+      '    if (Object.prototype.hasOwnProperty.call(__modules, joined + "/index.js")) return joined + "/index.js";',
+      '    throw new Error("Unknown Modern AI module: " + req + " (from " + fromId + ")");',
+      '  }',
+      '  function __require(id) {',
+      '    if (__cache[id]) return __cache[id].exports;',
+      '    const mod = { exports: {} };',
+      '    __cache[id] = mod;',
+      '    __modules[id]((req) => __require(__resolve(id, req)), mod, mod.exports);',
+      '    return mod.exports;',
+      '  }',
+      '  const g = typeof globalThis !== "undefined" ? globalThis : self;',
+      weightsDecl + '  g.ExceedModernAI = __require("worker/index.js");',
+      '})();',
+    ].join('\n');
+
+    new vm.Script(bundle, { filename: 'compiled-modern-ai-bundle.js' });
+    return bundle;
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
+/**
+ * @param {string | null} [compiledAiBundle]
+ */
+export function assembleWorkerSource(compiledAiBundle = null) {
+  const cardsSrc = readGameFile('cards.js');
+  const engineSrc = readGameFile('engine.js');
+  const aiSrc = compiledAiBundle || compileModernAiBundle();
+  return [
+    '// Exceed Fighting System — Inline Blob Web Worker (cards.js + engine.js + src/ai/*)',
+    cardsSrc,
+    ';',
+    engineSrc,
+    ';',
+    'globalThis.CHARACTERS = CHARACTERS;',
+    'globalThis.NORMALS = NORMALS;',
+    'if (typeof GG_NORMALS !== "undefined") globalThis.GG_NORMALS = GG_NORMALS;',
+    'globalThis.Engine = Engine;',
+    aiSrc,
+  ].join('\n');
+}
+
 function resolveModernAiBundleLine() {
+  if (fs.existsSync(AI_WORKER_ENTRY)) {
+    const compiled = compileModernAiBundle();
+    const line = `globalThis.__EXCEED_MODERN_AI_BUNDLE__ = ${JSON.stringify(compiled)};`;
+    fs.writeFileSync(MODERN_BUNDLE_CACHE, `${line}\n`, 'utf8');
+    return line;
+  }
   if (fs.existsSync(MODERN_BUNDLE_CACHE)) {
     const cached = fs.readFileSync(MODERN_BUNDLE_CACHE, 'utf8').trim();
     if (cached.startsWith('globalThis.__EXCEED_MODERN_AI_BUNDLE__')) {
@@ -130,6 +259,6 @@ export function buildGame() {
   return { bytes, outPath: OUT_PATH };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   buildGame();
 }

@@ -24,6 +24,6 @@
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "include": ["server.ts", "scripts/**/*.mjs", "tests/**/*.ts"],
+  "include": ["server.ts", "src/ai/**/*.ts", "scripts/**/*.mjs", "tests/**/*.ts"],
   "exclude": ["dist", "node_modules"]
 }

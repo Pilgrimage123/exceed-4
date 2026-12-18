@@ -410,3 +410,10 @@ export function validateCardCatalog(catalog) {
 
   return { ok: errors.length === 0, errors };
 }
+
+export function assertValidCardCatalog(catalog) {
+  const res = validateCardCatalog(catalog);
+  if (!res.ok) {
+    throw new Error(`Card schema validation failed:\n${res.errors.join('\n')}`);
+  }
+}

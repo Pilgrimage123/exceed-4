@@ -253,8 +253,11 @@ test('Critical mechanic is restricted to Street Fighter in engine, AI probabilit
         sfProb: criticalPayProbability(normalCard, 'ryu', 1, false, 1),
         ggProb: criticalPayProbability(normalCard, 'sol', 1, false, 1),
         bbProb: criticalPayProbability(normalCard, 'ragna', 1, false, 1),
-        guideMentionsSfOnly: HOWTOPLAY_INTRO.includes('Street Fighter characters can pay 1 Gauge')
-          && HOWTOPLAY_INTRO.includes('Guilty Gear and BlazBlue fighters do not use the Critical mechanic'),
+        guideMentionsSfOnly: (() => {
+          const mech = JSON.stringify(HowToPlayLogic.MECHANICS_SECTIONS);
+          return mech.includes('Street Fighter fighters can pay 1 Gauge')
+            && mech.includes('Guilty Gear and BlazBlue fighters do not use the Critical mechanic');
+        })(),
       };
     })()
   `);

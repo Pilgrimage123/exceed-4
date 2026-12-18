@@ -14,7 +14,7 @@
 | `M` | **Move** on the arena |
 | `E` | **Exceed** your fighter (when Gauge is ready) |
 | `Space` / `Enter` | Advance / skip Strike playback |
-| `1`–`5` / `←` `→` | Navigate Command Manual tabs while open |
+| `1`–`6` / `←` `→` | Navigate Command Manual tabs while open |
 
 ---
 
@@ -39,29 +39,25 @@ On your turn, choose **one** action:
 | **Move** | `M` | `1 Force / space (+1 extra Force to pass opponent)` | Discard cards from Hand or Gauge to Advance, Retreat, or pass through your opponent. |
 | **Change Cards** | — | Any `Force` | Spend cards from Hand or Gauge, draw cards equal to Force spent, plus end-of-turn draw. |
 | **Prepare** | — | Free | Draw 1 card (plus end-of-turn draw) to refill your hand and build Force. |
-| **Exceed** | `E` | `2–4 Gauge` | Once per game, spend Gauge to permanently flip your fighter into their stronger Exceeded mode. |
-| **Reshuffle** | — | `1× / Game` | Shuffle your discard pile back into your deck before running dry into forced Wild Swings. |
+| **Exceed** | `E` | `2–5 Gauge` | Once per game, spend Gauge to flip your fighter into their stronger Exceeded mode (BlazBlue loads Gauge into Overdrive). |
+| **Reshuffle** | — | `1× / Game` | Shuffle your discard pile back into your deck once per game (needing a 2nd reshuffle loses immediately; manual Reshuffle unlocks BlazBlue Astral Heat). |
 | **Fighter Action** | `★` | Varies | Unique Innate/Exceeded move available on select fighters. |
 
 ---
 
 ## 02 · Card Anatomy (Two Halves in One)
 
-```text
-┌─────────────────────────────────────────┐
-│ [BORDER COLOR] Normal / Special / Ultra │  ← Blue = Normal · Violet = Special · Rose = Ultra
-│ Card Name                       [4G]    │  ← Strike Title & Gauge Cost (0G if omitted)
-├───────┬───────┬───────┬────────┬────────┤
-│  R    │  P    │  S    │   A    │   G    │  ← Combat Stat Bar
-│ 3–6   │  4    │  4    │   0    │   0    │
-├───────┴───────┴───────┴────────┴────────┤
-│ Before / Hit / After Strike effects     │  ← Triggers only when used as an Attack
-│ [Critical: +2 Speed.]                   │  ← Street Fighter only (unlock with 1 Gauge)
-├ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┤  ← STRIKE (top) / BOOST (bottom) SPLIT
-│ BOOST                  Continuous / ⏱ 1 │  ← Continuous stays until Strike ends; ⏱ 1 = Cancelable
-│ [1 Force] Boost effect text             │  ← Never costs Gauge (only Force if badged)
-└─────────────────────────────────────────┘
-```
+Every card is split into two halves: **Strike** (top) and **Boost** (bottom, below the dashed divider). Cards never show placeholder rows — only the regions that apply to that card appear.
+
+### Card Regions Reference
+
+| Region | Where | What It Means |
+| --- | --- | --- |
+| **Header & Cost** | Top row | Shows card type (`NORMAL` blue, `SPECIAL` violet, `ULTRA` rose, `ASTRAL HEAT` gold-rose), card name, and Strike **Gauge cost** (`0G` if free). Normals/Specials pitch for **1 Force**; Ultras pitch for **2 Force**. |
+| **Strike Stats** | Stat bar | `R` (Range), `P` (Power), `S` (Speed), `A` (Armor), `G` (Guard). Only used when set as a Strike. |
+| **Strike Effects** | Upper body | `Before:` (pre-range setup), `Hit:` (on connect), `After:` (post-hit unless Stunned), and `Cleanup:` abilities. |
+| **Critical Bonus** | Gold strip *(SF only)* | Street Fighter cards with a `Critical:` line unlock those bonuses when you spend **1 Gauge** at Strike-set time. |
+| **Boost Half** | Below dashed split | Shows `Instant` or `Continuous`, `⏱ 1` if **Cancelable** (Guilty Gear), Force cost (`[N Force]` or `Free`), and the Boost effect. Never costs Gauge. |
 
 ### Stat Breakdown
 
@@ -73,34 +69,51 @@ On your turn, choose **one** action:
 | **A (Armor)** | Subtracted from incoming Power (`Damage = max(0, Power − Armor)`). Can reduce hits to `0`. |
 | **G (Guard)** | Stun threshold. If damage taken exceeds Guard before your card activates (`Damage > Guard`), your card is **Stunned**. |
 
-### Example Archetypes
+### 5 Real Card Examples
 
 | Type | Example | Strike Side | Boost Side |
 | --- | --- | --- | --- |
 | **Normal** | **Cross** | `R 1–2 · P 3 · S 6 · A 0 · G 0` — *After: Retreat 3.* | Free Instant — *Advance up to 3.* |
-| **Special** | **Hadoken** *(Ryu)* | `R 3–6 · P 4 · S 4 · A 0 · G 0` — *After: On hit, recycle to deck top & send discard top to Gauge.* **Critical:** *+2 Speed.* | Free Continuous — *+2 Power, +1 Armor.* |
+| **SF Special** | **Hadoken** *(Ryu)* | `R 3–6 · P 4 · S 4 · A 0 · G 0` — *After: On hit, recycle to deck top & send discard top to Gauge.* **Critical (1G):** *+2 Speed.* | Free Continuous — *+2 Power, +1 Armor.* |
+| **GGST Card** | **Dust** *(GG Normals)* | `R 2–3 · P 5 · S 3 · A 0 · G 4` — *Ignore Guard, Armor.* | Free Continuous `⏱ 1` *(Cancelable)* — *+4 Guard; moves to Gauge at start of next turn.* |
 | **Ultra** | **Metsu Shoryuken** *(Ryu)* | `4G · R 1 · P 7 · S 5 · A 0 · G 0` — *+3 Speed if opponent initiated.* | `1 Force` Instant — *Move 2, then Strike.* |
+| **Astral Heat** | **Black Onslaught** *(Ragna)* | `4G · R 2–3 · P 6 · S 6 · A 0 · G 0` — *Before: If you have exactly 1 life, +6 POW.* | Free Instant — *Draw 2. Seal this and take another action.* |
 
 ---
 
-## 03 · Strike Clash Resolution & Speed Ladder
+## 03 · Mechanics & Seasons
 
-### Exact Clash Order
+### Season Systems
 
-1. **Reveal & Speed Check:** Both cards flip face-up. Higher total **Speed** acts first (ties go to the **Initiator**).
-2. **Faster Card Resolves:**
-   - **Before:** Pre-hit movement or setup triggers before checking Range (e.g., `Assault` closes 2).
-   - **Range Check:** If current distance is within `Range`, the attack **Hits**; otherwise it **Whiffs**.
-   - **Damage & Armor:** `Damage = max(0, Attacker Power − Defender Armor)` (`Ignore Armor` treats Armor as `0`).
-   - **Stun Check:** If `Damage > Defender Guard` (`Ignore Guard` treats Guard as `0`), the slower card is **STUNNED** and cancelled unless Stun Immune.
-   - **Hit / After:** Trigger in order.
-3. **Slower Card Resolves (if not Stunned):** Follows the exact same `Before → Range → Damage → Hit → After` sequence.
-4. **Cleanup:**
-   - Cards that **landed a hit** (or `Block` if not Stunned) go to **Gauge**.
-   - Cards that **whiffed** or were **Stunned** go to **Discard**.
-   - Continuous Boosts expire (or convert per card rules).
+- **BlazBlue (Season 5) — Astral Heat:** Each BlazBlue fighter has a 1-copy **Astral Heat** finisher that starts **outside your deck** (never drawn normally or hit by Wild Swing). Taking the **manual Reshuffle action** (not an automatic empty-deck reshuffle) places Astral Heat into your hand in place of your normal end-of-turn draw.
+- **BlazBlue (Season 5) — Overdrive & Revert:** When a BlazBlue fighter Exceeds, the Gauge spent moves into their **Overdrive** stack instead of Discard. At the start of each of your subsequent turns, 1 card pops from Overdrive to Discard and triggers your character's Overdrive bonus. When Overdrive empties, you automatically **Revert** back to your Innate side.
+- **Street Fighter (Season 3) — Critical (`1 Gauge`):** Street Fighter fighters may pay **1 Gauge** when setting a Strike to unlock yellow `Critical:` bonuses (or pay `1G` on a card without Critical text as a bluff). *Guilty Gear and BlazBlue fighters do not use Critical.*
+- **Guilty Gear Strive (Season 4) — Cancel (`⏱ 1`) & GG Normals:** Boosts marked `⏱ 1` are **Cancelable**. After resolving one, spend **1 Gauge** to immediately take another action without ending your turn (chainable while you have Gauge and Cancelable Boosts). Guilty Gear fighters use the `GG Normals` pool (all 0-Force Cancelable Boosts).
 
-### Normals Speed Ladder (`0 → 7`)
+> *Fighter-specific systems (such as Zato-1's Eddie, Balrog's Charge Zone, or Juri's Fuha Stocks) are documented directly on each fighter's in-match Character Panel.*
+
+### Combat Rules
+
+- **Exact Strike Trigger Timeline:**
+  1. **Reveal & Speed:** Both cards flip face-up. Higher total **Speed** acts first (ties go to the **Initiator**).
+  2. **Faster Card:** `Before` → Range check → Reactive `Block` Force-for-Armor (`+2 ARM` per Force) → Damage (`max(0, POW − ARM)`, `Ignore Armor` treats Armor as `0`) → Stun check (`DMG > GRD`, `Ignore Guard` treats Guard as `0`) → `Hit` → `After`.
+  3. **Slower Card (if not Stunned):** Resolves the exact same `Before → Range → Damage → Hit → After` sequence.
+  4. **Cleanup:** Connected attacks (and non-Stunned `Block`) go to **Gauge**; whiffed or Stunned cards go to **Discard**; Continuous Boosts expire or **Sustain**.
+- **EX Strike, Wild Swing & Invalid Attacks:** Pair 2 matching copies for `+1 POW / SPD / ARM / GRD` (2nd copy discards on reveal). **Wild Swing** sets the top card of your deck sight unseen — always legal, and mandatory if your hand is empty or your set attack is unaffordable/illegal.
+- **Set-Time Options & Face-Up Attacks:** Certain fighters/cards let you spend Gauge or Force at Strike-set time for extra modes, or reveal your Strike face-up early for stat bonuses.
+- **Movement Types & Place:** `Advance` moves toward the opponent and can pass through (`+1` extra Force to pass during a Move action); `Close` stops at Range 1 without passing; `Retreat` moves away up to the arena wall; `Push`/`Pull` are forced opponent moves blocked by Movement Immunity (`Focus`); `Place` / Teleport repositions directly to a target Arena Space without counting as moving or triggering pass-through.
+- **Attack Damage vs. Life Loss vs. Non-Lethal:** Attack damage subtracts Armor and can Stun; **Life Loss** bypasses Armor completely and cannot Stun; **Non-Lethal** damage cannot reduce Life below `1`.
+
+### Boosts, Zones & Deck Rules
+
+- **Continuous Boosts, Sustain & Timed Expiry:** Continuous boosts stay in play until your next Strike ends, then discard during Cleanup unless **Sustained** (free, conditional, or paid) or converted to Gauge on timed expiry.
+- **Seal:** Permanently removes a card from play for the rest of the match — it never enters Discard or Gauge and cannot return on Reshuffle.
+- **Force & Force Overpayment:** Normals/Specials = 1 Force, Ultras = 2 Force (from Hand or Gauge). Overpaying a Force cost is legal; excess Force is lost.
+- **Reshuffle Limit & Deck-Out Loss:** You get **one Reshuffle per game** (either manual or automatic when drawing/Wild Swinging from an empty deck). There is **no Life loss** for Reshuffling — instead, needing a **second** reshuffle (or drawing/Wild Swinging with empty deck and empty discard) is an **immediate LOSS**.
+
+---
+
+## 04 · Normals Speed Ladder (`0 → 7`)
 
 Shared across core / Street Fighter decks (community shorthand refers to Normals by Speed, e.g., `"732"` = Grasp, Spike, Sweep):
 
@@ -114,14 +127,6 @@ Shared across core / Street Fighter decks (community shorthand refers to Normals
 | **S5** | **Assault** | `1` | `4` | `0` | `0` | *Before: Close 2*; *Hit: Advantage* (take next turn) |
 | **S6** | **Cross** | `1–2` | `3` | `0` | `0` | Fast poke; *After: Retreat 3* |
 | **S7** | **Grasp** | `1` | `3` | `0` | `0` | Fastest Normal; *Hit: Push/Pull opponent 1–2* |
-
----
-
-## 04 · Season Mechanics
-
-- **Street Fighter — Critical (`1 Gauge`):** Street Fighter fighters may pay **1 Gauge** when setting a Strike to unlock yellow **Critical:** bonuses (or pay `1G` on a card without Critical text as a bluff). *Guilty Gear and BlazBlue fighters do not use Critical.*
-- **Guilty Gear Strive — Cancel (`⏱ 1`):** Boosts marked `⏱ 1` are **Cancelable**. After resolving one, spend **1 Gauge** to immediately take another action without ending your turn (chainable while you have Gauge).
-- **BlazBlue — Overdrive & Astral Heat:** Exceeding loads your remaining Gauge into **Overdrive**, ticking each turn for passive bonuses. Taking **Reshuffle** unlocks your hidden **Astral Heat** finisher into play.
 
 ---
 
@@ -150,7 +155,7 @@ Shared across core / Street Fighter decks (community shorthand refers to Normals
 | ⬆ | **Boost** | Face-up Boost played or sustained in play |
 | ⌛ | **Boost Expires** | Continuous Boost ended and converted to Gauge |
 | 📌 | **Sustain** | Continuous Boost retained past normal cleanup |
-| 🔒 | **Seal** | Card removed to sealed zone |
+| 🔒 | **Seal** | Card removed to sealed zone permanently |
 | 🔀 | **Reshuffle** | Discard pile shuffled back into deck |
 | 💚 | **Heal** | Life restored |
 | 🔥 | **Exceed** | Fighter transformed into Exceeded form |
@@ -164,13 +169,20 @@ Shared across core / Street Fighter decks (community shorthand refers to Normals
 
 ## 06 · Rules & FGC Glossary
 
-### Core Exceed Terms
+### Core & Season Terms
 
 - **Advantage (`Adv`):** Whoever holds Advantage takes the next turn instead of turns alternating. If both gain it, the latest grant wins.
-- **Wild Swing (`WS`):** Set the top card of your deck face-down sight unseen instead of a card from hand. Always legal; mandatory if your hand is empty.
-- **EX Strike (`EX`):** Pair two matching copies of the same card face-down for **+1 Power, +1 Speed, +1 Armor, and +1 Guard** (second copy is discarded on reveal).
+- **Astral Heat:** BlazBlue 1-copy finisher outside the deck; unlocked into hand in place of end-of-turn draw by taking the manual Reshuffle action.
+- **Cancel (`⏱ 1`):** Guilty Gear mechanic: spend 1 Gauge after resolving a Cancelable Boost to immediately take another action.
 - **Change Cards (`CC#`):** Spend Force to draw that many replacement cards, plus end-of-turn draw.
+- **Critical (`Crit`):** Street Fighter mechanic: spend 1 Gauge when setting a Strike to unlock `Critical:` bonuses (or bluff).
+- **EX Strike (`EX`):** Pair two matching copies of the same card face-down for **+1 Power, +1 Speed, +1 Armor, and +1 Guard** (second copy is discarded on reveal).
+- **Overdrive:** BlazBlue Exceed mechanic: Gauge spent to Exceed ticks down 1 card per turn start for bonus effects until you Revert.
+- **Revert:** Flipping an Exceeded fighter back to their Innate side.
+- **Seal:** Permanently removing a card from play so it cannot enter Discard or Gauge or return on Reshuffle.
+- **Sustain:** Keeping a Continuous Boost in play past normal end-of-Strike cleanup.
 - **Unique Ability (`UA`):** Your fighter's Innate / Exceeded passive and character ability.
+- **Wild Swing (`WS`):** Set the top card of your deck face-down sight unseen instead of a card from hand. Always legal; mandatory if your hand is empty.
 
 ### FGC Strategy Terms
 

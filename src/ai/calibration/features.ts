@@ -1,0 +1,884 @@
+/**
+ * Exceed Fighting System — Milestone 4: Fast Character-Agnostic Feature Extractors
+ *
+ * Extracts fixed-dimension, zero-allocation numeric feature vectors for:
+ *   1. Post-Strike Potential Head `Phi_post(s')` (D = 16, < 1 us per call)
+ *   2. Neutral Leaf Value Head `V_leaf(s)` (D = 18 including cached V*_Strike(s), < 2 us per call)
+ *
+ * Zero dependencies on opponent hidden hand/deck when used via Information-Set determinization.
+ */
+
+import type {
+  Layer2CardInstance,
+  Layer2EngineInstance,
+  Layer2EnginePlayer,
+} from '../layer2/types.ts';
+
+/** Precomputed diminishing hand utility phi_hand(h) = sum_{k=1..min(h,7)} (0.45 + 1.10 / k). */
+const HAND_UTILITY_TABLE: readonly number[] = (() => {
+  const arr: number[] = [0];
+  let acc = 0;
+  for (let k = 1; k <= 12; k++) {
+    if (k <= 7) {
+      acc += 0.45 + 1.1 / k;
+    }
+    arr.push(acc);
+  }
+  return arr;
+})();
+
+export function diminishingHandUtility(handCount: number, maxHandSize = 7): number {
+  const capped = Math.max(0, Math.min(handCount, maxHandSize));
+  if (capped < HAND_UTILITY_TABLE.length) return HAND_UTILITY_TABLE[capped];
+  let acc = HAND_UTILITY_TABLE[7];
+  for (let k = 8; k <= capped; k++) {
+    acc += 0.45 + 1.1 / k;
+  }
+  return acc;
+}
+
+export function scoreContinuousBoostCard(card: Layer2CardInstance, dist?: number): number {
+  const b = card && (card.boost as Record<string, any> | undefined);
+  if (!b) return 0;
+  if (dist === undefined && b._staticScore !== undefined) return b._staticScore;
+  const mods = b.statMods || {};
+  let v =
+    0.45 * (mods.pow || 0) +
+    0.55 * (mods.spd || 0) +
+    0.35 * (mods.arm || 0) +
+    0.2 * (mods.grd || 0);
+  if (b.opponentPowMod) v -= 0.48 * b.opponentPowMod;
+  if (b.stunImmune) v += 0.8;
+  if (b.ignoreArmor) v += 0.65;
+  if (b.ignoreGuard) v += 0.55;
+  if (b.movementImmune) v += 0.25;
+  if (b.rangeMaxBonus) v += 0.35 * b.rangeMaxBonus;
+  if (b.forcesOpponentWildSwingOnInitiate) v += 1.1;
+  if (b.freeCritical || b.forcesFreeCritical) v += 0.7;
+  if (b.grantsBurstAction) v += 0.9;
+  if (Array.isArray(b.rangeImmuneRanges) && b.rangeImmuneRanges.length > 0) {
+    if (dist !== undefined) {
+      v += b.rangeImmuneRanges.includes(dist) ? 0.95 : 0.15;
+    } else {
+      v += 0.45;
+    }
+  }
+  if (typeof b.onHit === 'function') v += 0.35;
+  if (typeof b.onCleanupIfWasHit === 'function') v += 0.65;
+  if (typeof b.onEndOfStrike === 'function') {
+    const maxR = typeof b.onEndOfStrikeMaxRange === 'number' ? b.onEndOfStrikeMaxRange : 8;
+    v += dist !== undefined ? (dist <= maxR ? 0.85 : 0.25) : 0.55;
+  }
+  if (b.toGaugeIfHitThisStrike || b.expireToGaugeAtStartOfNextTurn) v += 0.25;
+  if (dist === undefined) b._staticScore = v;
+  return v;
+}
+
+/**
+ * Zero-allocation effective reach check honoring character & card range modifiers:
+ *   - Eddie range origin (`specialsRangeFromEddie`, Zato-1)
+ *   - Active continuous boost `rangeMaxBonus`
+ *   - Character `normalsRangeBonus` (Axl) and `attackRangeBonus` (Nu-13, Chun-Li)
+ *   - Card `hooks.dynamicRangeMaxBonus` (Jack-O)
+ *   - Card `noHitWithoutContinuousBoost` (C. Viper Burst Time)
+ */
+const BEFORE_MOVE_CACHE = new WeakMap<object, number>();
+
+export function getCardBeforeMoveAmount(card: Layer2CardInstance): number {
+  const cached = BEFORE_MOVE_CACHE.get(card);
+  if (cached !== undefined) return cached;
+  let amt = 0;
+  const text = (card as Record<string, any>).text;
+  if (typeof text === 'string' && text.includes('Before:')) {
+    const m = /Before:[^\n]*?(?:Close|Advance)\s+(\d+)/i.exec(text);
+    if (m) {
+      amt = Math.min(6, parseInt(m[1], 10));
+    } else if (/Before:[^\n]*?Advance\s+as\s+far\s+as\s+possible/i.test(text)) {
+      amt = 4;
+    }
+  }
+  BEFORE_MOVE_CACHE.set(card, amt);
+  return amt;
+}
+
+export function canCardReachAtDist(
+  card: Layer2CardInstance,
+  dist: number,
+  player: Layer2EnginePlayer,
+  opponent: Layer2EnginePlayer,
+  charDef: Record<string, any> | undefined,
+  boostRangeMaxBonus?: number,
+): boolean {
+  if (!card || !card.range || card.alwaysMiss) return false;
+  if ((card as Record<string, any>).noHitWithoutContinuousBoost && player.boostsInPlay.length === 0) {
+    return false;
+  }
+  let effDist = dist;
+  if (charDef && charDef.specialsRangeFromEddie && player.eddiePos != null && card.type !== 'normal') {
+    effDist = Math.abs((player.eddiePos as number) - opponent.pos);
+  }
+  let minR = card.range[0];
+  let maxR = card.range[1];
+  if (boostRangeMaxBonus !== undefined) {
+    maxR += boostRangeMaxBonus;
+  } else {
+    for (let i = 0; i < player.boostsInPlay.length; i++) {
+      const bb = player.boostsInPlay[i] && player.boostsInPlay[i].card && player.boostsInPlay[i].card.boost;
+      if (bb && bb.rangeMaxBonus) maxR += bb.rangeMaxBonus;
+    }
+  }
+  if (card.type === 'normal' && charDef && charDef.normalsRangeMinBonus) {
+    minR += charDef.normalsRangeMinBonus(player) || 0;
+  }
+  if (card.type === 'normal' && charDef && charDef.normalsRangeBonus) {
+    maxR += charDef.normalsRangeBonus(player) || 0;
+  }
+  if (charDef && charDef.attackRangeBonus) {
+    maxR += charDef.attackRangeBonus(player, card) || 0;
+  }
+  const cardFuha = (card as Record<string, any>).fuha as Record<string, any> | undefined;
+  if (
+    cardFuha &&
+    cardFuha.rangeMaxBonus &&
+    charDef &&
+    charDef.hasFuha &&
+    (player.exceeded || (Array.isArray(player.fuhaCards) && player.fuhaCards.length > 0))
+  ) {
+    maxR += Number(cardFuha.rangeMaxBonus) || 0;
+  }
+  const hooks = card.hooks as Record<string, any> | null | undefined;
+  if (hooks && typeof hooks.dynamicRangeMaxBonus === 'function') {
+    maxR += hooks.dynamicRangeMaxBonus(player, opponent, null, true) || 0;
+  }
+  let moveAmt = getCardBeforeMoveAmount(card);
+  if (card.type === 'normal') {
+    for (let i = 0; i < player.boostsInPlay.length; i++) {
+      const bb = player.boostsInPlay[i] && player.boostsInPlay[i].card && player.boostsInPlay[i].card.boost;
+      if (bb && bb.grantsNormalsBeforeAdvance) moveAmt += Number(bb.grantsNormalsBeforeAdvance) || 0;
+    }
+  }
+  if (charDef && charDef.key === 'taokaka' && player.exceeded) {
+    moveAmt += 2;
+  }
+  const sideSwapPassThrough = !!(charDef && charDef.sideSwapRangeInclude && moveAmt > effDist);
+  if (moveAmt > 0) {
+    maxR += moveAmt;
+  }
+  if (hooks && hooks.beforeInteractiveMove && hooks.beforeInteractiveMove.kind === 'teleport') {
+    const maxDist = Number(hooks.beforeInteractiveMove.maxDist) || 0;
+    minR = Math.max(1, minR - maxDist);
+    maxR += maxDist;
+  }
+  if (sideSwapPassThrough) {
+    const passMaxDist = Math.max(effDist, 1 + moveAmt - effDist);
+    if (minR > passMaxDist || maxR < 1) return false;
+  } else if (effDist < minR || effDist > maxR) {
+    return false;
+  }
+  if (opponent && Array.isArray(opponent.boostsInPlay) && opponent.boostsInPlay.length > 0) {
+    const postDist = moveAmt > 0 ? Math.max(1, effDist - moveAmt) : effDist;
+    for (let i = 0; i < opponent.boostsInPlay.length; i++) {
+      const ob = opponent.boostsInPlay[i] && opponent.boostsInPlay[i].card && opponent.boostsInPlay[i].card.boost;
+      const imm = ob && (ob as Record<string, any>).rangeImmuneRanges;
+      if (Array.isArray(imm) && imm.includes(postDist)) return false;
+    }
+  }
+  return true;
+}
+
+export interface CancelBehaviorInfo {
+  readonly hasMove: boolean;
+  readonly moveAmount: number;
+  readonly draws: number;
+  readonly powBonus: number;
+}
+
+const _cancelBehaviorCache = new Map<string, CancelBehaviorInfo>();
+
+/**
+ * Declaratively extracts character-specific Cancel behavior:
+ * - Movement (e.g. Ky Kiske { needsMovementChoice: true, moveAmount: 1 })
+ * - Draw (e.g. Ky Kiske Exceeded, Chipp Zanuff Exceeded)
+ * - Power bonus (e.g. Sol Badguy powBonusIfCanceledThisTurn)
+ */
+export function getCancelBehaviorInfo(
+  charDef: Record<string, any> | undefined,
+  exceeded: boolean,
+): CancelBehaviorInfo {
+  if (!charDef) return { hasMove: false, moveAmount: 0, draws: 0, powBonus: 0 };
+  const charKey = String(charDef.key || '');
+  const cacheKey = `${charKey}|${exceeded ? 1 : 0}`;
+  const hit = _cancelBehaviorCache.get(cacheKey);
+  if (hit) return hit;
+
+  let draws = 0;
+  const dummyPlayer: Record<string, any> = {
+    characterKey: charKey,
+    exceeded: !!exceeded,
+    turnState: { firstCancelThisTurn: true },
+  };
+  const dummyEngine: Record<string, any> = {
+    draw(_p: any, n: number) { draws += Number(n) || 0; },
+    logMsg() {},
+    spaceWord(n: number) { return `${n}`; },
+  };
+
+  const hook = (exceeded && charDef.onCancelExceed) || charDef.onCancel;
+  let hasMove = false;
+  let moveAmount = 0;
+  if (typeof hook === 'function') {
+    try {
+      const res = hook(dummyEngine, dummyPlayer, {});
+      if (res && res.needsMovementChoice) {
+        hasMove = true;
+        moveAmount = Number(res.moveAmount) || 1;
+      }
+    } catch {
+      // ignore defensive dummy mismatch
+    }
+  }
+
+  let powBonus = 0;
+  if (typeof charDef.powBonusIfCanceledThisTurn === 'function') {
+    try {
+      powBonus = Number(charDef.powBonusIfCanceledThisTurn(dummyPlayer)) || 0;
+    } catch {
+      // ignore
+    }
+  }
+
+  const out: CancelBehaviorInfo = { hasMove, moveAmount, draws, powBonus };
+  if (charKey) _cancelBehaviorCache.set(cacheKey, out);
+  return out;
+}
+
+const _setTimeOptionRangeCache = new Map<string, { rangeBonus: number; forceCost: number; gaugeCost: number; initiatorOnly: boolean }>();
+
+function getSetTimeOptionRangeInfo(
+  charDef: Record<string, any> | undefined,
+  exceeded: boolean,
+): { rangeBonus: number; forceCost: number; gaugeCost: number; initiatorOnly: boolean } | null {
+  const opt = charDef && charDef.setTimeOption;
+  if (!opt || typeof opt.apply !== 'function') return null;
+  const charKey = String(charDef.key || '');
+  const cacheKey = `${charKey}|${exceeded ? 1 : 0}`;
+  const cached = _setTimeOptionRangeCache.get(cacheKey);
+  if (cached) return cached;
+
+  const dummyPlayer: Record<string, any> = { characterKey: charKey, exceeded: !!exceeded, strikeState: {} };
+  const dummyEngine: Record<string, any> = {
+    pullTowardWithoutPassing() {},
+    draw() {},
+  };
+  try {
+    opt.apply(dummyEngine, dummyPlayer, {}, null);
+  } catch {
+    return null;
+  }
+  const cost = opt.cost || {};
+  const info = {
+    rangeBonus: Number(dummyPlayer.strikeState && dummyPlayer.strikeState.setOptionRangeBonus) || 0,
+    forceCost: Number(cost.force) || 0,
+    gaugeCost: Number(cost.gauge) || 0,
+    initiatorOnly: !!opt.initiatorOnly,
+  };
+  if (charKey) _setTimeOptionRangeCache.set(cacheKey, info);
+  return info;
+}
+
+/**
+ * Reachability check that also accounts for affordable `charDef.setTimeOption` range bonuses
+ * (e.g., Nu-13 {1}: +4 RNG, Ramlethal {2}: +1 RNG) for neutral planning and reach diagnostics.
+ */
+export function canCardReachAtDistWithSetOption(
+  card: Layer2CardInstance,
+  dist: number,
+  player: Layer2EnginePlayer,
+  opponent: Layer2EnginePlayer,
+  charDef: Record<string, any> | undefined,
+  remForceForCard: number,
+  gaugeCount: number,
+  isInitiator = true,
+  boostRangeMaxBonus?: number,
+): boolean {
+  if (canCardReachAtDist(card, dist, player, opponent, charDef, boostRangeMaxBonus)) {
+    return true;
+  }
+  if (!card || !card.range || card.alwaysMiss) return false;
+  const info = getSetTimeOptionRangeInfo(charDef, !!player.exceeded);
+  if (!info || info.rangeBonus <= 0) return false;
+  if (info.initiatorOnly && !isInitiator) return false;
+  if ((card.gaugeCost || 0) + info.gaugeCost > gaugeCount) return false;
+  if (remForceForCard < info.forceCost) return false;
+
+  let baseBoostBonus = boostRangeMaxBonus;
+  if (baseBoostBonus === undefined) {
+    baseBoostBonus = 0;
+    for (let i = 0; i < player.boostsInPlay.length; i++) {
+      const bb = player.boostsInPlay[i] && player.boostsInPlay[i].card && player.boostsInPlay[i].card.boost;
+      if (bb && bb.rangeMaxBonus) baseBoostBonus += bb.rangeMaxBonus;
+    }
+  }
+  return canCardReachAtDist(card, dist, player, opponent, charDef, baseBoostBonus + info.rangeBonus);
+}
+
+export interface BoostEffectSummary {
+  readonly draw: number;
+  readonly advance: number;
+  readonly close: number;
+  readonly retreat: number;
+  readonly push: number;
+  readonly pull: number;
+  readonly gainGauge: number;
+}
+
+const _boostSummaryCache = new Map<string, BoostEffectSummary>();
+
+/**
+ * Declarative cached summary of a card's Boost effects, capturing both static fields
+ * (`nowDraw`, `nowAdvance`, `grantsBeforeAdvance`, `moveSpec`) and `boost.resolve(ctx)`.
+ */
+export function getBoostEffectSummary(card: Layer2CardInstance | null | undefined): BoostEffectSummary {
+  const b = card && (card.boost as Record<string, any> | undefined);
+  if (!b) {
+    return { draw: 0, advance: 0, close: 0, retreat: 0, push: 0, pull: 0, gainGauge: 0 };
+  }
+  const key = card && card.key ? card.key : '';
+  if (key) {
+    const hit = _boostSummaryCache.get(key);
+    if (hit) return hit;
+  }
+
+  const skipsNowDrawInEngine = !!(b.toGaugeInstead || b.toFuhaInstead) && typeof b.resolve === 'function';
+  let draw = (Number(b.draw) || 0) + (skipsNowDrawInEngine ? 0 : (Number(b.nowDraw) || 0));
+  if (b.choice && b.choice.kind === 'deck_arrange') {
+    draw += Number(b.choice.pickToHand) || 0;
+  }
+  let advance = (Number(b.nowAdvance) || 0) + (Number(b.advance) || 0) + (Number(b.grantsBeforeAdvance) || 0);
+  let close = (Number(b.nowClose) || 0) + (Number(b.close) || 0);
+  let retreat = (Number(b.nowRetreat) || 0) + (Number(b.retreat) || 0);
+  let push = Number(b.push) || 0;
+  let pull = Number(b.pull) || 0;
+  let gainGauge = Number(b.gainGauge) || 0;
+
+  if (b.moveSpec && typeof b.moveSpec === 'object') {
+    const ms = b.moveSpec as Record<string, any>;
+    const maxAmt = Number(ms.max) || 0;
+    if (ms.kind === 'advance') advance = Math.max(advance, maxAmt);
+    else if (ms.kind === 'close') close = Math.max(close, maxAmt);
+    else if (ms.kind === 'retreat') retreat = Math.max(retreat, maxAmt);
+  }
+
+  if (typeof b.resolve === 'function') {
+    const dummyPlayer: Record<string, any> = {
+      id: 'p1', name: 'P1', pos: 2, life: 20, maxLife: 30, hand: [], deck: [], discard: [], gauge: [],
+      boostsInPlay: [], strikeState: {}, turnState: {},
+    };
+    const dummyOpp: Record<string, any> = {
+      id: 'p2', name: 'P2', pos: 6, life: 20, maxLife: 30, hand: [], deck: [], discard: [], gauge: [],
+      boostsInPlay: [], strikeState: {}, turnState: {},
+    };
+    const dummyEngine: Record<string, any> = {
+      range(a: any, b: any) { return Math.abs((a?.pos ?? 0) - (b?.pos ?? 0)); },
+      draw(_p: any, n: number) { draw += Number(n) || 0; },
+      advanceSelf(_p: any, _o: any, n: number) { advance += Number(n) || 0; },
+      closeSelf(_p: any, _o: any, n: number) { close += Number(n) || 0; },
+      retreatSelf(_p: any, _o: any, n: number) { retreat += Number(n) || 0; },
+      pushAway(_o: any, _p: any, n: number) { push += Number(n) || 0; },
+      pullTowardWithoutPassing(_o: any, _p: any, n: number) { pull += Number(n) || 0; },
+      addToGauge(_p: any, _c: any) { gainGauge += 1; },
+      gainGauge(_p: any, n: number) { gainGauge += Number(n) || 1; },
+      gainLife() {},
+      discardAllContinuousBoosts() {},
+      recordHandReveal() {},
+      grantAdvantage() {},
+      setReading() {},
+      logMsg() {},
+      spaceWord(n: number) { return `${n}`; },
+    };
+    try {
+      b.resolve({
+        engine: dummyEngine,
+        player: dummyPlayer,
+        opponent: dummyOpp,
+        card,
+        namedCardKey: 'grasp',
+        pushPullDirection: 'push',
+      });
+    } catch {
+      // ignore defensive dummy mismatch on rare custom hooks
+    }
+  }
+
+  const out: BoostEffectSummary = { draw, advance, close, retreat, push, pull, gainGauge };
+  if (key) _boostSummaryCache.set(key, out);
+  return out;
+}
+
+const _beforeMoveCache = new Map<string, { advance: number; close: number; retreat: number }>();
+
+/**
+ * Declarative cached summary of a card's `hooks.before` self-movement (e.g., Assault, Type One, Alpha Blade).
+ */
+export function getCardBeforeMoveInfo(
+  card: Layer2CardInstance | null | undefined,
+): { advance: number; close: number; retreat: number } {
+  if (!card) return { advance: 0, close: 0, retreat: 0 };
+  if (card.before) {
+    return {
+      advance: Number(card.before.advance) || 0,
+      close: Number(card.before.close) || 0,
+      retreat: Number(card.before.retreat) || 0,
+    };
+  }
+  const hooks = card.hooks as Record<string, any> | null | undefined;
+  if (!hooks || typeof hooks.before !== 'function') {
+    return { advance: 0, close: 0, retreat: 0 };
+  }
+  if (card.key) {
+    const hit = _beforeMoveCache.get(card.key);
+    if (hit) return hit;
+  }
+  let advance = 0;
+  let close = 0;
+  let retreat = 0;
+  const dummyAtk: Record<string, any> = { id: 'p1', name: 'P1', pos: 0, life: 20, maxLife: 30, hand: [], gauge: [], strikeState: {} };
+  const dummyDef: Record<string, any> = { id: 'p2', name: 'P2', pos: 7, life: 20, maxLife: 30, hand: [], gauge: [], strikeState: {} };
+  const dummyEng: Record<string, any> = {
+    advanceSelf(m: any, _o: any, amt: number, allowPass?: boolean) {
+      if (m === dummyAtk) {
+        if (allowPass) advance += Number(amt) || 0;
+        else close += Number(amt) || 0;
+      }
+    },
+    closeSelf(m: any, _o: any, amt: number) {
+      if (m === dummyAtk) close += Number(amt) || 0;
+    },
+    retreatSelf(m: any, _o: any, amt: number) {
+      if (m === dummyAtk) retreat += Number(amt) || 0;
+    },
+    draw() {},
+    logMsg() {},
+    spaceWord(n: number) { return `${n}`; },
+  };
+  try {
+    hooks.before({ engine: dummyEng, attacker: dummyAtk, defender: dummyDef });
+  } catch {
+    // ignore optional strikeState-only hooks
+  }
+  const res = { advance, close, retreat };
+  if (card.key) _beforeMoveCache.set(card.key, res);
+  return res;
+}
+
+export function computePostBeforeDist(
+  card: Layer2CardInstance,
+  dist: number,
+  player: Layer2EnginePlayer,
+  charDef: Record<string, any> | undefined,
+): number | null {
+  const mv = getCardBeforeMoveInfo(card);
+  if (mv.advance === 0 && mv.close === 0 && mv.retreat === 0) return null;
+  let cap: { threshold: number; instead: number } | null = null;
+  if (charDef && typeof charDef.selfMoveCap === 'function') {
+    cap = charDef.selfMoveCap(player);
+  }
+  const applyCap = (amt: number) => (cap && amt >= cap.threshold ? cap.instead : amt);
+  let d = dist;
+  if (mv.close > 0) {
+    d = Math.max(1, d - applyCap(mv.close));
+  }
+  if (mv.advance > 0) {
+    const a = applyCap(mv.advance);
+    d = a < d ? d - a : Math.max(1, 1 + a - d);
+  }
+  if (mv.retreat > 0) {
+    d = Math.min(8, d + applyCap(mv.retreat));
+  }
+  return d === dist ? null : d;
+}
+
+export const POST_STRIKE_FEATURE_DIM = 16;
+export const NEUTRAL_LEAF_FEATURE_DIM = 18;
+
+export const POST_STRIKE_FEATURE_NAMES: readonly string[] = Object.freeze([
+  'lifeNorm',
+  'logSurv',
+  'lethalDanger',
+  'lowLifeCloseThreat',
+  'handDim',
+  'handRaw',
+  'exPairs',
+  'gaugeNorm',
+  'exceedReady',
+  'exceededOd',
+  'deckFatigue',
+  'centerCtrl',
+  'cornerPref',
+  'rangeFit',
+  'boostScore',
+  'advantageOrToken',
+]);
+
+export const NEUTRAL_LEAF_FEATURE_NAMES: readonly string[] = Object.freeze([
+  'lifeNorm',
+  'logSurv',
+  'lethalDanger',
+  'lowLifeOptThreat',
+  'handDim',
+  'deckFatigue',
+  'exPairs',
+  'cornerGeom',
+  'rangeFit',
+  'isActive',
+  'advantageOrExtra',
+  'boostScore',
+  'gaugeNorm',
+  'exceedReady',
+  'exceededOd',
+  'tokenInPlay',
+  'vStrikeStar',
+  'vStrikeThreat',
+]);
+
+// Zero-allocation scratch [livePairs, rangeFit, hasEscape (0|1)]
+const HAND_SCRATCH = new Float64Array(3);
+
+/** Zero-allocation count of live EX pairs, affordable reach fraction, and optional corner escape tools. */
+function analyzeHandIntoScratch(
+  player: Layer2EnginePlayer,
+  opponent: Layer2EnginePlayer,
+  dist: number,
+  gaugeCount: number,
+  charDef: Record<string, any> | undefined,
+  needEscape: boolean,
+): void {
+  const hand = player.hand;
+  const n = hand.length;
+  if (n === 0) {
+    HAND_SCRATCH[0] = 0;
+    HAND_SCRATCH[1] = 0;
+    HAND_SCRATCH[2] = 0;
+    return;
+  }
+
+  let boostRangeBonus = 0;
+  for (let i = 0; i < player.boostsInPlay.length; i++) {
+    const bb = player.boostsInPlay[i] && player.boostsInPlay[i].card && player.boostsInPlay[i].card.boost;
+    if (bb && bb.rangeMaxBonus) boostRangeBonus += bb.rangeMaxBonus;
+  }
+
+  let reachable = 0;
+  let validCount = 0;
+  let livePairs = 0;
+  let hasEscape = false;
+  let totalForce = 0;
+
+  // Stack-allocated bitmask of visited keys (hand length <= 30) prevents heap Map allocation
+  let pairedMask = 0;
+  for (let i = 0; i < n; i++) {
+    const c = hand[i];
+    if (!c) continue;
+    if (needEscape && !hasEscape) {
+      totalForce += c.type === 'ultra' ? 2 : 1;
+      if (
+        c.key === 'dive' ||
+        c.key === 'gg_dive' ||
+        c.key === 'cross' ||
+        c.key === 'gg_cross' ||
+        (c.before && (c.before.advance || c.before.close || c.before.retreat))
+      ) {
+        hasEscape = true;
+      }
+    }
+
+    if ((c.gaugeCost || 0) <= gaugeCount && !c.alwaysMiss) {
+      validCount++;
+      if (canCardReachAtDist(c, dist, player, opponent, charDef, boostRangeBonus)) {
+        reachable++;
+      }
+      if (i < 30 && (pairedMask & (1 << i)) === 0) {
+        let copies = 1;
+        for (let j = i + 1; j < n && j < 30; j++) {
+          const c2 = hand[j];
+          if (c2 && c2.key === c.key) {
+            copies++;
+            pairedMask |= 1 << j;
+          }
+        }
+        if (copies >= 2) livePairs += copies >> 1;
+      }
+    }
+  }
+
+  HAND_SCRATCH[0] = livePairs;
+  HAND_SCRATCH[1] = validCount > 0 ? reachable / validCount : 0;
+  HAND_SCRATCH[2] = hasEscape || totalForce >= 4 ? 1 : 0;
+}
+
+const OPP_BAND_CACHE = new WeakMap<object, { optimalMax: number; threatMax: number }>();
+const DEFAULT_OPP_BAND = { optimalMax: 2, threatMax: 3 };
+
+function estimateOppOptimalMax(oppCharDef: Record<string, any> | undefined): { optimalMax: number; threatMax: number } {
+  if (!oppCharDef) return DEFAULT_OPP_BAND;
+  const cached = OPP_BAND_CACHE.get(oppCharDef);
+  if (cached) return cached;
+  let longRange = 0;
+  let close = 0;
+  let effectiveThreat = 0;
+  const specs = Array.isArray(oppCharDef.specials) ? oppCharDef.specials : null;
+  if (specs) {
+    for (let i = 0; i < specs.length; i++) {
+      const s = specs[i];
+      if (!s || !s.range || s.alwaysMiss) continue;
+      if (s.range[1] >= 4) longRange++;
+      if (s.range[0] <= 2) close++;
+      let effMax = s.range[1];
+      if (typeof s.text === 'string') {
+        const m = /Before:[^\n]*?(?:Close|Advance)\s+(\d+)/i.exec(s.text);
+        if (m) effMax = Math.min(6, effMax + parseInt(m[1], 10));
+      }
+      if (effMax >= 4) effectiveThreat++;
+    }
+  }
+  const res =
+    longRange >= 3 && longRange > close
+      ? { optimalMax: 4, threatMax: 5 }
+      : effectiveThreat >= 3
+        ? { optimalMax: 3, threatMax: 5 }
+        : { optimalMax: 2, threatMax: longRange >= 2 ? 5 : 3 };
+  OPP_BAND_CACHE.set(oppCharDef, res);
+  return res;
+}
+
+function hasTokenInPlay(
+  player: Layer2EnginePlayer,
+  opponent: Layer2EnginePlayer,
+  charDef: Record<string, any> | undefined,
+): number {
+  if (charDef && charDef.usesEddie && player.eddiePos != null) {
+    const ed = Math.abs((player.eddiePos as number) - opponent.pos);
+    return ed >= 1 && ed <= 3 ? 1.0 : ed === 0 ? 0.85 : 0.45;
+  }
+  if (charDef && charDef.gaugeIsBoostArmory && player.boostsInPlay.length > 0) {
+    return Math.min(1.0, 0.55 + 0.25 * player.boostsInPlay.length);
+  }
+  if (player.chargedCard) return 0.9;
+  if (charDef && charDef.hasFuha && Array.isArray(player.fuhaCards) && player.fuhaCards.length > 0) {
+    return Math.min(1.0, 0.34 * player.fuhaCards.length);
+  }
+  if (charDef && charDef.hasKunai && (((player as unknown as { kunai?: number }).kunai) || 0) > 0) {
+    return Math.min(1.0, 0.18 * (((player as unknown as { kunai?: number }).kunai) || 0));
+  }
+  if (player.overdrive && player.overdrive.length > 0) return 1;
+  if (player.sealedCards && player.sealedCards.length > 0) return 0.5;
+  for (let i = 0; i < player.boostsInPlay.length; i++) {
+    const b = player.boostsInPlay[i];
+    if (b && b.card && b.card.boost && (b.card.boost.isToken || b.card.boost.servant || b.card.type === 'unique')) return 1;
+  }
+  return 0;
+}
+
+/**
+ * Extracts D=16 single-player Post-Strike feature vector into `out` at `offset`
+ * and returns the exact analytic single-side Phi_0 potential in the same zero-allocation pass.
+ * Strictly zero recursive Strike calls; safe and < 0.8 us per side.
+ */
+export function extractPostStrikeSideFeatures(
+  engine: Layer2EngineInstance,
+  player: Layer2EnginePlayer,
+  opponent: Layer2EnginePlayer,
+  nextActiveId: 'p1' | 'p2',
+  charactersMap: Record<string, any> | undefined,
+  out: Float64Array,
+  offset = 0,
+): number {
+  const charDef = charactersMap ? charactersMap[player.characterKey] : undefined;
+  const oppCharDef = charactersMap ? charactersMap[opponent.characterKey] : undefined;
+
+  const life = player.life > 0 ? player.life : 0;
+  const maxHand = charDef ? (charDef.maxHandSize || 7) : 7;
+  const gauge = player.gauge.length;
+  const exceedCost = charDef
+    ? charDef.exceedCostAdjust
+      ? Math.max(0, charDef.exceedCostAdjust(engine, player, charDef.exceedCost))
+      : charDef.exceedCost
+    : 3;
+  const dist = Math.abs(player.pos - opponent.pos);
+
+  analyzeHandIntoScratch(player, opponent, dist, gauge, charDef, false);
+  const livePairs = HAND_SCRATCH[0];
+  const rangeFit = HAND_SCRATCH[1];
+  const oppBand = estimateOppOptimalMax(oppCharDef);
+
+  let boostSum = 0;
+  for (let i = 0; i < player.boostsInPlay.length; i++) {
+    boostSum += scoreContinuousBoostCard(player.boostsInPlay[i].card);
+  }
+
+  const prefersEdge = !!(charDef && charDef.specialsUltrasStatModsIfAtEdge);
+  const atCorner = player.pos === 0 || player.pos === 8;
+  const nearCorner = player.pos === 1 || player.pos === 7;
+  const center = 1 - Math.abs(player.pos - 4) / 4;
+  const cornerPref = atCorner ? (prefersEdge ? 1 : -1) : nearCorner ? (prefersEdge ? 0.35 : -0.4) : 0;
+
+  const exceedBaseScale =
+    exceedCost > 0 ? (1.65 + 0.55 * Math.min(6, exceedCost)) / 2.2 : 1.85 / 2.2;
+  const exceededOd = player.exceeded
+    ? (charDef && charDef.overdrive
+        ? Math.min(1.1, 0.65 + 0.35 * ((player.overdrive ? player.overdrive.length : 0) / Math.max(1, exceedCost)))
+        : 1.0) * exceedBaseScale
+    : 0;
+
+  const isNextAct = nextActiveId === player.id ? 1 : 0;
+  const tokenVal = hasTokenInPlay(player, opponent, charDef);
+  const logSurv = Math.log((life + 4.0) / 4.0);
+  const handDim = diminishingHandUtility(player.hand.length, maxHand);
+  const exceedReady = !player.exceeded && exceedCost > 0 && gauge >= exceedCost ? 1 : 0;
+  // True Cycle-1 deck-out cliff only (deck <= 4), avoiding reverse-causality confounder at safe deck sizes
+  const deckCliff = player.reshuffleUsed && player.deck.length <= 4 ? (5 - player.deck.length) / 4 : 0;
+
+  out[offset + 0] = life / 30;
+  out[offset + 1] = logSurv / 2.2;
+  out[offset + 2] = life <= 7 ? 1 : 0;
+  out[offset + 3] = life <= 7 && dist <= oppBand.threatMax ? 1 : 0;
+  out[offset + 4] = handDim / 6.5;
+  out[offset + 5] = Math.min(9, player.hand.length) / 7;
+  out[offset + 6] = Math.min(3, livePairs) / 2.5;
+  out[offset + 7] = Math.min(8, gauge) / 6;
+  out[offset + 8] = exceedReady;
+  out[offset + 9] = exceededOd;
+  out[offset + 10] = deckCliff;
+  out[offset + 11] = center;
+  out[offset + 12] = cornerPref;
+  out[offset + 13] = rangeFit;
+  out[offset + 14] = Math.min(3.5, boostSum) / 2.5;
+  out[offset + 15] = isNextAct + 0.35 * tokenVal;
+
+  // Exact single-side Phi_0 analytic backbone computed with zero extra loop iterations
+  const vLife = life + 4.5 * logSurv;
+  let vRes = handDim + 0.55 * gauge + 0.45 * livePairs + (exceedReady ? 0.85 : 0);
+  if (player.chargedCard) vRes += player.exceeded ? 1.65 : 1.35;
+  if (charDef && charDef.hasFuha && Array.isArray(player.fuhaCards) && player.fuhaCards.length > 0) {
+    const fc = player.fuhaCards.length;
+    vRes += player.exceeded ? 0.38 * fc : (fc === 1 ? 0.72 : fc === 2 ? 1.32 : 1.80);
+  }
+  if (player.reshuffleUsed && player.deck.length <= 2) vRes -= 2.5 * (3 - player.deck.length);
+  const oppEdgePush = oppCharDef && typeof oppCharDef.edgePushLifeLoss === 'number' ? oppCharDef.edgePushLifeLoss : 0;
+  const edgePinPenalty = oppEdgePush > 0
+    ? (atCorner ? -0.55 * oppEdgePush : nearCorner ? -0.22 * oppEdgePush : 0)
+    : 0;
+  const vPos = 0.6 * center + (atCorner ? (prefersEdge ? 0.9 : -0.9) : 0) + edgePinPenalty + 0.8 * rangeFit;
+  const vTempo = (isNextAct ? 1.4 : 0) + boostSum + 2.2 * exceededOd;
+  return vLife + vRes + vPos + vTempo;
+}
+
+/**
+ * Extracts D=18 single-player Neutral Leaf feature vector into `out` at `offset`
+ * and returns the analytic single-side neutral equity (raw, before /16) in the same zero-allocation pass.
+ * `signedStrikeValue` is the normalized Layer 2 V*_Strike(s) from `player`'s perspective in [-1, 1].
+ */
+export function extractNeutralLeafSideFeatures(
+  engine: Layer2EngineInstance,
+  player: Layer2EnginePlayer,
+  opponent: Layer2EnginePlayer,
+  signedStrikeValue: number,
+  charactersMap: Record<string, any> | undefined,
+  out: Float64Array,
+  offset = 0,
+): number {
+  const charDef = charactersMap ? charactersMap[player.characterKey] : undefined;
+  const oppCharDef = charactersMap ? charactersMap[opponent.characterKey] : undefined;
+
+  const life = player.life > 0 ? player.life : 0;
+  const maxHand = charDef ? (charDef.maxHandSize || 7) : 7;
+  const gauge = player.gauge.length;
+  const exceedCost = charDef
+    ? charDef.exceedCostAdjust
+      ? Math.max(0, charDef.exceedCostAdjust(engine, player, charDef.exceedCost))
+      : charDef.exceedCost
+    : 3;
+  const dist = Math.abs(player.pos - opponent.pos);
+
+  analyzeHandIntoScratch(player, opponent, dist, gauge, charDef, true);
+  const livePairs = HAND_SCRATCH[0];
+  const rangeFit = HAND_SCRATCH[1];
+  const hasEscape = HAND_SCRATCH[2] !== 0;
+  const oppBand = estimateOppOptimalMax(oppCharDef);
+
+  let boostSum = 0;
+  for (let i = 0; i < player.boostsInPlay.length; i++) {
+    boostSum += scoreContinuousBoostCard(player.boostsInPlay[i].card);
+  }
+
+  const prefersEdge = !!(charDef && charDef.specialsUltrasStatModsIfAtEdge);
+  const atEdge = player.pos === 0 || player.pos === 8;
+  const nearEdge = player.pos === 1 || player.pos === 7;
+  const center = 1 - Math.abs(player.pos - 4) / 4;
+  let cornerTerm = 0;
+  let rawCornerPts = 0;
+  if (prefersEdge) {
+    cornerTerm = atEdge ? 1.0 : nearEdge ? 0.35 : 0;
+    rawCornerPts = atEdge ? 0.9 : nearEdge ? 0.3 : 0;
+  } else if (atEdge || nearEdge) {
+    const raw = atEdge ? 1.0 : 0.42;
+    cornerTerm = -raw * (hasEscape ? 0.45 : 1.0);
+    rawCornerPts = -(atEdge ? 1.65 : 0.7) * (hasEscape ? 0.45 : 1.0);
+  }
+  const cornerGeom = 0.4 * center + 0.6 * cornerTerm;
+
+  const isActive = engine.active === player.id ? 1 : 0;
+  const deckFatigue = player.reshuffleUsed ? 1.0 / Math.pow(Math.max(1, player.deck.length), 1.35) : 0;
+  const exceedBaseScale =
+    exceedCost > 0 ? (1.65 + 0.55 * Math.min(6, exceedCost)) / 2.2 : 1.85 / 2.2;
+  const exceededOd = player.exceeded
+    ? (charDef && charDef.overdrive
+        ? Math.min(1.1, 0.65 + 0.35 * ((player.overdrive ? player.overdrive.length : 0) / Math.max(1, exceedCost)))
+        : 1.0) * exceedBaseScale
+    : 0;
+  const logSurv = Math.log((life + 4.0) / 4.0);
+  const handDim = diminishingHandUtility(player.hand.length, maxHand);
+  const exceedReady = !player.exceeded && exceedCost > 0 && gauge >= exceedCost ? 1 : 0;
+  const inOppOpt = dist >= 1 && dist <= oppBand.optimalMax;
+  const inOppThreat = dist >= 1 && dist <= oppBand.threatMax;
+
+  out[offset + 0] = life / 30;
+  out[offset + 1] = logSurv / 2.2;
+  out[offset + 2] = life <= 7 ? 1 : 0;
+  out[offset + 3] = life <= 7 && inOppThreat ? 1 : 0;
+  out[offset + 4] = handDim / 6.5;
+  out[offset + 5] = deckFatigue;
+  out[offset + 6] = Math.min(3, livePairs) / 2.5;
+  out[offset + 7] = cornerGeom;
+  out[offset + 8] = rangeFit;
+  out[offset + 9] = isActive;
+  out[offset + 10] = (player.advantage ? 0.5 : 0) + Math.min(2, player.extraActionsRemaining || 0) * 0.6;
+  out[offset + 11] = Math.min(3.5, boostSum) / 2.5;
+  out[offset + 12] = Math.min(8, gauge) / 6;
+  out[offset + 13] = exceedReady;
+  out[offset + 14] = exceededOd;
+  out[offset + 15] = hasTokenInPlay(player, opponent, charDef);
+  out[offset + 16] = Math.max(-1, Math.min(1, signedStrikeValue));
+  out[offset + 17] = isActive === 0 && inOppOpt ? 1 : 0;
+
+  // Analytic neutral equity backbone computed in the same zero-allocation pass
+  const phiLife = life + 4.5 * logSurv - (life <= 7 && inOppThreat ? 3.2 : 0);
+  const phiCards = handDim - 14.0 * deckFatigue;
+  let phiEx = 0.72 * livePairs;
+  if (player.chargedCard) phiEx += player.exceeded ? 1.65 : 1.35;
+  if (charDef && charDef.hasFuha && Array.isArray(player.fuhaCards) && player.fuhaCards.length > 0) {
+    const fc = player.fuhaCards.length;
+    phiEx += player.exceeded ? 0.38 * fc : (fc === 1 ? 0.72 : fc === 2 ? 1.32 : 1.80);
+  }
+  const oppEdgePush = oppCharDef && typeof oppCharDef.edgePushLifeLoss === 'number' ? oppCharDef.edgePushLifeLoss : 0;
+  const edgePinPenalty = oppEdgePush > 0
+    ? (atEdge ? -0.55 * oppEdgePush : nearEdge ? -0.22 * oppEdgePush : 0)
+    : 0;
+  const phiPos = 0.65 * center + rawCornerPts + edgePinPenalty + 0.9 * rangeFit;
+  const initTerm =
+    (isActive ? 1.45 : inOppOpt ? -1.85 : 0) +
+    (player.advantage ? 0.65 : 0) +
+    (player.extraActionsRemaining || 0);
+  const phiTempo = initTerm + boostSum + 0.55 * gauge + (exceedReady ? 0.85 : 0) + 2.2 * exceededOd;
+  return phiLife + phiCards + phiEx + phiPos + phiTempo;
+}

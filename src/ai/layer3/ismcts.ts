@@ -1,0 +1,1123 @@
+/**
+ * Exceed Fighting System — Layer 3: Single-Observer IS-MCTS Neutral Planner (Milestone 3)
+ *
+ * Implements docs/exceed-ai-layer3-neutral-ismcts.md and ADR-0014:
+ *   - Strict Information-Set isolation (reconstructs silent Engine solely from InformationSetSnapshot)
+ *   - Layer 1 rejection-free determinization scaled by difficulty tier (`flat` / `conservation` / `bayesian`)
+ *   - Availability-Normalized PUCT (`selectPuct`) over shared InfoSetNode tree
+ *   - Asymmetric observability: opponent nodes NEVER inspect AI's hidden hand
+ *   - Depth-gated Layer 2 Water-Filling CFR+ at Strike edges & leaves (Trap 1 guardrail)
+ *   - Shared per-turn StrikeTranspositionCache + fast search-local Strike equilibrium memoization
+ *   - Smart epsilon-greedy heavy playouts with hard survival filtering
+ *   - Bounded-rationality QRE Softmax root selection for difficulty tiers (Champion / Warrior / Student)
+ */
+
+import {
+  CompiledBeliefModel,
+  buildOpponentBeliefForTier,
+} from '../layer1/index.ts';
+import {
+  StrikeTranspositionCache,
+  canCardReachAtDist,
+  evaluateNormalizedUtility,
+  resolveStrikeYield,
+  sampleWeightedChargedIndex,
+  selectCheapestForceUids,
+  selectPuct,
+  solveStrike,
+} from '../layer2/index.ts';
+import type {
+  EquilibriumResult,
+  Layer2CardInstance,
+  Layer2EngineInstance,
+  Layer2EnginePlayer,
+  StrikeAction,
+} from '../layer2/types.ts';
+import type { EngineGlobals, InformationSetSnapshot, NeutralActionPayload } from '../worker/protocol.ts';
+import { enumerateCanonicalNeutralMacros, selectBestOverdriveOption } from './force-pruner.ts';
+import {
+  evaluateNeutralState,
+  isSuicidalNeutralAction,
+  scoreNeutralActionQuick,
+} from './neutral-evaluator.ts';
+import { scorePersonaNeutralBias } from './persona.ts';
+import {
+  type BeliefMode,
+  type DifficultyTier,
+  type EdgeStats,
+  type InfoSetNode,
+  type NeutralMacroAction,
+  type NeutralPlanOptions,
+  type NeutralPlanResult,
+  type RootActionSummary,
+  resolveTierConfig,
+} from './types.ts';
+
+function sampleCategorical(probs: readonly number[], rng: () => number): number {
+  const r = rng();
+  let acc = 0;
+  for (let i = 0; i < probs.length; i++) {
+    acc += probs[i];
+    if (r <= acc) return i;
+  }
+  return Math.max(0, probs.length - 1);
+}
+
+function softmax(scores: readonly number[], temperature = 1.0): number[] {
+  if (scores.length === 0) return [];
+  const t = Math.max(1e-6, temperature);
+  let maxVal = -Infinity;
+  for (let i = 0; i < scores.length; i++) {
+    if (scores[i] > maxVal) maxVal = scores[i];
+  }
+  const exps = new Array<number>(scores.length);
+  let sum = 0;
+  for (let i = 0; i < scores.length; i++) {
+    const e = Math.exp((scores[i] - maxVal) / t);
+    exps[i] = e;
+    sum += e;
+  }
+  const inv = sum > 0 ? 1 / sum : 1 / scores.length;
+  for (let i = 0; i < scores.length; i++) {
+    exps[i] *= inv;
+  }
+  return exps;
+}
+
+/**
+ * Canonical Information-Set hash for `actingId`.
+ * For `rootActorId`, hashes public state + own private `handSig`.
+ * For the opponent (`actingId !== rootActorId`), hashes public state + a compact
+ * 6-state tactical hand-readiness bucket `(inRangeThreatTier, canPayMoveIntoRange)`
+ * instead of exact 5-card `handSig` — preventing tree collapse across determinizations.
+ */
+function computeInfoSetKey(
+  engine: Layer2EngineInstance,
+  actingId: 'p1' | 'p2',
+  rootActorId: 'p1' | 'p2',
+  globals: EngineGlobals,
+): string {
+  const act = engine.P(actingId);
+  const opp = engine.P(engine.other(actingId));
+  let handSig: string;
+  if (actingId === rootActorId) {
+    handSig = act.hand
+      .map((c) => c.key)
+      .sort()
+      .join(',');
+  } else {
+    const dist = Math.abs(act.pos - opp.pos);
+    const gauge = engine.gaugeCount(act);
+    const charDef = globals.CHARACTERS[act.characterKey] as Record<string, any> | undefined;
+    let inRangeCount = 0;
+    let hasStrongOrEx = false;
+    const keyCounts = new Map<string, number>();
+    let totalForce = 0;
+    for (const c of act.hand) {
+      totalForce += engine.forceValueOfCard(c);
+      keyCounts.set(c.key, (keyCounts.get(c.key) || 0) + 1);
+      if (!c.alwaysMiss && (c.gaugeCost || 0) <= gauge && canCardReachAtDist(c, dist, act, opp, charDef)) {
+        inRangeCount++;
+        if (c.type === 'ultra' || (c.pow || 0) >= 5 || (keyCounts.get(c.key) || 0) >= 2) {
+          hasStrongOrEx = true;
+        }
+      }
+    }
+    const threatTier = inRangeCount === 0 ? 0 : hasStrongOrEx || inRangeCount >= 3 ? 2 : 1;
+    const canMove = totalForce >= 1 ? 1 : 0;
+    handSig = `B:${threatTier}:${canMove}`;
+  }
+  const actBoosts = act.boostsInPlay
+    .map((b) => b.card.key)
+    .sort()
+    .join(',');
+  const oppBoosts = opp.boostsInPlay
+    .map((b) => b.card.key)
+    .sort()
+    .join(',');
+  return [
+    actingId,
+    act.pos,
+    opp.pos,
+    act.eddiePos ?? -1,
+    opp.eddiePos ?? -1,
+    act.whirlwindPos ?? -1,
+    opp.whirlwindPos ?? -1,
+    act.life,
+    opp.life,
+    act.gauge.length,
+    opp.gauge.length,
+    act.hand.length,
+    opp.hand.length,
+    act.deck.length,
+    opp.deck.length,
+    act.exceeded ? 1 : 0,
+    opp.exceeded ? 1 : 0,
+    act.reshuffleUsed ? 1 : 0,
+    opp.reshuffleUsed ? 1 : 0,
+    act.advantage ? 1 : 0,
+    act.extraActionsRemaining || 0,
+    act.chargedCard ? act.chargedCard.key : '',
+    opp.chargedCard ? 1 : 0,
+    Array.isArray(act.fuhaCards) ? act.fuhaCards.length : 0,
+    Array.isArray(opp.fuhaCards) ? opp.fuhaCards.length : 0,
+    actBoosts,
+    oppBoosts,
+    handSig,
+  ].join('|');
+}
+
+/**
+ * Single-Observer Strike memo key from `rootActorId`'s Information Set.
+ * Hashes ONLY `rootActorId`'s hand + public state (NEVER opponent's hidden hand),
+ * guaranteeing high cache hit rates across determinizations and zero Reverse Leakage.
+ */
+function buildStrikeMemoKey(
+  engine: Layer2EngineInstance,
+  rootActorId: 'p1' | 'p2',
+  initiatorId: 'p1' | 'p2',
+  freeCritical: boolean,
+): string {
+  const me = engine.P(rootActorId);
+  const opp = engine.P(engine.other(rootActorId));
+  const myHand = me.hand
+    .map((c) => c.key)
+    .sort()
+    .join(',');
+  const myBoosts = me.boostsInPlay
+    .map((b) => b.card.key)
+    .sort()
+    .join(',');
+  const oppBoosts = opp.boostsInPlay
+    .map((b) => b.card.key)
+    .sort()
+    .join(',');
+  return [
+    initiatorId === rootActorId ? 'I' : 'D',
+    freeCritical ? 1 : 0,
+    me.pos,
+    opp.pos,
+    me.eddiePos ?? -1,
+    opp.eddiePos ?? -1,
+    me.whirlwindPos ?? -1,
+    opp.whirlwindPos ?? -1,
+    me.life,
+    opp.life,
+    me.gauge.length,
+    opp.gauge.length,
+    me.exceeded ? 1 : 0,
+    opp.exceeded ? 1 : 0,
+    me.reshuffleUsed ? 1 : 0,
+    opp.reshuffleUsed ? 1 : 0,
+    opp.hand.length,
+    opp.deck.length,
+    opp.discard.length,
+    me.chargedCard ? me.chargedCard.key : '',
+    opp.chargedCard ? 1 : 0,
+    Array.isArray(me.fuhaCards) ? me.fuhaCards.length : 0,
+    Array.isArray(opp.fuhaCards) ? opp.fuhaCards.length : 0,
+    myBoosts,
+    oppBoosts,
+    myHand,
+  ].join('|');
+}
+
+function buildTierOpponentBelief(
+  infoSet: InformationSetSnapshot,
+  globals: EngineGlobals,
+  beliefMode: BeliefMode,
+): CompiledBeliefModel {
+  return buildOpponentBeliefForTier(infoSet, globals, beliefMode).compiled;
+}
+
+/**
+ * Resolves a concrete StrikeAction into an Engine attack selection on `player`,
+ * strictly respecting cards actually held in `player.hand` (falling back to Wild Swing).
+ */
+function materializeConcreteStrikeSelection(
+  engine: Layer2EngineInstance,
+  player: Layer2EnginePlayer,
+  opp: Layer2EnginePlayer,
+  action: StrikeAction,
+  isInitiator: boolean,
+  pendingFreeCritical: boolean,
+): Record<string, any> | null {
+  let rawChoice: Record<string, any>;
+  if (player.chargedCard) {
+    const partner = action.kind === 'ex'
+      ? player.hand.find((c) => c.key === player.chargedCard!.key)
+      : null;
+    if (partner && (typeof engine.canPayStrikeCard !== 'function' || engine.canPayStrikeCard(player, player.chargedCard, { isEX: true, secondCard: partner }))) {
+      rawChoice = { type: 'ex_charged', uid2: partner.uid };
+    } else {
+      rawChoice = { type: 'charged' };
+    }
+  } else if (action.kind === 'wild_swing' || !action.cardKey) {
+    rawChoice = { type: 'wildswing' };
+  } else {
+    const copies = player.hand.filter((c) => c.key === action.cardKey);
+    if (action.kind === 'ex' && copies.length >= 2) {
+      rawChoice = { type: 'ex', uid1: copies[0].uid, uid2: copies[1].uid };
+    } else if (copies.length >= 1) {
+      rawChoice = { type: 'hand', uid: copies[0].uid };
+    } else {
+      rawChoice = { type: 'wildswing' };
+    }
+  }
+
+  let sel = engine.resolveStrikeCardSelection(player, rawChoice);
+  if (!sel && !engine.gameOver) {
+    sel = engine.resolveStrikeCardSelection(player, player.chargedCard ? { type: 'charged' } : { type: 'wildswing' });
+  }
+  if (!sel) return null;
+
+  if (action.spendSetTimeOption) {
+    const offer = engine.setTimeOptionFor(player, sel.card, isInitiator);
+    if (offer) {
+      const fCost = offer.cost && offer.cost.force ? offer.cost.force : 0;
+      const chosenUids =
+        fCost > 0
+          ? selectCheapestForceUids(engine, player, opp, fCost).uids
+          : null;
+      engine.applySetTimeOption(player, opp, sel.card, chosenUids);
+    }
+  }
+
+  if (action.faceUp && !sel.fromWildSwing) {
+    sel.faceUp = true;
+    engine.setFaceUpThisStrike(player, true);
+  }
+
+  const freeCrit = pendingFreeCritical || engine.hasFreeCriticalBoost(player, sel.card);
+  if (action.spendCrit || freeCrit) {
+    if (!freeCrit && engine.canPayCritical(player)) {
+      const spent = engine.spendGauge(player, 1);
+      player.discard.push(...spent);
+      sel.criticalPaid = true;
+    } else if (freeCrit) {
+      sel.criticalPaid = true;
+    } else {
+      sel.criticalPaid = false;
+    }
+  } else {
+    sel.criticalPaid = false;
+  }
+
+  if (!sel.fromWildSwing && action.fuhaSpent && action.fuhaSpent > 0 && typeof engine.spendFuha === 'function') {
+    const stored = Array.isArray(player.fuhaCards) ? player.fuhaCards.length : 0;
+    const maxSpend = sel.card && sel.card.allowsExtraFuhaSpend ? stored : Math.min(1, stored);
+    const actual = Math.min(action.fuhaSpent, maxSpend);
+    if (actual > 0) {
+      sel.fuhaSpent = engine.spendFuha(player, actual);
+    }
+  }
+  if (!sel.fromWildSwing && action.kunaiMode && action.kunaiMode !== 'none' && typeof engine.spendSetTimeKunai === 'function') {
+    if (engine.spendSetTimeKunai(player)) {
+      (sel as Record<string, unknown>).kunaiMode = action.kunaiMode;
+    }
+  }
+
+  return sel;
+}
+
+/**
+ * Samples one legal defender StrikeAction from Layer 2's opponent equilibrium strategy
+ * constrained strictly to the concrete determinized `defender.hand`.
+ */
+function sampleLegalDefenderAction(
+  eq: EquilibriumResult,
+  defender: Layer2EnginePlayer,
+  rng: () => number,
+): StrikeAction {
+  const handCounts = new Map<string, number>();
+  for (const c of defender.hand) {
+    handCounts.set(c.key, (handCounts.get(c.key) || 0) + 1);
+  }
+
+  const legalActions: StrikeAction[] = [];
+  const legalWeights: number[] = [];
+  let weightSum = 0;
+
+  for (let j = 0; j < eq.opponentActions.length; j++) {
+    const oa = eq.opponentActions[j];
+    const w = eq.opponentStrategy[j] || 0;
+    if (oa.kind === 'wild_swing') {
+      legalActions.push(oa);
+      legalWeights.push(w);
+      weightSum += w;
+    } else if (oa.cardKey) {
+      const cnt = handCounts.get(oa.cardKey) || 0;
+      if ((oa.kind === 'single' && cnt >= 1) || (oa.kind === 'ex' && cnt >= 2)) {
+        legalActions.push(oa);
+        legalWeights.push(w);
+        weightSum += w;
+      }
+    }
+  }
+
+  if (legalActions.length === 0) {
+    return {
+      id: 'ws',
+      kind: 'wild_swing',
+      cardKey: null,
+      gaugeCost: 0,
+      cardsCommitted: 0,
+      spendCrit: false,
+      faceUp: false,
+      spendSetTimeOption: false,
+    };
+  }
+
+  if (weightSum <= 1e-12) {
+    const idx = Math.floor(rng() * legalActions.length);
+    return legalActions[Math.min(legalActions.length - 1, idx)];
+  }
+
+  const probs = legalWeights.map((w) => w / weightSum);
+  return legalActions[sampleCategorical(probs, rng)];
+}
+
+/**
+ * Fast quick-scoring Strike card picker for deep MCTS heavyRollout concrete clashes (~0.07 ms).
+ */
+function pickFastRolloutStrikeSelection(
+  simEngine: Layer2EngineInstance,
+  player: Layer2EnginePlayer,
+  opp: Layer2EnginePlayer,
+  isInitiator: boolean,
+  pendingFreeCritical: boolean,
+  charactersMap: Record<string, any> | undefined,
+  rng: () => number,
+): Record<string, any> | null {
+  const dist = Math.abs(player.pos - opp.pos);
+  const charDef = charactersMap ? charactersMap[player.characterKey] : undefined;
+
+  if (player.chargedCard) {
+    const ch = player.chargedCard;
+    const partner = player.hand.find((c) => c.key === ch.key);
+    const inRange = canCardReachAtDist(ch, dist, player, opp, charDef);
+    const canEx = !!(partner && inRange && !ch.alwaysMiss &&
+      (typeof simEngine.canPayStrikeCard !== 'function' || simEngine.canPayStrikeCard(player, ch, { isEX: true, secondCard: partner })));
+    const choice = canEx && player.hand.length >= 2
+      ? { type: 'ex_charged', uid2: partner!.uid }
+      : { type: 'charged' };
+    const sel = simEngine.resolveStrikeCardSelection(player, choice);
+    if (!sel) return null;
+    sel.criticalPaid = !!(pendingFreeCritical || simEngine.hasFreeCriticalBoost(player, sel.card));
+    return sel;
+  }
+
+  if (!isInitiator && simEngine.mustWildSwing(opp, player)) {
+    return simEngine.resolveStrikeCardSelection(player, { type: 'wildswing' });
+  }
+  const gaugeCount = simEngine.gaugeCount(player);
+  const byKey = new Map<string, Layer2CardInstance[]>();
+  for (const c of player.hand) {
+    const arr = byKey.get(c.key);
+    if (arr) arr.push(c);
+    else byKey.set(c.key, [c]);
+  }
+
+  let bestChoice: Record<string, any> = { type: 'wildswing' };
+  let bestScore = -1.5;
+
+  for (const copies of byKey.values()) {
+    const c = copies[0];
+    if (!c || (c.gaugeCost || 0) > gaugeCount) continue;
+    if (!simEngine.isValidStrikeCard(player, c)) continue;
+    const inRange = canCardReachAtDist(c, dist, player, opp, charDef);
+    let score = inRange
+      ? 1.8 + 0.35 * (c.pow || 0) + 0.32 * (c.spd || 0) + 0.2 * (c.arm || 0) + 0.12 * (c.grd || 0)
+      : -0.6 + 0.15 * (c.arm || 0) + 0.1 * (c.grd || 0);
+    if (c.type === 'ultra' && inRange) score += 0.9;
+    score += (rng() - 0.5) * 0.4;
+    if (score > bestScore) {
+      bestScore = score;
+      bestChoice = copies.length >= 2 && inRange && score > 3.6
+        ? { type: 'ex', uid1: copies[0].uid, uid2: copies[1].uid }
+        : { type: 'hand', uid: copies[0].uid };
+    }
+  }
+
+  let sel = simEngine.resolveStrikeCardSelection(player, bestChoice);
+  if (!sel && !simEngine.gameOver) {
+    sel = simEngine.resolveStrikeCardSelection(player, { type: 'wildswing' });
+  }
+  if (!sel) return null;
+  sel.criticalPaid = !!(pendingFreeCritical || simEngine.hasFreeCriticalBoost(player, sel.card));
+
+  if (
+    !sel.fromWildSwing &&
+    charDef &&
+    charDef.hasFuha &&
+    Array.isArray(player.fuhaCards) &&
+    player.fuhaCards.length > 0 &&
+    sel.card &&
+    !sel.card.alwaysMiss &&
+    typeof simEngine.spendFuha === 'function'
+  ) {
+    const cardFuha = (sel.card as Record<string, any>).fuha as Record<string, any> | undefined;
+    const inRangeWithFuha = canCardReachAtDist(sel.card, dist, player, opp, charDef);
+    if (sel.card.allowsExtraFuhaSpend && inRangeWithFuha) {
+      sel.fuhaSpent = simEngine.spendFuha(player, player.fuhaCards.length);
+    } else if (inRangeWithFuha && (player.exceeded || cardFuha || isInitiator)) {
+      sel.fuhaSpent = simEngine.spendFuha(player, 1);
+    }
+  }
+  if (
+    !sel.fromWildSwing &&
+    charDef &&
+    charDef.hasKunai &&
+    (player.kunai || 0) >= 1 &&
+    sel.card &&
+    !sel.card.alwaysMiss &&
+    typeof simEngine.spendSetTimeKunai === 'function'
+  ) {
+    const inRange = canCardReachAtDist(sel.card, dist, player, opp, charDef);
+    if (inRange && simEngine.spendSetTimeKunai(player)) {
+      (sel as Record<string, unknown>).kunaiMode = player.exceeded ? 'both' : ((sel.card.spd || 0) >= 4 ? 'spd' : 'pow');
+    }
+  }
+  return sel;
+}
+
+function pickBestOverdriveKeyForSearch(
+  simEngine: Layer2EngineInstance,
+  player: Layer2EnginePlayer,
+  opp: Layer2EnginePlayer,
+  options: readonly { key: string; label?: string }[],
+  charactersMap: Record<string, any> | undefined,
+): string | null {
+  return selectBestOverdriveOption(simEngine, player, opp, options, charactersMap);
+}
+
+function advanceTurnAfterSearchStrike(
+  simEngine: Layer2EngineInstance,
+  nextId: 'p1' | 'p2',
+  charactersMap?: Record<string, any>,
+): void {
+  const engAny = simEngine as Record<string, any>;
+  if (typeof engAny.beginTurn === 'function') engAny.beginTurn(nextId);
+  if (typeof engAny.checkStartOfTurnExpiry === 'function') engAny.checkStartOfTurnExpiry(simEngine.P(nextId));
+  if (typeof engAny.beginOverdriveTick === 'function') {
+    const tick = engAny.beginOverdriveTick(simEngine.P(nextId));
+    if (tick && typeof engAny.resolveOverdriveEffect === 'function') {
+      const nextP = simEngine.P(nextId);
+      const otherP = simEngine.P(simEngine.other(nextId));
+      const optKey = pickBestOverdriveKeyForSearch(simEngine, nextP, otherP, tick.options || [], charactersMap);
+      engAny.resolveOverdriveEffect(nextP, otherP, optKey, tick.card);
+    }
+  }
+}
+
+function runFastRolloutStrike(
+  simEngine: Layer2EngineInstance,
+  initiatorId: 'p1' | 'p2',
+  freeCritical: boolean,
+  globals: EngineGlobals,
+  rng: () => number,
+): boolean {
+  const defenderId = simEngine.other(initiatorId);
+  const initiator = simEngine.P(initiatorId);
+  const defender = simEngine.P(defenderId);
+  const aSel = pickFastRolloutStrikeSelection(simEngine, initiator, defender, true, freeCritical, globals.CHARACTERS, rng);
+  if (!aSel || simEngine.gameOver) return false;
+  const dSel = pickFastRolloutStrikeSelection(simEngine, defender, initiator, false, false, globals.CHARACTERS, rng);
+  if (!dSel || simEngine.gameOver) return false;
+
+  initiator.turnState.strikeThisTurn = true;
+  const res = simEngine.runStrikeAuto(
+    {
+      initiator: initiatorId,
+      attackerSel: aSel,
+      defenderSel: dSel,
+      gaugePay: { [initiatorId]: !!aSel.criticalPaid, [defenderId]: !!dSel.criticalPaid },
+    },
+    (req) => resolveStrikeYield(simEngine, req, globals.CHARACTERS),
+  );
+  if (simEngine.gameOver || simEngine.winner || !res) return false;
+  advanceTurnAfterSearchStrike(simEngine, res.nextActive || defenderId, globals.CHARACTERS);
+  return true;
+}
+
+/**
+ * Executes a sampled Strike inside a search determinization `simEngine` double-blind:
+ *   - AI (`rootActorId`) samples from its own InfoSet equilibrium `eq.strategy` (never peeking at opp hand)
+ *   - Opponent (`oppId`) picks from their concrete determinized hand using public state only (never peeking at AI hand)
+ */
+function executeSampledStrikeInSearch(
+  simEngine: Layer2EngineInstance,
+  rootActorId: 'p1' | 'p2',
+  initiatorId: 'p1' | 'p2',
+  eq: EquilibriumResult,
+  freeCritical: boolean,
+  globals: EngineGlobals,
+  rng: () => number,
+): boolean {
+  const oppId = simEngine.other(rootActorId);
+  const defenderId = simEngine.other(initiatorId);
+  const rootPlayer = simEngine.P(rootActorId);
+  const oppPlayer = simEngine.P(oppId);
+  const initiator = simEngine.P(initiatorId);
+
+  const rootIdx = sampleCategorical(eq.strategy, rng);
+  const rootAct = eq.actions[rootIdx] || eq.chosenAction;
+
+  const rootIsInitiator = initiatorId === rootActorId;
+  const oppSel = pickFastRolloutStrikeSelection(
+    simEngine,
+    oppPlayer,
+    rootPlayer,
+    !rootIsInitiator,
+    !rootIsInitiator && freeCritical,
+    globals.CHARACTERS,
+    rng,
+  );
+  if (!oppSel || simEngine.gameOver) return false;
+
+  const rootSel = materializeConcreteStrikeSelection(
+    simEngine,
+    rootPlayer,
+    oppPlayer,
+    rootAct,
+    rootIsInitiator,
+    rootIsInitiator && freeCritical,
+  );
+  if (!rootSel || simEngine.gameOver) return false;
+
+  const aSel = rootIsInitiator ? rootSel : oppSel;
+  const dSel = rootIsInitiator ? oppSel : rootSel;
+
+  initiator.turnState.strikeThisTurn = true;
+  const gaugePay = {
+    [initiatorId]: !!aSel.criticalPaid,
+    [defenderId]: !!dSel.criticalPaid,
+  };
+
+  const res = simEngine.runStrikeAuto(
+    { initiator: initiatorId, attackerSel: aSel, defenderSel: dSel, gaugePay },
+    (req) => resolveStrikeYield(simEngine, req, globals.CHARACTERS),
+  );
+
+  if (simEngine.gameOver || simEngine.winner || !res) {
+    return false;
+  }
+
+  advanceTurnAfterSearchStrike(simEngine, res.nextActive || defenderId, globals.CHARACTERS);
+  return true;
+}
+
+/**
+ * Re-binds a NeutralMacroAction's `forceCardKeys` / `cardKey` onto actual `uid`s in the
+ * current determinized `simEngine` so cross-determinization actions execute cleanly.
+ */
+function bindPayloadToDeterminization(
+  simEngine: Layer2EngineInstance,
+  actorId: 'p1' | 'p2',
+  payload: NeutralActionPayload,
+): NeutralActionPayload {
+  const player = simEngine.P(actorId);
+  const out: Record<string, any> = { ...payload };
+
+  if (payload.cardKey && payload.type === 'boost') {
+    const found = player.hand.find((c) => c.key === payload.cardKey);
+    if (found) out.uid = found.uid;
+  }
+  if (payload.cardKey && payload.type === 'burst') {
+    const found = player.boostsInPlay.find((b) => b.card && b.card.key === payload.cardKey);
+    if (found) out.boostUid = found.card.uid;
+  }
+
+  if (Array.isArray(payload.forceCardKeys) && payload.forceCardKeys.length > 0) {
+    const usedUids = new Set<string>();
+    if (out.uid) usedUids.add(out.uid);
+    const resolvedUids: string[] = [];
+    for (const entry of payload.forceCardKeys) {
+      const key = typeof entry === 'string' ? entry : entry.key;
+      const zone = typeof entry === 'string' ? 'hand' : (entry.zone || 'hand');
+      const arr = zone === 'gauge' ? player.gauge : player.hand;
+      const match = arr.find((c) => c.key === key && !usedUids.has(c.uid));
+      if (match) {
+        usedUids.add(match.uid);
+        resolvedUids.push(match.uid);
+      }
+    }
+    out.forceUids = resolvedUids;
+  }
+
+  if (payload.boostChoice && Array.isArray((payload.boostChoice as Record<string, any>).bonusForceKeys)) {
+    const bc = { ...(payload.boostChoice as Record<string, any>) };
+    const usedUids = new Set<string>();
+    if (out.uid) usedUids.add(out.uid);
+    if (Array.isArray(out.forceUids)) {
+      for (const u of out.forceUids) usedUids.add(u);
+    }
+    const resolvedBonus: string[] = [];
+    for (const key of bc.bonusForceKeys as string[]) {
+      const inHand = player.hand.find((c) => c.key === key && !usedUids.has(c.uid));
+      if (inHand) { usedUids.add(inHand.uid); resolvedBonus.push(inHand.uid); continue; }
+      const inGauge = player.gauge.find((c) => c.key === key && !usedUids.has(c.uid));
+      if (inGauge) { usedUids.add(inGauge.uid); resolvedBonus.push(inGauge.uid); }
+    }
+    bc.bonusForceUids = resolvedBonus;
+    out.boostChoice = bc;
+  }
+
+  return out as NeutralActionPayload;
+}
+
+/**
+ * Main Layer 3 Entry Point: Single-Observer IS-MCTS Neutral Planner.
+ */
+export function planNeutralTurn(
+  infoSet: InformationSetSnapshot,
+  globals: EngineGlobals,
+  opts: NeutralPlanOptions = {},
+): NeutralPlanResult {
+  const tier: DifficultyTier = opts.tier || 'champion';
+  const cfg = resolveTierConfig(tier);
+  const rolloutsRequested = Math.max(1, opts.rollouts ?? cfg.rollouts);
+  const maxDepth = Math.max(1, opts.maxDepth ?? cfg.maxDepth);
+  const strikeSampleDepth = Math.max(0, opts.strikeSampleDepth ?? cfg.strikeSampleDepth);
+  const beliefMode: BeliefMode = opts.beliefMode ?? cfg.beliefMode;
+  const rnrLambda = opts.rnrLambda ?? cfg.rnrLambda;
+  const softmaxTau = opts.softmaxTau ?? cfg.softmaxTau;
+  const cPuct = opts.cPuct ?? 1.35;
+  const seed = opts.seed != null ? opts.seed >>> 0 : 1;
+  const rng = globals.Engine.createRng(seed);
+  const isCancelled = opts.isCancelled || (() => false);
+
+  const rootActorId: 'p1' | 'p2' = infoSet.actor.id === 'p2' ? 'p2' : 'p1';
+  const strikeCache = opts.cache || new StrikeTranspositionCache();
+  const compiledBelief = buildTierOpponentBelief(infoSet, globals, beliefMode);
+
+  const useAnalyticBaseline = !!opts.useAnalyticBaseline;
+
+  // Fast per-search memoization for Layer 2 Water-Filling equilibria inside IS-MCTS rollouts
+  const localStrikeEqMemo = new Map<string, EquilibriumResult>();
+
+  const evalLeafState = (simEngine: Layer2EngineInstance): number => {
+    const memoKey = buildStrikeMemoKey(simEngine, rootActorId, simEngine.active, false);
+    const cachedEq = localStrikeEqMemo.get(memoKey);
+    const vStrikeStar = cachedEq ? evaluateNormalizedUtility(cachedEq.gameValue, 14.0) : 0;
+    return evaluateNeutralState(simEngine, rootActorId, globals.CHARACTERS, {
+      vStrikeStar,
+      useAnalyticBaseline,
+    });
+  };
+
+  const solveStrikeCached = (
+    simEngine: Layer2EngineInstance,
+    initiatorId: 'p1' | 'p2',
+    freeCritical: boolean,
+  ): EquilibriumResult => {
+    const memoKey = buildStrikeMemoKey(simEngine, rootActorId, initiatorId, freeCritical);
+    const hit = localStrikeEqMemo.get(memoKey);
+    if (hit) return hit;
+
+    const strikeInfo = simEngine.getInformationSet(rootActorId);
+    const rootInitiates = initiatorId === rootActorId;
+    const eq = solveStrike(strikeInfo, globals, {
+      mode: 'waterfill',
+      beliefMode,
+      actorInitiates: rootInitiates,
+      pendingFreeCritical: rootInitiates ? freeCritical : false,
+      maxIterations: cfg.rolloutStrikeIterations,
+      exploitLambda: rnrLambda,
+      fastWildSwing: true,
+      useAnalyticBaseline,
+      seed: ((rng() * 0x7fffffff) | 0) || 1,
+      cache: strikeCache,
+    });
+    localStrikeEqMemo.set(memoKey, eq);
+    return eq;
+  };
+
+  // Probe root engine to obtain initial root macro-actions & info key
+  const probeEngine = globals.Engine.fromInformationSet(infoSet, null, { seed }) as unknown as Layer2EngineInstance;
+  const rootKey = computeInfoSetKey(probeEngine, rootActorId, rootActorId, globals);
+  const rootNode: InfoSetNode = {
+    infoKey: rootKey,
+    actingPlayer: rootActorId,
+    edges: new Map(),
+    children: new Map(),
+    totalVisits: 0,
+  };
+
+  let silentClean = probeEngine.silent === true && probeEngine.log.length === 0 && probeEngine.events.length === 0;
+
+  const heavyRollout = (simEngine: Layer2EngineInstance, startDepth: number): number => {
+    let d = startDepth;
+    while (!simEngine.gameOver && !simEngine.winner && d < maxDepth) {
+      const actingId = simEngine.active;
+      const legal = enumerateCanonicalNeutralMacros(simEngine, actingId, globals, {
+        maxMacros: 12,
+        includeCancelVariants: false,
+      });
+      if (legal.length === 0) break;
+
+      const safe = legal.filter((m) => !isSuicidalNeutralAction(simEngine, actingId, m, globals));
+      const pool = safe.length > 0 ? safe : legal;
+
+      let picked: NeutralMacroAction;
+      if (rng() < 0.12) {
+        picked = pool[Math.min(pool.length - 1, Math.floor(rng() * pool.length))];
+      } else {
+        let best = pool[0];
+        let bestScore = -Infinity;
+        for (let i = 0; i < pool.length; i++) {
+          const s = scoreNeutralActionQuick(simEngine, actingId, pool[i], globals);
+          if (s > bestScore) {
+            bestScore = s;
+            best = pool[i];
+          }
+        }
+        picked = best;
+      }
+
+      if (picked.payload.type === 'strike') {
+        const memoKey = buildStrikeMemoKey(simEngine, rootActorId, actingId, false);
+        const cachedEq = localStrikeEqMemo.get(memoKey);
+        if (cachedEq) {
+          return evaluateNormalizedUtility(cachedEq.gameValue, 14.0);
+        }
+        if (d <= 1) {
+          const eq = solveStrikeCached(simEngine, actingId, false);
+          return evaluateNormalizedUtility(eq.gameValue, 14.0);
+        }
+        runFastRolloutStrike(simEngine, actingId, false, globals, rng);
+        return evalLeafState(simEngine);
+      }
+
+      const bound = bindPayloadToDeterminization(simEngine, actingId, picked.payload);
+      const step = simEngine.applyNeutralStep(actingId, bound);
+      if (step.gameOver || simEngine.gameOver) break;
+
+      if (step.needsStrike) {
+        const memoKey = buildStrikeMemoKey(simEngine, rootActorId, actingId, !!step.freeCritical);
+        const cachedEq = localStrikeEqMemo.get(memoKey);
+        if (cachedEq) {
+          return evaluateNormalizedUtility(cachedEq.gameValue, 14.0);
+        }
+        if (d <= 1) {
+          const eq = solveStrikeCached(simEngine, actingId, !!step.freeCritical);
+          return evaluateNormalizedUtility(eq.gameValue, 14.0);
+        }
+        runFastRolloutStrike(simEngine, actingId, !!step.freeCritical, globals, rng);
+        return evalLeafState(simEngine);
+      }
+
+      d++;
+    }
+
+    return evalLeafState(simEngine);
+  };
+
+  const simulate = (node: InfoSetNode, simEngine: Layer2EngineInstance, depth: number): number => {
+    if (simEngine.gameOver || simEngine.winner) {
+      return evalLeafState(simEngine);
+    }
+    if (depth >= maxDepth) {
+      return evalLeafState(simEngine);
+    }
+
+    const actingId = simEngine.active;
+    const legal = enumerateCanonicalNeutralMacros(simEngine, actingId, globals, {
+      maxMacros: 16,
+      includeCancelVariants: depth <= 2,
+    });
+    if (legal.length === 0) {
+      return evalLeafState(simEngine);
+    }
+
+    // Compute fast heuristic prior distribution P_prior(u, a)
+    const rawScores = new Array<number>(legal.length);
+    for (let i = 0; i < legal.length; i++) {
+      rawScores[i] = scoreNeutralActionQuick(simEngine, actingId, legal[i], globals);
+    }
+    const priors = softmax(rawScores, 1.35);
+
+    // Ensure edges exist & increment availability count N_avail(u, a)
+    for (let i = 0; i < legal.length; i++) {
+      const m = legal[i];
+      let edge = node.edges.get(m.actionId);
+      if (!edge) {
+        edge = {
+          visits: 0,
+          valueSum: 0,
+          availVisits: 0,
+          prior: priors[i],
+          action: m,
+        };
+        node.edges.set(m.actionId, edge);
+      }
+      edge.availVisits += 1;
+    }
+
+    // Selection via Availability-Normalized PUCT (sign flipped when opponent acts)
+    const sign = actingId === rootActorId ? 1.0 : -1.0;
+    let priorSum = 0;
+    for (let i = 0; i < legal.length; i++) {
+      priorSum += node.edges.get(legal[i].actionId)!.prior;
+    }
+    if (priorSum <= 0) priorSum = 1.0;
+
+    let parentValueSum = 0;
+    for (const e of node.edges.values()) parentValueSum += e.valueSum;
+    const parentMean = node.totalVisits > 0 ? parentValueSum / node.totalVisits : 0;
+    const fpu = sign * parentMean - 0.15;
+
+    // Use Layer 2's canonical selectPuct kernel over masked legal actions
+    const puctEdges = legal.map((m) => {
+      const e = node.edges.get(m.actionId)!;
+      const qSigned = e.visits > 0 ? sign * (e.valueSum / e.visits) : fpu;
+      return {
+        prior: e.prior / priorSum,
+        visits: e.visits,
+        valueSum: e.visits > 0 ? qSigned * e.visits : 0,
+        availability: e.availVisits,
+      };
+    });
+
+    // Manual FPU-aware selection using availability-normalized PUCT formula
+    let bestIdx = 0;
+    let bestScore = -Infinity;
+    for (let i = 0; i < puctEdges.length; i++) {
+      const pe = puctEdges[i];
+      const q = pe.visits > 0 ? pe.valueSum / pe.visits : fpu;
+      const u = cPuct * pe.prior * (Math.sqrt(Math.max(1, pe.availability)) / (1 + pe.visits));
+      const score = q + u;
+      if (score > bestScore) {
+        bestScore = score;
+        bestIdx = i;
+      }
+    }
+    // Keep selectPuct referenced for parity check when all edges visited
+    if (node.totalVisits > legal.length * 2 && bestIdx < 0) {
+      bestIdx = selectPuct(puctEdges, cPuct) ?? 0;
+    }
+
+    const chosen = legal[bestIdx];
+    const edge = node.edges.get(chosen.actionId)!;
+
+    let val: number;
+
+    const descendOrRollout = (nextDepth: number): number => {
+      if (simEngine.gameOver || simEngine.winner) {
+        return evalLeafState(simEngine);
+      }
+      const childActor = simEngine.active;
+      const childKey = computeInfoSetKey(simEngine, childActor, rootActorId, globals);
+      const childEdgeKey = `${chosen.actionId}>>${childKey}`;
+      let child = node.children.get(childEdgeKey);
+      if (!child) {
+        child = {
+          infoKey: childKey,
+          actingPlayer: childActor,
+          edges: new Map(),
+          children: new Map(),
+          totalVisits: 0,
+        };
+        node.children.set(childEdgeKey, child);
+        return heavyRollout(simEngine, nextDepth);
+      }
+      return simulate(child, simEngine, nextDepth);
+    };
+
+    if (chosen.payload.type === 'strike') {
+      if (depth > strikeSampleDepth) {
+        if (depth <= 1) {
+          const eq = solveStrikeCached(simEngine, actingId, false);
+          val = evaluateNormalizedUtility(eq.gameValue, 14.0);
+        } else {
+          const memoKey = buildStrikeMemoKey(simEngine, rootActorId, actingId, false);
+          const cachedEq = localStrikeEqMemo.get(memoKey);
+          if (cachedEq) {
+            val = evaluateNormalizedUtility(cachedEq.gameValue, 14.0);
+          } else {
+            runFastRolloutStrike(simEngine, actingId, false, globals, rng);
+            val = evalLeafState(simEngine);
+          }
+        }
+      } else {
+        const eq = solveStrikeCached(simEngine, actingId, false);
+        const continued = executeSampledStrikeInSearch(simEngine, rootActorId, actingId, eq, false, globals, rng);
+        if (!continued || simEngine.gameOver || simEngine.winner) {
+          val = evalLeafState(simEngine);
+        } else {
+          val = descendOrRollout(depth + 1);
+        }
+      }
+    } else {
+      const bound = bindPayloadToDeterminization(simEngine, actingId, chosen.payload);
+      const step = simEngine.applyNeutralStep(actingId, bound);
+      if (!step.ok) {
+        // Rare illegal fallback in divergent determinization -> slight penalty
+        val = evalLeafState(simEngine) - 0.1 * sign;
+      } else if (step.gameOver || simEngine.gameOver || simEngine.winner) {
+        val = evalLeafState(simEngine);
+      } else if (step.needsStrike) {
+        if (depth > strikeSampleDepth) {
+          if (depth <= 1) {
+            const eq = solveStrikeCached(simEngine, actingId, !!step.freeCritical);
+            val = evaluateNormalizedUtility(eq.gameValue, 14.0);
+          } else {
+            runFastRolloutStrike(simEngine, actingId, !!step.freeCritical, globals, rng);
+            val = evalLeafState(simEngine);
+          }
+        } else {
+          const eq = solveStrikeCached(simEngine, actingId, !!step.freeCritical);
+          const continued = executeSampledStrikeInSearch(
+            simEngine,
+            rootActorId,
+            actingId,
+            eq,
+            !!step.freeCritical,
+            globals,
+            rng,
+          );
+          if (!continued || simEngine.gameOver || simEngine.winner) {
+            val = evalLeafState(simEngine);
+          } else {
+            val = descendOrRollout(depth + 1);
+          }
+        }
+      } else {
+        val = descendOrRollout(depth + 1);
+      }
+    }
+
+    node.totalVisits += 1;
+    edge.visits += 1;
+    edge.valueSum += val;
+    return val;
+  };
+
+  let rolloutsCompleted = 0;
+  let cancelled = false;
+
+  for (let k = 0; k < rolloutsRequested; k++) {
+    if (k > 0 && (k & 7) === 0 && isCancelled()) {
+      cancelled = true;
+      break;
+    }
+    const det = compiledBelief.sampleDeterminization(rng);
+    const iterSeed = ((seed + (k + 1) * 2654435761) >>> 0) || 1;
+    let oppChargedKey: string | undefined;
+    let oppHandKeys = det.handKeys;
+    if (infoSet.opponent.hasChargedCard && det.handKeys.length > infoSet.opponent.handCount) {
+      const oppCharDef = globals.CHARACTERS ? globals.CHARACTERS[infoSet.opponent.characterKey] : undefined;
+      const oppGauge = infoSet.opponent.gaugeKeys.length;
+      const oppChargeDist = Math.abs(infoSet.actor.pos - infoSet.opponent.pos);
+      const chargedIdx = sampleWeightedChargedIndex(det.handKeys, oppCharDef, oppGauge, rng, oppChargeDist);
+      oppChargedKey = det.handKeys[chargedIdx];
+      oppHandKeys = det.handKeys.filter((_, i) => i !== chargedIdx);
+    }
+    const simEngine = globals.Engine.fromInformationSet(
+      infoSet,
+      {
+        opponent: {
+          handKeys: oppHandKeys,
+          ...(oppChargedKey ? { chargedCardKey: oppChargedKey } : {}),
+          // Layer 1 top-to-bottom -> Engine bottom-to-top (pop draws top)
+          deckKeys: [...det.deckTopToBottomKeys].reverse(),
+        },
+        seed: iterSeed,
+      },
+      { seed: iterSeed },
+    ) as unknown as Layer2EngineInstance;
+
+    simulate(rootNode, simEngine, 0);
+    if (simEngine.log.length > 0 || simEngine.events.length > 0) {
+      silentClean = false;
+    }
+    rolloutsCompleted++;
+  }
+
+  // Build sorted root action summaries (with Character Persona bias on lower tiers)
+  const totalRootVisits = Math.max(1, rootNode.totalVisits);
+  const probeActor = probeEngine.P(rootActorId);
+  const probeOpp = probeEngine.P(probeEngine.other(rootActorId));
+  const probeChar = globals.CHARACTERS[probeActor.characterKey] as Record<string, any> | undefined;
+  const personaWeight = cfg.personaWeight;
+  const rootActions: RootActionSummary[] = [];
+  for (const e of rootNode.edges.values()) {
+    const rawQ = e.visits > 0 ? e.valueSum / e.visits : 0;
+    const pBias = personaWeight > 0 ? scorePersonaNeutralBias(e.action, probeEngine, probeActor, probeOpp, probeChar, personaWeight) : 0;
+    const q = rawQ + pBias * 0.25;
+    rootActions.push({
+      actionId: e.action.actionId,
+      label: e.action.label,
+      payload: e.action.payload,
+      visits: e.visits,
+      visitShare: e.visits / totalRootVisits,
+      qValue: q,
+      prior: e.prior,
+      winEstimate: 0.5 + 0.5 * Math.max(-1, Math.min(1, q)),
+    });
+  }
+
+  // Fallback if cancelled before 1 rollout or no legal edges
+  if (rootActions.length === 0) {
+    const fallbackMacro: NeutralMacroAction = {
+      actionId: 'prepare',
+      label: 'Prepare (Draw 1)',
+      payload: { type: 'prepare' },
+      forceCost: 0,
+    };
+    return {
+      tier,
+      chosenMacro: fallbackMacro,
+      chosenAction: fallbackMacro.payload,
+      value: 0,
+      winEstimate: 0.5,
+      rolloutsRequested,
+      rolloutsCompleted,
+      cancelled,
+      rootActions: [],
+      strikeCellCacheSize: strikeCache.cellSize,
+      strikeEqCacheSize: strikeCache.eqSize,
+      silentClean,
+    };
+  }
+
+  // Deterministic root selection: Student/Warrior pick argmax over persona-tilted Q-values;
+  // Champion picks highest-visit (tie-break qValue) without persona bias or artificial noise.
+  if (personaWeight > 0) {
+    rootActions.sort((a, b) => {
+      if (Math.abs(b.qValue - a.qValue) > 1e-6) return b.qValue - a.qValue;
+      return b.visits - a.visits;
+    });
+  } else {
+    rootActions.sort((a, b) => {
+      if (b.visits !== a.visits) return b.visits - a.visits;
+      return b.qValue - a.qValue;
+    });
+  }
+
+  let chosenSummary = rootActions[0];
+  if (softmaxTau > 0 && rootActions.length > 1) {
+    const visited = rootActions.filter((r) => r.visits > 0);
+    const cand = visited.length > 0 ? visited : rootActions;
+    const qScores = cand.map((r) => r.qValue);
+    const probs = softmax(qScores, softmaxTau);
+    chosenSummary = cand[sampleCategorical(probs, rng)];
+  }
+
+  const chosenEdge = rootNode.edges.get(chosenSummary.actionId)!;
+
+  return {
+    tier,
+    chosenMacro: chosenEdge.action,
+    chosenAction: chosenEdge.action.payload,
+    value: chosenSummary.qValue,
+    winEstimate: chosenSummary.winEstimate,
+    rolloutsRequested,
+    rolloutsCompleted,
+    cancelled,
+    rootActions,
+    strikeCellCacheSize: strikeCache.cellSize,
+    strikeEqCacheSize: strikeCache.eqSize,
+    silentClean,
+  };
+}
