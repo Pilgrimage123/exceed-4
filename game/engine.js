@@ -63,7 +63,7 @@ function buildDeck(characterKey, uidFn) {
     // Season 5 Astral Heat cards never start in the deck — they sit out of play
     // until their owner takes the Reshuffle action (see Engine's constructor, which
     // sets them aside, and manualReshuffle/endOfTurnDraw, which bring them in).
-    if (c.isAstral) continue;
+    if (c.isAstral || c.isFatality) continue;
     // `copies: 0` is a real value (Happy Chaos's Deus Ex Machina is never in the deck),
     // so this cannot use `||` — that would silently turn 0 back into the default 2.
     const n = c.copies == null ? 2 : c.copies;
@@ -93,6 +93,7 @@ function makeStrikeState() {
     beforeKunaiPowBonus: 0,
     beforeKunaiRangeMaxBonus: 0,
     dealtDamageToPoisonedThisStrike: false,
+    shortPushTriggeredThisStrike: false,
   };
 }
 
@@ -120,6 +121,7 @@ function resetStrikeState(player) {
   s.altairPowBonus = 0;
   s.altairIgnoreGuard = false;
   s.dealtDamageToPoisonedThisStrike = false;
+  s.shortPushTriggeredThisStrike = false;
 }
 
 function makeTurnState() {
@@ -130,6 +132,7 @@ function makeTurnState() {
     actionStrikeThisTurn: false,
     exceedAtEndOfTurn: false,
     fangRetreatUsedThisTurn: false,
+    scorpionPullDrawUsedThisTurn: false,
   };
 }
 
@@ -166,6 +169,12 @@ function makePlayer(id, name, characterKey, startPos, isHuman = id === 'p1') {
     // this turn's end-of-turn draw should hand it over instead (see endOfTurnDraw).
     astralCard: null,
     _astralPending: false,
+    // Mortal Kombat Season Fatality: starts set aside face-up, unlocks to hand
+    // when Exceeded and opponent is at or below its Life Threshold, and is
+    // removed from the game whenever it leaves the Strike zone.
+    fatalityCard: null,
+    fatalityState: 'none', // 'none' | 'set_aside' | 'in_hand' | 'removed'
+    removedCards: [],
     // Zato-1's Eddie (Season 4). A THIRD entity on the board, owned by a player but
     // not a character: `null` means "out of play" (where he starts and where his
     // owner's Specials/Ultras send him back at Cleanup), otherwise a board space.
@@ -227,6 +236,9 @@ class Engine {
     this.roundNum = 0;
     this.gameOver = false;
     this.winner = null;
+    this.winReason = null;
+    this.winCardName = null;
+    this.finishHimEvents = [];
     this._advantageOrder = null;
     this._resolvingCards = null;
     this._reading = null;
@@ -238,12 +250,17 @@ class Engine {
     };
     this.players.p1.deck = shuffle(buildDeck(p1Char, () => this.nextUid()), this.rng);
     this.players.p2.deck = shuffle(buildDeck(p2Char, () => this.nextUid()), this.rng);
-    // Season 5 Astral Heat: one copy, out of play, claimed by the Reshuffle action.
+    // Season 5 Astral Heat & Mortal Kombat Fatality: one copy, set aside out of deck.
     for (const pid of ['p1', 'p2']) {
       const p = this.players[pid];
       const char = CHARACTERS[p.characterKey];
       const astral = char.specials.find(c => c.isAstral);
       p.astralCard = astral ? cloneCard(astral, 'astral_' + pid) : null;
+      const fatality = char.specials.find(c => c.isFatality);
+      if (fatality) {
+        p.fatalityCard = cloneCard(fatality, 'fatality_' + pid);
+        p.fatalityState = 'set_aside';
+      }
       p.kunai = char.startingKunai || 0;
       if (char.usesWhirlwind) {
         const opp = this.players[pid === 'p1' ? 'p2' : 'p1'];
@@ -837,9 +854,80 @@ class Engine {
     if (idx !== -1) player.knownHandKeys.splice(idx, 1);
   }
 
+  isFatalityCard(card) {
+    return !!(card && (card.isFatality || card.type === 'fatality'));
+  }
+
+  canSpendForForce(card) {
+    return !!card && !this.isFatalityCard(card);
+  }
+
+  fatalityThresholdOf(card) {
+    return (card && card.fatalityThreshold != null) ? card.fatalityThreshold : 8;
+  }
+
+  removeFatalityFromGame(player, card, reason = '') {
+    if (!player || !card) return;
+    const base = card._baseCard || card;
+    if (!Array.isArray(player.removedCards)) player.removedCards = [];
+    if (!player.removedCards.some(c => c && c.uid === base.uid)) {
+      player.removedCards.push(base);
+    }
+    if (player.fatalityCard && player.fatalityCard.uid === base.uid) {
+      player.fatalityCard = null;
+    }
+    player.fatalityState = 'removed';
+    this.consumeKnownHandKey(player, base.key);
+    this.logMsg(`${player.name}'s ${base.name} (Fatality) is removed from the game${reason ? ` (${reason})` : ''}.`, 'seal', player.id);
+  }
+
+  checkFatalityUnlock() {
+    if (this.gameOver) return [];
+    const unlocked = [];
+    for (const pid of ['p1', 'p2']) {
+      const p = this.P(pid);
+      const opp = this.P(this.other(pid));
+      if (!p || !opp) continue;
+      if (p.exceeded && p.fatalityState === 'set_aside' && p.fatalityCard && opp.life > 0 && opp.life <= this.fatalityThresholdOf(p.fatalityCard)) {
+        const card = p.fatalityCard;
+        p.fatalityCard = null;
+        p.fatalityState = 'in_hand';
+        p.hand.push(card);
+        if (Array.isArray(p.knownHandKeys) && !p.knownHandKeys.includes(card.key)) {
+          p.knownHandKeys.push(card.key);
+        }
+        const threshold = this.fatalityThresholdOf(card);
+        const evt = {
+          playerId: p.id,
+          targetId: opp.id,
+          cardKey: card.key,
+          cardName: card.name,
+          threshold,
+          opponentLife: opp.life,
+        };
+        if (!Array.isArray(this.finishHimEvents)) this.finishHimEvents = [];
+        this.finishHimEvents.push(evt);
+        unlocked.push(evt);
+        this.logMsg(`FINISH HIM! ${p.name} unlocks ${card.name} (Fatality) to hand! (${opp.name} at ${opp.life}/${opp.maxLife} life)`, 'exceed', p.id);
+        this.emitMatchEvent({
+          kind: 'finish_him',
+          playerId: p.id,
+          payload: evt,
+          text: `FINISH HIM! ${p.name} unlocks ${card.name}!`,
+          isFx: true,
+        });
+        if (!this.silent && typeof EventBus !== 'undefined') {
+          EventBus.emit('OnFatalityUnlocked', evt);
+        }
+      }
+    }
+    return unlocked;
+  }
+
   discardFromHand(player, uid) {
     const idx = player.hand.findIndex(c => c.uid === uid);
     if (idx === -1) return null;
+    if (this.isFatalityCard(player.hand[idx])) return null;
     const [card] = player.hand.splice(idx, 1);
     player.discard.push(card);
     this.consumeKnownHandKey(player, card.key);
@@ -848,8 +936,12 @@ class Engine {
 
   randomDiscardFromHand(player, n) {
     for (let i = 0; i < n; i++) {
-      if (player.hand.length === 0) break;
-      const idx = Math.floor(this.rng() * player.hand.length);
+      const eligible = [];
+      for (let j = 0; j < player.hand.length; j++) {
+        if (!this.isFatalityCard(player.hand[j])) eligible.push(j);
+      }
+      if (eligible.length === 0) break;
+      const idx = eligible[Math.floor(this.rng() * eligible.length)];
       const [card] = player.hand.splice(idx, 1);
       player.discard.push(card);
       this.consumeKnownHandKey(player, card.key);
@@ -858,13 +950,15 @@ class Engine {
   }
 
   // Zangief's Ultimate Atomic Buster: "Hit: You and the opponent discard all
-  // cards." Order/randomness don't matter since it's the whole hand.
+  // cards." Fatalities cannot be discarded by any effect and remain in hand.
   discardAllHand(player) {
-    if (player.hand.length === 0) return;
-    this.logMsg(`${player.name} discards their entire hand: ${player.hand.map(c => c.name).join(', ')}.`, 'discard', player.id);
-    player.discard.push(...player.hand);
-    player.hand = [];
-    player.knownHandKeys = [];
+    const discardable = player.hand.filter(c => !this.isFatalityCard(c));
+    if (discardable.length === 0) return;
+    const kept = player.hand.filter(c => this.isFatalityCard(c));
+    this.logMsg(`${player.name} discards their hand: ${discardable.map(c => c.name).join(', ')}.`, 'discard', player.id);
+    player.discard.push(...discardable);
+    player.hand = kept;
+    player.knownHandKeys = kept.map(c => c.key);
   }
 
   // ---------- movement helpers ----------
@@ -1011,6 +1105,27 @@ class Engine {
     return { spaces, stepBySpace };
   }
 
+  // Unique reachable landing spaces for "Retreat min..max" (respecting caps and arena edge).
+  getRetreatSpaces(player, opponent, minSteps = 1, maxSteps = 2) {
+    const cappedMax = this.cappedSelfMove(player, maxSteps, true);
+    const spaces = [];
+    const stepBySpace = {};
+    const seen = new Set();
+    const lo = Math.max(0, Math.min(minSteps | 0, cappedMax | 0));
+    const hi = Math.max(lo, cappedMax | 0);
+    for (let st = lo; st <= hi; st++) {
+      const res = st === 0
+        ? { endSpace: player.pos }
+        : Engine.simulateMovementPath(player.pos, opponent.pos, st, 'retreat');
+      if (!seen.has(res.endSpace)) {
+        seen.add(res.endSpace);
+        spaces.push(res.endSpace);
+        stepBySpace[res.endSpace] = st;
+      }
+    }
+    return { spaces, stepBySpace };
+  }
+
   // Unique reachable spaces for "Move up to maxSteps" (Retreat 0..max or Advance 0..max).
   getSelfMoveSpaces(player, opponent, minSteps = 0, maxSteps = 2) {
     const cappedMax = this.cappedSelfMove(player, maxSteps, true);
@@ -1053,6 +1168,37 @@ class Engine {
         const char = CHARACTERS[player.characterKey] || {};
         const targetD = (char.normalsRangeMinBonus || char.normalsRangeBonus) ? 3.5 : 2;
         sc -= Math.abs(d - targetD) * 0.7;
+      }
+      if (sc > bestScore) { bestScore = sc; best = s; }
+    }
+    return best;
+  }
+
+  getAdjacentEmptySpaces(player, opponent) {
+    if (!opponent) return [];
+    const out = [];
+    for (const sp of [opponent.pos - 1, opponent.pos + 1]) {
+      if (sp >= 0 && sp < BOARD_SIZE && sp !== opponent.pos && (!player || sp !== player.pos)) {
+        out.push(sp);
+      }
+    }
+    return out;
+  }
+
+  chooseDefaultAdjacentTeleportSpace(player, opponent, spaces, card = null, preferCrossUpDraw = false) {
+    const list = (spaces && spaces.length) ? spaces : this.getAdjacentEmptySpaces(player, opponent);
+    if (!list.length) return player.pos;
+    let best = list[0];
+    let bestScore = -Infinity;
+    for (const s of list) {
+      let sc = (s === 0 || s === BOARD_SIZE - 1) ? -1.2 : 0.6 * (1 - Math.abs(s - 4) / 4);
+      if (preferCrossUpDraw && opponent) {
+        const crossed = (player.pos < opponent.pos && s > opponent.pos) || (player.pos > opponent.pos && s < opponent.pos);
+        if (crossed) sc += 4.0;
+      }
+      if (card && card.range && opponent) {
+        const d = Math.abs(s - opponent.pos);
+        if (d >= card.range[0] && d <= card.range[1]) sc += 3.0;
       }
       if (sc > bestScore) { bestScore = sc; best = s; }
     }
@@ -1208,23 +1354,36 @@ class Engine {
 
   pushAway(target, source, amount) {
     const immune = this.isPushPullImmune(target);
-    if (immune) { this.logMsg(immune); return; }
-    const beforePos = target.pos;
-    const dir = source.pos <= target.pos ? 1 : -1;
-    const rawPos = target.pos + dir * amount;
-    target.pos = this.clampPos(rawPos);
-    if (target.pos !== beforePos) {
-      const entered = [];
-      for (let s = beforePos + dir; dir > 0 ? s <= target.pos : s >= target.pos; s += dir) {
-        entered.push(s);
+    let actualMoved = 0;
+    let rawPos = target.pos;
+    if (immune) {
+      this.logMsg(immune);
+    } else {
+      const beforePos = target.pos;
+      const dir = source.pos <= target.pos ? 1 : -1;
+      rawPos = target.pos + dir * amount;
+      target.pos = this.clampPos(rawPos);
+      actualMoved = Math.abs(target.pos - beforePos);
+      if (target.pos !== beforePos) {
+        const entered = [];
+        for (let s = beforePos + dir; dir > 0 ? s <= target.pos : s >= target.pos; s += dir) {
+          entered.push(s);
+        }
+        this.triggerPoisonCloudAlongPath(target, entered);
       }
-      this.triggerPoisonCloudAlongPath(target, entered);
+      if ((rawPos < 0 || rawPos > BOARD_SIZE - 1) && this._inStrike && source && source.characterKey) {
+        const srcChar = CHARACTERS[source.characterKey];
+        if (srcChar && srcChar.edgePushLifeLoss && source.strikeState && !source.strikeState.edgePushTriggeredThisStrike && target.life > 0 && !this.gameOver) {
+          source.strikeState.edgePushTriggeredThisStrike = true;
+          this.loseLife(target, srcChar.edgePushLifeLoss, `${source.name}'s Edge of the Dohyo`);
+        }
+      }
     }
-    if ((rawPos < 0 || rawPos > BOARD_SIZE - 1) && this._inStrike && source && source.characterKey) {
+    if (this._inStrike && source && source.exceeded && source.characterKey && amount > 0 && (immune || actualMoved < amount)) {
       const srcChar = CHARACTERS[source.characterKey];
-      if (srcChar && srcChar.edgePushLifeLoss && source.strikeState && !source.strikeState.edgePushTriggeredThisStrike && target.life > 0 && !this.gameOver) {
-        source.strikeState.edgePushTriggeredThisStrike = true;
-        this.loseLife(target, srcChar.edgePushLifeLoss, `${source.name}'s Edge of the Dohyo`);
+      if (srcChar && srcChar.shortPushLifeLoss && source.strikeState && !source.strikeState.shortPushTriggeredThisStrike && target.life > 0 && !this.gameOver) {
+        source.strikeState.shortPushTriggeredThisStrike = true;
+        this.loseLife(target, srcChar.shortPushLifeLoss, `${source.name}'s Thunder God`);
       }
     }
   }
@@ -1594,6 +1753,7 @@ class Engine {
     }
     player.life = Math.max(1, player.life - 1);
     this.logMsg(`${player.name} loses 1 life from Poison (${player.life}/${player.maxLife}).`, 'damage', player.id, { amount: 1 });
+    this.checkFatalityUnlock();
     return 1;
   }
   // Every space Eddie may legally be placed in for a given effect. "Any space" is the
@@ -1643,8 +1803,9 @@ class Engine {
   // codebase's "don't pause the UI for a low-stakes choice" rule. Banking Gauge is
   // never a cost here, so the "may" auto-resolves to yes.
   addLowestCardFromHandToGauge(player, sourceName) {
-    if (player.hand.length === 0) return null;
-    const worst = player.hand.reduce((a, b) => ((b.pow || 0) < (a.pow || 0) ? b : a));
+    const eligible = player.hand.filter(c => !this.isFatalityCard(c));
+    if (eligible.length === 0) return null;
+    const worst = eligible.reduce((a, b) => ((b.pow || 0) < (a.pow || 0) ? b : a));
     player.hand.splice(player.hand.findIndex(c => c.uid === worst.uid), 1);
     this.consumeKnownHandKey(player, worst.key);
     player.gauge.push(worst);
@@ -1674,7 +1835,7 @@ class Engine {
     const excluded = excludeUid == null
       ? null
       : (excludeUid instanceof Set ? excludeUid : (Array.isArray(excludeUid) ? new Set(excludeUid) : null));
-    const pool = [...player.hand, ...player.gauge].filter(c => (excluded ? !excluded.has(c.uid) : c.uid !== excludeUid));
+    const pool = [...player.hand, ...player.gauge].filter(c => this.canSpendForForce(c) && (excluded ? !excluded.has(c.uid) : c.uid !== excludeUid));
     const ones = pool.filter(c => this.forceValueOfCard(c) === 1);
     const twos = pool.filter(c => this.forceValueOfCard(c) === 2);
     // Prefer exact payment first (no wasted Force).
@@ -1991,6 +2152,7 @@ class Engine {
       EventBus.emit('OnExceedActivated', { playerId: player.id, characterKey: player.characterKey });
     }
     if (char.onExceed) char.onExceed(this, player, this.P(this.other(player.id)));
+    this.checkFatalityUnlock();
   }
 
   doExceed(player, opts = {}) {
@@ -2017,6 +2179,7 @@ class Engine {
       mayPlaceExceedPoisonCloud = result.mayPlaceExceedPoisonCloud || false;
       mayExceedAdvance = result.mayExceedAdvance || 0;
     }
+    this.checkFatalityUnlock();
     return { mayStrike, mayAction, mayHandToGauge, mayDiscardToFuha, mayPlaceExceedPoisonCloud, mayExceedAdvance };
   }
 
@@ -2024,7 +2187,7 @@ class Engine {
   setCardAsCharge(player, uid, opts = {}) {
     if (!player || player.chargedCard) return null;
     const idx = player.hand.findIndex(c => c.uid === uid);
-    if (idx === -1) return null;
+    if (idx === -1 || this.isFatalityCard(player.hand[idx])) return null;
     const [card] = player.hand.splice(idx, 1);
     this.consumeKnownHandKey(player, card.key);
     player.chargedCard = card;
@@ -2041,7 +2204,7 @@ class Engine {
   addCardFromHandToFuha(player, uid) {
     if (!player || !Array.isArray(player.fuhaCards) || player.fuhaCards.length >= 3) return null;
     const idx = player.hand.findIndex(c => c.uid === uid);
-    if (idx === -1) return null;
+    if (idx === -1 || this.isFatalityCard(player.hand[idx])) return null;
     const [card] = player.hand.splice(idx, 1);
     this.consumeKnownHandKey(player, card.key);
     player.fuhaCards.push(card);
@@ -2316,7 +2479,7 @@ class Engine {
   // Used by Happy Chaos's Innate.
   sealCardFromHand(player, uid) {
     const idx = player.hand.findIndex(c => c.uid === uid);
-    if (idx === -1) return null;
+    if (idx === -1 || this.isFatalityCard(player.hand[idx])) return null;
     const [card] = player.hand.splice(idx, 1);
     player.sealedCards.push(card);
     this.consumeKnownHandKey(player, card.key);
@@ -2349,6 +2512,8 @@ class Engine {
       this.winner = this.other(target.id);
       const winPlayer = this.P(this.winner);
       this.logMsg(`${winPlayer.name} wins by KO!`, 'ko', this.winner);
+    } else if (lost > 0 && !this.gameOver) {
+      this.checkFatalityUnlock();
     }
     return lost;
   }
@@ -2384,6 +2549,11 @@ class Engine {
         if (!silent) this.logMsg(`${mover.name} cannot move (${b.card.name}).`, 'immune', mover.id);
         return 0;
       }
+    }
+    const oppResolving = this._resolvingCards && this._resolvingCards[opp.id];
+    if (oppResolving && oppResolving.hooks && oppResolving.hooks.opponentCannotMoveDuringStrike) {
+      if (!silent) this.logMsg(`${mover.name} cannot Advance or Retreat (${oppResolving.name}).`, 'immune', mover.id);
+      return 0;
     }
     const char = CHARACTERS[mover.characterKey];
     if (!char || !char.selfMoveCap) return amount;
@@ -2461,11 +2631,11 @@ class Engine {
   }
 
   effectiveUltraGaugeCost(player, card) {
-    if (!card || card.type !== 'ultra') return 0;
+    if (!card || (card.type !== 'ultra' && !this.isFatalityCard(card))) return 0;
     if (this.gaugeCostsAreFree(player)) return 0;
     const exDelta = (card.isEX && card.exExtraGaugeCost) ? card.exExtraGaugeCost : 0;
     const char = CHARACTERS[player.characterKey];
-    if (char && char.ultraCostAdjust) {
+    if (char && char.ultraCostAdjust && card.type === 'ultra') {
       const adj = char.ultraCostAdjust(player, card);
       if (adj != null) return Math.max(0, adj + exDelta);
     }
@@ -2482,15 +2652,20 @@ class Engine {
   }
 
   canPayUltra(player, card) {
-    if (!card || card.type !== 'ultra') return true;
+    if (!card || (card.type !== 'ultra' && !this.isFatalityCard(card))) return true;
     const cost = this.effectiveUltraGaugeCost(player, card);
     return this.gaugeCount(player) >= cost;
   }
 
   canPayStrikeCard(player, card, opts = {}) {
     if (!player || !card) return false;
-    if (!this.isValidStrikeCard(player, card)) return false;
+    if (!this.isValidStrikeCard(player, card, opts)) return false;
     const effectiveCard = (opts.isEX && !card.isEX) ? this.buildExCard(card, opts.secondCard || card) : card;
+    if (this.isFatalityCard(effectiveCard)) {
+      if (opts.isInitiator === false) return false;
+      if (!this.canPayUltra(player, effectiveCard)) return false;
+      return true;
+    }
     if (effectiveCard.type === 'ultra' && !this.canPayUltra(player, effectiveCard)) return false;
     const fCost = this.effectiveStrikeForceCost(player, effectiveCard);
     if (fCost > 0) {
@@ -2546,6 +2721,7 @@ class Engine {
     player.turnState.strikeThisTurn = false; // Reset for Leo's Exceed "Revert when you end a turn without Striking"
     player.turnState.actionStrikeThisTurn = false; // Reset for Baiken/I-No Exceed POW bonus
     player.turnState.fangRetreatUsedThisTurn = false; // Reset for F.A.N.G Normal passive once-per-turn Retreat 1
+    player.turnState.scorpionPullDrawUsedThisTurn = false; // Reset for Scorpion Normal passive once-per-turn Pull Draw 1
   }
 
   resetPerTurnFlags(player) {
@@ -2573,9 +2749,10 @@ class Engine {
     for (const cleanup of cleanups) {
       if (cleanup.draw) this.draw(player, cleanup.draw);
       if (cleanup.discard) {
-        const toDiscard = Math.min(cleanup.discard, player.hand.length);
+        const discardable = player.hand.filter(c => !this.isFatalityCard(c));
+        const toDiscard = Math.min(cleanup.discard, discardable.length);
         if (toDiscard > 0) {
-          const discarding = player.hand.slice(0, toDiscard);
+          const discarding = discardable.slice(0, toDiscard);
           for (const c of discarding) {
             player.hand = player.hand.filter(x => x.uid !== c.uid);
             player.discard.push(c);
@@ -2602,7 +2779,10 @@ class Engine {
   // Ultras count as 2 Force when used to pay a Force cost (Move, Boost, etc.) — per the
   // rulebook, everything else is worth 1. Centralized here so every payment surface
   // (Move's force picker, Boost's force picker, the AI's equivalents) agrees.
-  forceValueOfCard(card) { return (card && card.type === 'ultra') ? 2 : 1; }
+  forceValueOfCard(card) {
+    if (!card || this.isFatalityCard(card)) return 0;
+    return card.type === 'ultra' ? 2 : 1;
+  }
 
   findCardInHandOrGauge(player, uid) {
     return player.hand.find(c => c.uid === uid) || player.gauge.find(c => c.uid === uid) || null;
@@ -2617,17 +2797,12 @@ class Engine {
     }, 0);
   }
 
-  // pay a Force cost by discarding the given uids, checked against hand first then
-  // gauge (per the rulebook: Force costs may be paid from either pile). `reason` is a
-  // short descriptive phrase (e.g. "your Move", "the Metsu Hadoken boost") for the
-  // log line — every caller pays a Force cost, so centralizing the message here (and
-  // naming exactly which cards were spent) keeps it consistent instead of leaving
-  // each call site to remember to log it separately, which they weren't.
   payForceFromHandOrGauge(player, uids, reason) {
     const spent = [];
     for (const fUid of (uids || [])) {
       let fIdx = player.hand.findIndex(c => c.uid === fUid);
       if (fIdx !== -1) {
+        if (this.isFatalityCard(player.hand[fIdx])) continue;
         const [c] = player.hand.splice(fIdx, 1);
         player.discard.push(c);
         this.consumeKnownHandKey(player, c.key);
@@ -2635,7 +2810,12 @@ class Engine {
         continue;
       }
       fIdx = player.gauge.findIndex(c => c.uid === fUid);
-      if (fIdx !== -1) { const [c] = player.gauge.splice(fIdx, 1); player.discard.push(c); spent.push(c); }
+      if (fIdx !== -1) {
+        if (this.isFatalityCard(player.gauge[fIdx])) continue;
+        const [c] = player.gauge.splice(fIdx, 1);
+        player.discard.push(c);
+        spent.push(c);
+      }
     }
     if (spent.length > 0) {
       // Force VALUE spent, not raw card count — an Ultra spent this way is worth 2
@@ -2665,6 +2845,7 @@ class Engine {
   // Play a Boost card without UI interaction (for forced Boost plays in character actions).
   // Attempts to pay the Force cost from available hand/gauge. Returns success/failure.
   playForcedBoost(player, opponent, card) {
+    if (!card || !card.boost || this.isFatalityCard(card)) return false;
     const need = this.cardBoostForce(card);
     const chosen = this.pickExactForceCards(player, need, card.uid);
     if (!chosen) return false; // Can't afford the Boost
@@ -2733,6 +2914,7 @@ class Engine {
     const idx = player.hand.findIndex(c => c.uid === uid);
     if (idx === -1) return { ok: false, reason: 'not in hand' };
     const card = player.hand[idx];
+    if (!card.boost || this.isFatalityCard(card)) return { ok: false, reason: 'cannot boost fatality' };
     const need = this.cardBoostForce(card);
     const paidValue = this.sumForceValue(player, forceCardsUids);
     if (paidValue < need) return { ok: false, reason: 'incorrect force payment' };
@@ -3097,6 +3279,11 @@ class Engine {
       // every sustain below, nothing about the BOOST decides this — an outside effect
       // marked this one instance to survive exactly one sweep — so the flag is consumed
       // here and the boost dies normally next Strike unless something marks it again.
+      if (b._placedDuringThisCleanup) {
+        b._placedDuringThisCleanup = false;
+        keep.push(b);
+        continue;
+      }
       if (b._sustainOnce) {
         b._sustainOnce = false;
         keep.push(b);
@@ -3198,7 +3385,9 @@ class Engine {
   // cardChoice: {type:'hand', uid} | {type:'wildswing'} | {type:'ex', uid1, uid2}
   // Check if a card is a valid attack choice for the player's current state.
   // Returns false if the card is invalid (e.g., Nagoriyuki Exceeded and trying to use a Special).
-  isValidStrikeCard(player, card) {
+  isValidStrikeCard(player, card, opts = {}) {
+    if (!card) return false;
+    if (this.isFatalityCard(card) && opts && opts.isInitiator === false) return false;
     // Data-driven off CHARACTERS[key].invalidStrikeCard(player, card) — Nagoriyuki's
     // Exceed ("Your Specials are invalid") is the only user today, but this is the same
     // no-character-identity-branches rule every other extension point here follows.
@@ -3351,11 +3540,11 @@ class Engine {
     const other = this.other(initiator);
     const A = this.P(initiator), D = this.P(other);
     if (A.strikeState) {
-      A.strikeState.movedThisStrike = false; A.strikeState.movedPastOpponent = false; A.strikeState.edgePushTriggeredThisStrike = false;
+      A.strikeState.movedThisStrike = false; A.strikeState.movedPastOpponent = false; A.strikeState.edgePushTriggeredThisStrike = false; A.strikeState.shortPushTriggeredThisStrike = false;
       A.strikeState.kunaiSpentThisStrike = 0; A.strikeState.beforeKunaiPowBonus = 0; A.strikeState.beforeKunaiRangeMaxBonus = 0;
     }
     if (D.strikeState) {
-      D.strikeState.movedThisStrike = false; D.strikeState.movedPastOpponent = false; D.strikeState.edgePushTriggeredThisStrike = false;
+      D.strikeState.movedThisStrike = false; D.strikeState.movedPastOpponent = false; D.strikeState.edgePushTriggeredThisStrike = false; D.strikeState.shortPushTriggeredThisStrike = false;
       D.strikeState.kunaiSpentThisStrike = 0; D.strikeState.beforeKunaiPowBonus = 0; D.strikeState.beforeKunaiRangeMaxBonus = 0;
     }
     if (attackerSel && attackerSel.kunaiMode && attackerSel.kunaiMode !== 'none' && A.strikeState) {
@@ -3412,17 +3601,84 @@ class Engine {
     };
     this.logMsg(`\u2014\u2014\u2014 Round ${roundNum}: ${A.name} plays ${aCard.name}${aCard.isEX ? ' (EX)' : ''}${attackerSel.fromWildSwing ? ' [Wild Swing]' : ''}${attackerSel.fromChargedCard ? ' [Charged]' : ''}${attackerSel.fuhaSpent ? ` [Fuha×${attackerSel.fuhaSpent}]` : ''}${kunaiTag(attackerSel)}${gp[A.id] ? ' [Critical]' : ''}, ${D.name} plays ${dCard.name}${dCard.isEX ? ' (EX)' : ''}${defenderSel.fromWildSwing ? ' [Wild Swing]' : ''}${defenderSel.fromChargedCard ? ' [Charged]' : ''}${defenderSel.fuhaSpent ? ` [Fuha×${defenderSel.fuhaSpent}]` : ''}${kunaiTag(defenderSel)}${gp[D.id] ? ' [Critical]' : ''} \u2014\u2014\u2014`);
 
-    // Validate Gauge cost for Ultras and Force cost for paid Specials (forced Wild Swing if unaffordable).
+    // Mortal Kombat Fatality Reveal Check:
+    // Fatalities are Initiate-only and require the opponent to be at or below the
+    // Fatality's Life Threshold (and the initiator to be able to pay its Gauge cost).
+    // If the opponent healed above the Threshold before Reveal, the Strike is Cancelled:
+    // the Fatality is removed from the game and the defender's set attack returns cleanly.
+    if (this.isFatalityCard(dCard)) {
+      this.logMsg(`${D.name}'s ${dCard.name} (Fatality) can only be played when Initiating — must Wild Swing.`, 'immune', D.id);
+      D.hand.push(dCard._baseCard || dCard);
+      const rs = this.resolveStrikeCardSelection(D, { type: 'wildswing' });
+      if (!rs) {
+        return { roundNum, nextActive: this.other(initiator), p1Life: this.players.p1.life, p2Life: this.players.p2.life, maxSingleHitDamage: 0 };
+      }
+      dCard = rs.card; defenderSel.card = rs.card; defenderSel.fromWildSwing = true; defenderSel.fromChargedCard = false;
+    }
+    if (this.isFatalityCard(aCard)) {
+      const threshold = this.fatalityThresholdOf(aCard);
+      const gCost = this.effectiveUltraGaugeCost(A, aCard);
+      const overThreshold = D.life > threshold;
+      const cantPayGauge = this.gaugeCount(A) < gCost;
+      if (overThreshold || cantPayGauge) {
+        const cancelWhy = overThreshold
+          ? `${D.name} healed to ${D.life} Life (above ${threshold} Life threshold)`
+          : `cannot pay ${gCost} Gauge`;
+        this.logMsg(`STRIKE CANCELLED — ${A.name}'s ${aCard.name} (Fatality) fails on Reveal (${cancelWhy})!`, 'immune', A.id);
+        this.removeFatalityFromGame(A, aCard._baseCard || aCard, 'Cancelled on Reveal');
+        // Return defender's set attack cleanly to where it came from
+        if (dCard) {
+          const dBase = dCard._baseCard || dCard;
+          if (defenderSel.fromWildSwing) {
+            D.deck.push(dBase);
+          } else if (defenderSel.fromChargedCard) {
+            D.chargedCard = dBase;
+            if (defenderSel.exSecondCard) {
+              const exIdx = D.discard.findIndex(c => c.uid === defenderSel.exSecondCard.uid);
+              if (exIdx !== -1) D.discard.splice(exIdx, 1);
+              D.hand.push(defenderSel.exSecondCard);
+            }
+          } else {
+            D.hand.push(dBase);
+            if (defenderSel.exSecondCard) {
+              const exIdx = D.discard.findIndex(c => c.uid === defenderSel.exSecondCard.uid);
+              if (exIdx !== -1) D.discard.splice(exIdx, 1);
+              D.hand.push(defenderSel.exSecondCard);
+            }
+          }
+        }
+        resetStrikeState(A);
+        resetStrikeState(D);
+        A._inStrike = false;
+        D._inStrike = false;
+        this._resolvingCards = null;
+        return {
+          roundNum,
+          cancelled: true,
+          cancelReason: overThreshold ? 'fatality_threshold' : 'fatality_gauge',
+          nextActive: this.other(initiator),
+          p1Life: this.players.p1.life, p2Life: this.players.p2.life,
+          maxSingleHitDamage: 0,
+        };
+      }
+    }
+
+    // Validate Gauge cost for Ultras/Fatalities and Force cost for paid Specials (forced Wild Swing if unaffordable).
     const payAttackCosts = (player, card, sel) => {
-      const gCost = card.type === 'ultra' ? this.effectiveUltraGaugeCost(player, card) : 0;
+      const gCost = (card.type === 'ultra' || this.isFatalityCard(card)) ? this.effectiveUltraGaugeCost(player, card) : 0;
       const fCost = this.effectiveStrikeForceCost(player, card);
       const gaugeAvail = this.gaugeCount(player);
       const forceUids = fCost > 0 ? this.pickExactForceCards(player, fCost) : [];
       if (gaugeAvail < gCost || forceUids == null) {
         const reason = gaugeAvail < gCost ? `${gCost} Gauge` : `${fCost} Force`;
         this.logMsg(`${player.name}'s ${card.name} is INVALID (can't pay ${reason}) \u2014 must Wild Swing.`, 'immune', player.id);
-        if (card.neverLeavesPlay) { if (card.key === 'hc_deus_ex_machina') player._deusSummoned = false; }
-        else player.discard.push(card._baseCard || card);
+        if (this.isFatalityCard(card)) {
+          this.removeFatalityFromGame(player, card._baseCard || card, 'Invalid');
+        } else if (card.neverLeavesPlay) {
+          if (card.key === 'hc_deus_ex_machina') player._deusSummoned = false;
+        } else {
+          player.discard.push(card._baseCard || card);
+        }
         const rs = this.resolveStrikeCardSelection(player, { type: 'wildswing' });
         if (!rs) return false;
         if (player.id === A.id) { aCard = rs.card; attackerSel.card = rs.card; attackerSel.fromWildSwing = true; attackerSel.fromChargedCard = false; }
@@ -3689,6 +3945,12 @@ class Engine {
       for (const b of opponent.boostsInPlay) {
         if (b.card.boost && b.card.boost.opponentPowMod) oppPowDebuff += b.card.boost.opponentPowMod;
       }
+      // Sub-Zero's Innate/Exceed: "While you have a Continuous Boost in play, the
+      // opponent has -1 Speed." Applied symmetrically from opponent's character def.
+      const oppChar = CHARACTERS[opponent.characterKey];
+      const oppCharDebuff = (oppChar && oppChar.opponentStatModsIfOwnContinuousBoost && opponent.boostsInPlay.length > 0)
+        ? (oppChar.opponentStatModsIfOwnContinuousBoost(opponent, owner, card) || {})
+        : {};
       // Vega's Rolling Crystal Flash: "For each space between you and the
       // opponent, +1 Speed" — measured at SET time (before this Strike's own
       // Before-movement), same timing family as every other set-time bonus
@@ -3784,7 +4046,7 @@ class Engine {
           if (bo.normalsIgnoreGuard) normalsBoostIgnoreGuard = true;
         }
       }
-      for (const m of [cdm, mods, roleBoostMods, cm, nsm, esm, wsm, rcb, fub, asm, sto, chb, cardChargedMods, fuhaCharBonus, fuhaCardMods, kunaiSetMods, beforeKunaiPowMods, rashidRevealMods, poisonMods, normalsBoostMods]) addStatMods(m);
+      for (const m of [cdm, mods, roleBoostMods, cm, nsm, esm, wsm, rcb, fub, asm, sto, chb, cardChargedMods, fuhaCharBonus, fuhaCardMods, kunaiSetMods, beforeKunaiPowMods, rashidRevealMods, poisonMods, normalsBoostMods, oppCharDebuff]) addStatMods(m);
       const baseKey = (card && card._baseCard && card._baseCard.key) || (card && card.key);
       if (mods.conditionalAttackBuffs) {
         for (const cab of mods.conditionalAttackBuffs) {
@@ -4111,8 +4373,9 @@ class Engine {
       }
       function* spendForPow(spec, timing = 'hit') {
         if (timing === 'before') ctx.beforeForceSpent = 0;
-        const byCost = [...attacker.hand, ...attacker.gauge].sort((a, b) =>
-          (engine.forceValueOfCard(a) - engine.forceValueOfCard(b)) || ((a.pow || 0) - (b.pow || 0)));
+        const byCost = [...attacker.hand, ...attacker.gauge]
+          .filter(c => engine.canSpendForForce(c))
+          .sort((a, b) => (engine.forceValueOfCard(a) - engine.forceValueOfCard(b)) || ((a.pow || 0) - (b.pow || 0)));
         const capacity = byCost.reduce((s, c) => s + engine.forceValueOfCard(c), 0);
         const maxForce = Math.min(spec.max, capacity);
         if (maxForce <= 0) return;
@@ -4299,6 +4562,26 @@ class Engine {
             if (beforeSide !== (attacker.pos < defender.pos)) ctx.sideSwapped = true;
             engine.logMsg(`${attacker.name} advances ${engine.spaceWord(steps)} (${attCard.name}).`, 'move', attacker.id);
           }
+        } else if (spec.kind === 'retreat') {
+          const { spaces, stepBySpace } = engine.getRetreatSpaces(attacker, defender, spec.min || 1, spec.max || 2);
+          if (spaces.length > 0) {
+            let targetPos = spaces[0];
+            if (spaces.length > 1) {
+              const defaultSpace = engine.chooseDefaultTeleportSpace(attacker, defender, spaces, attCard);
+              const answer = yield {
+                type: 'self_move', timing: 'before', mode: 'retreat',
+                playerId: attacker.id, cardName: attCard.name, cardKey: attCard.key,
+                spaces, stepBySpace, selfPos: attacker.pos, opponentPos: defender.pos, defaultSpace,
+                cardRange: effRangeArr,
+              };
+              targetPos = (Number.isInteger(answer) && spaces.includes(answer)) ? answer : defaultSpace;
+            }
+            const steps = stepBySpace[targetPos] != null ? stepBySpace[targetPos] : 0;
+            if (steps > 0) {
+              engine.retreatSelf(attacker, defender, steps);
+              engine.logMsg(`${attacker.name} retreats ${engine.spaceWord(steps)} (${attCard.name}).`, 'move', attacker.id);
+            }
+          }
         } else if (spec.kind === 'teleport') {
           const spaces = engine.getTeleportSpaces(attacker, defender, spec.maxDist || 3);
           const defaultSpace = engine.chooseDefaultTeleportSpace(attacker, defender, spaces, attCard);
@@ -4313,13 +4596,13 @@ class Engine {
             engine.placeSelf(attacker, defender, targetPos, attCard.name);
           }
         } else if (spec.kind === 'move_adjacent') {
-          const spaces = [defender.pos - 1, defender.pos + 1].filter(sp =>
-            sp >= 0 && sp < BOARD_SIZE && sp !== defender.pos && sp !== attacker.pos
-          );
+          const spaces = engine.getAdjacentEmptySpaces(attacker, defender);
           if (spaces.length > 0) {
             let targetPos = spaces[0];
             if (spaces.length > 1) {
-              const defaultSpace = engine.chooseDefaultTeleportSpace(attacker, defender, spaces, attCard);
+              const defaultSpace = spec.isPlace
+                ? engine.chooseDefaultAdjacentTeleportSpace(attacker, defender, spaces, attCard)
+                : engine.chooseDefaultTeleportSpace(attacker, defender, spaces, attCard);
               const answer = yield {
                 type: 'self_move', timing: 'before', mode: 'move_adjacent',
                 playerId: attacker.id, cardName: attCard.name, cardKey: attCard.key,
@@ -4329,21 +4612,105 @@ class Engine {
               targetPos = (Number.isInteger(answer) && spaces.includes(answer)) ? answer : defaultSpace;
             }
             if (targetPos !== attacker.pos) {
-              const beforeSide = attacker.pos < defender.pos;
-              attacker.pos = targetPos;
-              if (attacker.strikeState) attacker.strikeState.movedThisStrike = true;
-              if (beforeSide !== (attacker.pos < defender.pos)) {
-                ctx.sideSwapped = true;
-                if (attacker.strikeState) attacker.strikeState.movedPastOpponent = true;
+              if (spec.isPlace) {
+                engine.placeSelf(attacker, defender, targetPos, attCard.name);
+              } else {
+                const beforeSide = attacker.pos < defender.pos;
+                attacker.pos = targetPos;
+                if (attacker.strikeState) attacker.strikeState.movedThisStrike = true;
+                if (beforeSide !== (attacker.pos < defender.pos)) {
+                  ctx.sideSwapped = true;
+                  if (attacker.strikeState) attacker.strikeState.movedPastOpponent = true;
+                }
+                engine.logMsg(`${attacker.name} moves to space ${targetPos + 1} (${attCard.name}).`, 'move', attacker.id);
+                engine.triggerPoisonCloudAt(attacker, targetPos, 'entered Poison Cloud');
               }
-              engine.logMsg(`${attacker.name} moves to space ${targetPos + 1} (${attCard.name}).`, 'move', attacker.id);
-              engine.triggerPoisonCloudAt(attacker, targetPos, 'entered Poison Cloud');
+            }
+          }
+        } else if (spec.kind === 'advance_or_retreat') {
+          const amt = spec.amount || 2;
+          const cappedAmt = engine.cappedSelfMove(attacker, amt, false);
+          const blocksPass = !!(defender.strikeState && defender.strikeState.blocksOpponentPassThrough);
+          const adv = Engine.simulateMovementPath(attacker.pos, defender.pos, cappedAmt, 'advance', { blocksPassThrough: blocksPass });
+          const ret = Engine.simulateMovementPath(attacker.pos, defender.pos, cappedAmt, 'retreat');
+          const moveBySpace = {};
+          const spaces = [];
+          const addOpt = (pos, dir) => {
+            if (!moveBySpace[pos]) {
+              moveBySpace[pos] = { dir, steps: cappedAmt };
+              spaces.push(pos);
+            }
+          };
+          addOpt(adv.endSpace, 'advance');
+          addOpt(ret.endSpace, 'retreat');
+          spaces.sort((a, b) => a - b);
+          if (spaces.length > 0 && cappedAmt > 0) {
+            let targetPos = spaces[0];
+            if (spaces.length > 1) {
+              const defaultSpace = engine.chooseDefaultTeleportSpace(attacker, defender, spaces, attCard);
+              const answer = yield {
+                type: 'self_move', timing: 'before', mode: 'advance_or_retreat',
+                playerId: attacker.id, cardName: attCard.name, cardKey: attCard.key,
+                spaces, moveBySpace, selfPos: attacker.pos, opponentPos: defender.pos, defaultSpace,
+                cardRange: effRangeArr, amount: amt,
+              };
+              targetPos = (Number.isInteger(answer) && spaces.includes(answer)) ? answer : defaultSpace;
+            }
+            const chosen = moveBySpace[targetPos] || { dir: 'advance', steps: cappedAmt };
+            if (chosen.dir === 'retreat') {
+              engine.retreatSelf(attacker, defender, chosen.steps);
+              engine.logMsg(`${attacker.name} retreats ${engine.spaceWord(chosen.steps)} (${attCard.name}).`, 'move', attacker.id);
+            } else {
+              const beforeSide = attacker.pos < defender.pos;
+              engine.advanceSelf(attacker, defender, chosen.steps, true);
+              if (beforeSide !== (attacker.pos < defender.pos)) ctx.sideSwapped = true;
+              engine.logMsg(`${attacker.name} advances ${engine.spaceWord(chosen.steps)} (${attCard.name}).`, 'move', attacker.id);
             }
           }
         }
       }
       if (attCard.hooks && attCard.hooks.beforeOptionalForceSpendForPow) {
         yield* spendForPow(attCard.hooks.beforeOptionalForceSpendForPow, 'before');
+      }
+      // Scorpion Exceed: "Before: You may spend {1} to Pull 1."
+      if (attacker.exceeded && attChar && attChar.beforeOptionalForceSpendForPull && attacker.life > 0 && defender.life > 0 && !engine.gameOver) {
+        const pullAmt = attChar.beforeOptionalForceSpendForPull;
+        const spendableHand = attacker.hand.filter(c => engine.canSpendForForce(c));
+        const spendableGauge = attacker.gauge.filter(c => engine.canSpendForForce(c));
+        const totalSpendable = [...spendableHand, ...spendableGauge].reduce((s, c) => s + engine.forceValueOfCard(c), 0);
+        if (totalSpendable >= 1) {
+          const effPullBand = getEffectiveRangeBand(attacker, defender, attCard, attCriticalPaid, attacker.id === initiator, whoTag === 'A' ? attackerSel : defenderSel);
+          const curDist = engine.range(attacker, defender);
+          const ans = yield {
+            type: 'scorpion_exceed_pull_choice',
+            playerId: attacker.id,
+            cardName: attCard.name,
+            cardKey: attCard.key,
+            pullAmount: pullAmt,
+            dist: curDist,
+            cardRange: effPullBand.minR != null ? [effPullBand.minR, effPullBand.maxR] : null,
+            inRange: effPullBand.minR != null && curDist >= effPullBand.minR && curDist <= effPullBand.maxR,
+            isFatality: engine.isFatalityCard(attCard),
+            defenderLife: defender.life,
+            hand: spendableHand.map(c => ({ uid: c.uid, key: c.key, name: c.name, forceValue: engine.forceValueOfCard(c) })),
+            gauge: spendableGauge.map(c => ({ uid: c.uid, key: c.key, name: c.name, forceValue: engine.forceValueOfCard(c) })),
+          };
+          let paidUids = null;
+          if (ans && typeof ans === 'object' && Array.isArray(ans.uids) && ans.uids.length > 0) {
+            const validUids = ans.uids.filter(u => {
+              const c = engine.findCardInHandOrGauge(attacker, u);
+              return c && engine.canSpendForForce(c);
+            });
+            if (engine.sumForceValue(attacker, validUids) >= 1) paidUids = validUids;
+          } else if (ans === true || ans === 1) {
+            paidUids = engine.pickExactForceCards(attacker, 1);
+          }
+          if (paidUids && paidUids.length > 0) {
+            engine.payForceFromHandOrGauge(attacker, paidUids, `${attacker.name}'s Exceed Pull ${pullAmt}`);
+            engine.pushToward(defender, attacker, pullAmt);
+            engine.logMsg(`${attacker.name} spends Force to Pull ${defender.name} ${engine.spaceWord(pullAmt)} (Exceeded)!`, 'move', attacker.id);
+          }
+        }
       }
       if (attCard.hooks && attCard.hooks.beforeOptionalKunaiSpend && (attacker.kunai || 0) > 0) {
         const spec = attCard.hooks.beforeOptionalKunaiSpend;
@@ -4553,6 +4920,11 @@ class Engine {
         // whole Innate; Noel's and Nu-13's Exceeds add one too). Also a generator,
         // for the same reason normalsHitHook is one.
         if (attChar.attackHitHook) yield* attChar.attackHitHook(ctx);
+        if (defender.life <= 0 || engine.gameOver) {
+          if (whoTag === first) secondHappens = false;
+          if (!koWinnerId) koWinnerId = attacker.id;
+          return;
+        }
         // Giovanna's "[Action] Strike with 'Hit: Draw N'": an extra Hit-time effect
         // that only applies to the ONE Strike triggered by a character action (any
         // card, not just Normals) — gated on the same `actionStrikeThisTurn` flag
@@ -4589,6 +4961,11 @@ class Engine {
           }
           if (b.card.boost.onHit) {
             b.card.boost.onHit(ctx);
+            if (defender.life <= 0 || engine.gameOver) {
+              if (whoTag === first) secondHappens = false;
+              if (!koWinnerId) koWinnerId = attacker.id;
+              return;
+            }
           }
           if (defender.life > 0 && defender.poisoned && !engine.gameOver && b.card.boost.hitOptionalDetonatePoison) {
             const lossAmt = b.card.boost.hitOptionalDetonatePoison;
@@ -4632,7 +5009,9 @@ class Engine {
         // Block's reactive Force-for-Armor — also matches GG Block ('gg_block',
         // Axl's version of this same card, identical mechanic per cards.js).
         if (defender.life > 0 && (defCard.key === 'block' || defCard.key === 'gg_block')) {
-          const pool = [...defender.hand, ...defender.gauge];
+          const spendHand = defender.hand.filter(c => engine.canSpendForForce(c));
+          const spendGauge = defender.gauge.filter(c => engine.canSpendForForce(c));
+          const pool = [...spendHand, ...spendGauge];
           const maxForce = pool.reduce((s, c) => s + engine.forceValueOfCard(c), 0);
           if (maxForce > 0) {
             const rawPow = effPow;
@@ -4641,8 +5020,8 @@ class Engine {
               cardName: defCard.name, cardKey: defCard.key,
               attackerPow: rawPow, defenderArmBase: baseDef.arm, defenderGuard: baseDef.grd,
               ignoreArmor: !!attStats.ignoreArmor,
-              hand: defender.hand.map(c => ({ uid: c.uid, name: c.name, forceValue: engine.forceValueOfCard(c) })),
-              gauge: defender.gauge.map(c => ({ uid: c.uid, name: c.name, forceValue: engine.forceValueOfCard(c) })),
+              hand: spendHand.map(c => ({ uid: c.uid, name: c.name, forceValue: engine.forceValueOfCard(c) })),
+              gauge: spendGauge.map(c => ({ uid: c.uid, name: c.name, forceValue: engine.forceValueOfCard(c) })),
             };
             const discardFromZone = (uid) => {
               const c = engine.discardFromHand(defender, uid);
@@ -4702,6 +5081,7 @@ class Engine {
         if (engine.usesPoison(defender) && !defender.exceeded && attacker.poisoned) {
           engine.removePoison(attacker, `Hit ${defender.name}`);
         }
+        const fatalityWinTriggered = !!(attCard.hooks && !engine.gameOver && (attCard.hooks.winOnHit || (attCard.hooks.winIfDealsDamage && dealt > 0)));
         engine.logMsg(`${attacker.name}'s ${attCard.name} HITS for ${dealt} damage (POW ${effPow} \u2212 ARM ${effArm}). ${defender.name}: ${defender.life}/${defender.maxLife} life.`, 'hit', defender.id, {
           amount: dealt,
           attackerId: attacker.id,
@@ -4714,13 +5094,9 @@ class Engine {
           effArm,
           effGrd,
           guardBroken: dealt > effGrd,
-          confirmedLethal: defender.life <= 0,
+          confirmedLethal: defender.life <= 0 || fatalityWinTriggered,
         });
         ctx._effGrd = effGrd; ctx._dealt = dealt;
-        // The damage math, with Block's reactive Armor already folded into effArm —
-        // so the UI can show the same subtraction the engine performed rather than
-        // the card's printed POW against the card's printed ARM, which would not
-        // add up whenever anything modified either side.
         recordStrikeEvent({
           type: 'damage',
           attackerId: attacker.id, defenderId: defender.id, cardName: attCard.name,
@@ -4735,12 +5111,35 @@ class Engine {
           effectiveArmor: effArm,
           effectiveGuard: effGrd,
           guardBroken: dealt > effGrd,
-          confirmedLethal: defender.life <= 0,
+          confirmedLethal: defender.life <= 0 || fatalityWinTriggered,
           cardName: attCard.name,
           cardType: attCard.type || 'normal',
           isEX: !!attCard.isEX,
           criticalPaid: !!attCriticalPaid,
         });
+        if (fatalityWinTriggered) {
+          engine.gameOver = true;
+          engine.winner = attacker.id;
+          engine.winReason = 'fatality';
+          engine.winCardName = attCard.name;
+          koWinnerId = attacker.id;
+          if (whoTag === first) secondHappens = false;
+          engine.logMsg(`FATALITY! ${attacker.name} finishes ${defender.name} with ${attCard.name}!`, 'ko', attacker.id, { fatality: true, cardName: attCard.name });
+          engine.emitMatchEvent({
+            kind: 'fatality_win',
+            playerId: attacker.id,
+            payload: { winnerId: attacker.id, loserId: defender.id, cardKey: attCard.key, cardName: attCard.name, dealt },
+            text: `FATALITY! ${attacker.name} wins with ${attCard.name}!`,
+            isFx: true,
+          });
+          if (!engine.silent && typeof EventBus !== 'undefined') {
+            EventBus.emit('OnFatalityWin', { winnerId: attacker.id, loserId: defender.id, cardKey: attCard.key, cardName: attCard.name, dealt });
+          }
+          return ctx;
+        }
+        if (defender.life > 0 && !engine.gameOver) {
+          engine.checkFatalityUnlock();
+        }
         // Range-1 defensive retaliation hooks (Blanka's Lightning Beast, Electric Thunder, Static Charge).
         if (rng === 1 && defender.life > 0 && !engine.gameOver) {
           const defChar = CHARACTERS[defender.characterKey];
@@ -4766,6 +5165,14 @@ class Engine {
           engine.logMsg(`${attacker.name}'s ${attCard.name} misses \u2014 ${defender.name} is immune to attacks at range ${rng} this Strike.`, 'miss', defender.id, { attackerId: attacker.id });
         } else {
           engine.logMsg(`${attacker.name}'s ${attCard.name} misses (range ${rng}, needs ${minR != null ? minR + '-' + maxR : 'N/A'}).`, 'miss', defender.id, { attackerId: attacker.id });
+        }
+        // Sub-Zero's Ice Klone Boost: "If the opponent's attack misses, Gain Advantage."
+        if (!attCard.alwaysMiss && defender.life > 0 && !engine.gameOver) {
+          for (const b of defender.boostsInPlay) {
+            if (b.card && b.card.boost && b.card.boost.advantageIfOpponentMisses) {
+              engine.grantAdvantage(defender, `${b.card.name} boost`);
+            }
+          }
         }
       }
       // Check KO & Stun immediately after damage (for BOTH first and second activations;
@@ -4795,9 +5202,14 @@ class Engine {
           });
           if (whoTag === first) {
             secondHappens = false;
-            engine.logMsg(`${defender.name} is STUNNED (took ${dmg} > Guard ${grd}) \u2014 their ${defCard.name} is discarded.`, 'stun', defender.id);
-            if (defCard.neverLeavesPlay) { if (defCard.key === 'hc_deus_ex_machina') defender._deusSummoned = false; }
-            else defender.discard.push(defCard._baseCard || defCard);
+            if (engine.isFatalityCard(defCard)) {
+              engine.logMsg(`${defender.name} is STUNNED (took ${dmg} > Guard ${grd}) \u2014 their ${defCard.name} (Fatality) is removed from the game.`, 'stun', defender.id);
+              engine.removeFatalityFromGame(defender, defCard._baseCard || defCard, 'Stunned');
+            } else {
+              engine.logMsg(`${defender.name} is STUNNED (took ${dmg} > Guard ${grd}) \u2014 their ${defCard.name} is discarded.`, 'stun', defender.id);
+              if (defCard.neverLeavesPlay) { if (defCard.key === 'hc_deus_ex_machina') defender._deusSummoned = false; }
+              else defender.discard.push(defCard._baseCard || defCard);
+            }
           } else {
             engine.logMsg(`${defender.name} is STUNNED (took ${dmg} > Guard ${grd})!`, 'stun', defender.id);
           }
@@ -5048,9 +5460,10 @@ class Engine {
       if (secondDefender.life <= 0) koWinnerId = secondAttacker.id;
     }
 
-    const cleanupOne = (whoTag, ctx, card) => {
+    function* cleanupOne(whoTag, ctx, card) {
       if (!card) return;
       const player = whoTag === 'A' ? A : D;
+      const opponent = whoTag === 'A' ? D : A;
       // Where a used card ends up IS the game's central economy rule (hit -> Gauge,
       // miss -> discard), so every disposal branch below reports itself rather than
       // only the two common ones — a card vanishing to `sealed`/`inplay` with no
@@ -5059,11 +5472,18 @@ class Engine {
         type: 'cleanup', playerId: player.id, cardName: card.name, dest,
       });
       const baseCard = card._baseCard || card;
+      // Mortal Kombat Fatality Cleanup: whenever a Fatality leaves the Strike zone
+      // for ANY reason (hit, miss, stunned, KO), remove it from the game.
+      if (engine.isFatalityCard(card)) {
+        engine.removeFatalityFromGame(player, baseCard, ctx && ctx.hitLanded ? 'Cleanup' : 'Cleanup (missed)');
+        recordDest('removed');
+        return;
+      }
       // Happy Chaos's "After: Seal this" cards go to his sealed area instead of the
       // discard/Gauge — the whole point of his deck is that they come back in bulk later.
       if (card.sealAfterUse) {
         player.sealedCards.push(baseCard);
-        this.logMsg(`${player.name}'s ${card.name} is sealed.`, 'seal', player.id);
+        engine.logMsg(`${player.name}'s ${card.name} is sealed.`, 'seal', player.id);
         recordDest('sealed');
         return;
       }
@@ -5071,7 +5491,27 @@ class Engine {
       // not a deck card at all, so it simply ceases to exist after the Strike it was set in.
       if (card.neverLeavesPlay) { if (card.key === 'hc_deus_ex_machina') player._deusSummoned = false; recordDest('inplay'); return; }
       if (card.hooks && card.hooks.goesToGaugeEvenOnMiss) { player.gauge.push(baseCard); recordDest('gauge'); return; }
-      if (ctx && ctx.hitLanded && ctx.attackGoesToGauge !== false) { player.gauge.push(baseCard); recordDest('gauge'); }
+      if (ctx && ctx.hitLanded && ctx.attackGoesToGauge !== false) {
+        // Sub-Zero's Ice Ball: "If this would go to Gauge during Cleanup, you may
+        // put it into play as its Boost instead."
+        if (card.hooks && card.hooks.mayPutIntoPlayAsBoostOnCleanup && !koWinnerId && !engine.gameOver && player.life > 0 && opponent.life > 0) {
+          const wantsBoost = yield {
+            type: 'ice_ball_cleanup_boost_choice',
+            playerId: player.id,
+            cardName: card.name,
+            cardKey: baseCard.key,
+            boostText: card.boostText || '[+] +2 POW.',
+          };
+          if (wantsBoost) {
+            player.boostsInPlay.push({ card: baseCard, ownerId: player.id, _placedDuringThisCleanup: true });
+            engine.logMsg(`${player.name} puts ${card.name} into play as its Boost instead of Gauge.`, 'boost', player.id);
+            recordDest('inplay');
+            return;
+          }
+        }
+        player.gauge.push(baseCard);
+        recordDest('gauge');
+      }
       else if (ctx && ctx.attackGoesToGauge === false) {
         // Two different cards clear attackGoesToGauge for two different reasons —
         // Hadoken recycles itself to the top of the deck, while a
@@ -5081,12 +5521,19 @@ class Engine {
       }
       else {
         player.discard.push(baseCard);
-        this.logMsg(`${player.name}'s ${card.name} is discarded (missed).`, 'discard', player.id);
+        engine.logMsg(`${player.name}'s ${card.name} is discarded (missed).`, 'discard', player.id);
         recordDest('discard');
       }
-    };
-    cleanupOne(first, firstCtx, first === 'A' ? aCard : dCard);
-    if (secondHappens) cleanupOne(second, secondCtx, second === 'A' ? aCard : dCard);
+    }
+    yield* cleanupOne(first, firstCtx, first === 'A' ? aCard : dCard);
+    if (secondHappens) yield* cleanupOne(second, secondCtx, second === 'A' ? aCard : dCard);
+    else {
+      const secondCard = second === 'A' ? aCard : dCard;
+      const secondPlayer = second === 'A' ? A : D;
+      if (this.isFatalityCard(secondCard) && secondPlayer.fatalityState !== 'removed') {
+        this.removeFatalityFromGame(secondPlayer, secondCard._baseCard || secondCard, 'Strike ended');
+      }
+    }
 
     // Zangief's Spinning Piledriver / Ultimate Atomic Buster boosts: "After: If you
     // were hit this Strike, add this card to your Gauge" (`toGaugeIfWasHitThisStrike`),
@@ -5225,20 +5672,27 @@ class Engine {
   pushToward(target, source, amount) {
     const immune = this.isPushPullImmune(target);
     if (immune) { this.logMsg(immune); return; }
+    const posBefore = target.pos;
     this.advanceSelf(target, source, amount, true, true);
+    if (target.pos !== posBefore && source && source.id && !this.gameOver && source.life > 0) {
+      const srcChar = CHARACTERS[source.characterKey];
+      if (srcChar && srcChar.onPullOpponent) {
+        srcChar.onPullOpponent(this, source, target);
+      }
+    }
   }
 
-  // Winter Mantis's "Pull 8 without pulling past yourself" — every OTHER Pull in
-  // this codebase (pushToward above, used by Grasp/Cannonball/CQC/Gyro Drive
-  // Smasher/GG Grasp/GG Cross) allows the pulled target to cross past the puller
-  // (side-swap), matching ordinary Pull rules. This card's text explicitly opts
-  // OUT of that — the target stops adjacent instead, mirroring closeSelf's
-  // stop-at-range-1 semantics but for a THIRD PARTY being pulled rather than the
-  // mover moving themselves.
   pullTowardWithoutPassing(target, source, amount) {
     const immune = this.isPushPullImmune(target);
     if (immune) { this.logMsg(immune); return; }
+    const posBefore = target.pos;
     this.advanceSelf(target, source, amount, false, true);
+    if (target.pos !== posBefore && source && source.id && !this.gameOver && source.life > 0) {
+      const srcChar = CHARACTERS[source.characterKey];
+      if (srcChar && srcChar.onPullOpponent) {
+        srcChar.onPullOpponent(this, source, target);
+      }
+    }
   }
 
   setReading(player, normalCardKey) {
@@ -5299,12 +5753,28 @@ class Engine {
     return 'in_hand';
   }
 
+  fatalityStateOf(player) {
+    const char = CHARACTERS[player.characterKey];
+    const fatalityDef = char && char.specials ? char.specials.find(c => c.isFatality) : null;
+    if (!fatalityDef) return 'none';
+    if (player.fatalityState && player.fatalityState !== 'none') return player.fatalityState;
+    if (player.fatalityCard) return 'set_aside';
+    if ((player.removedCards || []).some(c => c && c.key === fatalityDef.key)) return 'removed';
+    if ((player.hand || []).some(c => c && c.key === fatalityDef.key)) return 'in_hand';
+    return 'removed';
+  }
+
   static buildPublicPlayer(p, isActor, engineInstance = null) {
     const mapZoneKeys = (arr) => (arr || []).map(c => (typeof c === 'string' ? c : c.key));
     const astralState = p.astralState !== undefined
       ? p.astralState
       : (Array.isArray(p.discard)
           ? (engineInstance ? engineInstance.astralStateOf(p) : Engine.prototype.astralStateOf(p))
+          : 'none');
+    const fatalityState = p.fatalityState !== undefined && p.fatalityState !== 'none'
+      ? p.fatalityState
+      : (Array.isArray(p.discard)
+          ? (engineInstance ? engineInstance.fatalityStateOf(p) : Engine.prototype.fatalityStateOf(p))
           : 'none');
     const activeBoostMods = p.activeBoostMods !== undefined
       ? p.activeBoostMods
@@ -5324,6 +5794,7 @@ class Engine {
       boostKeys: p.boostKeys ? p.boostKeys.slice() : (p.boostsInPlay || []).map(b => (typeof b === 'string' ? b : b.card.key)),
       overdriveKeys: mapZoneKeys(p.overdrive || p.overdriveKeys),
       sealedKeys: mapZoneKeys(p.sealedCards || p.sealedKeys),
+      removedKeys: mapZoneKeys(p.removedCards || p.removedKeys),
       exceeded: !!p.exceeded,
       deusSummoned: !!(p._deusSummoned || p.deusSummoned),
       reshuffleUsed: !!p.reshuffleUsed,
@@ -5338,6 +5809,7 @@ class Engine {
           }))
         : (Array.isArray(p.boostEntries) ? p.boostEntries.map(e => ({ ...e })) : null),
       astralState: p.astralState || astralState,
+      fatalityState,
       eddiePos: p.eddiePos != null ? p.eddiePos : null,
       whirlwindPos: p.whirlwindPos != null ? p.whirlwindPos : null,
       poisoned: !!p.poisoned,
@@ -5479,6 +5951,7 @@ class Engine {
         altairPowBonus: ss.altairPowBonus || 0,
         altairIgnoreGuard: !!ss.altairIgnoreGuard,
         dealtDamageToPoisonedThisStrike: !!ss.dealtDamageToPoisonedThisStrike,
+        shortPushTriggeredThisStrike: !!ss.shortPushTriggeredThisStrike,
       },
       turnState: {
         canceledThisTurn: ts.canceledThisTurn,
@@ -5487,6 +5960,7 @@ class Engine {
         actionStrikeThisTurn: ts.actionStrikeThisTurn,
         exceedAtEndOfTurn: ts.exceedAtEndOfTurn,
         fangRetreatUsedThisTurn: !!ts.fangRetreatUsedThisTurn,
+        scorpionPullDrawUsedThisTurn: !!ts.scorpionPullDrawUsedThisTurn,
       },
       extraActionsRemaining: p.extraActionsRemaining,
       revertPending: p.revertPending,
@@ -5494,6 +5968,9 @@ class Engine {
       overdrive: p.overdrive.length ? p.overdrive.slice() : [],
       astralCard: p.astralCard,
       _astralPending: p._astralPending,
+      fatalityCard: p.fatalityCard || null,
+      fatalityState: p.fatalityState || 'none',
+      removedCards: Array.isArray(p.removedCards) && p.removedCards.length ? p.removedCards.slice() : [],
       eddiePos: p.eddiePos,
       whirlwindPos: p.whirlwindPos,
       poisoned: !!p.poisoned,
@@ -5570,6 +6047,9 @@ class Engine {
     clone.roundNum = this.roundNum;
     clone.gameOver = this.gameOver;
     clone.winner = this.winner;
+    clone.winReason = this.winReason || null;
+    clone.winCardName = this.winCardName || null;
+    clone.finishHimEvents = [];
     clone._advantageOrder = null;
     clone._resolvingCards = null;
     clone._reading = this._reading ? { ...this._reading } : null;
@@ -5638,6 +6118,9 @@ class Engine {
     e.roundNum = 0;
     e.gameOver = false;
     e.winner = null;
+    e.winReason = null;
+    e.winCardName = null;
+    e.finishHimEvents = [];
     e._advantageOrder = null;
     e._resolvingCards = null;
     e._reading = null;
@@ -5696,6 +6179,24 @@ class Engine {
         p._astralPending = false;
       }
 
+      const fatalityDef = char && char.specials ? char.specials.find(c => c.isFatality) : null;
+      p.removedCards = (snap.removedKeys || []).map(k => Engine.createCardInstance(snap.characterKey, k, () => e.nextUid()));
+      if (fatalityDef) {
+        if (snap.fatalityState === 'set_aside' || (!snap.fatalityState && !p.exceeded)) {
+          p.fatalityCard = cloneCard(fatalityDef, 'fatality_' + pid);
+          p.fatalityState = 'set_aside';
+        } else if (snap.fatalityState === 'in_hand') {
+          p.fatalityCard = null;
+          p.fatalityState = 'in_hand';
+        } else if (snap.fatalityState === 'removed') {
+          p.fatalityCard = null;
+          p.fatalityState = 'removed';
+        } else {
+          p.fatalityCard = cloneCard(fatalityDef, 'fatality_' + pid);
+          p.fatalityState = 'set_aside';
+        }
+      }
+
       p.knownDeckTop = Array.isArray(snap.knownDeckTop) ? snap.knownDeckTop.slice() : [];
       p.publicKnownDeckTop = isActorSide ? [] : (Array.isArray(snap.knownDeckTop) ? snap.knownDeckTop.slice() : []);
       p.knownDeckBottom = Array.isArray(snap.knownDeckBottom) ? snap.knownDeckBottom.slice() : [];
@@ -5747,6 +6248,9 @@ class Engine {
         const fullDeck = buildDeck(snap.characterKey, () => e.nextUid());
         if (astralDef && snap.astralState === 'in_hand') {
           fullDeck.push(cloneCard(astralDef, 'astral_' + pid));
+        }
+        if (fatalityDef && snap.fatalityState === 'in_hand') {
+          fullDeck.push(cloneCard(fatalityDef, 'fatality_' + pid));
         }
         const removeKey = (arr, k) => {
           const idx = arr.findIndex(c => c.key === k);
@@ -5936,10 +6440,10 @@ class Engine {
       for (const act of byTarget.values()) actions.push(act);
     }
 
-    // 2. Playable Boost cards in hand (deduplicated by cardKey)
+    // 2. Playable Boost cards in hand (deduplicated by cardKey; Fatalities cannot be Boosted)
     const seenBoostKeys = new Set();
     for (const card of player.hand) {
-      if (!card.boost || seenBoostKeys.has(card.key)) continue;
+      if (!card.boost || this.isFatalityCard(card) || seenBoostKeys.has(card.key)) continue;
       const forceCost = this.cardBoostForce(card);
       if (!this.canPayForce(player, forceCost, card.uid)) continue;
       seenBoostKeys.add(card.key);
@@ -5956,8 +6460,8 @@ class Engine {
     // 3. Prepare
     actions.push({ type: 'prepare' });
 
-    // 4. Change Cards (canonical spend counts 1..min(maxChangeCardsCount, hand+gauge))
-    const totalCards = player.hand.length + player.gauge.length;
+    // 4. Change Cards (canonical spend counts 1..min(maxChangeCardsCount, spendable hand+gauge))
+    const totalCards = player.hand.filter(c => this.canSpendForForce(c)).length + player.gauge.filter(c => this.canSpendForForce(c)).length;
     const maxChange = Math.min(opts.maxChangeCardsCount || 4, totalCards);
     for (let count = 1; count <= maxChange; count++) {
       actions.push({ type: 'changecards', count });
@@ -6003,6 +6507,11 @@ class Engine {
         } else if (char.action.needsAdvanceSteps) {
           for (const st of char.action.needsAdvanceSteps) {
             actions.push({ type: 'action', steps: st, forceCost: actionCost });
+          }
+        } else if (char.action.needsAdjacentSpace) {
+          const adj = this.getAdjacentEmptySpaces(player, opp);
+          for (const sp of adj) {
+            actions.push({ type: 'action', targetSpace: sp, forceCost: actionCost });
           }
         } else if (char.action.needsDirection) {
           actions.push({ type: 'action', direction: 'advance', forceCost: actionCost });
@@ -6066,13 +6575,16 @@ class Engine {
       }
       while (player.hand.length > maxHand) {
         // Deterministic lowest-value fallback if no custom discard selector was supplied.
-        let worstIdx = 0;
+        // Fatalities can never be discarded by any effect, including hand-size limit.
+        let worstIdx = -1;
         let worstScore = Infinity;
         for (let i = 0; i < player.hand.length; i++) {
           const c = player.hand[i];
+          if (this.isFatalityCard(c)) continue;
           const sc = (c.pow || 0) + (c.spd || 0) * 0.25 + (c.type === 'ultra' ? 2 : 0);
           if (sc < worstScore) { worstScore = sc; worstIdx = i; }
         }
+        if (worstIdx === -1) break;
         const victim = player.hand[worstIdx];
         if (!victim || !this.discardFromHand(player, victim.uid)) break;
       }
@@ -6527,7 +7039,8 @@ class Engine {
       }
       this.startRound();
       if (actionCost > 0) this.payForceFromHandOrGauge(player, paidUids, 'character action');
-      const res = char.action.resolve(this, player, opp, action.steps != null ? action.steps : action.direction) || {};
+      const actionArg = action.targetSpace != null ? action.targetSpace : (action.steps != null ? action.steps : action.direction);
+      const res = char.action.resolve(this, player, opp, actionArg) || {};
       if (res.triggersStrike) {
         player.turnState.actionStrikeThisTurn = true;
         return {
@@ -6586,6 +7099,15 @@ class Engine {
             ? action.retreatAfterBoost
             : (typeof opts.shouldRetreatAfterBoost === 'function' ? !!opts.shouldRetreatAfterBoost(this, player, opp, willStrike) : false);
           if (wantsRetreat) this.retreatSelf(player, opp, 1);
+        }
+        if (char && char.mayMove1AfterContinuousBoost && player.exceeded && bRes.card && bRes.card.boost && bRes.card.boost.continuous) {
+          const moveChoice = typeof action.moveAfterContinuousBoost === 'string'
+            ? action.moveAfterContinuousBoost
+            : (typeof opts.chooseMoveAfterContinuousBoost === 'function'
+              ? opts.chooseMoveAfterContinuousBoost(this, player, opp, !!bRes.triggersStrike)
+              : null);
+          if (moveChoice === 'advance') this.advanceSelf(player, opp, 1, true);
+          else if (moveChoice === 'retreat') this.retreatSelf(player, opp, 1);
         }
         if (bRes.triggersStrike) {
           return {
@@ -6892,7 +7414,7 @@ class Engine {
           const seen = new Set();
           const oppChar = CHARACTERS[opp.characterKey];
           for (const c of [...(oppChar.normals || NORMALS), ...(oppChar.specials || [])]) {
-            if (!c.isAstral && !seen.has(c.key)) { seen.add(c.key); oppPool.push(c.key); }
+            if (!c.isAstral && !c.isFatality && !seen.has(c.key)) { seen.add(c.key); oppPool.push(c.key); }
           }
           namedKey = chooseNamedCardKey({ oppPublic, pool: oppPool, rng: effRng, randomness, mode: 'discard', me: player, myBoostMods: mods, excludeUid: card.uid });
         } else if (choiceKind === 'normal_name') {
@@ -7014,6 +7536,9 @@ class Engine {
           const maxDist = (card.boost.choice && card.boost.choice.maxDist) || 3;
           const legal = engine.getTeleportSpaces(player, opp, maxDist);
           teleportSpace = engine.chooseDefaultTeleportSpace(player, opp, legal);
+        } else if (choiceKind === 'teleport_adjacent') {
+          const legal = engine.getAdjacentEmptySpaces(player, opp);
+          teleportSpace = engine.chooseDefaultAdjacentTeleportSpace(player, opp, legal);
         } else if (choiceKind === 'poison_clouds') {
           const minR = (card.boost.choice && card.boost.choice.minRange) || 2;
           const maxR = (card.boost.choice && card.boost.choice.maxRange) || 4;
@@ -7203,9 +7728,11 @@ class Engine {
         const dist = engine.range(player, opp);
         const maxHand = engine.getMaxHandSize(player.characterKey);
         while (player.hand.length > maxHand) {
-          let worst = player.hand[0];
+          const discardable = player.hand.filter(c => !engine.isFatalityCard(c));
+          if (discardable.length === 0) break;
+          let worst = discardable[0];
           let worstCost = Infinity;
-          for (const c of player.hand) {
+          for (const c of discardable) {
             const cost = typeof computeForceDiscardCost === 'function'
               ? computeForceDiscardCost(c, { player, zone: 'hand', dist, lethalEmergency: player.life <= 8 })
               : ((c.pow || 0) + (c.spd || 0) * 0.25);
@@ -7610,7 +8137,7 @@ class Engine {
 
         if (action.type === 'action') {
           const char = CHARACTERS[player.characterKey];
-          if (!char || !char.action) {
+          if (!char || !char.action || (char.action.normalOnly && player.exceeded)) {
             illegalFallbacks++;
             e.startRound();
             e.draw(player, 1);
@@ -7677,7 +8204,7 @@ class Engine {
           } else {
             e.startRound();
           }
-          const arg = action.steps != null ? action.steps : action.direction;
+          const arg = action.targetSpace != null ? action.targetSpace : (action.steps != null ? action.steps : action.direction);
           const res = char.action.resolve(e, player, opp, arg) || {};
           if (res.triggersStrike || (res.mayStrike && policy.wantsExceedFollowupStrike(e, player, opp))) {
             if (res.triggersStrike) player.turnState.actionStrikeThisTurn = true;

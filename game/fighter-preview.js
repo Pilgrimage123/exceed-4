@@ -37,6 +37,9 @@ var FighterPreview = (() => {
     rashid:     { score: 3.5, stars: '★★★½',  rank: 48, tier: 'High',         hook: 'Movable Whirlwind launchpad placed ahead on Setup/Prepare, +1 movement surfing via Tailwind, on-reveal Wind-Enhanced free Criticals, and +1 POW Updraft space control' },
     fang:       { score: 4.0, stars: '★★★★',  rank: 49, tier: 'Very High',    hook: 'Persistent Poisoned DoT status (non-lethal end-of-turn tick, Hit vs Exceed-Stun cure), up to 2 Poison Cloud trap tokens with entry & Strike-start triggers, and conditional Poison payoff boosts' },
     kimberly:   { score: 3.0, stars: '★★★',   rank: 50, tier: 'Intermediate', hook: 'Speed-shifted Normal Attacks (+1 SPD / −1 POW, flipping to +1 POW when initiating in Exceed), Genius at Play sustained Shuriken Bomb setplay, Bushin Beats boost detonation, and adjacent-space teleport mixups' },
+    scorpion:   { score: 3.0, stars: '★★★',   rank: 51, tier: 'Intermediate', hook: 'Set-Aside Fatality (FINISH HIM! at ≤8 opp Life in Exceed), once-per-turn Pull Draw 1, Exceed Before: 1-Force Pull 1 prompt, and Hellport side-swap' },
+    subzero:    { score: 3.0, stars: '★★★',   rank: 52, tier: 'Intermediate', hook: 'Set-Aside Fatality (FINISH HIM! at ≤6 opp Life in Exceed), Continuous Boost aura (-1 opp SPD, +1 ARM & Move 1 in Exceed), Ice Ball cleanup boost loop, Ice Klone retreat/miss trap, and Ground Freeze movement lock' },
+    raiden:     { score: 3.0, stars: '★★★',   rank: 53, tier: 'Intermediate', hook: 'Set-Aside Fatality (FINISH HIM! at ≤8 opp Life in Exceed), 1-Force Normal-side adjacent placement + cross-up draw, Exceed {1} Push 2 yield with once-per-Strike 2 Life short-push burn, and Sparkport choice' },
     jin:        { score: 3.0, stars: '★★★',   rank: 16, tier: 'Intermediate', hook: 'Set-time 1-Gauge prompt for After: Draw 2, Exceed on-hit forced discard, Overdrive draw loop, and five strike boosts' },
     mbison:     { score: 3.0, stars: '★★★',   rank: 17, tier: 'Intermediate', hook: 'Bespoke multi-card hand-to-Gauge selection mode (1–3 cards) with replacement draws and immediate Exceed Action prompt' },
     testament:  { score: 3.0, stars: '★★★',   rank: 18, tier: 'Intermediate', hook: 'Character-level normalsHitHook prompting for optional Push or Pull 1 on every connecting Normal (+Draw 1 in Exceed)' },
@@ -99,6 +102,9 @@ var FighterPreview = (() => {
     rashid:     { score: 3.5, stars: '★★★½',  rank: 48, tier: 'High',         hook: 'Zero-Armor rushdown who must balance surfing his Whirlwind launchpad for cross-ups against burning it on Reveal for free Criticals while avoiding Stun on Going Viral!' },
     fang:       { score: 4.0, stars: '★★★★',  rank: 49, tier: 'Very High',    hook: 'Zero-Armor glass zoner whose Poison vanishes the instant he takes a Normal-side hit; demands tight trap geometry, defensive evades, and disciplined Exceed timing' },
     kimberly:   { score: 3.0, stars: '★★★',   rank: 50, tier: 'Intermediate', hook: 'Fragile Zero-Armor speedster whose −1 POW Normal tax demands exploiting +1 SPD initiative, banking 4 Gauge for Exceed, and cashing in sustained Shuriken Bomb boosts at the exact corner or cross-up window' },
+    scorpion:   { score: 3.0, stars: '★★★',   rank: 51, tier: 'Intermediate', hook: 'Zero-Armor midrange harpooner who must sequence Pull draw loops and bank 2 Gauge in Exceed to threaten lethal Toasty! without walking into high-Armor trades' },
+    subzero:    { score: 3.0, stars: '★★★',   rank: 52, tier: 'Intermediate', hook: 'Tempo-driven cryomancer who must keep Continuous Boosts active to chill opponent Speed, convert Ice Ball hits into free +2 POW setups, and close to Range 1–2 for Spine Rip' },
+    raiden:     { score: 3.0, stars: '★★★',   rank: 53, tier: 'Intermediate', hook: 'Explosive corner-pushing mixup brawler who uses 1-Force adjacent teleports to cross up and draw cards, then pins opponents at the wall with Exceeded short-Push burn and Electric Decapitation' },
     balrog:     { score: 3.0, stars: '★★★',   rank: 23, tier: 'Intermediate', hook: 'Telegraphing a face-down Charged card locks in your next Strike; choosing the right punch to commit without getting spaced out or bricking an unpaid Ultra defines his high-low pressure' },
     testament:  { score: 3.0, stars: '★★★',   rank: 24, tier: 'Intermediate', hook: 'Rewards methodical midrange spacing, using every Normal hit’s Push or Pull 1 to nudge foes outside their sweet spot' },
     chunli:     { score: 3.0, stars: '★★★',   rank: 25, tier: 'Intermediate', hook: 'Modest single-hit damage requires weaving post-boost 1-space retreats and Continuous Boost stacks to win by spacing' },
@@ -243,6 +249,7 @@ var FighterPreview = (() => {
   function cardCopyLabel(c) {
     const qty = cardCopies(c);
     if (c.isAstral) return _fpT('fp.copies_astral', { count: qty }, `×${qty} Astral Heat`);
+    if (c.isFatality || c.type === 'fatality') return _fpT('fp.copies_fatality', { count: qty }, `×${qty} Fatality (Set Aside)`);
     if (qty === 0) return _fpT('fp.copies_in_play', {}, 'Starts in play');
     return `×${qty}`;
   }
@@ -252,12 +259,14 @@ var FighterPreview = (() => {
     if (!char) return [];
     const normalsPool = char.normals || NORMALS;
     const specials = (char.specials || []).filter(c => c.type === 'special');
-    const uniques = (char.specials || []).filter(c => c.type !== 'special' && c.type !== 'ultra');
-    const ultras = (char.specials || []).filter(c => c.type === 'ultra');
+    const fatalities = (char.specials || []).filter(c => c.isFatality || c.type === 'fatality');
+    const uniques = (char.specials || []).filter(c => c.type !== 'special' && c.type !== 'ultra' && !c.isFatality && c.type !== 'fatality');
+    const ultras = (char.specials || []).filter(c => c.type === 'ultra' && !c.isFatality);
     return [
       ...uniques.map(c => ({ card: c, category: 'unique' })),
       ...specials.map(c => ({ card: c, category: 'special' })),
       ...ultras.map(c => ({ card: c, category: 'ultra' })),
+      ...fatalities.map(c => ({ card: c, category: 'fatality' })),
       ...normalsPool.map(c => ({ card: c, category: 'normal' })),
     ];
   }
@@ -275,8 +284,9 @@ var FighterPreview = (() => {
     const normalsPool = char.normals || NORMALS;
     const kit = char.specials || [];
     const specials = kit.filter(c => c.type === 'special');
-    const uniques = kit.filter(c => c.type !== 'special' && c.type !== 'ultra');
-    const ultras = kit.filter(c => c.type === 'ultra');
+    const fatalities = kit.filter(c => c.isFatality || c.type === 'fatality');
+    const uniques = kit.filter(c => c.type !== 'special' && c.type !== 'ultra' && !c.isFatality && c.type !== 'fatality');
+    const ultras = kit.filter(c => c.type === 'ultra' && !c.isFatality);
     const allCards = [...normalsPool, ...kit];
 
     const sumCopies = (list) => list.reduce((acc, c) => acc + cardCopies(c), 0);
@@ -284,14 +294,20 @@ var FighterPreview = (() => {
     const specialsCopies = sumCopies(specials);
     const uniquesCopies = sumCopies(uniques);
     const ultrasCopies = sumCopies(ultras);
+    const fatalitiesCopies = sumCopies(fatalities);
     const totalCards = normalsCopies + specialsCopies + uniquesCopies + ultrasCopies;
     const startsInPlay = kit.filter(c => cardCopies(c) === 0).length;
     const hasAstral = ultras.some(c => c.isAstral);
+    const hasFatality = fatalities.length > 0;
 
     let season = 'Street Fighter';
     let seasonMechanic = 'Criticals (1 Gauge)';
     let seasonKey = 'sf';
-    if (char.overdrive) {
+    if (char.isMortalKombat) {
+      season = 'Mortal Kombat';
+      seasonMechanic = 'FINISH HIM! (Fatalities)';
+      seasonKey = 'mk';
+    } else if (char.overdrive) {
       season = 'BlazBlue';
       seasonMechanic = 'Overdrive & Astral Heat';
       seasonKey = 'bb';
@@ -364,6 +380,7 @@ var FighterPreview = (() => {
     if (cancelableBoostCount > 0) traits.push(`${cancelableBoostCount} Cancelable Boosts`);
     if (criticalCardCount > 0) traits.push(`${criticalCardCount} Critical Kit Cards`);
     if (hasAstral) traits.push('Astral Heat Ultra');
+    if (hasFatality) traits.push('Set-Aside Fatality (FINISH HIM!)');
     if (startsInPlay > 0) traits.push(`${startsInPlay} Card Starts in Play`);
 
     const life = (typeof START_LIFE !== 'undefined' && START_LIFE) ? START_LIFE : 30;
@@ -389,13 +406,16 @@ var FighterPreview = (() => {
       normalsPool,
       specials,
       ultras,
+      fatalities,
       kit,
       normalsCopies,
       specialsCopies,
       ultrasCopies,
+      fatalitiesCopies,
       totalCards,
       startsInPlay,
       hasAstral,
+      hasFatality,
       rangeMin,
       rangeMax,
       rangeDisplay,
@@ -572,11 +592,14 @@ var FighterPreview = (() => {
     const c = stats.char;
     const cplx = stats.complexity;
     const diff = stats.difficulty;
-    const deckSub = `${stats.normalsCopies}N · ${stats.specialsCopies}S · ${stats.ultrasCopies}U`;
+    const deckSub = `${stats.normalsCopies}N · ${stats.specialsCopies}S · ${stats.ultrasCopies}U${stats.fatalitiesCopies ? ` + ${stats.fatalitiesCopies}F` : ''}`;
     const signatureRows = stats.kit.map((card) => {
-      const typeLabel = card.type === 'ultra' ? _fpT('card.type_ultra', {}, 'Ultra') : _fpT('card.type_special', {}, 'Special');
-      const costText = card.type === 'ultra' && card.gaugeCost != null ? `${card.gaugeCost}${_fpT('badge.gauge_short', {}, 'G')}` : '';
-      return `<button type="button" class="fp-sig-row type-${esc(card.type || 'special')}" onclick="FighterPreview.inspectCard('${esc(card.key)}', 'all')">
+      const isFat = !!(card.isFatality || card.type === 'fatality');
+      const typeLabel = isFat
+        ? _fpT('card.type_fatality', {}, 'Fatality')
+        : (card.type === 'ultra' ? _fpT('card.type_ultra', {}, 'Ultra') : _fpT('card.type_special', {}, 'Special'));
+      const costText = (card.type === 'ultra' || isFat) && card.gaugeCost != null ? `${card.gaugeCost}${_fpT('badge.gauge_short', {}, 'G')}` : '';
+      return `<button type="button" class="fp-sig-row type-${esc(isFat ? 'fatality' : (card.type || 'special'))}" onclick="FighterPreview.inspectCard('${esc(card.key)}', 'all')">
         <span class="fp-sig-left">
           <span class="fp-sig-name">${esc(_fpCardName(card, card.name))}</span>
           <span class="fp-sig-meta">${esc(typeLabel)} · ${esc(cardCopyLabel(card))}${costText ? ` · ${esc(costText)}` : ''}</span>
@@ -769,6 +792,7 @@ var FighterPreview = (() => {
       { key: 'all', label: _fpT('fp.filter_all', { count: stats.totalCards }, `All (${stats.totalCards})`) },
       { key: 'special', label: _fpT('fp.filter_special', { count: stats.specialsCopies }, `Specials (${stats.specialsCopies})`) },
       { key: 'ultra', label: _fpT('fp.filter_ultra', { count: stats.ultrasCopies }, `Ultras (${stats.ultrasCopies})`) },
+      ...(stats.fatalitiesCopies > 0 ? [{ key: 'fatality', label: _fpT('fp.filter_fatality', { count: stats.fatalitiesCopies }, `Fatality (${stats.fatalitiesCopies})`) }] : []),
       { key: 'normal', label: _fpT('fp.filter_normal', { count: stats.normalsCopies }, `Normals (${stats.normalsCopies})`) },
     ];
 
@@ -777,13 +801,15 @@ var FighterPreview = (() => {
     `).join('');
 
     const cardsHTML = entries.map(({ card, category }) => {
-      const typeLabel = category === 'ultra'
-        ? _fpT('card.type_ultra', {}, 'Ultra')
-        : (category === 'special'
-          ? _fpT('card.type_special', {}, 'Special')
-          : (category === 'unique' ? _fpT('card.type_unique', {}, 'Unique') : _fpT('card.type_normal', {}, 'Normal')));
+      const typeLabel = category === 'fatality'
+        ? _fpT('card.type_fatality', {}, 'Fatality')
+        : (category === 'ultra'
+          ? _fpT('card.type_ultra', {}, 'Ultra')
+          : (category === 'special'
+            ? _fpT('card.type_special', {}, 'Special')
+            : (category === 'unique' ? _fpT('card.type_unique', {}, 'Unique') : _fpT('card.type_normal', {}, 'Normal'))));
       const boostSummary = card.boost
-        ? _fpCardBoostText(card, typeof boostEffectSummary === 'function' ? boostEffectSummary(card) : (card.boostText || ''))
+        ? _fpCardBoostText(card, typeof boostEffectSummary === 'function' ? boostEffectSummary(card, { full: true }) : (card.boostText || ''))
         : _fpT('card.no_boost', {}, 'No Boost');
       const boostCost = (card.boost && card.boost.force) ? `[${card.boost.force}${_fpT('badge.force_short', {}, 'F')}] ` : '';
       const boostFlags = [
@@ -796,7 +822,7 @@ var FighterPreview = (() => {
         <div class="fp-deck-card-head">
           <div class="fp-deck-card-title-wrap">
             <span class="fp-deck-card-name">${esc(_fpCardName(card, card.name))}</span>
-            <span class="fp-deck-card-meta">${esc(typeLabel)} · ${esc(cardCopyLabel(card))}${card.type === 'ultra' && card.gaugeCost != null ? ` · ${esc(_fpT('badge.gauge_cost', { count: card.gaugeCost }, `${card.gaugeCost} Gauge`))}` : ''}${card.forceCost ? ` · ${esc(_fpT('badge.force_cost', { count: card.forceCost }, `${card.forceCost} Force`))}` : ''}</span>
+            <span class="fp-deck-card-meta">${esc(typeLabel)} · ${esc(cardCopyLabel(card))}${(card.type === 'ultra' || card.isFatality || card.type === 'fatality') && card.gaugeCost != null ? ` · ${esc(_fpT('badge.gauge_cost', { count: card.gaugeCost }, `${card.gaugeCost} Gauge`))}` : ''}${card.forceCost ? ` · ${esc(_fpT('badge.force_cost', { count: card.forceCost }, `${card.forceCost} Force`))}` : ''}</span>
           </div>
           <span class="fp-deck-inspect-cue">${esc(_fpT('fp.full_card', {}, 'Full card ›'))}</span>
         </div>
@@ -1070,7 +1096,7 @@ var FighterPreview = (() => {
   }
 
   function setDeckFilter(filter) {
-    const valid = ['all', 'special', 'ultra', 'normal'];
+    const valid = ['all', 'special', 'ultra', 'fatality', 'normal'];
     state.deckFilter = valid.includes(filter) ? filter : 'all';
     state.inspectedCardKey = null;
     renderPreview();

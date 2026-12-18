@@ -10,6 +10,10 @@
  */
 
 import {
+  computeAdvanceAsFarPullDistance,
+  isPullScalingAdvanceAsFarCard,
+} from '../calibration/features.ts';
+import {
   NEUTRAL_LEAF_FEATURE_DIM,
   evaluateAntisymmetricHead,
   extractNeutralLeafSideFeatures,
@@ -32,6 +36,101 @@ import type {
 import type { EngineGlobals } from '../worker/protocol.ts';
 import { estimateQuickBoostValue } from './force-pruner.ts';
 import type { NeutralMacroAction } from './types.ts';
+
+interface PositioningTextFlags {
+  readonly pushShortfall: number;
+  readonly closeShortfall: number;
+  readonly discardScalePow: boolean;
+  readonly oppAtEdgeBonus: boolean;
+  readonly selfAtEdgeBonus: boolean;
+  readonly range5Bonus: boolean;
+  readonly range1Bonus: boolean;
+  readonly distSpdScale: boolean;
+  readonly boostCountScale: boolean;
+}
+
+const POSITIONING_FLAGS_CACHE = new WeakMap<object, PositioningTextFlags>();
+const NO_POS_FLAGS: PositioningTextFlags = {
+  pushShortfall: 0,
+  closeShortfall: 0,
+  discardScalePow: false,
+  oppAtEdgeBonus: false,
+  selfAtEdgeBonus: false,
+  range5Bonus: false,
+  range1Bonus: false,
+  distSpdScale: false,
+  boostCountScale: false,
+};
+
+function getPositioningTextFlags(card: Layer2CardInstance): PositioningTextFlags {
+  const cached = POSITIONING_FLAGS_CACHE.get(card);
+  if (cached !== undefined) return cached;
+  const text = card.text;
+  if (!text) {
+    POSITIONING_FLAGS_CACHE.set(card, NO_POS_FLAGS);
+    return NO_POS_FLAGS;
+  }
+  let pushShortfall = 0;
+  let closeShortfall = 0;
+  let discardScalePow = false;
+  let oppAtEdgeBonus = false;
+  let selfAtEdgeBonus = false;
+  let range5Bonus = false;
+  let range1Bonus = false;
+  let distSpdScale = false;
+  let boostCountScale = false;
+  if (text.includes('Pushed fewer')) {
+    const m = /Pushed\s+fewer\s+than\s+(\d+)\s+space/i.exec(text);
+    if (m) pushShortfall = parseInt(m[1], 10);
+  }
+  if (text.includes('Closed fewer')) {
+    const m = /Closed\s+fewer\s+than\s+(\d+)\s+space/i.exec(text);
+    if (m) closeShortfall = parseInt(m[1], 10);
+  }
+  if (text.includes('discard')) {
+    discardScalePow = /\+1\s*POW\s+for\s+each\s+card\s+in\s+your\s+discard/i.test(text);
+  }
+  if (text.includes('at the edge')) {
+    oppAtEdgeBonus = text.includes('opponent is at the edge');
+    selfAtEdgeBonus = text.includes('you are at the edge');
+  }
+  if (text.includes('Range 5')) {
+    range5Bonus = /at\s+Range\s+5\+/i.test(text);
+  }
+  if (text.includes('Range 1')) {
+    range1Bonus = /at\s+Range\s+1\b/i.test(text);
+  }
+  if (text.includes('SPD') && text.includes('space')) {
+    distSpdScale = /\+\d+\s*SPD\s+for\s+each\s+space/i.test(text);
+  }
+  if (text.includes('Boost') && text.includes('in play')) {
+    boostCountScale = /each\s+Boost\s+you\s+have\s+in\s+play/i.test(text);
+  }
+  const flags: PositioningTextFlags =
+    pushShortfall === 0 &&
+    closeShortfall === 0 &&
+    !discardScalePow &&
+    !oppAtEdgeBonus &&
+    !selfAtEdgeBonus &&
+    !range5Bonus &&
+    !range1Bonus &&
+    !distSpdScale &&
+    !boostCountScale
+      ? NO_POS_FLAGS
+      : {
+          pushShortfall,
+          closeShortfall,
+          discardScalePow,
+          oppAtEdgeBonus,
+          selfAtEdgeBonus,
+          range5Bonus,
+          range1Bonus,
+          distSpdScale,
+          boostCountScale,
+        };
+  POSITIONING_FLAGS_CACHE.set(card, flags);
+  return flags;
+}
 
 const LEAF_SCRATCH = new Float64Array(NEUTRAL_LEAF_FEATURE_DIM * 2);
 
@@ -98,8 +197,12 @@ function hasCornerEscapeTool(player: Layer2EnginePlayer): boolean {
     const hooks = c.hooks as Record<string, any> | undefined;
     const boost = c.boost as Record<string, any> | undefined;
     if (
-      (hooks && hooks.beforeInteractiveMove && hooks.beforeInteractiveMove.kind === 'teleport') ||
-      (boost && boost.choice && boost.choice.kind === 'teleport_space')
+      (hooks && hooks.beforeInteractiveMove && (
+        hooks.beforeInteractiveMove.kind === 'teleport' ||
+        hooks.beforeInteractiveMove.kind === 'move_adjacent' ||
+        hooks.beforeInteractiveMove.kind === 'advance_or_retreat'
+      )) ||
+      (boost && boost.choice && (boost.choice.kind === 'teleport_space' || boost.choice.kind === 'teleport_adjacent'))
     ) {
       return true;
     }
@@ -195,9 +298,13 @@ export function evaluateSinglePlayerNeutralEquity(
   }
   const oppCharDef = charactersMap ? charactersMap[opponent.characterKey] : undefined;
   const oppEdgePush = oppCharDef && typeof oppCharDef.edgePushLifeLoss === 'number' ? oppCharDef.edgePushLifeLoss : 0;
+  const oppShortPush = (oppCharDef && typeof oppCharDef.shortPushLifeLoss === 'number' && opponent.exceeded)
+    ? oppCharDef.shortPushLifeLoss
+    : 0;
+  const effEdgePush = Math.max(oppEdgePush, oppShortPush);
   const twoFromEdge = player.pos === 2 || player.pos === 6;
-  const edgePinPenalty = oppEdgePush > 0
-    ? (atEdge ? -1.15 * oppEdgePush : nearEdge ? -0.65 * oppEdgePush : twoFromEdge ? -0.25 * oppEdgePush : 0)
+  const edgePinPenalty = effEdgePush > 0
+    ? (atEdge ? -1.15 * effEdgePush : nearEdge ? -0.65 * effEdgePush : twoFromEdge ? -0.25 * effEdgePush : 0)
     : 0;
   let deadzonePenalty = 0;
   if (charDef && typeof charDef.normalsRangeMinBonus === 'function' && (charDef.normalsRangeMinBonus(player) || 0) > 0 && dist === 1) {
@@ -212,7 +319,50 @@ export function evaluateSinglePlayerNeutralEquity(
     }
     deadzonePenalty = hasRange1Safety ? -0.75 : -1.35;
   }
-  const phiPos = center + cornerTerm + edgePinPenalty + 0.9 * rangeFit + deadzonePenalty;
+  let pullSetupTerm = 0;
+  let pushShortfallTerm = 0;
+  let closeShortfallTerm = 0;
+  let discardScaleTerm = 0;
+  let textPosBonus = 0;
+  const oppWallSpaces = opponent.pos > player.pos ? 8 - opponent.pos : opponent.pos;
+  const selfAtEdge = player.pos === 0 || player.pos === 8;
+  for (let i = 0; i < player.hand.length; i++) {
+    const hc = player.hand[i];
+    if (!hc || (hc.gaugeCost || 0) > gauge) continue;
+    if (pullSetupTerm === 0 && isPullScalingAdvanceAsFarCard(hc)) {
+      const pullDist = computeAdvanceAsFarPullDistance(player.pos, opponent.pos).actualMoved;
+      pullSetupTerm = 0.16 * pullDist;
+    }
+    const flags = getPositioningTextFlags(hc);
+    if (flags === NO_POS_FLAGS) continue;
+    if (pushShortfallTerm === 0 && flags.pushShortfall > 0 && oppWallSpaces < flags.pushShortfall) {
+      pushShortfallTerm = 0.45;
+    }
+    if (closeShortfallTerm === 0 && flags.closeShortfall > 0 && dist < flags.closeShortfall) {
+      closeShortfallTerm = 0.4;
+    }
+    if (
+      discardScaleTerm === 0 &&
+      flags.discardScalePow &&
+      player.discard.length >= 6 &&
+      hc.range &&
+      dist >= hc.range[0] &&
+      dist <= hc.range[1]
+    ) {
+      discardScaleTerm = 0.08 * Math.min(12, player.discard.length);
+    }
+    if (textPosBonus < 0.7) {
+      if (flags.oppAtEdgeBonus && oppWallSpaces === 0) textPosBonus += 0.4;
+      if (flags.selfAtEdgeBonus && selfAtEdge) textPosBonus += 0.35;
+      if (flags.range5Bonus && dist >= 5) textPosBonus += 0.25;
+      if (flags.range1Bonus && dist === 1) textPosBonus += 0.25;
+      if (flags.distSpdScale && dist >= 3) textPosBonus += 0.1 * Math.min(4, dist - 2);
+      if (flags.boostCountScale && player.boostsInPlay.length > 0) {
+        textPosBonus += 0.15 * Math.min(3, player.boostsInPlay.length);
+      }
+    }
+  }
+  const phiPos = center + cornerTerm + edgePinPenalty + 0.9 * rangeFit + deadzonePenalty + pullSetupTerm + pushShortfallTerm + closeShortfallTerm + discardScaleTerm + Math.min(0.7, textPosBonus);
 
   // 5. Tempo, Initiative, Active Boosts, Gauge, Exceed & Overdrive
   const isActive = engine.active === player.id;
@@ -458,6 +608,9 @@ export function scoreNeutralActionQuick(
       return Math.abs(boostChoice.teleportSpace - opp.pos);
     }
     const bChoice = bCard.boost.choice as Record<string, any> | undefined;
+    if (bChoice && bChoice.kind === 'teleport_adjacent') {
+      return 1;
+    }
     if (bChoice && bChoice.kind === 'teleport_space') {
       const engAny = engine as Record<string, any>;
       if (typeof engAny.getTeleportSpaces === 'function') {
@@ -475,7 +628,7 @@ export function scoreNeutralActionQuick(
         return bestDist;
       }
     }
-    const sum = getBoostEffectSummary(bCard);
+    const sum = getBoostEffectSummary(bCard, d);
     let cur = d;
     if (sum.close > 0) cur = Math.max(1, cur - sum.close);
     if (sum.advance > 0) cur = sum.advance < cur ? cur - sum.advance : Math.max(1, 1 + sum.advance - cur);
@@ -489,9 +642,14 @@ export function scoreNeutralActionQuick(
   const mustStrikeToKeepExceed = !!(player.exceeded && charDef && charDef.revertOnNonStrikeTurn);
 
   if (t === 'strike') {
-    if (curReach.count === 0) return -2.6;
+    const hasLiveFatality =
+      player.fatalityState === 'in_hand' &&
+      gauge >= 2 &&
+      opp.life <= ((player.fatalityCard && player.fatalityCard.fatalityThreshold) || 8);
+    if (curReach.count === 0 && !hasLiveFatality) return -2.6;
     let score = 1.25 + Math.min(1.6, curReach.count * 0.4) + (curReach.hasEx ? 0.9 : 0);
     if (curReach.maxPow >= opp.life) score += 2.8;
+    if (hasLiveFatality) score += 3.2;
     if (player.boostsInPlay.length > 0) score += 0.95;
     if (player.reshuffleUsed && player.deck.length <= 2) score += 1.5; // Strikes don't draw EoT!
     if (mustStrikeToKeepExceed) score += 0.9;
@@ -502,6 +660,7 @@ export function scoreNeutralActionQuick(
   if (t === 'exceed') {
     let score = 2.45;
     if (charDef && charDef.onExceed) score += 0.65;
+    if (charDef && charDef.isMortalKombat && player.fatalityState === 'set_aside' && opp.life <= 8) score += 2.2;
     if (charDef && (charDef.gaugeIsBoostArmory || charDef.usesEddie || charDef.overdrive)) score += 0.55;
     if (
       charDef &&
@@ -534,14 +693,21 @@ export function scoreNeutralActionQuick(
     }
 
     const boostObj = card && card.boost ? (card.boost as Record<string, any>) : undefined;
-    const boostSummary = card ? getBoostEffectSummary(card) : null;
+    const boostSummary = card ? getBoostEffectSummary(card, dist) : null;
     const isContinuous = !!(boostObj && boostObj.continuous);
     const excluded = buildExcludedSet(card ? card.uid : undefined);
     let postDist = applyBoostDistDelta(dist, card, macro.payload.boostChoice);
     if (macro.payload.retreatAfterBoost && charDef && charDef.mayRetreatAfterBoost) {
       postDist = Math.min(8, postDist + 1);
     }
-    if (boostObj && boostObj.choice && boostObj.choice.kind === 'teleport_space') {
+    if (macro.payload.moveAfterContinuousBoost && charDef && charDef.mayMove1AfterContinuousBoost && player.exceeded && isContinuous) {
+      if (macro.payload.moveAfterContinuousBoost === 'advance') postDist = Math.max(1, postDist - 1);
+      else if (macro.payload.moveAfterContinuousBoost === 'retreat') postDist = Math.min(8, postDist + 1);
+    }
+    if (isContinuous && charDef && charDef.opponentStatModsIfOwnContinuousBoost && player.boostsInPlay.length === 0) {
+      score += player.exceeded ? 0.65 : 0.45; // Activates -1 opp SPD chill (+1 ARM in Exceed)
+    }
+    if (boostObj && boostObj.choice && (boostObj.choice.kind === 'teleport_space' || boostObj.choice.kind === 'teleport_adjacent')) {
       const curWithoutSelf = liveReach(dist, excluded);
       const postReach = liveReach(postDist, excluded);
       if (curWithoutSelf.count === 0 && postReach.count > 0) {
@@ -610,7 +776,7 @@ export function scoreNeutralActionQuick(
 
     const keepsTurnOrStrikes = !!(
       triggersStrikeNow ||
-      (boostObj && (boostObj.bonusAction || boostObj.grantsAnotherTurn)) ||
+      (boostObj && boostObj.bonusAction) ||
       macro.cancelPlan?.cancel ||
       (mayFollowupStrike && macro.payload.followUpStrike)
     );
@@ -643,6 +809,11 @@ export function scoreNeutralActionQuick(
       } else if (postReach.count < curReach.count && curReach.count > 0) {
         score -= 0.6;
       }
+    }
+    if (macro.payload.moveAfterContinuousBoost && macro.payload.moveAfterContinuousBoost !== 'stay' && charDef && charDef.mayMove1AfterContinuousBoost && player.exceeded && isContinuous) {
+      const postReach = liveReach(postDist, excluded, simBoostParam);
+      score += (postReach.count - curReach.count) * 0.35;
+      if (curReach.count === 0 && postReach.count > 0) score += 0.55;
     }
     if (card && card.isAstral) score += 1.8;
     if (curReach.maxPow >= opp.life && !keepsTurnOrStrikes) {
@@ -677,6 +848,39 @@ export function scoreNeutralActionQuick(
       score -= 0.35 * oppEdgePushMove;
     }
     if (prefersEdge && !curCorner && nextCorner) score += 1.15; // Vega edge activation!
+
+    let pullDeltaBonus = 0;
+    let closeShortfallDelta = 0;
+    let discardScaleDelta = 0;
+    for (let i = 0; i < player.hand.length; i++) {
+      const hc = player.hand[i];
+      if (!hc || (hc.gaugeCost || 0) > gauge) continue;
+      if (pullDeltaBonus === 0 && isPullScalingAdvanceAsFarCard(hc)) {
+        const curPull = computeAdvanceAsFarPullDistance(player.pos, opp.pos).actualMoved;
+        const nextPull = computeAdvanceAsFarPullDistance(macro.targetSpace, opp.pos).actualMoved;
+        pullDeltaBonus = (nextPull - curPull) * 0.14;
+        if (macro.payload.followUpStrike && nextPull >= 6) {
+          pullDeltaBonus += 0.4;
+        }
+      }
+      const flags = getPositioningTextFlags(hc);
+      if (closeShortfallDelta === 0 && flags.closeShortfall > 0) {
+        const curShort = dist < flags.closeShortfall ? 1 : 0;
+        const nextShort = nextDist < flags.closeShortfall ? 1 : 0;
+        closeShortfallDelta = (nextShort - curShort) * 0.25;
+      }
+      if (
+        discardScaleDelta === 0 &&
+        flags.discardScalePow &&
+        player.discard.length >= 6 &&
+        hc.range
+      ) {
+        const curIn = dist >= hc.range[0] && dist <= hc.range[1] ? 1 : 0;
+        const nextIn = nextDist >= hc.range[0] && nextDist <= hc.range[1] ? 1 : 0;
+        discardScaleDelta = (nextIn - curIn) * 0.06 * Math.min(12, player.discard.length);
+      }
+    }
+    score += pullDeltaBonus + closeShortfallDelta + discardScaleDelta;
 
     // Initiative / threat-range discipline: avoid walking into opp optimal band and passing
     if (macro.payload.followUpStrike) {
@@ -831,6 +1035,23 @@ export function scoreNeutralActionQuick(
         score -= 1.5;
       }
       if (mustStrikeToKeepExceed && !planning.alwaysStrikes) score -= 1.8;
+    } else if (macro.payload.targetSpace != null) {
+      const ts = macro.payload.targetSpace;
+      const postDist = Math.abs(ts - opp.pos);
+      const excluded = buildExcludedSet();
+      const postReach = liveReach(postDist, excluded);
+      const crossed = (player.pos < opp.pos && ts > opp.pos) || (player.pos > opp.pos && ts < opp.pos);
+      const selfCorner = ts === 0 || ts === 8;
+      score += (postReach.count - curReach.count) * 0.45;
+      if (curReach.count === 0 && postReach.count > 0) score += 0.95;
+      if (crossed) {
+        if (player.reshuffleUsed && player.deck.length <= 2) score -= 0.4;
+        else score += 0.85;
+      }
+      if (selfCorner) score -= 0.75;
+      else if (ts >= 2 && ts <= 6) score += 0.2;
+      if (postDist <= oppBand.optimalMax && dist > oppBand.optimalMax && !crossed) score -= 0.65;
+      if (mustStrikeToKeepExceed) score -= 1.8;
     } else if (macro.payload.direction === 'advance' || macro.payload.direction === 'retreat') {
       const nextDist = macro.payload.direction === 'advance' ? Math.max(1, dist - 1) : Math.min(8, dist + 1);
       const nextReach = liveReach(nextDist, buildExcludedSet());

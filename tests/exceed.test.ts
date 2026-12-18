@@ -943,7 +943,7 @@ test('Recommended beginner roster includes 6 Low-Difficulty / Low-Complexity fig
       const charCardsHtml = document.getElementById('charCards').innerHTML;
       const hasRecGridClass = charCardsHtml.includes('char-cards char-cards-recommended');
       const recCardCount = (charCardsHtml.match(/class="fighter-card[ "]/g) || []).length;
-      const collapsedToggleShows46 = charCardsHtml.includes('Show all 50 fighters');
+      const collapsedToggleShows46 = charCardsHtml.includes('Show all 53 fighters');
 
       toggleRosterExpanded();
       const expandedHtml = document.getElementById('charCards').innerHTML;
@@ -977,9 +977,9 @@ test('Recommended beginner roster includes 6 Low-Difficulty / Low-Complexity fig
   assert.equal(res.hasRecGridClass, true);
   assert.equal(res.recCardCount, 6);
   assert.equal(res.collapsedToggleShows41, true);
-  assert.equal(res.expandedCardCount, 50);
+  assert.equal(res.expandedCardCount, 53);
   assert.deepEqual([...res.aiFirstSixKeys], ['ryu', 'ken', 'giovanna', 'potemkin', 'may', 'ky']);
-  assert.equal(res.aiTotalCount, 50);
+  assert.equal(res.aiTotalCount, 53);
   assert.ok(dom);
 });
 
@@ -1034,10 +1034,10 @@ test('Selecting a fighter opens the Big Fighter Card with unzoomed full portrait
         }
         const complexityOk = st && st.complexity && st.complexity.score >= 1.5 && st.complexity.score <= 5.0
           && !!st.complexity.stars && !!st.complexity.tier && !!st.complexity.hook
-          && st.complexity.rank >= 1 && st.complexity.rank <= 50;
+          && st.complexity.rank >= 1 && st.complexity.rank <= 53;
         const difficultyOk = st && st.difficulty && st.difficulty.score >= 1.5 && st.difficulty.score <= 5.0
           && !!st.difficulty.stars && !!st.difficulty.tier && !!st.difficulty.hook
-          && st.difficulty.rank >= 1 && st.difficulty.rank <= 50
+          && st.difficulty.rank >= 1 && st.difficulty.rank <= 53
           && typeof st.difficulty.delta === 'number'
           && !!st.difficulty.divergenceLabel;
         const hasPortrait = html.includes('data-portrait-kind="full"');
@@ -1117,7 +1117,7 @@ test('Selecting a fighter opens the Big Fighter Card with unzoomed full portrait
       FighterPreview.nextFighter();
       const kenHtml = overlay.innerHTML;
       const steppedToKen = FighterPreview.getState().charKey === 'ken'
-        && kenHtml.includes('2 / 50')
+        && kenHtml.includes('2 / 53')
         && kenHtml.includes('Ken');
       let firstElevenRenderPopoutSandwich = isPopoutHtml(kenHtml);
       for (const expectedKey of ['giovanna', 'potemkin', 'may', 'ky', 'akuma', 'anji', 'axl', 'baiken', 'balrog']) {
@@ -1130,10 +1130,10 @@ test('Selecting a fighter opens the Big Fighter Card with unzoomed full portrait
       // Return to Ryu via prevFighter
       for (let i = 0; i < 10; i++) FighterPreview.prevFighter();
       const steppedBackToRyu = FighterPreview.getState().charKey === 'ryu'
-        && overlay.innerHTML.includes('1 / 50');
+        && overlay.innerHTML.includes('1 / 53');
       FighterPreview.prevFighter();
       const wrappedToLast = FighterPreview.getState().charKey !== 'ryu'
-        && overlay.innerHTML.includes('50 / 50');
+        && overlay.innerHTML.includes('53 / 53');
       FighterPreview.nextFighter();
       const wrappedBackToRyu = FighterPreview.getState().charKey === 'ryu';
       const prevNextFighterWorks = steppedToKen && steppedBackToRyu && wrappedToLast && wrappedBackToRyu;

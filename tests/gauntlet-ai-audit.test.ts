@@ -1,0 +1,593 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+
+import {
+  canCardReachAtDist,
+  getBoostEffectSummary,
+  scoreContinuousBoostCard,
+} from '../src/ai/calibration/features.ts';
+import { parseBeforeMoveSpec } from '../src/ai/layer1/types.ts';
+import {
+  computeHandCardMrv,
+  enumerateCanonicalNeutralMacros,
+  estimateQuickBoostValue,
+} from '../src/ai/layer3/force-pruner.ts';
+import {
+  evaluateSinglePlayerNeutralEquity,
+  scoreNeutralActionQuick,
+} from '../src/ai/layer3/neutral-evaluator.ts';
+import { chooseModernMulliganKeys } from '../src/ai/layer3/policy.ts';
+
+const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+function loadHeadlessGlobals(): { Engine: any; CHARACTERS: Record<string, any>; NORMALS: any; GG_NORMALS: any } {
+  const sb: Record<string, any> = {
+    console,
+    Math,
+    Date,
+    Set,
+    Map,
+    Array,
+    Object,
+    Number,
+    String,
+    Boolean,
+    RegExp,
+    JSON,
+    Error,
+    TypeError,
+    RangeError,
+    Promise,
+    Float64Array,
+    Uint8Array,
+    parseInt,
+    parseFloat,
+    isNaN,
+    isFinite,
+    performance,
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+  };
+  sb.globalThis = sb;
+  const ctx = vm.createContext(sb);
+  for (const mod of ['events.js', 'cards.js', 'engine.js', 'preview.js', 'native-ai.js', 'ai.js']) {
+    const code = fs.readFileSync(path.join(rootDir, 'game', mod), 'utf8');
+    vm.runInContext(code, ctx, { filename: mod });
+  }
+  vm.runInContext(
+    'globalThis.CHARACTERS = CHARACTERS; globalThis.NORMALS = NORMALS; if (typeof GG_NORMALS !== "undefined") globalThis.GG_NORMALS = GG_NORMALS; globalThis.Engine = Engine;',
+    ctx,
+  );
+  return {
+    Engine: ctx.Engine,
+    CHARACTERS: ctx.CHARACTERS,
+    NORMALS: ctx.NORMALS,
+    GG_NORMALS: ctx.GG_NORMALS,
+  };
+}
+
+function findCard(CHARACTERS: Record<string, any>, fighterKey: string, cardKey: string): any {
+  const ch = CHARACTERS[fighterKey];
+  assert.ok(ch, `Missing character ${fighterKey}`);
+  const card = ch.specials.find((c: any) => c.key === cardKey);
+  assert.ok(card, `Missing card ${fighterKey}.${cardKey}`);
+  return card;
+}
+
+function makeGauge(NORMALS: any, count: number): any[] {
+  return Array.from({ length: count }, (_, i) => ({ ...NORMALS[i % NORMALS.length], uid: `g_${i}` }));
+}
+
+test('Gauntlet reachability: Pull/Close/Retreat/Advance/gauge-gated/if-hit/side-swap cards', () => {
+  const { Engine, CHARACTERS, NORMALS } = loadHeadlessGlobals();
+
+  const checkReach = (
+    fighterKey: string,
+    cardKey: string,
+    p1Pos: number,
+    p2Pos: number,
+    gaugeCount: number,
+    expected: boolean,
+    label?: string,
+  ) => {
+    const eng = new Engine(fighterKey, 'ryu', { seed: 1 });
+    const p1 = eng.P('p1');
+    const p2 = eng.P('p2');
+    p1.pos = p1Pos;
+    p2.pos = p2Pos;
+    p1.gauge = makeGauge(NORMALS, gaugeCount);
+    const card = findCard(CHARACTERS, fighterKey, cardKey);
+    const dist = Math.abs(p1Pos - p2Pos);
+    const got = canCardReachAtDist(card, dist, p1, p2, CHARACTERS[fighterKey]);
+    assert.equal(got, expected, label || `${fighterKey}.${cardKey} at c=${p1Pos},o=${p2Pos},g=${gaugeCount}`);
+  };
+
+  // Axl Winter Mantis: Before: Pull 8
+  for (let d = 1; d <= 8; d++) checkReach('axl', 'winter_mantis', 0, d, 3, true);
+
+  // Tager Atomic Collider & King of Tager
+  for (let d = 1; d <= 4; d++) checkReach('tager', 'tager_atomic_collider', 0, d, 0, true);
+  for (let d = 1; d <= 3; d++) checkReach('tager', 'tager_king_of_tager', 0, d, 3, true);
+
+  // Tager Genesic Emerald Tager Buster (gaugeCost 4; optional up-to-[2] Pull is DEFERRED in game/cards.js)
+  checkReach('tager', 'tager_genesic_emerald_tager_buster', 0, 1, 4, true);
+  checkReach('tager', 'tager_genesic_emerald_tager_buster', 0, 2, 4, false);
+  checkReach('tager', 'tager_genesic_emerald_tager_buster', 0, 2, 5, false, 'Deferred Pull must not be credited');
+  checkReach('tager', 'tager_genesic_emerald_tager_buster', 0, 3, 6, false, 'Deferred Pull must not be credited');
+
+  // Tager Magna Tech Wheel (range [1,1]; optional up-to-[2] Close is DEFERRED in game/cards.js)
+  const mtw = findCard(CHARACTERS, 'tager', 'tager_magna_tech_wheel');
+  const mtwCost = mtw.gaugeCost || 0;
+  checkReach('tager', 'tager_magna_tech_wheel', 0, 1, mtwCost, true);
+  checkReach('tager', 'tager_magna_tech_wheel', 0, 2, mtwCost, false);
+  checkReach('tager', 'tager_magna_tech_wheel', 0, 2, mtwCost + 1, false, 'Deferred Close must not be credited');
+  checkReach('tager', 'tager_magna_tech_wheel', 0, 3, mtwCost + 2, false, 'Deferred Close must not be credited');
+
+  // Bang Hyper Shadowstep: Before: Close 8
+  checkReach('bang', 'bang_hyper_shadowstep', 0, 8, 3, true);
+
+  // Bang The Ultimate Bang: range [3,3], Before: Retreat up to 1
+  checkReach('bang', 'bang_the_ultimate_bang', 3, 5, 3, true, 'Retreat up to 1 reaches from dist 2 to 3');
+  checkReach('bang', 'bang_the_ultimate_bang', 0, 2, 3, false, 'Wall-clamped Retreat at 0 cannot reach range 3 from dist 2');
+
+  // Ragna Gauntlet Hades: Before: Advance 1 or 2, miss if advanced past
+  checkReach('ragna', 'ragna_gauntlet_hades', 0, 4, 2, true, 'Gauntlet Hades reaches dist 4 via Advance 2');
+  checkReach('ragna', 'ragna_gauntlet_hades', 3, 4, 2, false, 'Gauntlet Hades misses on side swap at dist 1 (Advance 1 or 2 both cross past)');
+  checkReach('ragna', 'ragna_gauntlet_hades', 3, 5, 2, true, 'Gauntlet Hades hits at dist 2 by choosing Advance 1 without crossing past');
+
+  // Hakumen Kokuujin Yukikaze: Before only when hit
+  for (let d = 2; d <= 7; d++) {
+    checkReach('hakumen', 'haku_kokuujin_yukikaze', 0, d, 4, false, `Yukikaze should not falsely reach at dist ${d} without being hit`);
+  }
+
+  // Non-side-swap-include Advance 3 cards miss at dist 1 when crossing past opponent
+  checkReach('ino', 'ino_sultry_performance', 0, 1, 2, false, 'Sultry Performance crosses past at dist 1');
+  checkReach('guile', 'double_sweep_kick', 0, 1, 2, false, 'Double Sweep Kick crosses past at dist 1');
+  checkReach('bang', 'bang_pulverizing_blast', 0, 1, 2, false, 'Pulverizing Blast crosses past at dist 1');
+
+  // Hakumen Enma (range [1,1], spend 1 Gauge to Close 1) & Yanagi (range [1,2], spend 1 Gauge to Close 2)
+  checkReach('hakumen', 'haku_enma', 0, 2, 0, false, 'Enma at 0 Gauge cannot Close from dist 2');
+  checkReach('hakumen', 'haku_enma', 0, 2, 1, true, 'Enma at 1 Gauge Closes 1 to reach from dist 2');
+  checkReach('hakumen', 'haku_enma', 0, 3, 1, false, 'Enma at 1 Gauge cannot reach from dist 3');
+  checkReach('hakumen', 'haku_yanagi', 0, 4, 0, false, 'Yanagi at 0 Gauge cannot Close from dist 4');
+  checkReach('hakumen', 'haku_yanagi', 0, 4, 1, true, 'Yanagi at 1 Gauge Closes 2 to reach from dist 4');
+  checkReach('hakumen', 'haku_yanagi', 0, 5, 1, false, 'Yanagi at 1 Gauge cannot reach from dist 5');
+
+  // Millia Bad Moon
+  checkReach('millia', 'bad_moon', 0, 3, 2, true, 'Bad Moon reaches at dist 3');
+});
+
+test('Gauntlet Boost summaries and estimateQuickBoostValue credit real implemented effects', () => {
+  const { Engine, CHARACTERS, NORMALS } = loadHeadlessGlobals();
+
+  const quickVal = (fighterKey: string, cardKey: string, dist: number, gaugeCount = 0) => {
+    const eng = new Engine(fighterKey, 'ryu', { seed: 1 });
+    const p1 = eng.P('p1');
+    const p2 = eng.P('p2');
+    p1.pos = 0;
+    p2.pos = dist;
+    p1.gauge = makeGauge(NORMALS, gaugeCount);
+    const card = findCard(CHARACTERS, fighterKey, cardKey);
+    return estimateQuickBoostValue(card, p1, p2, dist, eng, CHARACTERS[fighterKey]);
+  };
+
+  // Akuma continuous boosts
+  assert.ok(scoreContinuousBoostCard(findCard(CHARACTERS, 'akuma', 'hyakkishu'), 2) > 0);
+  assert.ok(scoreContinuousBoostCard(findCard(CHARACTERS, 'akuma', 'demon_armageddon'), 2) > 0.8);
+  assert.ok(scoreContinuousBoostCard(findCard(CHARACTERS, 'akuma', 'wrath_of_the_raging_demon'), 2) > 0.4);
+
+  // Ken Axe Kick: toGaugeInstead
+  assert.equal(getBoostEffectSummary(findCard(CHARACTERS, 'ken', 'axe_kick'), 2).gainGauge, 1);
+
+  // Tager Sledgehammer: range 1 -> gainGauge 1 & draw 1; range 3 -> 0
+  const sledge = findCard(CHARACTERS, 'tager', 'tager_sledgehammer');
+  const sledgeR1 = getBoostEffectSummary(sledge, 1);
+  assert.equal(sledgeR1.gainGauge, 1);
+  assert.equal(sledgeR1.draw, 1);
+  const sledgeR3 = getBoostEffectSummary(sledge, 3);
+  assert.equal(sledgeR3.gainGauge, 0);
+  assert.equal(sledgeR3.draw, 0);
+
+  // Axl Winter Mantis Boost: optionalForceSpend probe -> > 0.5
+  assert.ok(quickVal('axl', 'winter_mantis', 3) > 0.5, 'Axl Winter Mantis Boost should be valued via optionalForceSpend probe');
+
+  // Hakumen Zantetsu Boost: range 3 closes 2 and scores positively in neutral
+  const zantetsu = findCard(CHARACTERS, 'hakumen', 'haku_zantetsu');
+  assert.equal(getBoostEffectSummary(zantetsu, 3).close, 2);
+  {
+    const globals = { Engine, CHARACTERS, NORMALS };
+    const eng = new Engine('hakumen', 'ryu', { seed: 1 });
+    eng.P('p1').pos = 0;
+    eng.P('p2').pos = 3;
+    eng.P('p1').hand = [{ ...zantetsu, uid: 'z1' }, { ...NORMALS[0], uid: 'n1' }];
+    eng.P('p1').gauge = makeGauge(NORMALS, 2);
+    const macros = enumerateCanonicalNeutralMacros(eng, 'p1', globals);
+    const zBoost = macros.find((m) => m.payload?.cardKey === 'haku_zantetsu');
+    assert.ok(zBoost, 'Hakumen Zantetsu boost macro should exist at range 3');
+    const zScore = scoreNeutralActionQuick(eng, 'p1', zBoost, globals);
+    assert.ok(zScore > 0, `Hakumen Zantetsu boost score should be > 0 at range 3 (got ${zScore})`);
+  }
+
+  // May Arisugawa Sparkle: discardAllHand then draw(4)
+  assert.equal(getBoostEffectSummary(findCard(CHARACTERS, 'may', 'may_arisugawa_sparkle'), 2).draw, 4);
+
+  // Guile Spinning Back Knuckle: range 4 -> bonusAction true & qv > 0.7; range 1 -> bonusAction false
+  const sbk = findCard(CHARACTERS, 'guile', 'spinning_back_knuckle');
+  assert.equal(getBoostEffectSummary(sbk, 4).bonusAction, true);
+  assert.ok(quickVal('guile', 'spinning_back_knuckle', 4) > 0.7);
+  assert.equal(getBoostEffectSummary(sbk, 1).bonusAction, false);
+
+  // Millia Tandem Top & Bang Pulverizing Blast: cross-up draw at range 2
+  assert.equal(getBoostEffectSummary(findCard(CHARACTERS, 'millia', 'tandem_top'), 2).draw, 1);
+  assert.equal(getBoostEffectSummary(findCard(CHARACTERS, 'bang', 'bang_pulverizing_blast'), 2).draw, 1);
+
+  // Ramlethal Calvados: push 2 at range 1
+  assert.equal(getBoostEffectSummary(findCard(CHARACTERS, 'ramlethal', 'ram_calvados'), 1).push, 2);
+
+  // Ramlethal Mortobato: value scales with Gauge returned to hand
+  assert.ok(
+    quickVal('ramlethal', 'ram_mortobato', 3, 3) > quickVal('ramlethal', 'ram_mortobato', 3, 0),
+    'Ramlethal Mortobato should score higher with 3 Gauge than 0 Gauge',
+  );
+});
+
+test('Gauntlet positioning and MRV: corner-shortfall, discard-scaling, and Gauge-SPD scaling', () => {
+  const { Engine, CHARACTERS, NORMALS } = loadHeadlessGlobals();
+
+  const evalEq = (fighterKey: string, cardKey: string, p1Pos: number, p2Pos: number, gaugeCount: number, discardCount = 0) => {
+    const eng = new Engine(fighterKey, 'ryu', { seed: 1 });
+    const p1 = eng.P('p1');
+    const p2 = eng.P('p2');
+    p1.pos = p1Pos;
+    p2.pos = p2Pos;
+    p1.gauge = makeGauge(NORMALS, gaugeCount);
+    p1.hand = [{ ...findCard(CHARACTERS, fighterKey, cardKey), uid: 'c1' }];
+    p1.discard = makeGauge(NORMALS, discardCount);
+    return evaluateSinglePlayerNeutralEquity(eng, p1, p2, CHARACTERS);
+  };
+
+  // Push-shortfall: opponent cornered vs midscreen
+  assert.ok(
+    evalEq('ramlethal', 'ram_bajoneto', 2, 0, 2) > evalEq('ramlethal', 'ram_bajoneto', 4, 2, 2),
+    'Ramlethal Bajoneto should prefer cornered opponent',
+  );
+  assert.ok(
+    evalEq('axl', 'sickle_flash', 3, 0, 2) > evalEq('axl', 'sickle_flash', 5, 2, 2),
+    'Axl Sickle Flash should prefer cornered opponent',
+  );
+
+  // Close-shortfall: dist 1 vs dist 3
+  assert.ok(
+    evalEq('may', 'may_mr_dolphin', 4, 3, 2) > evalEq('may', 'may_mr_dolphin', 4, 1, 2) ||
+      evalEq('may', 'may_mr_dolphin', 4, 3, 2) > evalEq('may', 'may_mr_dolphin', 4, 7, 2),
+    'May Mr. Dolphin should reward dist 1 over dist 3',
+  );
+  assert.ok(
+    evalEq('ino', 'ino_stroke_the_big_tree', 4, 3, 2) > evalEq('ino', 'ino_stroke_the_big_tree', 4, 1, 2) ||
+      evalEq('ino', 'ino_stroke_the_big_tree', 4, 3, 2) > evalEq('ino', 'ino_stroke_the_big_tree', 4, 7, 2),
+    'I-No Stroke the Big Tree should reward dist 1 over dist 3',
+  );
+
+  // Discard-scaling: Bang Ultimate Bang at dist 3 with 10 discard vs dist 6
+  assert.ok(
+    evalEq('bang', 'bang_the_ultimate_bang', 2, 5, 3, 10) > evalEq('bang', 'bang_the_ultimate_bang', 1, 7, 3, 10),
+    'Bang The Ultimate Bang with 10 discard should prefer dist 3 over dist 6',
+  );
+
+  // Tager Spark Bolt MRV with 4 Gauge > 0 Gauge
+  const sparkBolt = findCard(CHARACTERS, 'tager', 'tager_spark_bolt');
+  const mrvForGauge = (gCount: number) => {
+    const eng = new Engine('tager', 'ryu', { seed: 1 });
+    const p1 = eng.P('p1');
+    const p2 = eng.P('p2');
+    p1.pos = 2;
+    p2.pos = 5;
+    p1.gauge = makeGauge(NORMALS, gCount);
+    p1.hand = [{ ...sparkBolt, uid: 'sb1' }, { ...NORMALS[0], uid: 'n1' }];
+    return computeHandCardMrv(p1.hand[0], {
+      engine: eng,
+      player: p1,
+      opp: p2,
+      targetDist: 3,
+      handCounts: new Map([['tager_spark_bolt', 1], [NORMALS[0].key, 1]]),
+      gaugeCount: gCount,
+      exceedCost: 3,
+      maxHandSize: 7,
+      afterEndTurnDraw: false,
+      lethalDanger: false,
+      charDef: CHARACTERS.tager,
+    });
+  };
+  assert.ok(mrvForGauge(4) > mrvForGauge(0), 'Tager Spark Bolt MRV should be higher with 4 Gauge than 0 Gauge');
+});
+
+test('Layer 1 parseBeforeMoveSpec handles Pull, Retreat, X-or-Y, and skips If-you-were-hit', () => {
+  const { CHARACTERS } = loadHeadlessGlobals();
+
+  assert.deepEqual(parseBeforeMoveSpec(findCard(CHARACTERS, 'axl', 'winter_mantis').text), {
+    kind: 'close',
+    amount: 8,
+    upTo: false,
+  });
+  assert.deepEqual(parseBeforeMoveSpec(findCard(CHARACTERS, 'bang', 'bang_the_ultimate_bang').text), {
+    kind: 'retreat',
+    amount: 1,
+    upTo: true,
+  });
+  assert.deepEqual(parseBeforeMoveSpec(findCard(CHARACTERS, 'ragna', 'ragna_gauntlet_hades').text), {
+    kind: 'advance',
+    amount: 2,
+    upTo: true,
+  });
+  assert.equal(parseBeforeMoveSpec(findCard(CHARACTERS, 'hakumen', 'haku_kokuujin_yukikaze').text), null);
+
+  // Anji Fuujin & Kou unconditional movement
+  assert.deepEqual(parseBeforeMoveSpec(findCard(CHARACTERS, 'anji', 'anji_fuujin').text), {
+    kind: 'close',
+    amount: 2,
+    upTo: false,
+  });
+  assert.deepEqual(parseBeforeMoveSpec(findCard(CHARACTERS, 'anji', 'anji_kou').text), {
+    kind: 'advance',
+    amount: 3,
+    upTo: false,
+  });
+
+  // Deferred scaling spends return null
+  assert.equal(parseBeforeMoveSpec(findCard(CHARACTERS, 'tager', 'tager_genesic_emerald_tager_buster').text), null);
+  assert.equal(parseBeforeMoveSpec(findCard(CHARACTERS, 'tager', 'tager_magna_tech_wheel').text), null);
+  assert.equal(parseBeforeMoveSpec(findCard(CHARACTERS, 'chipp', 'chipp_zansei_rouga').text), null);
+
+  // Raiden Sparkport: Advance 2 or Retreat 2
+  assert.deepEqual(parseBeforeMoveSpec(findCard(CHARACTERS, 'raiden', 'raiden_sparkport').text), {
+    kind: 'advance_retreat',
+    amount: 2,
+    upTo: false,
+  });
+
+  // Optional "You may ..." moves
+  assert.equal(parseBeforeMoveSpec(findCard(CHARACTERS, 'axl', 'rainwater').text)?.upTo, true);
+  assert.equal(parseBeforeMoveSpec(findCard(CHARACTERS, 'nu13', 'nu_supra_rage').text)?.upTo, true);
+  assert.equal(parseBeforeMoveSpec(findCard(CHARACTERS, 'ibuki', 'ibuki_kasumi_suzaku').text)?.upTo, true);
+});
+
+test('Audit regression: Vega Flying Barcelona Attack engine execution and reachability', () => {
+  const { Engine, CHARACTERS } = loadHeadlessGlobals();
+  const fba = findCard(CHARACTERS, 'vega', 'flying_barcelona_attack');
+
+  // Engine hooks.before moves Vega across the board past the defender, then Closes 1
+  {
+    const eng = new Engine('vega', 'ryu', { seed: 1 });
+    const p1 = eng.P('p1');
+    const p2 = eng.P('p2');
+    p1.pos = 0;
+    p2.pos = 4;
+    const ctx: any = { engine: eng, attacker: p1, defender: p2, sideSwapped: false };
+    fba.hooks.before(ctx);
+    assert.ok(p1.pos > p2.pos, `Vega should advance past p2 (got p1=${p1.pos}, p2=${p2.pos})`);
+    assert.equal(p1.pos, 7, `Vega should reach wall 8 then close 1 to 7 (got ${p1.pos})`);
+    assert.equal(ctx.sideSwapped, true, 'sideSwapped should be tracked');
+  }
+
+  // Engine boost.resolve advances as far as possible across the 9-space board
+  {
+    const eng = new Engine('vega', 'ryu', { seed: 1 });
+    const p1 = eng.P('p1');
+    const p2 = eng.P('p2');
+    p1.pos = 0;
+    p2.pos = 4;
+    fba.boost.resolve({ engine: eng, player: p1, opponent: p2 });
+    assert.equal(p1.pos, 8, `Boost resolve should advance Vega to wall 8 (got ${p1.pos})`);
+  }
+
+  // Reachability with thenClose: 1 (from 0 -> wall 8 -> close 1 -> pos 7; hits p2 at 5/6, misses p2 at 4)
+  {
+    const eng = new Engine('vega', 'ryu', { seed: 1 });
+    const p1 = eng.P('p1');
+    const p2 = eng.P('p2');
+    p1.pos = 0;
+    p2.pos = 5;
+    assert.equal(canCardReachAtDist(fba, 5, p1, p2, CHARACTERS.vega), true, 'FBA reaches p2 at 5 (7 vs 5 = range 2)');
+    p2.pos = 4;
+    assert.equal(canCardReachAtDist(fba, 4, p1, p2, CHARACTERS.vega), false, 'FBA misses p2 at 4 (7 vs 4 = range 3)');
+    assert.ok(getBoostEffectSummary(fba, 4).advance >= 1, 'Boost summary should capture advance');
+  }
+});
+
+test('Audit regression: reachability, boost summaries, continuous scoring, quick boost value, and mulligan', () => {
+  const { Engine, CHARACTERS, NORMALS } = loadHeadlessGlobals();
+
+  const checkReach = (
+    fighterKey: string,
+    cardKey: string,
+    p1Pos: number,
+    p2Pos: number,
+    gaugeCount: number,
+    expected: boolean,
+    opts?: { isInitiating?: boolean; eddiePos?: number | null; boostsInPlay?: any[] },
+  ) => {
+    const eng = new Engine(fighterKey, 'ryu', { seed: 1 });
+    const p1 = eng.P('p1');
+    const p2 = eng.P('p2');
+    p1.pos = p1Pos;
+    p2.pos = p2Pos;
+    p1.gauge = makeGauge(NORMALS, gaugeCount);
+    if (opts?.eddiePos !== undefined) p1.eddiePos = opts.eddiePos;
+    if (opts?.boostsInPlay) p1.boostsInPlay = opts.boostsInPlay;
+    const card = findCard(CHARACTERS, fighterKey, cardKey);
+    const dist = Math.abs(p1Pos - p2Pos);
+    const got = canCardReachAtDist(card, dist, p1, p2, CHARACTERS[fighterKey], undefined, opts?.isInitiating ?? false);
+    assert.equal(got, expected, `${fighterKey}.${cardKey} at c=${p1Pos},o=${p2Pos},g=${gaugeCount}`);
+  };
+
+  // No double-counting base move + boostsInPlay advance
+  const advBoost = { card: findCard(CHARACTERS, 'blanka', 'blanka_rolling_attack') };
+  checkReach('blanka', 'blanka_rolling_attack', 0, 5, 0, true, { boostsInPlay: [advBoost] });
+  checkReach('blanka', 'blanka_rolling_attack', 0, 8, 0, false, { boostsInPlay: [advBoost] });
+  checkReach('blanka', 'blanka_ground_shave_rolling', 0, 5, 3, true, { boostsInPlay: [advBoost] });
+  checkReach('blanka', 'blanka_ground_shave_rolling', 0, 8, 3, false, { boostsInPlay: [advBoost] });
+  checkReach('rashid', 'rashid_arabian_skyhigh', 0, 4, 0, true, { boostsInPlay: [advBoost] });
+  checkReach('rashid', 'rashid_arabian_skyhigh', 0, 6, 0, false, { boostsInPlay: [advBoost] });
+
+  // Anji Fuujin & Kou
+  checkReach('anji', 'anji_fuujin', 2, 6, 0, true);
+  checkReach('anji', 'anji_kou', 3, 6, 0, true);
+
+  // Faust Mix Mix Mix midscreen
+  checkReach('faust', 'faust_mix_mix_mix', 2, 5, 0, true);
+
+  // Optional You may Retreat 1 reachable at max range
+  checkReach('axl', 'rainwater', 2, 6, 0, true);
+  checkReach('nu13', 'nu_supra_rage', 2, 5, 3, true);
+  checkReach('ibuki', 'ibuki_kasumi_suzaku', 2, 5, 3, true);
+
+  // Dan Dankukyaku misses at dist 2 from 0 due to side-swap
+  checkReach('dan', 'dankukyaku', 0, 2, 0, false);
+
+  // Platinum Shining Layered Force (Pull 2 lands at dist 1 -> misses at dist 2 & 3, hits at 4)
+  checkReach('platinum', 'plat_shining_layered_force', 0, 4, 3, true);
+  checkReach('platinum', 'plat_shining_layered_force', 0, 3, 3, false);
+  checkReach('platinum', 'plat_shining_layered_force', 0, 2, 3, false);
+
+  // Sub-Zero Ice Klone wall-clamped at pos=0, opp=1
+  const iceKloneBoost = { card: findCard(CHARACTERS, 'subzero', 'subzero_ice_klone') };
+  checkReach('subzero', 'subzero_ice_klone', 0, 1, 0, false, { boostsInPlay: [iceKloneBoost] });
+
+  // Ken Knee Bash: isInitiating extends max range to 3
+  checkReach('ken', 'knee_bash', 0, 3, 0, true, { isInitiating: true });
+  checkReach('ken', 'knee_bash', 0, 3, 0, false, { isInitiating: false });
+
+  // Zato Invite Hell ignores stale eddiePos
+  checkReach('zato1', 'zato_invite_hell', 0, 6, 0, false, { eddiePos: 5 });
+
+  // Chipp Zansei Rouga (deferred spend) must not falsely claim Advance 3 reach
+  checkReach('chipp', 'chipp_zansei_rouga', 0, 4, 4, false);
+
+  // Boost summary fixes
+  assert.equal(getBoostEffectSummary(findCard(CHARACTERS, 'ibuki', 'ibuki_kunai'), 3).draw, 1);
+  assert.equal(getBoostEffectSummary(findCard(CHARACTERS, 'ibuki', 'ibuki_kasumi_suzaku'), 3).draw, 1);
+  const demonBreathSum = getBoostEffectSummary(findCard(CHARACTERS, 'scorpion', 'scorpion_demon_breath'), 3);
+  assert.equal(demonBreathSum.gainGauge, 1);
+  assert.equal(demonBreathSum.draw, 1);
+  assert.equal(getBoostEffectSummary(findCard(CHARACTERS, 'jacko', 'jacko_cheer_servant_on'), 3).gainGauge, 2);
+  assert.equal(getBoostEffectSummary(findCard(CHARACTERS, 'zato1', 'zato_leap'), 3).advance, 2);
+  assert.equal(getBoostEffectSummary(findCard(CHARACTERS, 'baiken', 'baiken_youzansen'), 3).draw, 1);
+
+  // Continuous boost scoring > 0 for newly handled effects
+  const positiveContinuous: [string, string][] = [
+    ['jin', 'jin_dual_ice_strike'],
+    ['nu13', 'nu_sword_dance'],
+    ['subzero', 'subzero_ground_freeze'],
+    ['potemkin', 'slide_head'],
+    ['potemkin', 'heavenly_potemkin_buster'],
+    ['mbison', 'psycho_crusher'],
+    ['kimberly', 'kimberly_vagabond_edge'],
+    ['subzero', 'subzero_ice_klone'],
+    ['sagat', 'low_step_kick'],
+    ['blanka', 'blanka_rolling_attack'],
+    ['blanka', 'blanka_electric_thunder'],
+    ['rashid', 'rashid_eagle_spike'],
+    ['rashid', 'rashid_ysaar'],
+    ['goldlewis', 'gold_bt_spin'],
+    ['zangief', 'spinning_piledriver'],
+  ];
+  for (const [fKey, cKey] of positiveContinuous) {
+    const score = scoreContinuousBoostCard(findCard(CHARACTERS, fKey, cKey), 2);
+    assert.ok(score > 0, `Expected positive continuous boost score for ${fKey}.${cKey} (got ${score})`);
+  }
+
+  // estimateQuickBoostValue > 0 for utility boosts
+  const quickValWithState = (
+    fKey: string,
+    cKey: string,
+    dist: number,
+    setup?: (p1: any, p2: any) => void,
+  ) => {
+    const eng = new Engine(fKey, 'ryu', { seed: 1 });
+    const p1 = eng.P('p1');
+    const p2 = eng.P('p2');
+    p1.pos = 0;
+    p2.pos = dist;
+    if (setup) setup(p1, p2);
+    return estimateQuickBoostValue(findCard(CHARACTERS, fKey, cKey), p1, p2, dist, eng, CHARACTERS[fKey]);
+  };
+  assert.ok(quickValWithState('faust', 'faust_snip_snip_snip', 2) > 0, 'Snip Snip Snip should value Draw 2 > 0');
+  assert.ok(quickValWithState('goldlewis', 'gold_bt_swing', 3) > 0, 'BT Swing should value Close spend');
+  assert.ok(
+    quickValWithState('zato1', 'zato_sun_void', 2, (p1) => {
+      p1.discard = [{ uid: 'd1', type: 'special' }, { uid: 'd2', type: 'special' }];
+    }) > 0,
+    'Sun Void should value returning Specials from discard',
+  );
+  assert.ok(
+    quickValWithState('mbison', 'nightmare_booster', 3, (p1) => {
+      p1.discard = makeGauge(NORMALS, 3);
+    }) > 0,
+    'Nightmare Booster should value discard-to-Gauge',
+  );
+  assert.ok(
+    quickValWithState('jacko', 'jacko_countdown', 3, (p1) => {
+      p1.discard = makeGauge(NORMALS, 2);
+    }) > 0,
+    'Countdown should value discard-to-Gauge',
+  );
+  assert.ok(
+    quickValWithState('nagoriyuki', 'nago_kamuriyuki', 3, (p1) => {
+      p1.discard = makeGauge(NORMALS, 1);
+    }) > 0,
+    'Kamuriyuki should value discard-to-hand',
+  );
+  assert.ok(
+    quickValWithState('nagoriyuki', 'nago_wasureyuki', 3, (p1) => {
+      p1.hand = makeGauge(NORMALS, 5);
+      p1.exceeded = false;
+    }) > 0,
+    'Wasureyuki should value hand-to-Gauge when hand >= 4 and unexceeded',
+  );
+  assert.ok(
+    quickValWithState('juri', 'juri_kaisen_dankairaku', 3, (_p1, p2) => {
+      p2.hand = makeGauge(NORMALS, 2);
+    }) > 0,
+    'Kaisen Dankairaku should value opponent hand discard',
+  );
+  assert.ok(
+    quickValWithState('raiden', 'raiden_sparkport', 4) > 0,
+    'Sparkport should value teleport_adjacent',
+  );
+
+  // chooseModernMulliganKeys keeps alwaysMiss Block card when its boost has real nowDraw economy
+  const econBlock: any = {
+    key: 'block_econ',
+    uid: 'b1',
+    type: 'normal',
+    alwaysMiss: true,
+    gaugeCost: 0,
+    range: [0, 0],
+    boost: { force: 0, continuous: false, nowDraw: 2 },
+  };
+  const bareBlock: any = {
+    key: 'block_bare',
+    uid: 'b2',
+    type: 'normal',
+    alwaysMiss: true,
+    gaugeCost: 0,
+    range: [0, 0],
+    boost: { force: 1, continuous: false },
+  };
+  const keepProbe: any = {
+    key: 'probe_keep',
+    uid: 'k1',
+    type: 'special',
+    gaugeCost: 0,
+    range: [1, 4],
+    boost: { force: 0, continuous: true },
+  };
+  const setAside = chooseModernMulliganKeys([econBlock, bareBlock, keepProbe], CHARACTERS.ryu, CHARACTERS.ryu);
+  assert.ok(setAside.includes('b2'), 'Bare Block should be mulliganed');
+  assert.ok(!setAside.includes('b1'), 'Block with nowDraw: 2 should be kept');
+});
+

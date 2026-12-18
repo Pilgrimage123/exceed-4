@@ -134,7 +134,7 @@ function deckKeysForCharacter(characterKey) {
     for (let i = 0; i < n; i++) keys.push(c.key);
   }
   for (const c of (char ? char.specials : [])) {
-    if (c.isAstral) continue;
+    if (c.isAstral || c.isFatality || c.type === 'fatality') continue;
     const n = c.copies == null ? 2 : c.copies;
     for (let i = 0; i < n; i++) keys.push(c.key);
   }
@@ -154,7 +154,7 @@ function astralKeyForCharacter(characterKey) {
 }
 
 function effectiveUltraGaugeCost(card, characterKey, exceeded, overdriveCardsOrKeys = null, handCount = null) {
-  if (!card || card.type !== 'ultra') return 0;
+  if (!card || (card.type !== 'ultra' && !card.isFatality && card.type !== 'fatality')) return 0;
   const char = characterKey && CHARACTERS[characterKey];
   if (char && char.gaugeCostsFree && char.gaugeCostsFree({ exceeded: !!exceeded })) return 0;
   if (card.freeIfEmptyHand && handCount != null) {
@@ -232,7 +232,7 @@ function characterStrategicProfile(characterKey) {
   const hit = _strategicProfileCache.get(characterKey);
   if (hit) return hit;
   const char = CHARACTERS[characterKey] || {};
-  const specials = [...(char.specials || []), ...(char.ultras || [])].filter(c => !c.isAstral);
+  const specials = [...(char.specials || []), ...(char.ultras || [])].filter(c => !c.isAstral && !c.isFatality && c.type !== 'fatality');
   let farCount = 0, closeOnlyCount = 0, retreatEscapeBoosts = 0, economyBoosts = 0;
   let boostSum = 0, boostCount = 0, powSum = 0, atkCount = 0, spdSum = 0;
   let armorCount = 0, armSum = 0, lowGrdCount = 0, counterThreat = false;
@@ -2879,6 +2879,9 @@ function resolveAIStrikeRequest(request, rng, randomness = 0, ctx = null) {
     if (request.type === 'optional_retreat') return rng() < 0.5;
     if (request.type === 'sustain_choice_paid') return rng() < 0.5;
     if (request.type === 'optional_force_spend_pow') return Math.floor(rng() * (request.max + 1));
+    if (request.type === 'scorpion_exceed_pull_choice') return { uids: [] };
+    if (request.type === 'raiden_exceed_push_choice') return { uids: [] };
+    if (request.type === 'ice_ball_cleanup_boost_choice') return rng() < 0.5;
     if (request.type === 'optional_kunai_spend') return Math.floor(rng() * (request.max + 1));
     if (request.type === 'may_exceed_choice') return rng() < 0.5;
     if (request.type === 'named_choice_effect') {
@@ -3088,6 +3091,42 @@ function resolveAIStrikeRequest(request, rng, randomness = 0, ctx = null) {
       }
     }
     return 0;
+  }
+  if (request.type === 'scorpion_exceed_pull_choice') {
+    const pullAmt = request.pullAmount || 1;
+    const curDist = request.dist != null ? request.dist : (ctx && ctx.dist != null ? ctx.dist : 3);
+    const cr = Array.isArray(request.cardRange) ? request.cardRange : null;
+    if (!cr) return { uids: [] };
+    const inNow = curDist >= cr[0] && curDist <= cr[1];
+    const pulled = Math.max(1, curDist - pullAmt);
+    const inAfter = pulled >= cr[0] && pulled <= cr[1];
+    return (!inNow && inAfter) ? true : { uids: [] };
+  }
+  if (request.type === 'raiden_exceed_push_choice') {
+    const pushAmt = request.pushAmount || 2;
+    const defPos = request.defenderPos != null ? request.defenderPos : (ctx && ctx.oppPos != null ? ctx.oppPos : 4);
+    const attPos = request.attackerPos != null ? request.attackerPos : (ctx && ctx.myPos != null ? ctx.myPos : 3);
+    const dir = attPos <= defPos ? 1 : -1;
+    const rawPos = defPos + dir * pushAmt;
+    const wallBlocked = rawPos < 0 || rawPos > BOARD_SIZE - 1;
+    const cannotFullPush = !!request.defenderImmune || wallBlocked;
+    const shortBurn = !request.shortPushTriggered && cannotFullPush ? (request.shortPushDamage || 2) : 0;
+    const handCount = (ctx && ctx.hand ? ctx.hand.length : (request.hand ? request.hand.length : 0));
+    if (shortBurn > 0) {
+      if ((request.defenderLife || 30) <= shortBurn) return true;
+      if (handCount >= 2 || (request.gauge && request.gauge.length >= 1)) return true;
+    }
+    const clampedPos = Math.max(0, Math.min(BOARD_SIZE - 1, rawPos));
+    const hitsEdge = clampedPos === 0 || clampedPos === BOARD_SIZE - 1;
+    const hasBolt = !!(ctx && ctx.hand && ctx.hand.some(c => c.key === 'raiden_lightning_bolt'));
+    if (hitsEdge && hasBolt && handCount >= 3) return true;
+    return { uids: [] };
+  }
+  if (request.type === 'ice_ball_cleanup_boost_choice') {
+    const gc = (ctx && ctx.gaugeCount != null) ? ctx.gaugeCount : 0;
+    const exceedCost = (ctx && ctx.exceedCost != null) ? ctx.exceedCost : 3;
+    if (ctx && !ctx.myExceeded && gc === exceedCost - 1 && (ctx.oppLife || 30) <= 10) return false;
+    return true;
   }
   if (request.type === 'optional_force_spend_pow') {
     if (request.timing === 'before' && request.inRange === false) return 0;
@@ -4521,7 +4560,7 @@ function pickForceCardsMRVWithCost(player, target, excludeUids = null, opts = {}
     : (excludeUids ? new Set([excludeUids]) : new Set());
   const entries = [];
   for (const c of (player.hand || [])) {
-    if (excluded.has(c.uid)) continue;
+    if (excluded.has(c.uid) || c.isFatality || c.type === 'fatality') continue;
     entries.push({
       uid: c.uid,
       force: c.type === 'ultra' ? 2 : 1,
@@ -4529,7 +4568,7 @@ function pickForceCardsMRVWithCost(player, target, excludeUids = null, opts = {}
     });
   }
   for (const c of (player.gauge || [])) {
-    if (excluded.has(c.uid)) continue;
+    if (excluded.has(c.uid) || c.isFatality || c.type === 'fatality') continue;
     entries.push({
       uid: c.uid,
       force: c.type === 'ultra' ? 2 : 1,
@@ -5642,7 +5681,7 @@ function planMoveCost(st, target, targetPos = null) {
 // see the `st.gauge += 0.7` for a banked attack), so Force is derived from those counts via
 // the root's average Force-per-card rather than tracked as a second, separately-maintained
 // field that every hand-size change would have to remember to update.
-function planForceValueOf(card) { return card && card.type === 'ultra' ? 2 : 1; }
+function planForceValueOf(card) { return !card || card.isFatality || card.type === 'fatality' ? 0 : (card.type === 'ultra' ? 2 : 1); }
 function planAvailableForce(st) { return (st.hand + st.gauge) * (st.forcePerCard || 1); }
 function planCardsForForce(st, force) { return force / (st.forcePerCard || 1); }
 
@@ -5838,6 +5877,14 @@ function planCandidateActions(st, ctx, mePublicFull, canExceed, boosts, windowOv
       } else if (Array.isArray(char.action.needsAdvanceSteps)) {
         for (const steps of char.action.needsAdvanceSteps) {
           acts.push({ type: 'action', steps, _spec: char.action, _forceCost: cost });
+        }
+      } else if (char.action.needsAdjacentSpace) {
+        const myPos = st.myPos != null ? st.myPos : mePublicFull.pos;
+        const oppPos = st.oppPos != null ? st.oppPos : 4;
+        for (const sp of [oppPos - 1, oppPos + 1]) {
+          if (sp >= 0 && sp < BOARD_SIZE && sp !== oppPos && sp !== myPos) {
+            acts.push({ type: 'action', targetSpace: sp, _spec: char.action, _forceCost: cost });
+          }
         }
       } else {
         acts.push({ type: 'action', _spec: char.action, _forceCost: cost });
@@ -6236,28 +6283,35 @@ function planApplyMyAction(st0, act, ctx, extra) {
       const spend = planSpendForce(st, act._forceCost, { afterEndTurnDraw: actionWillDraw });
       if (st0.hand <= 3 && spend.fromHand > 0) st.quality = (st.quality || 0) - 0.30;
     }
-    if (act.direction === 'advance' || act.direction === 'retreat') {
-      const mv = plan.moveAmount || 1;
-      if (st.myPos != null && st.oppPos != null && typeof Engine !== 'undefined' && Engine.simulateMovementPath) {
-        const sim = Engine.simulateMovementPath(st.myPos, st.oppPos, mv, act.direction);
-        st.myPos = sim.endSpace;
-        st.dist = Math.abs(st.myPos - st.oppPos);
-      } else {
-        st.dist = act.direction === 'advance'
-          ? distanceAfterFreeMove(st.dist, mv, 'advance')
-          : Math.min(BOARD_SIZE - 1, st.dist + mv);
+    if (act.targetSpace != null && st.myPos != null && st.oppPos != null) {
+      const crossed = (st.myPos < st.oppPos && act.targetSpace > st.oppPos) || (st.myPos > st.oppPos && act.targetSpace < st.oppPos);
+      st.myPos = act.targetSpace;
+      st.dist = Math.abs(st.myPos - st.oppPos);
+      if (crossed && plan.draws) { st.hand += plan.draws; planDraw(st, plan.draws); }
+    } else {
+      if (act.direction === 'advance' || act.direction === 'retreat') {
+        const mv = plan.moveAmount || 1;
+        if (st.myPos != null && st.oppPos != null && typeof Engine !== 'undefined' && Engine.simulateMovementPath) {
+          const sim = Engine.simulateMovementPath(st.myPos, st.oppPos, mv, act.direction);
+          st.myPos = sim.endSpace;
+          st.dist = Math.abs(st.myPos - st.oppPos);
+        } else {
+          st.dist = act.direction === 'advance'
+            ? distanceAfterFreeMove(st.dist, mv, 'advance')
+            : Math.min(BOARD_SIZE - 1, st.dist + mv);
+        }
       }
+      const closes = plan.closes != null ? plan.closes : spec.planCloses;
+      if (closes) {
+        st.dist = Math.max(1, st.dist - closes);
+        if (st.myPos != null && st.oppPos != null) {
+          const side = st.myPos <= st.oppPos ? -1 : 1;
+          st.myPos = Math.max(0, Math.min(BOARD_SIZE - 1, st.oppPos + side * st.dist));
+        }
+      }
+      if (plan.draws) { st.hand += plan.draws; planDraw(st, plan.draws); }
     }
-    const closes = plan.closes != null ? plan.closes : spec.planCloses;
     const alwaysStrikes = plan.alwaysStrikes != null ? plan.alwaysStrikes : spec.alwaysStrikes;
-    if (closes) {
-      st.dist = Math.max(1, st.dist - closes);
-      if (st.myPos != null && st.oppPos != null) {
-        const side = st.myPos <= st.oppPos ? -1 : 1;
-        st.myPos = Math.max(0, Math.min(BOARD_SIZE - 1, st.oppPos + side * st.dist));
-      }
-    }
-    if (plan.draws) { st.hand += plan.draws; planDraw(st, plan.draws); }
     if (st.exceeded && plan.exceededDraws) { st.hand += plan.exceededDraws; planDraw(st, plan.exceededDraws); }
     if (st.exceeded && plan.exceededGauges != null) {
       st.gauge += Math.min(st.hand, plan.exceededGauges);
@@ -6504,7 +6558,11 @@ function planThreeTurns({ mePublicFull, oppPublic, canExceed, rng, myBoostMods, 
       if (Array.isArray(act.uids) && act.uids.length > 0) out.uids = act.uids;
     }
     if (act.type === 'boost') out.uid = act.uid;
-    if (act.type === 'action' && act.direction) out.direction = act.direction;
+    if (act.type === 'action') {
+      if (act.direction) out.direction = act.direction;
+      if (act.steps != null) out.steps = act.steps;
+      if (act.targetSpace != null) out.targetSpace = act.targetSpace;
+    }
     return out;
   };
 
@@ -8102,6 +8160,11 @@ function coachVerifyNeutralAction(action, { mePublicFull, oppPublic, canExceed, 
       if (char.action.needsDirection && !actCopy.direction) {
         const { target: bestMove } = bestMoveTarget(mePublicFull.hand || [], dist, mb, mePublicFull.characterKey, mePublicFull.pos, oppPublic.pos, mePublicFull.exceeded, oppPublic.characterKey);
         actCopy.direction = dist > bestMove ? 'advance' : (dist < bestMove ? 'retreat' : 'advance');
+      } else if (char.action.needsAdjacentSpace && actCopy.targetSpace == null) {
+        const adj = [oppPublic.pos - 1, oppPublic.pos + 1].filter(sp => sp >= 0 && sp < BOARD_SIZE && sp !== mePublicFull.pos && sp !== oppPublic.pos);
+        if (!adj.length) return { legal: false };
+        const cross = adj.find(sp => (mePublicFull.pos < oppPublic.pos && sp > oppPublic.pos) || (mePublicFull.pos > oppPublic.pos && sp < oppPublic.pos));
+        actCopy.targetSpace = cross != null ? cross : adj[0];
       }
       let gaugePicks = null;
       if (char.action.needsHandToGaugeChoice) {
@@ -9592,6 +9655,47 @@ function adviseCurrentDecision({ mode, meFull, oppPublic, engine = null, sel = n
           : 'Extra Power does not cross a Lethal or Stun threshold here—save your cards.',
         exec: { kind: 'mid_force_pow', amount: k },
         math: pay ? { costBreakdown: pay.costBreakdown } : null,
+      });
+    }
+
+    if (req.type === 'scorpion_exceed_pull_choice') {
+      const doPull = !!(ans === true || (ans && Array.isArray(ans.uids) && ans.uids.length > 0));
+      return pack({
+        contextLabel: 'Mid-Strike: Scorpion Exceed Pull',
+        headline: doPull ? `Spend 1 Force to Pull ${req.pullAmount || 1}` : 'Skip Exceed Pull (Keep Hand)',
+        exactPlay: doPull ? 'Select 1 Force card and Confirm Pull' : 'Skip Pull',
+        why: doPull
+          ? `Pulling brings ${req.cardName || 'your attack'} cleanly into range.`
+          : 'Your attack is already in range or pulling does not convert a miss into a hit.',
+        exec: { kind: 'mid_scorpion_pull', doPull },
+      });
+    }
+
+    if (req.type === 'raiden_exceed_push_choice') {
+      const doPush = !!(ans === true || (ans && Array.isArray(ans.uids) && ans.uids.length > 0));
+      const pay = doPush ? coachExplainForcePayment(meFull, 1, null, { dist, mb, lethalEmergency }) : null;
+      const canPay = !!(doPush && pay && pay.affordable && pay.uids && pay.uids.length > 0);
+      return pack({
+        contextLabel: 'Mid-Strike: Raiden Exceed Push',
+        headline: canPay ? `Spend 1 Force to Push ${req.pushAmount || 2}` : 'Skip Exceed Push (Keep Hand)',
+        exactPlay: canPay ? `Select ${pay.exactText || '1 Force card'} and Confirm Push` : 'Skip Push',
+        why: canPay
+          ? 'Pushing pins the opponent at the edge or deals 2 bonus short-push Life loss.'
+          : 'Save your Force for stronger follow-up pressure.',
+        exec: { kind: 'mid_raiden_exceed_push', uids: canPay ? [...pay.uids] : [] },
+      });
+    }
+
+    if (req.type === 'ice_ball_cleanup_boost_choice') {
+      const wantsBoost = !!ans;
+      return pack({
+        contextLabel: 'Cleanup: Ice Ball Boost',
+        headline: wantsBoost ? 'Put Ice Ball into play as Boost ([+] +2 POW)' : 'Add Ice Ball to Gauge',
+        exactPlay: wantsBoost ? 'Click Put into play as Boost' : 'Click Add to Gauge',
+        why: wantsBoost
+          ? 'Dropping Ice Ball into play immediately activates +2 POW and Sub-Zero’s -1 SPD chill aura for your Advantage turn.'
+          : 'Keeping Ice Ball in Gauge fuels Exceed or Spine Rip.',
+        exec: { kind: 'mid_ice_ball_boost', wants: wantsBoost },
       });
     }
 

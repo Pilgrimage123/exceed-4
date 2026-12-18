@@ -42,11 +42,12 @@ export function scoreContinuousBoostCard(card: Layer2CardInstance, dist?: number
   if (!b) return 0;
   if (dist === undefined && b._staticScore !== undefined) return b._staticScore;
   const mods = b.statMods || {};
+  const grdMod = mods.grd || 0;
   let v =
     0.45 * (mods.pow || 0) +
     0.55 * (mods.spd || 0) +
     0.35 * (mods.arm || 0) +
-    0.2 * (mods.grd || 0);
+    (grdMod >= 0 ? 0.2 : 0.12) * grdMod;
   if (b.opponentPowMod) v -= 0.48 * b.opponentPowMod;
   if (b.stunImmune) v += 0.8;
   if (b.ignoreArmor) v += 0.65;
@@ -69,7 +70,51 @@ export function scoreContinuousBoostCard(card: Layer2CardInstance, dist?: number
     const maxR = typeof b.onEndOfStrikeMaxRange === 'number' ? b.onEndOfStrikeMaxRange : 8;
     v += dist !== undefined ? (dist <= maxR ? 0.85 : 0.25) : 0.55;
   }
-  if (b.toGaugeIfHitThisStrike || b.expireToGaugeAtStartOfNextTurn) v += 0.25;
+  if (b.toGaugeIfHitThisStrike || b.toGaugeIfWasHitThisStrike || b.toGaugeAfterStrike || b.expireToGaugeAtStartOfNextTurn || b.expireToGaugeAfterTurns) v += 0.25;
+  if (b.doublePositivePowBonuses) v += 0.85;
+  if (b.spdBonusIfBonusPowAtLeast) v += 0.45;
+  if (b.opponentCannotMove) v += 0.85;
+  if (b.initiatorStatMods || b.defenderStatMods) {
+    const im = b.initiatorStatMods || {};
+    const dm = b.defenderStatMods || {};
+    const iScore = 0.45 * (im.pow || 0) + 0.55 * (im.spd || 0) + 0.35 * (im.arm || 0) + 0.2 * (im.grd || 0);
+    const dScore = 0.45 * (dm.pow || 0) + 0.55 * (dm.spd || 0) + 0.35 * (dm.arm || 0) + 0.2 * (dm.grd || 0);
+    v += 0.5 * (iScore + dScore);
+  }
+  if (b.powPerGaugeCardMax) v += 0.65;
+  if (b.normalsStatMods) {
+    const nm = b.normalsStatMods;
+    v += 0.35 * (nm.pow || 0) + 0.4 * (nm.spd || 0) + 0.25 * (nm.arm || 0) + 0.15 * (nm.grd || 0);
+  }
+  if (b.normalsIgnoreGuard) v += 0.45;
+  if (b.conditionalAttackBuff) v += 0.5;
+  if (b.advantageIfOpponentMisses) v += 0.55;
+  if (b.advantageIfOpponentStunnedThisStrike) v += 0.45;
+  if (b.drawIfOpponentStunnedThisStrike) v += 0.35 * (Number(b.drawIfOpponentStunnedThisStrike) || 1);
+  if (b.drawOnPassThrough) v += 0.35 * (Number(b.drawOnPassThrough) || 1);
+  if (b.liveStatModsVsOpponentAttack) v += 0.45;
+  if (b.onWasHitAtRange1) v += 0.45;
+  if (b.wallJumpEdgeBonus) v += 0.5;
+  if (b.blocksOpponentPassThrough) v += 0.3;
+  if (
+    b.grantsBeforeAdvance ||
+    b.grantsBeforeClose ||
+    b.grantsBeforeCloseWithBonus ||
+    b.grantsBeforeRetreat ||
+    b.grantsNormalsBeforeAdvance
+  ) {
+    v += 0.35;
+  }
+  if (b.statModsIfOppPoisoned) v += 0.25;
+  if (b.afterLifeLossIfOppPoisoned) v += 0.25;
+  if (b.hitOptionalDetonatePoison) v += 0.25;
+  if (b.afterPoisonIfNotHit) v += 0.2;
+  if (b.afterPlacePoisonCloudOnSelf) v += 0.2;
+  if (b.afterRetreat) v += 0.15;
+  if (b.afterLoseAllArmor) v += 0.25;
+  if (b.afterMove) v += 0.15;
+  if (b.optionalForceSpendForPowOnHit) v += 0.35;
+  if (b.sustainIfNoNormalUsed || b.sustainIfNotStunned || b.sustainIfNotStunnedCost || b.sustainOnHitGaugeCost) v += 0.15;
   if (dist === undefined) b._staticScore = v;
   return v;
 }
@@ -83,19 +128,254 @@ export function scoreContinuousBoostCard(card: Layer2CardInstance, dist?: number
  *   - Card `noHitWithoutContinuousBoost` (C. Viper Burst Time)
  */
 const BEFORE_MOVE_CACHE = new WeakMap<object, number>();
+const ADVANCE_FAR_CACHE = new WeakMap<object, boolean>();
+const ARENA_MAX_POS = 8;
+const ARENA_BOARD_SIZE = 9;
+
+export function isAdvanceAsFarAsPossible(card: Layer2CardInstance | null | undefined): boolean {
+  if (!card) return false;
+  const cached = ADVANCE_FAR_CACHE.get(card);
+  if (cached !== undefined) return cached;
+  const text = (card as Record<string, any>).text;
+  const isFar =
+    typeof text === 'string' && /Before:[^\n]*?Advance\s+as\s+far\s+as\s+possible/i.test(text);
+  ADVANCE_FAR_CACHE.set(card, isFar);
+  return isFar;
+}
+
+export function isPullScalingAdvanceAsFarCard(card: Layer2CardInstance | null | undefined): boolean {
+  if (!card || !isAdvanceAsFarAsPossible(card)) return false;
+  const hooks = card.hooks as Record<string, any> | null | undefined;
+  if (hooks && typeof hooks.afterInteractiveMove === 'function') return true;
+  const text = (card as Record<string, any>).text;
+  return typeof text === 'string' && /Pull\s+any\s+number[^\n]*?\+1\s*POW/i.test(text);
+}
+
+/**
+ * Exact simulation of Engine.advanceAsFarAsPossible (allowPass = true) on the 0..8 arena.
+ */
+export function computeAdvanceAsFarLanding(
+  attackerPos: number,
+  defenderPos: number,
+): { landedPos: number; landedDist: number; sideSwapped: boolean } {
+  if (attackerPos === defenderPos) {
+    return { landedPos: attackerPos, landedDist: 0, sideSwapped: false };
+  }
+  const step = defenderPos > attackerPos ? 1 : -1;
+  let pos = attackerPos;
+  for (let i = 0; i < ARENA_BOARD_SIZE; i++) {
+    let next = pos + step;
+    if (next === defenderPos) next += step;
+    if (next < 0 || next > ARENA_MAX_POS) break;
+    pos = next;
+  }
+  const sideSwapped = (attackerPos < defenderPos) !== (pos < defenderPos);
+  return { landedPos: pos, landedDist: Math.abs(pos - defenderPos), sideSwapped };
+}
+
+/**
+ * Exact simulation of Advance-as-far-as-possible followed by Pull-any-number (pushToward, allowPass = true).
+ */
+export function computeAdvanceAsFarPullDistance(
+  attackerPos: number,
+  defenderPos: number,
+): { landedPos: number; pulledPos: number; actualMoved: number; sideSwapped: boolean } {
+  const { landedPos, sideSwapped } = computeAdvanceAsFarLanding(attackerPos, defenderPos);
+  if (landedPos === defenderPos) {
+    return { landedPos, pulledPos: defenderPos, actualMoved: 0, sideSwapped };
+  }
+  const toward = defenderPos > landedPos ? -1 : 1;
+  let oPos = defenderPos;
+  for (let i = 0; i < ARENA_MAX_POS; i++) {
+    let next = oPos + toward;
+    if (next === landedPos) next += toward;
+    if (next < 0 || next > ARENA_MAX_POS) break;
+    oPos = next;
+  }
+  return {
+    landedPos,
+    pulledPos: oPos,
+    actualMoved: Math.abs(oPos - defenderPos),
+    sideSwapped,
+  };
+}
+
+interface BeforeReachSpec {
+  readonly kind: 'none' | 'advance' | 'close' | 'pull' | 'retreat';
+  readonly amount: number;
+  readonly minAmount: number;
+  readonly upTo: boolean;
+  readonly asFar: boolean;
+  readonly thenClose: number;
+  readonly onlyWhenHit: boolean;
+  readonly missOnSideSwap: boolean;
+  readonly minGaugeForMove: number;
+  readonly perGaugeSpendMax: number;
+  readonly perGaugeAmount: number;
+}
+
+const BEFORE_REACH_SPEC_CACHE = new WeakMap<object, BeforeReachSpec>();
+
+function parseCardBeforeReachSpec(card: Layer2CardInstance): BeforeReachSpec {
+  const cached = BEFORE_REACH_SPEC_CACHE.get(card);
+  if (cached !== undefined) return cached;
+  const empty: BeforeReachSpec = {
+    kind: 'none',
+    amount: 0,
+    minAmount: 0,
+    upTo: false,
+    asFar: false,
+    thenClose: 0,
+    onlyWhenHit: false,
+    missOnSideSwap: false,
+    minGaugeForMove: 0,
+    perGaugeSpendMax: 0,
+    perGaugeAmount: 0,
+  };
+  const text = (card as Record<string, any>).text;
+  if (typeof text !== 'string' || !text.includes('Before:')) {
+    BEFORE_REACH_SPEC_CACHE.set(card, empty);
+    return empty;
+  }
+
+  // Extract the Before: sentence slice
+  const beforeMatch = /Before:\s*([^\n]+)/i.exec(text);
+  const clause = beforeMatch ? beforeMatch[1] : text;
+  const firstSentence = clause.split('.')[0] || clause;
+
+  // Only treat as hit-gated if "If you were hit" starts the Before clause
+  // (preserves unconditional movement in e.g. Anji's "Before: Close 2. If you were hit, +2 POW.").
+  const onlyWhenHit = /^\s*If\s+you\s+were\s+hit\b/i.test(firstSentence);
+  const missOnSideSwap = /If\s+you\s+(?:Advanced|moved)\s+past\s+the\s+opponent[^.]*,?\s*this\s+attack\s+does\s+not\s+hit/i.test(text);
+
+  const farMatch = /(?:You\s+may\s+)?Advance\s+as\s+far\s+as\s+possible(?:,\s*then\s+Close\s+(\d+))?/i.exec(clause);
+  if (farMatch) {
+    const thenClose = farMatch[1] ? parseInt(farMatch[1], 10) : 0;
+    const spec: BeforeReachSpec = { ...empty, kind: 'advance', amount: ARENA_BOARD_SIZE, upTo: false, asFar: true, thenClose, onlyWhenHit, missOnSideSwap };
+    BEFORE_REACH_SPEC_CACHE.set(card, spec);
+    return spec;
+  }
+
+  const hooks = card.hooks as Record<string, any> | null | undefined;
+  const hasExecutableBefore = !!(card.before || (hooks && (typeof hooks.before === 'function' || hooks.beforeInteractiveMove || hooks.optionalRetreat)));
+
+  // "Spend up to [K] to Pull/Close N (for each|per) Gauge spent" — only credit when actually implemented
+  const spendPerGauge = /Spend\s+up\s+to\s+\[(\d+)\]\s+to\s+(Pull|Close|Advance)\s+(\d+)\s+(?:for\s+each|per)/i.exec(firstSentence);
+  if (spendPerGauge) {
+    if (!hasExecutableBefore) {
+      BEFORE_REACH_SPEC_CACHE.set(card, empty);
+      return empty;
+    }
+    const k = parseInt(spendPerGauge[1], 10);
+    const kind = spendPerGauge[2].toLowerCase() as 'pull' | 'close' | 'advance';
+    const per = parseInt(spendPerGauge[3], 10);
+    const spec: BeforeReachSpec = {
+      ...empty,
+      kind,
+      amount: k * per,
+      upTo: true,
+      onlyWhenHit,
+      missOnSideSwap,
+      perGaugeSpendMax: k,
+      perGaugeAmount: per,
+    };
+    BEFORE_REACH_SPEC_CACHE.set(card, spec);
+    return spec;
+  }
+
+  // Deferred scaling Gauge spend with no before hook (e.g., "Before: Spend up to [4]. For each Gauge spent, +1 POW and Advance 3.")
+  if (/^\s*Spend\s+up\s+to\s+\[\d+\]/i.test(firstSentence) && !hasExecutableBefore) {
+    BEFORE_REACH_SPEC_CACHE.set(card, empty);
+    return empty;
+  }
+
+  // "You must spend [K] if able. If you do, Close/Advance/Pull N"
+  const mustSpend = /must\s+spend\s+\[(\d+)\]\s+if\s+able\.\s*If\s+you\s+do,\s*(Close|Advance|Pull)\s+(?:up\s+to\s+(\d+)|(\d+)\s+or\s+(\d+)|(\d+))/i.exec(clause);
+  if (mustSpend) {
+    const minG = parseInt(mustSpend[1], 10);
+    const kind = mustSpend[2].toLowerCase() as 'close' | 'advance' | 'pull';
+    const upTo = !!mustSpend[3] || !!(mustSpend[4] && mustSpend[5]);
+    const amt = mustSpend[3]
+      ? parseInt(mustSpend[3], 10)
+      : mustSpend[4] && mustSpend[5]
+        ? Math.max(parseInt(mustSpend[4], 10), parseInt(mustSpend[5], 10))
+        : parseInt(mustSpend[6], 10);
+    const minAmount = mustSpend[4] && mustSpend[5] && !mustSpend[3]
+      ? Math.min(parseInt(mustSpend[4], 10), parseInt(mustSpend[5], 10))
+      : upTo ? 0 : Math.min(ARENA_BOARD_SIZE, amt);
+    const spec: BeforeReachSpec = {
+      ...empty,
+      kind,
+      amount: Math.min(ARENA_BOARD_SIZE, amt),
+      minAmount,
+      upTo,
+      onlyWhenHit,
+      missOnSideSwap,
+      minGaugeForMove: minG,
+    };
+    BEFORE_REACH_SPEC_CACHE.set(card, spec);
+    return spec;
+  }
+
+  // "Before: Advance or Retreat N" — align with actual hook.before when only Advance is implemented (e.g., Faust Mix Mix Mix)
+  const advOrRet = /Advance\s+(?:(\d+)\s+)?or\s+Retreat\s+(\d+)/i.exec(firstSentence);
+  if (advOrRet && !(hooks && hooks.beforeInteractiveMove)) {
+    const amt = Math.max(advOrRet[1] ? parseInt(advOrRet[1], 10) : 0, parseInt(advOrRet[2], 10));
+    const hookSrc = hooks && typeof hooks.before === 'function' ? String(hooks.before) : '';
+    const onlyAdv = /advanceSelf/.test(hookSrc) && !/retreatSelf/.test(hookSrc);
+    const upTo = /you\s+may/i.test(firstSentence);
+    const spec: BeforeReachSpec = {
+      ...empty,
+      kind: onlyAdv ? 'advance' : 'retreat',
+      amount: Math.min(ARENA_BOARD_SIZE, amt),
+      minAmount: upTo ? 0 : Math.min(ARENA_BOARD_SIZE, amt),
+      upTo,
+      onlyWhenHit,
+      missOnSideSwap,
+    };
+    BEFORE_REACH_SPEC_CACHE.set(card, spec);
+    return spec;
+  }
+
+  // Standard "[You may] Advance/Close/Pull/Retreat (up to N | X or Y | N)"
+  const mv = /(You\s+may\s+)?(Advance|Close|Pull|Retreat)\s+(?:up\s+to\s+(\d+)|(\d+)\s+or\s+(\d+)|(\d+))/i.exec(firstSentence);
+  if (mv) {
+    const isMay = !!mv[1];
+    const kind = mv[2].toLowerCase() as 'advance' | 'close' | 'pull' | 'retreat';
+    const isChoice = !!(mv[4] && mv[5]);
+    const upTo = isMay || !!mv[3] || isChoice;
+    const amt = mv[3]
+      ? parseInt(mv[3], 10)
+      : isChoice
+        ? Math.max(parseInt(mv[4], 10), parseInt(mv[5], 10))
+        : parseInt(mv[6], 10);
+    const minAmount = !isMay && isChoice
+      ? Math.min(parseInt(mv[4], 10), parseInt(mv[5], 10))
+      : upTo ? 0 : Math.min(ARENA_BOARD_SIZE, amt);
+    const spec: BeforeReachSpec = {
+      ...empty,
+      kind,
+      amount: Math.min(ARENA_BOARD_SIZE, amt),
+      minAmount,
+      upTo,
+      onlyWhenHit,
+      missOnSideSwap,
+    };
+    BEFORE_REACH_SPEC_CACHE.set(card, spec);
+    return spec;
+  }
+
+  BEFORE_REACH_SPEC_CACHE.set(card, empty);
+  return empty;
+}
 
 export function getCardBeforeMoveAmount(card: Layer2CardInstance): number {
   const cached = BEFORE_MOVE_CACHE.get(card);
   if (cached !== undefined) return cached;
+  const spec = parseCardBeforeReachSpec(card);
   let amt = 0;
-  const text = (card as Record<string, any>).text;
-  if (typeof text === 'string' && text.includes('Before:')) {
-    const m = /Before:[^\n]*?(?:Close|Advance)\s+(\d+)/i.exec(text);
-    if (m) {
-      amt = Math.min(6, parseInt(m[1], 10));
-    } else if (/Before:[^\n]*?Advance\s+as\s+far\s+as\s+possible/i.test(text)) {
-      amt = 4;
-    }
+  if (!spec.onlyWhenHit && (spec.kind === 'advance' || spec.kind === 'close' || spec.kind === 'pull')) {
+    amt = spec.amount;
   }
   BEFORE_MOVE_CACHE.set(card, amt);
   return amt;
@@ -108,13 +388,16 @@ export function canCardReachAtDist(
   opponent: Layer2EnginePlayer,
   charDef: Record<string, any> | undefined,
   boostRangeMaxBonus?: number,
+  isInitiating = false,
 ): boolean {
   if (!card || !card.range || card.alwaysMiss) return false;
   if ((card as Record<string, any>).noHitWithoutContinuousBoost && player.boostsInPlay.length === 0) {
     return false;
   }
+  const cardText = (card as Record<string, any>).text;
+  const movesEddieToSelf = typeof cardText === 'string' && cardText.includes('place Eddie in your space');
   let effDist = dist;
-  if (charDef && charDef.specialsRangeFromEddie && player.eddiePos != null && card.type !== 'normal') {
+  if (charDef && charDef.specialsRangeFromEddie && player.eddiePos != null && card.type !== 'normal' && !movesEddieToSelf) {
     effDist = Math.abs((player.eddiePos as number) - opponent.pos);
   }
   let minR = card.range[0];
@@ -147,43 +430,185 @@ export function canCardReachAtDist(
     maxR += Number(cardFuha.rangeMaxBonus) || 0;
   }
   const hooks = card.hooks as Record<string, any> | null | undefined;
+  if (isInitiating && hooks && typeof hooks.rangeMaxBonusIfInitiating === 'number') {
+    maxR += hooks.rangeMaxBonusIfInitiating;
+  }
   if (hooks && typeof hooks.dynamicRangeMaxBonus === 'function') {
     maxR += hooks.dynamicRangeMaxBonus(player, opponent, null, true) || 0;
   }
-  let moveAmt = getCardBeforeMoveAmount(card);
-  if (card.type === 'normal') {
-    for (let i = 0; i < player.boostsInPlay.length; i++) {
-      const bb = player.boostsInPlay[i] && player.boostsInPlay[i].card && player.boostsInPlay[i].card.boost;
-      if (bb && bb.grantsNormalsBeforeAdvance) moveAmt += Number(bb.grantsNormalsBeforeAdvance) || 0;
+  const spec = parseCardBeforeReachSpec(card);
+  let extraBoostAdvance = 0;
+  let extraBoostClose = 0;
+  let extraBoostRetreat = 0;
+  for (let i = 0; i < player.boostsInPlay.length; i++) {
+    const bb = player.boostsInPlay[i] && player.boostsInPlay[i].card && player.boostsInPlay[i].card.boost;
+    if (!bb) continue;
+    if (card.type === 'normal' && bb.grantsNormalsBeforeAdvance) {
+      extraBoostAdvance += Number(bb.grantsNormalsBeforeAdvance) || 0;
     }
+    if (bb.grantsBeforeAdvance) extraBoostAdvance += Number(bb.grantsBeforeAdvance) || 0;
+    if (bb.grantsBeforeClose) extraBoostClose += Number(bb.grantsBeforeClose) || 0;
+    if (bb.grantsBeforeCloseWithBonus && typeof bb.grantsBeforeCloseWithBonus === 'object') {
+      extraBoostClose += Number((bb.grantsBeforeCloseWithBonus as Record<string, any>).amount) || 0;
+    }
+    if (bb.grantsBeforeRetreat) extraBoostRetreat += Number(bb.grantsBeforeRetreat) || 0;
   }
   if (charDef && charDef.key === 'taokaka' && player.exceeded) {
-    moveAmt += 2;
+    extraBoostAdvance += 2;
   }
+  const availGauge = Array.isArray(player.gauge) ? player.gauge.length : 0;
+  let baseMoveAmt = 0;
+  if (!spec.onlyWhenHit) {
+    if (spec.kind === 'advance' || spec.kind === 'close' || spec.kind === 'pull') {
+      if (spec.perGaugeSpendMax > 0) {
+        const cardCost = card.gaugeCost || 0;
+        const spareGauge = Math.max(0, availGauge - cardCost);
+        baseMoveAmt = Math.min(spec.perGaugeSpendMax, spareGauge) * spec.perGaugeAmount;
+      } else if (spec.minGaugeForMove > 0) {
+        const cardCost = card.gaugeCost || 0;
+        baseMoveAmt = availGauge >= cardCost + spec.minGaugeForMove ? spec.amount : 0;
+      } else {
+        baseMoveAmt = spec.amount;
+      }
+    }
+  }
+  let moveAmt = baseMoveAmt + extraBoostAdvance + extraBoostClose;
   const sideSwapPassThrough = !!(charDef && charDef.sideSwapRangeInclude && moveAmt > effDist);
-  if (moveAmt > 0) {
-    maxR += moveAmt;
-  }
-  if (hooks && hooks.beforeInteractiveMove && hooks.beforeInteractiveMove.kind === 'teleport') {
-    const maxDist = Number(hooks.beforeInteractiveMove.maxDist) || 0;
-    minR = Math.max(1, minR - maxDist);
-    maxR += maxDist;
-  }
-  if (sideSwapPassThrough) {
-    const passMaxDist = Math.max(effDist, 1 + moveAmt - effDist);
-    if (minR > passMaxDist || maxR < 1) return false;
-  } else if (effDist < minR || effDist > maxR) {
-    return false;
-  }
-  if (opponent && Array.isArray(opponent.boostsInPlay) && opponent.boostsInPlay.length > 0) {
-    const postDist = moveAmt > 0 ? Math.max(1, effDist - moveAmt) : effDist;
+  const bim = hooks && (hooks.beforeInteractiveMove as Record<string, any> | undefined);
+
+  const checkOppBoostImm = (postD: number): boolean => {
+    if (!opponent || !Array.isArray(opponent.boostsInPlay) || opponent.boostsInPlay.length === 0) return false;
     for (let i = 0; i < opponent.boostsInPlay.length; i++) {
       const ob = opponent.boostsInPlay[i] && opponent.boostsInPlay[i].card && opponent.boostsInPlay[i].card.boost;
       const imm = ob && (ob as Record<string, any>).rangeImmuneRanges;
-      if (Array.isArray(imm) && imm.includes(postDist)) return false;
+      if (Array.isArray(imm) && imm.includes(postD)) return true;
+    }
+    return false;
+  };
+
+  if (bim && bim.kind === 'teleport') {
+    const maxDist = Number(bim.maxDist) || 0;
+    minR = Math.max(1, minR - maxDist);
+    maxR += maxDist;
+  } else if (bim && bim.kind === 'move_adjacent') {
+    if (minR > 1 || maxR < 1) return false;
+    return !checkOppBoostImm(1);
+  } else if (bim && bim.kind === 'advance_or_retreat') {
+    const amt = Number(bim.amount) || 2;
+    const advDist = amt < effDist ? effDist - amt : amt - effDist + 1;
+    const retDist = Math.min(ARENA_MAX_POS, effDist + amt);
+    const advHit = advDist >= minR && advDist <= maxR && !checkOppBoostImm(advDist);
+    const retHit = retDist >= minR && retDist <= maxR && !checkOppBoostImm(retDist);
+    return advHit || retHit;
+  } else if (bim && bim.kind === 'retreat') {
+    const bMin = Number(bim.min) || 0;
+    const bMax = Number(bim.max) || 2;
+    const hasPos = player && opponent && typeof player.pos === 'number' && typeof opponent.pos === 'number' && Math.abs(player.pos - opponent.pos) === dist;
+    const maxRetRoom = hasPos
+      ? (player.pos <= opponent.pos ? player.pos : ARENA_MAX_POS - player.pos)
+      : bMax;
+    for (let a = bMin; a <= bMax; a++) {
+      const actualRet = Math.min(a, maxRetRoom);
+      const postD = Math.min(ARENA_MAX_POS, effDist + actualRet);
+      if (postD >= minR && postD <= maxR && !checkOppBoostImm(postD)) return true;
+    }
+    return false;
+  } else if (bim && bim.kind === 'advance') {
+    // Do not double-count bim.max when Before: text already populated baseMoveAmt (e.g., Blanka Rolling Attack, Rashid Arabian Skyhigh).
+    const bMax = Number(bim.max) || 2;
+    if (baseMoveAmt === 0) moveAmt += bMax;
+  }
+
+  if (spec.asFar && player && opponent && typeof player.pos === 'number' && typeof opponent.pos === 'number') {
+    const useExactPositions = Math.abs(player.pos - opponent.pos) === dist;
+    if (useExactPositions) {
+      const { landedDist, sideSwapped } = computeAdvanceAsFarLanding(player.pos, opponent.pos);
+      const finalDist = spec.thenClose > 0 ? Math.max(1, landedDist - spec.thenClose) : landedDist;
+      const passiveHit = !!(charDef && charDef.sideSwapRangeInclude && sideSwapped);
+      const inBand = finalDist >= minR && finalDist <= maxR;
+      if (!inBand && !passiveHit) return false;
+      if (spec.missOnSideSwap && sideSwapped) return false;
+      return !checkOppBoostImm(finalDist);
     }
   }
-  return true;
+
+  // Exact Before: Retreat N / Retreat up to N (and continuous grantsBeforeRetreat)
+  if (spec.kind === 'retreat' && !spec.onlyWhenHit && extraBoostAdvance === 0 && extraBoostClose === 0 && !bim) {
+    const startAmt = spec.minAmount;
+    const hasPos = player && opponent && typeof player.pos === 'number' && typeof opponent.pos === 'number' && Math.abs(player.pos - opponent.pos) === dist;
+    const maxRetRoom = hasPos
+      ? (player.pos <= opponent.pos ? player.pos : ARENA_MAX_POS - player.pos)
+      : spec.amount + extraBoostRetreat;
+    for (let a = startAmt; a <= spec.amount; a++) {
+      const actualRet = Math.min(a + extraBoostRetreat, maxRetRoom);
+      const postD = Math.min(ARENA_MAX_POS, effDist + actualRet);
+      if (postD >= minR && postD <= maxR && !checkOppBoostImm(postD)) return true;
+    }
+    return false;
+  }
+
+  // Exact Before: Close N / Pull N (checks minR > 1 landing, e.g., Platinum Shining Layered Force)
+  if ((spec.kind === 'close' || spec.kind === 'pull') && !spec.onlyWhenHit && extraBoostAdvance === 0 && extraBoostRetreat === 0 && !bim && moveAmt > 0) {
+    const startAmt = spec.upTo ? spec.minAmount : moveAmt;
+    for (let a = startAmt; a <= moveAmt; a++) {
+      const postD = Math.max(1, effDist - a);
+      if (postD >= minR && postD <= maxR && !checkOppBoostImm(postD)) return true;
+    }
+    return false;
+  }
+
+  // Exact non-sideSwapRangeInclude overshoot / missOnSideSwap check for Before: Advance N (or Advance X or Y)
+  if ((spec.kind === 'advance' || extraBoostAdvance > 0) && !spec.asFar && !spec.onlyWhenHit && extraBoostClose === 0 && moveAmt > 0 && spec.kind !== 'close' && spec.kind !== 'pull') {
+    const hasPos = player && opponent && typeof player.pos === 'number' && typeof opponent.pos === 'number' && Math.abs(player.pos - opponent.pos) === dist;
+    const simAdvance = (amt: number): { postD: number; swapped: boolean } => {
+      if (!hasPos) {
+        if (amt < effDist) return { postD: effDist - amt, swapped: false };
+        return { postD: Math.min(ARENA_MAX_POS, Math.max(1, amt - effDist + 1)), swapped: true };
+      }
+      const step = opponent.pos > player.pos ? 1 : -1;
+      let p = player.pos;
+      for (let i = 0; i < amt; i++) {
+        let next = p + step;
+        if (next === opponent.pos) next += step;
+        if (next < 0 || next > ARENA_MAX_POS) break;
+        p = next;
+      }
+      return {
+        postD: Math.abs(p - opponent.pos),
+        swapped: (player.pos < opponent.pos) !== (p < opponent.pos),
+      };
+    };
+    const passiveIncludeChar = !!(charDef && charDef.sideSwapRangeInclude);
+    const passiveIncludeCard = !!(card as Record<string, any>).rangeIncludeIfSideSwapped;
+    const startAmt =
+      bim && bim.kind === 'advance' && (Number(bim.min) || 0) === 0 && spec.amount === 0
+        ? 0
+        : spec.upTo
+          ? spec.minAmount
+          : moveAmt;
+    for (let a = startAmt; a <= moveAmt; a++) {
+      const { postD, swapped } = simAdvance(a);
+      const finalD = extraBoostRetreat > 0 ? Math.min(ARENA_MAX_POS, postD + extraBoostRetreat) : postD;
+      if (spec.missOnSideSwap && swapped) continue;
+      const inBand = finalD >= minR && finalD <= maxR;
+      const passiveOk = (passiveIncludeChar || passiveIncludeCard) && swapped;
+      if ((inBand || passiveOk) && !checkOppBoostImm(finalD)) return true;
+    }
+    return false;
+  }
+
+  if (moveAmt > 0) {
+    maxR += moveAmt;
+  }
+  const effCheckDist = extraBoostRetreat > 0 && moveAmt === 0 ? Math.min(ARENA_MAX_POS, effDist + extraBoostRetreat) : effDist;
+  if (sideSwapPassThrough) {
+    const passMaxDist = Math.max(effCheckDist, 1 + moveAmt - effCheckDist);
+    if (minR > passMaxDist || maxR < 1) return false;
+  } else if (effCheckDist < minR || effCheckDist > maxR) {
+    return false;
+  }
+  const postDist = moveAmt > 0 ? Math.max(1, effCheckDist - moveAmt) : effCheckDist;
+  return !checkOppBoostImm(postDist);
 }
 
 export interface CancelBehaviorInfo {
@@ -330,22 +755,29 @@ export interface BoostEffectSummary {
   readonly push: number;
   readonly pull: number;
   readonly gainGauge: number;
+  readonly bonusAction?: boolean;
 }
 
 const _boostSummaryCache = new Map<string, BoostEffectSummary>();
 
 /**
  * Declarative cached summary of a card's Boost effects, capturing both static fields
- * (`nowDraw`, `nowAdvance`, `grantsBeforeAdvance`, `moveSpec`) and `boost.resolve(ctx)`.
+ * (`nowDraw`, `nowAdvance`, `grantsBeforeAdvance`, `toGaugeInstead`, `moveSpec`) and
+ * `boost.resolve(ctx)` probed at optional `dist` (1..8) for range-conditional Boosts.
  */
-export function getBoostEffectSummary(card: Layer2CardInstance | null | undefined): BoostEffectSummary {
+export function getBoostEffectSummary(
+  card: Layer2CardInstance | null | undefined,
+  dist?: number,
+): BoostEffectSummary {
   const b = card && (card.boost as Record<string, any> | undefined);
   if (!b) {
-    return { draw: 0, advance: 0, close: 0, retreat: 0, push: 0, pull: 0, gainGauge: 0 };
+    return { draw: 0, advance: 0, close: 0, retreat: 0, push: 0, pull: 0, gainGauge: 0, bonusAction: false };
   }
   const key = card && card.key ? card.key : '';
-  if (key) {
-    const hit = _boostSummaryCache.get(key);
+  const distBucket = dist != null && Number.isFinite(dist) ? Math.max(1, Math.min(8, Math.round(dist))) : 0;
+  const cacheKey = key ? `${key}|${distBucket}` : '';
+  if (cacheKey) {
+    const hit = _boostSummaryCache.get(cacheKey);
     if (hit) return hit;
   }
 
@@ -359,7 +791,8 @@ export function getBoostEffectSummary(card: Layer2CardInstance | null | undefine
   let retreat = (Number(b.nowRetreat) || 0) + (Number(b.retreat) || 0);
   let push = Number(b.push) || 0;
   let pull = Number(b.pull) || 0;
-  let gainGauge = Number(b.gainGauge) || 0;
+  let gainGauge = (Number(b.gainGauge) || 0) + (b.toGaugeInstead ? 1 : 0);
+  let bonusAction = !!(b.bonusAction || b.grantsAnotherTurn);
 
   if (b.moveSpec && typeof b.moveSpec === 'object') {
     const ms = b.moveSpec as Record<string, any>;
@@ -370,24 +803,67 @@ export function getBoostEffectSummary(card: Layer2CardInstance | null | undefine
   }
 
   if (typeof b.resolve === 'function') {
+    const startP = 0;
+    const startO = distBucket > 0 ? distBucket : 4;
     const dummyPlayer: Record<string, any> = {
-      id: 'p1', name: 'P1', pos: 2, life: 20, maxLife: 30, hand: [], deck: [], discard: [], gauge: [],
+      id: 'p1', name: 'P1', pos: startP, life: 20, maxLife: 30, hand: [], deck: [], discard: [], gauge: [],
+      sealedCards: [], fuhaCards: [], kunai: 0, whirlwindPos: null, poisonClouds: [],
       boostsInPlay: [], strikeState: {}, turnState: {},
     };
     const dummyOpp: Record<string, any> = {
-      id: 'p2', name: 'P2', pos: 6, life: 20, maxLife: 30, hand: [], deck: [], discard: [], gauge: [],
-      boostsInPlay: [], strikeState: {}, turnState: {},
+      id: 'p2', name: 'P2', pos: startO, life: 20, maxLife: 30, hand: [], deck: [], discard: [], gauge: [],
+      sealedCards: [], boostsInPlay: [], strikeState: {}, turnState: {},
+    };
+    const moveSim = (m: any, o: any, n: number, dir: 'advance' | 'close' | 'retreat') => {
+      if (!m || !o) return;
+      const step = o.pos > m.pos ? 1 : -1;
+      const sDir = dir === 'retreat' ? -step : step;
+      let pos = m.pos;
+      for (let i = 0; i < n; i++) {
+        let next = pos + sDir;
+        if (dir === 'advance' && next === o.pos) next += sDir;
+        if (next < 0 || next > ARENA_MAX_POS) break;
+        if (next === o.pos) break;
+        pos = next;
+      }
+      m.pos = pos;
     };
     const dummyEngine: Record<string, any> = {
-      range(a: any, b: any) { return Math.abs((a?.pos ?? 0) - (b?.pos ?? 0)); },
+      range(a: any, bObj: any) { return Math.abs((a?.pos ?? 0) - (bObj?.pos ?? 0)); },
       draw(_p: any, n: number) { draw += Number(n) || 0; },
-      advanceSelf(_p: any, _o: any, n: number) { advance += Number(n) || 0; },
-      closeSelf(_p: any, _o: any, n: number) { close += Number(n) || 0; },
-      retreatSelf(_p: any, _o: any, n: number) { retreat += Number(n) || 0; },
+      advanceSelf(p: any, o: any, n: number) { advance += Number(n) || 0; moveSim(p, o, Number(n) || 0, 'advance'); },
+      advanceAsFarAsPossible(p: any, o: any) { advance += ARENA_BOARD_SIZE; moveSim(p, o, ARENA_BOARD_SIZE, 'advance'); },
+      closeSelf(p: any, o: any, n: number) { close += Number(n) || 0; moveSim(p, o, Number(n) || 0, 'close'); },
+      retreatSelf(p: any, o: any, n: number) { retreat += Number(n) || 0; moveSim(p, o, Number(n) || 0, 'retreat'); },
       pushAway(_o: any, _p: any, n: number) { push += Number(n) || 0; },
+      pushToward(_o: any, _p: any, n: number) { pull += Number(n) || 0; },
       pullTowardWithoutPassing(_o: any, _p: any, n: number) { pull += Number(n) || 0; },
       addToGauge(_p: any, _c: any) { gainGauge += 1; },
+      addTopDeckToGauge() { gainGauge += 1; },
       gainGauge(_p: any, n: number) { gainGauge += Number(n) || 1; },
+      peekTopN(_p: any, n: number) { return Array.from({ length: Number(n) || 0 }, (_, i) => ({ uid: `__peek_${i}` })); },
+      addLowestCardFromHandToGauge() {},
+      forceExceed() {},
+      randomDiscardFromHand() {},
+      getTeleportSpaces() { return []; },
+      chooseDefaultTeleportSpace() { return null; },
+      getAdjacentEmptySpaces() { return []; },
+      chooseDefaultAdjacentTeleportSpace() { return null; },
+      placeSelf(p: any, _o: any, target: number) { if (p && typeof target === 'number') p.pos = target; },
+      cappedSelfMove(_p: any, amt: number) { return Number(amt) || 0; },
+      resolveOppHandDiscard() {},
+      gainKunai() {},
+      refillKunai() {},
+      placeWhirlwind() {},
+      moveWhirlwindSigned() {},
+      getEmptyPoisonCloudSpaces() { return []; },
+      chooseDefaultPoisonCloudSpaces() { return []; },
+      placePoisonCloud() {},
+      takeDamageNonLethal() {},
+      placeEddie() {},
+      discardOpponentContinuousBoost() {},
+      discardContinuousBoostInPlay() {},
+      discardAllHand() {},
       gainLife() {},
       discardAllContinuousBoosts() {},
       recordHandReveal() {},
@@ -396,22 +872,29 @@ export function getBoostEffectSummary(card: Layer2CardInstance | null | undefine
       logMsg() {},
       spaceWord(n: number) { return `${n}`; },
     };
+    const resolveCtx: Record<string, any> = {
+      engine: dummyEngine,
+      player: dummyPlayer,
+      opponent: dummyOpp,
+      card,
+      namedCardKey: 'grasp',
+      pushPullDirection: 'push',
+      moveDirection: 'advance',
+      gaugeInsteadOfDiscard: false,
+      grantBonusAction: false,
+    };
     try {
-      b.resolve({
-        engine: dummyEngine,
-        player: dummyPlayer,
-        opponent: dummyOpp,
-        card,
-        namedCardKey: 'grasp',
-        pushPullDirection: 'push',
-      });
+      b.resolve(resolveCtx);
+      if (dummyPlayer.gauge.length > 0) gainGauge += dummyPlayer.gauge.length;
+      if (resolveCtx.gaugeInsteadOfDiscard) gainGauge += 1;
+      if (resolveCtx.grantBonusAction) bonusAction = true;
     } catch {
       // ignore defensive dummy mismatch on rare custom hooks
     }
   }
 
-  const out: BoostEffectSummary = { draw, advance, close, retreat, push, pull, gainGauge };
-  if (key) _boostSummaryCache.set(key, out);
+  const out: BoostEffectSummary = { draw, advance, close, retreat, push, pull, gainGauge, bonusAction };
+  if (cacheKey) _boostSummaryCache.set(cacheKey, out);
   return out;
 }
 
@@ -765,8 +1248,12 @@ export function extractPostStrikeSideFeatures(
   }
   if (player.reshuffleUsed && player.deck.length <= 2) vRes -= 2.5 * (3 - player.deck.length);
   const oppEdgePush = oppCharDef && typeof oppCharDef.edgePushLifeLoss === 'number' ? oppCharDef.edgePushLifeLoss : 0;
-  const edgePinPenalty = oppEdgePush > 0
-    ? (atCorner ? -0.55 * oppEdgePush : nearCorner ? -0.22 * oppEdgePush : 0)
+  const oppShortPush = (oppCharDef && typeof oppCharDef.shortPushLifeLoss === 'number' && opponent.exceeded)
+    ? oppCharDef.shortPushLifeLoss
+    : 0;
+  const effEdgePush = Math.max(oppEdgePush, oppShortPush);
+  const edgePinPenalty = effEdgePush > 0
+    ? (atCorner ? -0.55 * effEdgePush : nearCorner ? -0.22 * effEdgePush : 0)
     : 0;
   const vPos = 0.6 * center + (atCorner ? (prefersEdge ? 0.9 : -0.9) : 0) + edgePinPenalty + 0.8 * rangeFit;
   const vTempo = (isNextAct ? 1.4 : 0) + boostSum + 2.2 * exceededOd;
@@ -871,8 +1358,12 @@ export function extractNeutralLeafSideFeatures(
     phiEx += player.exceeded ? 0.38 * fc : (fc === 1 ? 0.72 : fc === 2 ? 1.32 : 1.80);
   }
   const oppEdgePush = oppCharDef && typeof oppCharDef.edgePushLifeLoss === 'number' ? oppCharDef.edgePushLifeLoss : 0;
-  const edgePinPenalty = oppEdgePush > 0
-    ? (atEdge ? -0.55 * oppEdgePush : nearEdge ? -0.22 * oppEdgePush : 0)
+  const oppShortPush = (oppCharDef && typeof oppCharDef.shortPushLifeLoss === 'number' && opponent.exceeded)
+    ? oppCharDef.shortPushLifeLoss
+    : 0;
+  const effEdgePush = Math.max(oppEdgePush, oppShortPush);
+  const edgePinPenalty = effEdgePush > 0
+    ? (atEdge ? -0.55 * effEdgePush : nearEdge ? -0.22 * effEdgePush : 0)
     : 0;
   const phiPos = 0.65 * center + rawCornerPts + edgePinPenalty + 0.9 * rangeFit;
   const initTerm =

@@ -18,6 +18,10 @@
  * Used identically inside headless Layer 2 matrix cells and live Enemy CPU prompts.
  */
 
+import {
+  computeAdvanceAsFarPullDistance,
+  isPullScalingAdvanceAsFarCard,
+} from '../calibration/features.ts';
 import { canCardReachAtDist, evaluatePostStrikeState, scoreContinuousBoostCard } from './evaluator.ts';
 import type {
   Layer2CardInstance,
@@ -110,12 +114,16 @@ export function selectCheapestForceUids(
 
   const candidates: Candidate[] = [];
   for (const c of player.hand) {
+    if (c.isFatality || c.type === 'fatality') continue;
     const fv = engine.forceValueOfCard(c);
+    if (fv <= 0) continue;
     const cost = cardRetentionCost(c, player, opponent, dist, true, pairCounts, charDef);
     candidates.push({ uid: c.uid, fv, cost, costPerForce: cost / fv });
   }
   for (const c of player.gauge) {
+    if (c.isFatality || c.type === 'fatality') continue;
     const fv = engine.forceValueOfCard(c);
+    if (fv <= 0) continue;
     const baseCost = cardRetentionCost(c, player, opponent, dist, false, pairCounts, charDef);
     const cost = protectGauge ? baseCost + 1.15 : baseCost;
     candidates.push({ uid: c.uid, fv, cost, costPerForce: cost / fv });
@@ -324,6 +332,23 @@ export function resolveStrikeYield(
       let bestAmt = mMin;
       let bestScore = -Infinity;
 
+      const gaugeCount = typeof engine.gaugeCount === 'function' ? engine.gaugeCount(player) : player.gauge.length;
+      const hasPullScalingFollowup =
+        !req.powPerPullSpace &&
+        req.cardKey !== 'gyro_drive_smasher' &&
+        Array.isArray(player.hand) &&
+        player.hand.some(
+          (hc) =>
+            hc &&
+            isPullScalingAdvanceAsFarCard(hc) &&
+            (hc.gaugeCost || 0) <= gaugeCount,
+        );
+      const basePullNow = hasPullScalingFollowup
+        ? computeAdvanceAsFarPullDistance(player.pos, opp.pos).actualMoved
+        : 0;
+      const isGyroPull = req.cardKey === 'gyro_drive_smasher';
+      const activePullScale = req.powPerPullSpace ? Number(req.powPerPullSpace) : isGyroPull ? 1 : 0;
+
       for (const dir of dirs) {
         for (let amt = mMin; amt <= mMax; amt++) {
           let newOppPos = opp.pos;
@@ -357,10 +382,25 @@ export function resolveStrikeYield(
           if (triggersEdge && edgeBurn > 0) {
             sc += edgeBurn >= opp.life ? 10_000 : Math.min(edgeBurn, opp.life) * oppHpSlope;
           }
-          if (req.powPerPullSpace && dir === 'advance') {
-            sc += Number(req.powPerPullSpace) * pulledMoved;
-          } else if (req.cardKey === 'gyro_drive_smasher' && dir === 'advance') {
-            sc += 1.45 * actualMoved;
+          if (activePullScale > 0 && dir === 'advance') {
+            const bonusPow = activePullScale * (req.powPerPullSpace ? pulledMoved : actualMoved);
+            if (isGyroPull) {
+              const oppArm =
+                Number((opp.strikeState as Record<string, any> | undefined)?.arm) ||
+                opp.boostsInPlay.reduce((s, b) => s + (Number(b.card?.boost?.statMods?.arm) || 0), 0);
+              const basePow = 5 + (player.exceeded && player.strikeState?.sideSwapped ? 1 : 0);
+              const estTotalDmg = basePow + bonusPow - Math.max(0, oppArm);
+              if (estTotalDmg >= opp.life) {
+                sc += 10_000;
+              } else {
+                sc += Math.max(1.2, oppHpSlope) * bonusPow;
+              }
+            } else {
+              sc += bonusPow;
+            }
+          } else if (hasPullScalingFollowup) {
+            const nextPull = computeAdvanceAsFarPullDistance(player.pos, newOppPos).actualMoved;
+            sc += (nextPull - basePullNow) * 0.32;
           }
           if (sc > bestScore + 1e-9) {
             bestScore = sc;
@@ -735,6 +775,102 @@ export function resolveStrikeYield(
         }
       }
       return bestSpace;
+    }
+
+    case 'scorpion_exceed_pull_choice': {
+      const pullAmt = req.pullAmount || 1;
+      const curDist = req.dist != null ? req.dist : Math.abs(player.pos - opp.pos);
+      const cardRange = Array.isArray(req.cardRange) ? req.cardRange : null;
+      if (!cardRange) return { uids: [] };
+      const [minR, maxR] = cardRange;
+      const currentlyInRange = curDist >= minR && curDist <= maxR;
+      const pulledDist = Math.max(1, curDist - pullAmt);
+      const pulledInRange = pulledDist >= minR && pulledDist <= maxR;
+      if (currentlyInRange || !pulledInRange) return { uids: [] };
+      const pick = selectCheapestForceUids(engine, player, opp, 1, charactersMap);
+      if (pick.totalForce < 1 || pick.uids.length === 0) return { uids: [] };
+      if (req.isFatality || (req.defenderLife != null && req.defenderLife <= 8) || pick.opportunityCost <= 2.4) {
+        return { uids: pick.uids };
+      }
+      return { uids: [] };
+    }
+
+    case 'ice_ball_cleanup_boost_choice': {
+      // Sub-Zero Ice Ball: put into play as [+]+2 POW Continuous Boost (also triggers
+      // Sub-Zero's -1 opp SPD chill / +1 ARM Exceed aura) instead of adding to Gauge.
+      // Keep as Gauge only if we urgently need 1 Gauge to unlock Exceed or pay for Spine Rip.
+      const gaugeCount = player.gauge.length;
+      const charDef = charactersMap ? charactersMap[player.characterKey] : undefined;
+      const exceedCost = (charDef && charDef.exceedCost) || 3;
+      const needsGaugeForFatality = player.exceeded && player.fatalityState === 'in_hand' && gaugeCount < 2;
+      const urgentExceed = !player.exceeded && gaugeCount === exceedCost - 1 && opp.life <= 10;
+      if (needsGaugeForFatality || urgentExceed) return false;
+      return true;
+    }
+
+    case 'raiden_exceed_push_choice': {
+      const pick = selectCheapestForceUids(engine, player, opp, 1, charactersMap);
+      if (pick.totalForce < 1 || pick.uids.length === 0) return { uids: [] };
+
+      const atkPos = req.attackerPos != null ? req.attackerPos : player.pos;
+      const defPos = req.defenderPos != null ? req.defenderPos : opp.pos;
+      const pushAmt = req.amount || 2;
+      const oppImmune = !!req.defenderImmune || !!(
+        opp.strikeState?.focusActive ||
+        opp.boostsInPlay.some((b) => !!(b.card && b.card.boost && b.card.boost.movementImmune))
+      );
+      const pushDir = atkPos <= defPos ? 1 : -1;
+      const newOppPos = oppImmune ? defPos : Math.max(0, Math.min(8, defPos + pushDir * pushAmt));
+      const actualPush = Math.abs(newOppPos - defPos);
+      const triggersShortBurn = !req.shortPushTriggered && (oppImmune || actualPush < pushAmt);
+      const burnDmg = triggersShortBurn ? (req.shortPushDamage ?? 2) : 0;
+
+      if (burnDmg >= opp.life) {
+        return { uids: pick.uids };
+      }
+
+      if (canClone) {
+        const paidSet = new Set(pick.uids);
+        const stayPhi = scoreYieldOnForwardClone(engine, req.playerId, charactersMap, () => {});
+        const pushPhi = scoreYieldOnForwardClone(engine, req.playerId, charactersMap, (sim, simP, simOpp) => {
+          simOpp.pos = newOppPos;
+          simOpp.life = Math.max(0, simOpp.life - burnDmg);
+          if (simOpp.life <= 0) {
+            sim.winner = simP.id;
+            sim.gameOver = true;
+          }
+          simP.hand = simP.hand.filter((c) => {
+            if (paidSet.has(c.uid)) {
+              simP.discard.push(c);
+              return false;
+            }
+            return true;
+          });
+          simP.gauge = simP.gauge.filter((c) => {
+            if (paidSet.has(c.uid)) {
+              simP.discard.push(c);
+              return false;
+            }
+            return true;
+          });
+        });
+        if (stayPhi !== null && pushPhi !== null) {
+          const fatalityUnlockBonus =
+            burnDmg > 0 && player.fatalityState === 'set_aside' && opp.life > 8 && opp.life - burnDmg <= 8
+              ? 1.5
+              : 0;
+          return pushPhi + fatalityUnlockBonus > stayPhi + 0.05 ? { uids: pick.uids } : { uids: [] };
+        }
+      }
+
+      if (triggersShortBurn && pick.opportunityCost <= 2.35) {
+        return { uids: pick.uids };
+      }
+      const curScore = scoreBoardPosition(atkPos, defPos, player, opp, charactersMap);
+      const nextScore = scoreBoardPosition(atkPos, newOppPos, player, opp, charactersMap);
+      return nextScore + (burnDmg > 0 ? 2.4 : 0) > curScore + pick.opportunityCost
+        ? { uids: pick.uids }
+        : { uids: [] };
     }
 
     default:

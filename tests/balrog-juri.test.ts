@@ -108,7 +108,7 @@ test('Balrog and Juri Han are registered as Custom SF3 fighters with 30-card dec
     };
   })()`);
 
-  assert.equal(res.total, 50);
+  assert.equal(res.total, 53);
   assert.equal(res.balrog.exists, true);
   assert.equal(res.balrog.isCustom, true);
   assert.equal(res.balrog.isSF, true);

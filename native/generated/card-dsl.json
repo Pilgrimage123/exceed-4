@@ -12395,6 +12395,773 @@
         }
       ],
       "normalsPool": "gg"
+    },
+    "scorpion": {
+      "key": "scorpion",
+      "name": "Scorpion",
+      "exceedCost": 3,
+      "isStreetFighter": false,
+      "isMortalKombat": true,
+      "isCustom": true,
+      "innateText": "Innate — Once per turn, when you Pull the opponent, draw 1 card.\nFINISH HIM! — Begins with Toasty! (Fatality) set aside. Unlock it to hand when Exceeded and the opponent is at 8 or less Life.",
+      "exceedText": "Exceeded — Before: You may spend {1} to Pull 1.\nFINISH HIM! — Unlock Toasty! to hand when the opponent is at 8 or less Life.",
+      "blurb": "Netherrealm spectre. Yanks foes into lethal range with chains, teleports behind their guard, and finishes weakened rivals with Toasty!.",
+      "specials": [
+        {
+          "key": "scorpion_spear",
+          "name": "Spear",
+          "type": "special",
+          "owner": "scorpion",
+          "range": [
+            2,
+            4
+          ],
+          "pow": 4,
+          "spd": 4,
+          "arm": 0,
+          "grd": 0,
+          "text": "Hit: Pull 3.",
+          "boostText": "[+] +0~1 RNG. Hit: Pull 2.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "rangeMaxBonus": 1
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "scorpion_hellport",
+          "name": "Hellport",
+          "type": "special",
+          "owner": "scorpion",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 4,
+          "spd": 5,
+          "arm": 0,
+          "grd": 0,
+          "text": "Before: Advance 3. If you moved past the opponent, +1 POW.",
+          "boostText": "Move to the space directly behind the opponent, then Strike.",
+          "hooks": {
+            "bonusIfSideSwapped": {
+              "pow": 1
+            }
+          },
+          "boost": {
+            "force": 1,
+            "continuous": false,
+            "triggersStrike": true
+          },
+          "beforeMove": {
+            "kind": "advance",
+            "amount": 3,
+            "upTo": false
+          }
+        },
+        {
+          "key": "scorpion_hellfire",
+          "name": "Hellfire",
+          "type": "special",
+          "owner": "scorpion",
+          "range": [
+            3,
+            5
+          ],
+          "pow": 4,
+          "spd": 3,
+          "arm": 0,
+          "grd": 0,
+          "text": "Before: Ignore Armor.",
+          "boostText": "[+] +2 POW. Ignore Armor.",
+          "hooks": {
+            "ignoreArmor": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "pow": 2
+            },
+            "ignoreArmor": true
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "scorpion_leg_takedown",
+          "name": "Leg Takedown",
+          "type": "special",
+          "owner": "scorpion",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 3,
+          "spd": 6,
+          "arm": 0,
+          "grd": 0,
+          "text": "Hit: Push 1. Gain Advantage.",
+          "boostText": "[+] +1 SPD, +2 GRD.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "spd": 1,
+              "grd": 2
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "scorpion_demon_breath",
+          "name": "Demon Breath",
+          "type": "special",
+          "owner": "scorpion",
+          "range": [
+            1,
+            3
+          ],
+          "pow": 5,
+          "spd": 3,
+          "arm": 0,
+          "grd": 4,
+          "text": "Before: Retreat 1.",
+          "boostText": "Gain 1 Gauge and draw 1 card.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": false
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "scorpion_netherrealm_chains",
+          "name": "Netherrealm Chains",
+          "type": "ultra",
+          "owner": "scorpion",
+          "gaugeCost": 2,
+          "range": [
+            2,
+            5
+          ],
+          "pow": 5,
+          "spd": 5,
+          "arm": 0,
+          "grd": 0,
+          "text": "Hit: Pull 3. Gain Advantage.",
+          "boostText": "[+] +2 POW, +1 SPD.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "pow": 2,
+              "spd": 1
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "scorpion_inferno_slam",
+          "name": "Inferno Slam",
+          "type": "ultra",
+          "owner": "scorpion",
+          "gaugeCost": 3,
+          "range": [
+            1,
+            2
+          ],
+          "pow": 8,
+          "spd": 4,
+          "arm": 2,
+          "grd": 4,
+          "text": "Before: Advance 2.\nHit: Push 2.",
+          "boostText": "[+] +3 POW, +2 ARM.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "pow": 3,
+              "arm": 2
+            }
+          },
+          "beforeMove": {
+            "kind": "advance",
+            "amount": 2,
+            "upTo": false
+          }
+        },
+        {
+          "key": "scorpion_toasty",
+          "name": "Toasty!",
+          "type": "fatality",
+          "owner": "scorpion",
+          "copies": 1,
+          "isFatality": true,
+          "fatalityThreshold": 8,
+          "gaugeCost": 2,
+          "range": [
+            2,
+            4
+          ],
+          "pow": 5,
+          "spd": 4,
+          "arm": 0,
+          "grd": 0,
+          "text": "FINISH HIM! (Unlock when Exceeded and opponent is at 8 or less Life. Initiate only.)\nHit: If this deals damage, you win the game.\nCleanup: Remove this card from the game.",
+          "boostText": "Fatality: Cannot be played as a Boost, spent for Force, or discarded.",
+          "hooks": {
+            "winIfDealsDamage": true
+          },
+          "beforeMove": null
+        }
+      ],
+      "persona": {
+        "style": "midrange",
+        "preferredRanges": [
+          2,
+          4
+        ],
+        "aggression": 0.62,
+        "defensiveHabit": 0.38,
+        "signatureKeys": [
+          "scorpion_spear",
+          "scorpion_hellport",
+          "scorpion_netherrealm_chains"
+        ]
+      },
+      "preferredExceedReserveGauge": 2,
+      "beforeOptionalForceSpendForPull": 1,
+      "normalsPool": "standard"
+    },
+    "subzero": {
+      "key": "subzero",
+      "name": "Sub-Zero",
+      "exceedCost": 3,
+      "isStreetFighter": false,
+      "isMortalKombat": true,
+      "isCustom": true,
+      "innateText": "Innate — While you have a Continuous Boost in play, the opponent has -1 SPD.\nFINISH HIM! — Begins with Spine Rip (Fatality) set aside. Unlock it to hand when Exceeded and the opponent is at 6 or less Life.",
+      "exceedText": "Exceeded — While you have a Continuous Boost in play, the opponent has -1 SPD and you have +1 ARM. When you play a Continuous Boost, you may Move 1.\nFINISH HIM! — Unlock Spine Rip to hand when the opponent is at 6 or less Life.",
+      "blurb": "Lin Kuei Grandmaster Kuai Liang. Chills foes with Continuous Boosts, traps swings with Ice Klone, locks footing with Ground Freeze, and finishes battered rivals with Spine Rip.",
+      "specials": [
+        {
+          "key": "subzero_ice_ball",
+          "name": "Ice Ball",
+          "type": "special",
+          "owner": "subzero",
+          "range": [
+            2,
+            4
+          ],
+          "pow": 3,
+          "spd": 4,
+          "arm": 0,
+          "grd": 0,
+          "text": "Hit: Gain Advantage. If this would go to Gauge during Cleanup, you may put it into play as its Boost instead.",
+          "boostText": "[+] +2 POW.",
+          "hooks": {
+            "mayPutIntoPlayAsBoostOnCleanup": true
+          },
+          "boost": {
+            "force": 1,
+            "continuous": true,
+            "statMods": {
+              "pow": 2
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "subzero_ice_slide",
+          "name": "Ice Slide",
+          "type": "special",
+          "owner": "subzero",
+          "range": [
+            1,
+            1
+          ],
+          "pow": 4,
+          "spd": 5,
+          "arm": 0,
+          "grd": 0,
+          "text": "Before: Close 3. If you moved 2 or more spaces, +1 POW.\nHit: Push 1.",
+          "boostText": "[+] Before: Close 2.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "grantsBeforeClose": 2
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 3,
+            "upTo": false
+          }
+        },
+        {
+          "key": "subzero_ice_klone",
+          "name": "Ice Klone",
+          "type": "special",
+          "owner": "subzero",
+          "range": [
+            2,
+            3
+          ],
+          "pow": 3,
+          "spd": 5,
+          "arm": 0,
+          "grd": 0,
+          "text": "Before: Retreat 1 or 2.",
+          "boostText": "[+] Before: Retreat 1. If the opponent's attack misses, Gain Advantage.",
+          "hooks": {
+            "beforeInteractiveMove": {
+              "kind": "retreat",
+              "min": 1,
+              "max": 2
+            }
+          },
+          "boost": {
+            "force": 1,
+            "continuous": true,
+            "grantsBeforeRetreat": 1,
+            "advantageIfOpponentMisses": true
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "subzero_ground_freeze",
+          "name": "Ground Freeze",
+          "type": "special",
+          "owner": "subzero",
+          "range": [
+            2,
+            3
+          ],
+          "pow": 4,
+          "spd": 3,
+          "arm": 0,
+          "grd": 4,
+          "text": "During this Strike, the opponent cannot Advance or Retreat.\nHit: Push 1 or Pull 1.",
+          "boostText": "[+] The opponent cannot Advance or Retreat.",
+          "hooks": {
+            "opponentCannotMoveDuringStrike": true,
+            "interactiveHit": "grasp_move",
+            "moveMin": 1,
+            "moveMax": 1
+          },
+          "boost": {
+            "force": 1,
+            "continuous": true,
+            "opponentCannotMove": true
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "subzero_kori_blade",
+          "name": "Kori Blade",
+          "type": "special",
+          "owner": "subzero",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 6,
+          "spd": 3,
+          "arm": 0,
+          "grd": 5,
+          "text": "This attack ignores Armor.",
+          "boostText": "[+] +1 POW. Your attacks ignore Armor.",
+          "hooks": {
+            "ignoreArmor": true
+          },
+          "boost": {
+            "force": 1,
+            "continuous": true,
+            "statMods": {
+              "pow": 1
+            },
+            "ignoreArmor": true
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "subzero_deep_freeze",
+          "name": "Deep Freeze",
+          "type": "ultra",
+          "owner": "subzero",
+          "gaugeCost": 2,
+          "range": [
+            1,
+            1
+          ],
+          "pow": 6,
+          "spd": 4,
+          "arm": 2,
+          "grd": 6,
+          "text": "Before: Close 2.\nHit: Push 1.",
+          "boostText": "[+] +2 ARM, +2 GRD.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "arm": 2,
+              "grd": 2
+            }
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 2,
+            "upTo": false
+          }
+        },
+        {
+          "key": "subzero_ice_shower",
+          "name": "Ice Shower",
+          "type": "ultra",
+          "owner": "subzero",
+          "gaugeCost": 2,
+          "range": [
+            2,
+            4
+          ],
+          "pow": 5,
+          "spd": 5,
+          "arm": 0,
+          "grd": 0,
+          "text": "Hit: Gain Advantage.",
+          "boostText": "Move up to 2, then Strike.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": false,
+            "choice": {
+              "kind": "self_move_up_to",
+              "max": 2
+            },
+            "triggersStrike": true
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "subzero_spine_rip",
+          "name": "Spine Rip",
+          "type": "fatality",
+          "owner": "subzero",
+          "copies": 1,
+          "isFatality": true,
+          "fatalityThreshold": 6,
+          "gaugeCost": 2,
+          "range": [
+            1,
+            2
+          ],
+          "pow": 6,
+          "spd": 3,
+          "arm": 2,
+          "grd": 6,
+          "text": "FINISH HIM! (Unlock when Exceeded and opponent is at 6 or less Life. Initiate only.)\nHit: You win the game.\nCleanup: Remove this card from the game.",
+          "boostText": "Fatality: Cannot be played as a Boost, spent for Force, or discarded.",
+          "hooks": {
+            "winOnHit": true
+          },
+          "beforeMove": null
+        }
+      ],
+      "persona": {
+        "style": "setup",
+        "preferredRanges": [
+          1,
+          3
+        ],
+        "aggression": 0.56,
+        "defensiveHabit": 0.44,
+        "signatureKeys": [
+          "subzero_ice_ball",
+          "subzero_ice_slide",
+          "subzero_ice_klone",
+          "subzero_kori_blade"
+        ]
+      },
+      "preferredExceedReserveGauge": 2,
+      "mayMove1AfterContinuousBoost": true,
+      "normalsPool": "standard"
+    },
+    "raiden": {
+      "key": "raiden",
+      "name": "Raiden",
+      "exceedCost": 3,
+      "isStreetFighter": false,
+      "isMortalKombat": true,
+      "isCustom": true,
+      "innateText": "Innate — Action: Spend {1}. Place yourself on an empty space adjacent to the opponent. If you moved past the opponent, draw 1 card.\nFINISH HIM! — Begins with Electric Decapitation (Fatality) set aside. Unlock it to hand when Exceeded and the opponent is at 8 or less Life.",
+      "exceedText": "Exceeded — Hit: You may spend {1} to Push 2. Once per Strike, if the opponent cannot be Pushed the full distance, they lose 2 Life.\nFINISH HIM! — Unlock Electric Decapitation to hand when the opponent is at 8 or less Life.",
+      "blurb": "Thunder God and protector of Earthrealm. Teleports beside foes for cross-up pressure, batters them into the corner with crushing Pushes, and delivers Electric Decapitation.",
+      "specials": [
+        {
+          "key": "raiden_electric_fly",
+          "name": "Electric Fly",
+          "type": "special",
+          "owner": "raiden",
+          "range": [
+            1,
+            1
+          ],
+          "pow": 4,
+          "spd": 5,
+          "arm": 0,
+          "grd": 0,
+          "text": "Before: Close 3.\nHit: Push 2.",
+          "boostText": "[+] Before: Close 2. Hit: Push 2.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "grantsBeforeClose": 2
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 3,
+            "upTo": false
+          }
+        },
+        {
+          "key": "raiden_lightning_bolt",
+          "name": "Lightning Bolt",
+          "type": "special",
+          "owner": "raiden",
+          "range": [
+            2,
+            6
+          ],
+          "pow": 3,
+          "spd": 4,
+          "arm": 0,
+          "grd": 0,
+          "text": "Before: If the opponent is at the edge of the arena, +2 POW.\nHit: Push 1.",
+          "boostText": "[+] +1 RNG, +1 SPD.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "rangeMaxBonus": 1,
+            "statMods": {
+              "spd": 1
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "raiden_shocker",
+          "name": "Shocker",
+          "type": "special",
+          "owner": "raiden",
+          "range": [
+            1,
+            1
+          ],
+          "pow": 3,
+          "spd": 6,
+          "arm": 0,
+          "grd": 0,
+          "text": "Before: Ignore Armor.\nHit: Gain 1 Gauge.",
+          "boostText": "[+] +1 POW. Ignore Guard.",
+          "hooks": {
+            "ignoreArmor": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "pow": 1
+            },
+            "ignoreGuard": true
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "raiden_storm_cell",
+          "name": "Storm Cell",
+          "type": "special",
+          "owner": "raiden",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 5,
+          "spd": 3,
+          "arm": 1,
+          "grd": 5,
+          "text": "Hit: Push 2.",
+          "boostText": "[+] +2 ARM, +2 GRD.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "arm": 2,
+              "grd": 2
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "raiden_sparkport",
+          "name": "Sparkport",
+          "type": "special",
+          "owner": "raiden",
+          "range": [
+            1,
+            3
+          ],
+          "pow": 4,
+          "spd": 4,
+          "arm": 0,
+          "grd": 0,
+          "text": "Before: Advance 2 or Retreat 2.\nHit: Gain Advantage.",
+          "boostText": "Place yourself on an empty space adjacent to the opponent.",
+          "hooks": {
+            "beforeInteractiveMove": {
+              "kind": "advance_or_retreat",
+              "amount": 2
+            }
+          },
+          "boost": {
+            "force": 0,
+            "continuous": false,
+            "choice": {
+              "kind": "teleport_adjacent"
+            }
+          },
+          "beforeMove": {
+            "kind": "advance",
+            "amount": 2,
+            "upTo": false
+          }
+        },
+        {
+          "key": "raiden_shock_therapy",
+          "name": "Shock Therapy",
+          "type": "ultra",
+          "owner": "raiden",
+          "gaugeCost": 2,
+          "range": [
+            1,
+            1
+          ],
+          "pow": 4,
+          "spd": 5,
+          "arm": 0,
+          "grd": 0,
+          "text": "Before: Place yourself on an empty space adjacent to the opponent.\nHit: Push 2. Gain Advantage.",
+          "boostText": "[+] +1 POW, +1 SPD.",
+          "hooks": {
+            "beforeInteractiveMove": {
+              "kind": "move_adjacent",
+              "isPlace": true
+            }
+          },
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "pow": 1,
+              "spd": 1
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "raiden_wrath_of_the_elder_gods",
+          "name": "Wrath of the Elder Gods",
+          "type": "ultra",
+          "owner": "raiden",
+          "gaugeCost": 3,
+          "range": [
+            1,
+            4
+          ],
+          "pow": 7,
+          "spd": 3,
+          "arm": 2,
+          "grd": 5,
+          "text": "Before: Ignore Armor.\nHit: Push 3.",
+          "boostText": "[+] +3 POW. Hit: Push 3.",
+          "hooks": {
+            "ignoreArmor": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "pow": 3
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "raiden_electric_decapitation",
+          "name": "Electric Decapitation",
+          "type": "fatality",
+          "owner": "raiden",
+          "copies": 1,
+          "isFatality": true,
+          "fatalityThreshold": 8,
+          "gaugeCost": 2,
+          "range": [
+            1,
+            1
+          ],
+          "pow": 5,
+          "spd": 5,
+          "arm": 0,
+          "grd": 0,
+          "text": "FINISH HIM! (Unlock when Exceeded and opponent is at 8 or less Life. Initiate only.)\nBefore: Close 1.\nHit: If this deals damage, you win the game.\nCleanup: Remove this card from the game.",
+          "boostText": "Fatality: Cannot be played as a Boost, spent for Force, or discarded.",
+          "hooks": {
+            "winIfDealsDamage": true
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 1,
+            "upTo": false
+          }
+        }
+      ],
+      "persona": {
+        "style": "mixup",
+        "preferredRanges": [
+          1,
+          3
+        ],
+        "aggression": 0.64,
+        "defensiveHabit": 0.36,
+        "signatureKeys": [
+          "raiden_electric_fly",
+          "raiden_sparkport",
+          "raiden_shock_therapy"
+        ]
+      },
+      "preferredExceedReserveGauge": 2,
+      "shortPushLifeLoss": 2,
+      "action": {
+        "label": "Place adjacent (1 Force; Cross-up: Draw 1)",
+        "buttonLabel": "Place Adjacent",
+        "normalOnly": true,
+        "needsAdjacentSpace": true,
+        "planning": {
+          "base": 0.35,
+          "closes": 2,
+          "draws": 1,
+          "wantsOutOfRange": true
+        }
+      },
+      "normalsPool": "standard"
     }
   },
   "parity": {
@@ -12546,6 +13313,15 @@
       "dslParity": "partial"
     },
     "goldlewis": {
+      "dslParity": "partial"
+    },
+    "scorpion": {
+      "dslParity": "partial"
+    },
+    "subzero": {
+      "dslParity": "partial"
+    },
+    "raiden": {
       "dslParity": "partial"
     }
   }

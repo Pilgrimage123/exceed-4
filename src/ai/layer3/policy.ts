@@ -71,7 +71,7 @@ export function chooseModernMulliganKeys(
 
   const setAsideUids: string[] = [];
   for (const c of hand) {
-    if (c.isAstral) continue; // Keep Astral Heat cards
+    if (c.isAstral || c.isFatality || c.type === 'fatality') continue; // Keep Astral Heat and Fatality cards
     const copies = keyCounts.get(c.key) || 1;
     // Preserve live opening EX pairs (except unaffordable high-cost Ultras)
     if (copies >= 2 && (c.gaugeCost || 0) === 0) continue;
@@ -83,7 +83,9 @@ export function chooseModernMulliganKeys(
 
     if (c.alwaysMiss) {
       // Passive Block on Turn 1 is low utility unless its boost is strong economy
-      const hasEconBoost = c.boost && (c.boost.draw || c.boost.gainGauge || c.boost.bonusAction || c.boost.grantsAnotherTurn);
+      const hasEconBoost =
+        c.boost &&
+        (c.boost.nowDraw || c.boost.toGaugeInstead || c.boost.bonusAction || typeof c.boost.resolve === 'function');
       score -= hasEconBoost ? 0.2 : 1.5;
     }
 
@@ -97,10 +99,19 @@ export function chooseModernMulliganKeys(
     }
 
     if (c.boost) {
-      if (c.boost.continuous || c.boost.draw || c.boost.bonusAction || c.boost.grantsAnotherTurn || c.boost.advance || c.boost.close) {
+      if (
+        c.boost.continuous ||
+        c.boost.nowDraw ||
+        c.boost.toGaugeInstead ||
+        c.boost.bonusAction ||
+        c.boost.nowClose ||
+        c.boost.nowAdvance ||
+        c.boost.moveSpec ||
+        typeof c.boost.resolve === 'function'
+      ) {
         score += 0.7;
       }
-      if ((c.boost.forceCost || 0) === 0) score += 0.35;
+      if ((c.boost.force ?? 0) === 0) score += 0.35;
     }
 
     if (score < 0.15) {
@@ -365,8 +376,9 @@ export function createModernAiPolicy(
       if (act.type === 'action') {
         return {
           type: 'action',
-          direction: act.direction,
+          ...(act.direction ? { direction: act.direction } : {}),
           ...(act.steps != null ? { steps: act.steps } : {}),
+          ...(act.targetSpace != null ? { targetSpace: act.targetSpace } : {}),
           ...(act.handToGaugeKeys ? { handToGaugeKeys: act.handToGaugeKeys } : {}),
           ...(act.chargeCardKey ? { chargeCardKey: act.chargeCardKey } : {}),
           ...(act.fuhaCardKey ? { fuhaCardKey: act.fuhaCardKey } : {}),
@@ -838,12 +850,14 @@ export function createModernAiPolicy(
       const maxHand = engine.getMaxHandSize(player.characterKey);
       const charDef = globals.CHARACTERS[player.characterKey] as Record<string, any> | undefined;
       while (player.hand.length > maxHand) {
+        const discardable = player.hand.filter((c) => !c.isFatality && c.type !== 'fatality');
+        if (discardable.length === 0) break;
         const plan = selectCanonicalForce(engine, player, opp, 1, {
           targetDist: Math.abs(player.pos - opp.pos),
           allowGauge: false,
           charDef,
         });
-        const uid = (plan && plan.forceUids[0]) || (player.hand[0] && player.hand[0].uid);
+        const uid = (plan && plan.forceUids[0]) || (discardable[0] && discardable[0].uid);
         const engAny = engine as Record<string, any>;
         if (!uid || !engAny.discardFromHand(player, uid)) break;
       }

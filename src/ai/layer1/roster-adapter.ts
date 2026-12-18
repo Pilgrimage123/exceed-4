@@ -15,7 +15,7 @@ import { BoardState, CardDescriptor, CardPool, CardType, ObservedAction, parseBe
 export interface RawExceedCardDef {
   readonly key: string;
   readonly name: string;
-  readonly type: 'normal' | 'special' | 'ultra' | 'unique';
+  readonly type: 'normal' | 'special' | 'ultra' | 'unique' | 'fatality';
   readonly range: readonly [number, number] | null;
   readonly pow?: number;
   readonly spd?: number;
@@ -25,6 +25,8 @@ export interface RawExceedCardDef {
   readonly copies?: number;
   readonly alwaysMiss?: boolean;
   readonly isAstral?: boolean;
+  readonly isFatality?: boolean;
+  readonly fatalityThreshold?: number;
   readonly text?: string;
   readonly hooks?: {
     readonly rangeMaxBonusIfInitiating?: number;
@@ -84,6 +86,8 @@ export interface EnginePublicSnapshot {
   readonly astralInPlayOrHand?: boolean;
   readonly astralPending?: boolean;
   readonly astralState?: 'none' | 'out_of_play' | 'pending' | 'in_hand' | 'public';
+  readonly fatalityState?: 'none' | 'set_aside' | 'in_hand' | 'removed';
+  readonly removedKeys?: readonly string[];
   readonly revealedHand?: {
     readonly keys: readonly string[];
     readonly handCount: number;
@@ -106,11 +110,12 @@ function toCardDescriptorWithoutIndex(
   defaultCopies: number,
 ): Omit<CardDescriptor, 'index'> {
   const isAstral = !!raw.isAstral;
-  const initialDeckCopies = isAstral ? 0 : raw.copies == null ? defaultCopies : raw.copies;
-  // Track Astral Heat (1 copy starting outOfPlay) and 0-copy summoned cards (1 copy outOfPlay)
-  const totalCopies = isAstral ? 1 : initialDeckCopies === 0 ? 1 : initialDeckCopies;
+  const isFatality = !!(raw.isFatality || raw.type === 'fatality');
+  const initialDeckCopies = (isAstral || isFatality) ? 0 : raw.copies == null ? defaultCopies : raw.copies;
+  // Track Astral Heat / MK Fatality (1 copy starting outOfPlay) and 0-copy summoned cards (1 copy outOfPlay)
+  const totalCopies = (isAstral || isFatality) ? 1 : initialDeckCopies === 0 ? 1 : initialDeckCopies;
   const type: CardType = raw.type;
-  const forceValue: 1 | 2 = raw.type === 'ultra' ? 2 : 1;
+  const forceValue: 0 | 1 | 2 = isFatality ? 0 : (raw.type === 'ultra' ? 2 : 1);
   const isDefensive =
     !!raw.alwaysMiss ||
     raw.key === 'block' ||
@@ -154,15 +159,40 @@ function toCardDescriptorWithoutIndex(
     forceValue,
     alwaysMiss: !!raw.alwaysMiss,
     isAstral,
+    isFatality,
+    fatalityThreshold: raw.fatalityThreshold,
     isDefensive,
-    beforeMove:
-      raw.hooks && (raw.hooks as Record<string, any>).beforeInteractiveMove?.kind === 'teleport'
-        ? {
-            kind: 'teleport',
-            amount: Number((raw.hooks as Record<string, any>).beforeInteractiveMove.maxDist) || 3,
-            upTo: true,
-          }
-        : parseBeforeMoveSpec(raw.text),
+    beforeMove: (() => {
+      const bim = raw.hooks && (raw.hooks as Record<string, any>).beforeInteractiveMove;
+      if (!bim) return parseBeforeMoveSpec(raw.text);
+      if (bim.kind === 'teleport') {
+        return { kind: 'teleport' as const, amount: Number(bim.maxDist) || 3, upTo: true };
+      }
+      if (bim.kind === 'move_adjacent') {
+        return { kind: 'adjacent' as const, amount: 8, upTo: true };
+      }
+      if (bim.kind === 'advance_or_retreat') {
+        return { kind: 'advance_retreat' as const, amount: Number(bim.amount) || 2, upTo: false };
+      }
+      if (bim.kind === 'retreat') {
+        const minAmt = Number(bim.min) || 0;
+        const maxAmt = Number(bim.max) || 2;
+        return { kind: 'retreat' as const, amount: maxAmt, upTo: minAmt === 0 || maxAmt > minAmt };
+      }
+      if (bim.kind === 'advance') {
+        const minAmt = Number(bim.min) || 0;
+        const maxAmt = Number(bim.max) || 2;
+        return { kind: 'advance' as const, amount: maxAmt, upTo: minAmt === 0 || maxAmt > minAmt };
+      }
+      const parsed = parseBeforeMoveSpec(raw.text);
+      if (parsed && parsed.kind === 'advance_retreat' && raw.hooks && typeof (raw.hooks as Record<string, any>).before === 'function') {
+        const src = String((raw.hooks as Record<string, any>).before);
+        if (/advanceSelf/.test(src) && !/retreatSelf/.test(src)) {
+          return { kind: 'advance' as const, amount: parsed.amount, upTo: parsed.upTo };
+        }
+      }
+      return parsed;
+    })(),
     rangeMaxBonusIfInitiating: raw.hooks?.rangeMaxBonusIfInitiating ?? 0,
     fuhaRangeMaxBonus: Number((raw as Record<string, any>).fuha?.rangeMaxBonus) || 0,
     boostCancelable,
@@ -238,8 +268,9 @@ export function createBeliefStateFromPublicSnapshot(
   addKeys(state.revealedStrike, snapshot.revealedStrike);
 
   const astralInHandOrPlay = !!snapshot.astralInPlayOrHand || snapshot.astralState === 'in_hand' || snapshot.astralState === 'public';
+  const fatalityInHand = snapshot.fatalityState === 'in_hand';
 
-  // Account for out-of-play cards (Astral Heat / 0-copy summoned cards) unless already visible or in play
+  // Account for out-of-play cards (Astral Heat / MK Fatality / 0-copy summoned cards) unless already visible or in play
   const chargedHiddenCount = snapshot.hasChargedCard ? 1 : 0;
   const totalZoneCards =
     snapshot.handCount +
@@ -260,12 +291,13 @@ export function createBeliefStateFromPublicSnapshot(
     const alreadyPublic = state.getPublicCount(i);
     const summonedIntoPlay =
       (desc.isAstral && astralInHandOrPlay) ||
+      (desc.isFatality && fatalityInHand) ||
       (desc.key === 'hc_deus_ex_machina' &&
         (alreadyPublic > 0 || totalZoneCards > pool.totalInitialDeckCopies));
     if (summonedIntoPlay) {
       state.outOfPlay[i] = 0;
       if (alreadyPublic === 0) {
-        // Astral Heat / Deus Ex Machina enters hand publicly, so it is a known hand card.
+        // Astral Heat / MK Fatality / Deus Ex Machina enters hand publicly, so it is a known hand card.
         state.knownHand[i] = 1;
       }
     } else {

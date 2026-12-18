@@ -185,6 +185,8 @@ function buildCombatPrefix(
     opp.chargedCard ? 1 : 0,
     me.fuhaCards ? me.fuhaCards.length : 0,
     opp.fuhaCards ? opp.fuhaCards.length : 0,
+    me.fatalityState || 'none',
+    opp.fatalityState || 'none',
   ].join('|');
 }
 
@@ -252,7 +254,7 @@ export function enumerateActorStrikeActions(
   ) => {
     const baseGauge = card.gaugeCost || 0;
     if (!fromChargedCard && baseGauge > gaugeCount) return;
-    if (!fromChargedCard && !engine.isValidStrikeCard(player, card)) return;
+    if (!fromChargedCard && !engine.isValidStrikeCard(player, card, { isInitiator })) return;
 
     const freeCrit = !!(opts.pendingFreeCritical || engine.hasFreeCriticalBoost(player, card));
     const hasCrit = cardHasMechanicalCritical(card, charDef, oppCharDef, false);
@@ -528,7 +530,7 @@ function enumerateOpponentCandidates(
     const probeCard = (globals.Engine as unknown as {
       createCardInstance: (charKey: string, cardKey: string, uidFn?: () => string) => Layer2CardInstance;
     }).createCardInstance(opp.characterKey, desc.key);
-    if (!engine.isValidStrikeCard(opp, probeCard)) continue;
+    if (!engine.isValidStrikeCard(opp, probeCard, { isInitiator: oppIsInitiator })) continue;
 
     const breakdown = compiledBelief.queryCardIndex(i);
     if (breakdown.probAtLeastOne <= 1e-9) continue;
@@ -750,7 +752,7 @@ function commitConcreteAction(
       }).createCardInstance;
       card = createCard(player.characterKey, action.cardKey, () => `ws_${player.id}_${action.cardKey}`);
     }
-    if (!sim.isValidStrikeCard(player, card)) return null;
+    if (!sim.isValidStrikeCard(player, card, { isInitiator })) return null;
     sel = { card, fromWildSwing: true };
   } else if (action.fromChargedCard) {
     if (isVirtualSide) {
@@ -972,9 +974,9 @@ function computeOppWildSwingDistFromBelief(
   let sum = 0;
   for (let i = 0; i < pool.size; i++) {
     const desc = pool.cards[i];
-    if (desc.gaugeCost > gaugeCount) continue;
+    if (desc.isFatality || desc.gaugeCost > gaugeCount) continue;
     const probe = createCard(opp.characterKey, desc.key);
-    if (!engine.isValidStrikeCard(opp, probe)) continue;
+    if (!engine.isValidStrikeCard(opp, probe, { isInitiator: false })) continue;
     const pTop = queryCardProbabilities(compiledBelief.state, desc.key, compiledBelief).bayesian.probTopOfDeck;
     if (pTop > 1e-9) {
       raw.set(desc.key, pTop);
@@ -1005,6 +1007,7 @@ function normalizeOpponentSnapshotForStrike(
   oppKnownFaceUpEx?: boolean,
 ): InformationSetSnapshot['opponent'] & { revealedStrike?: readonly string[] } {
   const astralInHandOrPlay = oppSnap.astralState === 'in_hand' || oppSnap.astralState === 'public';
+  const fatalityInHand = oppSnap.fatalityState === 'in_hand';
   let expectedPoolCards = 0;
   const publicCounts = new Map<string, number>();
   const bump = (keys?: readonly string[]) => {
@@ -1017,6 +1020,7 @@ function normalizeOpponentSnapshotForStrike(
   bump(oppSnap.sealedKeys);
   bump(oppSnap.fuhaKeys);
   bump(oppSnap.overdriveKeys);
+  bump(oppSnap.removedKeys);
 
   for (let i = 0; i < oppPool.size; i++) {
     const desc = oppPool.cards[i];
@@ -1026,6 +1030,7 @@ function normalizeOpponentSnapshotForStrike(
     if (oopDefault > 0) {
       const summonedIntoPlay =
         (desc.isAstral && astralInHandOrPlay) ||
+        (desc.isFatality && fatalityInHand) ||
         (desc.key === 'hc_deus_ex_machina' &&
           (!!oppSnap.deusSummoned || !!oppSnap.exceeded || oppKnownFaceUpKey === 'hc_deus_ex_machina'));
       oop = summonedIntoPlay ? 0 : Math.max(0, oopDefault - pub);

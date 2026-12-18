@@ -65,7 +65,7 @@ export function resolveCharacterPersona(charDef: Record<string, any> | undefined
   const inferredSigs: string[] = [];
 
   for (const s of specials) {
-    if (!s || s.isAstral || s.alwaysMiss) continue;
+    if (!s || s.isAstral || s.isFatality || s.alwaysMiss) continue;
     if (s.type === 'special' || s.type === 'ultra') {
       if (inferredSigs.length < 3 && s.key) inferredSigs.push(String(s.key));
     }

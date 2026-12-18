@@ -98,9 +98,9 @@ test('E. Honda registration, Custom SF3 metadata, portraits, pop-outs, ratings, 
     };
   })()`);
 
-  assert.equal(res.total, 50);
-  assert.equal(res.uniqueCplx, 50);
-  assert.equal(res.uniqueDiff, 50);
+  assert.equal(res.total, 53);
+  assert.equal(res.uniqueCplx, 53);
+  assert.equal(res.uniqueDiff, 53);
   assert.equal(res.exists, true);
   assert.equal(res.name, 'E. Honda');
   assert.equal(res.exceedCost, 4);

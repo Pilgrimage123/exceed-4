@@ -53,6 +53,9 @@ const FIGHTER_PHOTOS = {
   rashid: '/assets/portraits/photos/rashid.jpg',
   fang: '/assets/portraits/photos/fang.jpg',
   kimberly: '/assets/portraits/photos/kimberly.jpg',
+  scorpion: '/assets/portraits/photos/scorpion.jpg',
+  subzero: '/assets/portraits/photos/subzero.jpg',
+  raiden: '/assets/portraits/photos/raiden.jpg',
 };
 
 const FIGHTER_HEADSHOTS = {
@@ -106,6 +109,9 @@ const FIGHTER_HEADSHOTS = {
   rashid: '/assets/portraits/headshots/rashid.jpg',
   fang: '/assets/portraits/headshots/fang.jpg',
   kimberly: '/assets/portraits/headshots/kimberly.jpg',
+  scorpion: '/assets/portraits/headshots/scorpion.jpg',
+  subzero: '/assets/portraits/headshots/subzero.jpg',
+  raiden: '/assets/portraits/headshots/raiden.jpg',
 };
 
 // FIGHTER_POPOUTS: two-layer transparent alpha-WebP cutout sets (base + overhang)
@@ -161,4 +167,7 @@ const FIGHTER_POPOUTS = {
   rashid: { base: '/assets/portraits/popouts/rashid_base.webp', overhang: '/assets/portraits/popouts/rashid_overhang.webp', panX: '-1%', zoomHeight: '114%' },
   fang: { base: '/assets/portraits/popouts/fang_base.webp', overhang: '/assets/portraits/popouts/fang_overhang.webp', panX: '2%', zoomHeight: '114%' },
   kimberly: { base: '/assets/portraits/popouts/kimberly_base.webp', overhang: '/assets/portraits/popouts/kimberly_overhang.webp', panX: '-1%', zoomHeight: '114%' },
+  scorpion: { base: '/assets/portraits/popouts/scorpion_base.webp', overhang: '/assets/portraits/popouts/scorpion_overhang.webp', panX: '-1%', zoomHeight: '114%' },
+  subzero: { base: '/assets/portraits/popouts/subzero_base.webp', overhang: '/assets/portraits/popouts/subzero_overhang.webp', panX: '-1%', zoomHeight: '114%' },
+  raiden: { base: '/assets/portraits/popouts/raiden_base.webp', overhang: '/assets/portraits/popouts/raiden_overhang.webp', panX: '-1%', zoomHeight: '114%' },
 };

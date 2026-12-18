@@ -127,25 +127,33 @@ const HowToPlayLogic = (() => {
     const regions = [];
     const typeLabel = card.isAstral
       ? 'Astral Heat (Ultra)'
-      : card.type === 'ultra'
-        ? 'Ultra'
-        : card.type === 'special'
-          ? 'Special'
-          : 'Normal';
+      : card.isFatality || card.type === 'fatality'
+        ? 'Fatality'
+        : card.type === 'ultra'
+          ? 'Ultra'
+          : card.type === 'special'
+            ? 'Special'
+            : 'Normal';
     const gaugeNote = card.gaugeCost
       ? `Costs ${card.gaugeCost} Gauge to set as a Strike.`
       : '0 Gauge to Strike.';
     const astralNote = card.isAstral
       ? ' Starts outside your deck (1 copy); unlocked into hand by taking the manual Reshuffle action.'
-      : '';
-    const pitchNote = card.type === 'ultra'
-      ? ' Worth 2 Force when discarded from Hand or Gauge.'
-      : ' Worth 1 Force when discarded from Hand or Gauge.';
+      : (card.isFatality || card.type === 'fatality'
+        ? ` Starts Set Aside face-up; enters your hand when you are Exceeded and your opponent has ${card.fatalityThreshold || 8} or less Life. Initiator only.`
+        : '');
+    const pitchNote = (card.isFatality || card.type === 'fatality')
+      ? ' Cannot be spent for Force, Boosted, or discarded.'
+      : (card.type === 'ultra'
+        ? ' Worth 2 Force when discarded from Hand or Gauge.'
+        : ' Worth 1 Force when discarded from Hand or Gauge.');
 
     regions.push({
       id: 'header',
       label: 'Header & Cost',
-      tag: card.isAstral ? 'ASTRAL · ' + card.gaugeCost + 'G' : (card.gaugeCost ? `${typeLabel} · ${card.gaugeCost}G` : typeLabel),
+      tag: card.isFatality || card.type === 'fatality'
+        ? `FATALITY · ${card.gaugeCost || 2}G`
+        : (card.isAstral ? 'ASTRAL · ' + card.gaugeCost + 'G' : (card.gaugeCost ? `${typeLabel} · ${card.gaugeCost}G` : typeLabel)),
       summary: `${card.name} — ${typeLabel}`,
       detail: `${gaugeNote}${pitchNote}${astralNote}`,
     });
@@ -248,6 +256,19 @@ const HowToPlayLogic = (() => {
         'Boosts marked ⏱ 1 are Cancelable: after resolving the Boost, spend 1 Gauge to immediately take another action.',
         'Chainable as long as you have Cancelable Boosts and Gauge to spend (skipping the end-of-turn draw until your chain ends).',
         'Guilty Gear fighters use the GG Normals pool, where every Normal Boost costs 0 Force and is Cancelable.',
+      ],
+    },
+    {
+      id: 'mk-fatality',
+      category: 'seasons',
+      tag: 'Mortal Kombat · Custom Season',
+      title: 'FINISH HIM! & Fatalities',
+      summary: 'A face-up Set-Aside finisher that enters your hand once you are Exceeded and your opponent drops to its Life threshold.',
+      bullets: [
+        'Every Mortal Kombat fighter begins with 1 unique Fatality set aside face-up outside their 30-card deck.',
+        'FINISH HIM! triggers immediately when you are in Exceed Mode and your opponent is at or below the Fatality\'s Life threshold (e.g. ≤ 8 Life), adding the Fatality directly to your hand.',
+        'A Fatality has no Boost, cannot be spent for Force, cannot be discarded (including hand-size limit), and can only be set when initiating a Strike (2 Gauge).',
+        'If it deals at least 1 damage, you immediately win the game! If it misses, is Stunned, deals 0 damage, or your opponent healed above threshold before Reveal (cancelling the Strike), it is removed from the game.',
       ],
     },
     {
@@ -1158,6 +1179,12 @@ const HowToPlayUI = (() => {
               <div class="htp-season-tag bb">BlazBlue</div>
               <h5>Overdrive &amp; Astral Heat</h5>
               <p>Exceeding loads Gauge into Overdrive that ticks each turn for bonus effects; taking the manual Reshuffle action unlocks your hidden Astral Heat finisher.</p>
+              <button type="button" class="htp-season-link" onclick="HowToPlayUI.openMechanicsCategory('seasons')">Full rules \u2192</button>
+            </div>
+            <div class="htp-season-box">
+              <div class="htp-season-tag mk">Mortal Kombat</div>
+              <h5>FINISH HIM! &amp; Fatalities</h5>
+              <p>Starts with 1 face-up <strong>Fatality</strong> set aside. Once you are Exceeded and your opponent hits its Life threshold, it joins your hand as a one-shot instant-win finisher.</p>
               <button type="button" class="htp-season-link" onclick="HowToPlayUI.openMechanicsCategory('seasons')">Full rules \u2192</button>
             </div>
           </div>

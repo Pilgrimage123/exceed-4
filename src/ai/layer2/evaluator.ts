@@ -71,6 +71,11 @@ export function cardIntrinsicQuality(
   charDef: Record<string, any> | undefined,
 ): number {
   if (!card) return 0;
+  if (card.isFatality || card.type === 'fatality') {
+    const thresh = card.fatalityThreshold || 8;
+    const affordable = (card.gaugeCost || 2) <= gaugeCount;
+    return affordable && opponent.life <= thresh ? 1.45 : 0.45;
+  }
   if (card.alwaysMiss) {
     return 0.28 + (player.life <= 10 ? 0.14 : 0);
   }
@@ -182,6 +187,16 @@ export function evaluateSinglePlayerPotential(
   if (!player.exceeded && exceedCost > 0 && gauge >= exceedCost) {
     vRes += weights.exceedReadyBonus;
   }
+  if (player.fatalityState === 'in_hand') {
+    const fThresh = (player.fatalityCard && player.fatalityCard.fatalityThreshold) || 8;
+    if (opponent.life <= fThresh) {
+      vRes += gauge >= 2 ? 3.5 : 1.4;
+    } else {
+      vRes += 0.35;
+    }
+  } else if (charDef && charDef.isMortalKombat && player.fatalityState === 'set_aside' && opponent.life <= 10) {
+    vRes += player.exceeded ? 0.65 : 0.25;
+  }
   if (player.reshuffleUsed && player.deck.length <= 2) {
     vRes -= weights.deckDangerPerMissing * (3 - player.deck.length);
   }
@@ -195,8 +210,12 @@ export function evaluateSinglePlayerPotential(
   const cornerTerm = atCorner ? (prefersEdge ? weights.wCorner : -weights.wCorner) : 0;
   const twoFromCorner = player.pos === 2 || player.pos === 6;
   const oppEdgePush = oppCharDef && typeof oppCharDef.edgePushLifeLoss === 'number' ? oppCharDef.edgePushLifeLoss : 0;
-  const edgePinPenalty = oppEdgePush > 0
-    ? (atCorner ? -0.95 * oppEdgePush : nearCorner ? -0.45 * oppEdgePush : twoFromCorner ? -0.15 * oppEdgePush : 0)
+  const oppShortPush = (oppCharDef && typeof oppCharDef.shortPushLifeLoss === 'number' && opponent.exceeded)
+    ? oppCharDef.shortPushLifeLoss
+    : 0;
+  const effEdgePush = Math.max(oppEdgePush, oppShortPush);
+  const edgePinPenalty = effEdgePush > 0
+    ? (atCorner ? -0.95 * effEdgePush : nearCorner ? -0.45 * effEdgePush : twoFromCorner ? -0.15 * effEdgePush : 0)
     : 0;
   const vPos = centerTerm + cornerTerm + edgePinPenalty + weights.wRangeFit * rangeFit;
 

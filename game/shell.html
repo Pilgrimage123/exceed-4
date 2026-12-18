@@ -618,12 +618,14 @@
   .htp-cmd-cost.cost-special{color:#93c5fd;}
   .htp-cmd-desc{color:#c3cde2;line-height:1.45;font-size:13px;}
 
-  .htp-season-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;}
+  .htp-season-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;}
+  @media (max-width: 1120px){.htp-season-grid{grid-template-columns:repeat(2,1fr);}}
   .htp-season-box{background:#0d121e;border:1px solid #26334f;border-radius:5px;padding:14px;display:flex;flex-direction:column;gap:5px;}
   .htp-season-tag{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;}
   .htp-season-tag.sf{color:#f7c65a;}
   .htp-season-tag.gg{color:#ff6f8f;}
   .htp-season-tag.bb{color:#4de6d1;}
+  .htp-season-tag.mk{color:#f59e0b;}
   .htp-season-box h5{margin:0;font-size:14.5px;font-weight:800;color:#ffffff;}
   .htp-season-box p{margin:0;font-size:12.5px;line-height:1.5;color:#bcc6dc;}
   .htp-season-box strong{color:#ffffff;}
@@ -3200,6 +3202,10 @@
     --fp-aura-1: rgba(96,165,250,.30);
     --fp-aura-2: rgba(171,143,242,.24);
   }
+  .fp-modal.season-mk{
+    --fp-aura-1: rgba(245,158,11,.34);
+    --fp-aura-2: rgba(220,38,38,.30);
+  }
 
   /* Top animated arcade energy edge beam */
   .fp-top-energy-beam{
@@ -3908,10 +3914,13 @@
   .fp-sig-row:hover{border-color:var(--fp-accent);background:#19253e;transform:translateX(2px);box-shadow:0 4px 14px rgba(0,0,0,.35);}
   .fp-sig-row.type-ultra{border-color:rgba(255,111,143,.44);}
   .fp-sig-row.type-ultra:hover{border-color:var(--ultra);box-shadow:0 0 14px rgba(255,111,143,.25);}
+  .fp-sig-row.type-fatality{border-color:rgba(245,158,11,.62);background:linear-gradient(90deg, #2a120f 0%, #1a0d12 100%);}
+  .fp-sig-row.type-fatality:hover{border-color:#f59e0b;box-shadow:0 0 16px rgba(220,38,38,.35);}
   .fp-sig-left{min-width:0;display:flex;flex-direction:column;gap:2px;flex:1 1 auto;}
   .fp-sig-name{font-size:13.5px;font-weight:800;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .fp-sig-meta{font-size:11.5px;color:#a5b4d4;font-weight:600;}
   .fp-sig-row.type-ultra .fp-sig-meta{color:#ffa6ba;}
+  .fp-sig-row.type-fatality .fp-sig-meta{color:#fbbf24;}
   .fp-sig-stats{display:inline-flex;align-items:center;gap:4px;flex-shrink:0;}
   .fp-sig-arrow{font-size:16px;font-weight:800;color:#7d91ba;flex-shrink:0;}
   .fp-sig-row:hover .fp-sig-arrow{color:var(--fp-accent);}
@@ -3945,6 +3954,7 @@
   }
   .fp-deck-card.type-special{border-color:rgba(171,143,242,.52);}
   .fp-deck-card.type-ultra{border-color:rgba(255,111,143,.62);}
+  .fp-deck-card.type-fatality{border-color:rgba(245,158,11,.78);background:linear-gradient(180deg, #2b130f 0%, #180b0f 100%);}
   .fp-deck-card.type-normal{border-color:rgba(107,125,179,.52);}
   .fp-deck-card:hover{
     transform:translateY(-2px);
@@ -3952,12 +3962,101 @@
     border-color:var(--fp-accent);
     box-shadow:0 6px 18px rgba(0,0,0,.45), 0 0 12px rgba(var(--fp-accent-rgb), .2);
   }
+  .fp-deck-card.type-fatality:hover{
+    background:linear-gradient(180deg, #3a1811 0%, #220e12 100%);
+    border-color:#f59e0b;
+    box-shadow:0 6px 20px rgba(220,38,38,.4), 0 0 14px rgba(245,158,11,.35);
+  }
   .fp-deck-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;width:100%;}
   .fp-deck-card-title-wrap{min-width:0;display:flex;flex-direction:column;gap:2px;}
   .fp-deck-card-name{font-size:14.5px;font-weight:800;color:#ffffff;line-height:1.2;}
   .fp-deck-card-meta{font-size:11px;font-weight:600;color:#a5b4d4;}
   .fp-deck-card.type-special .fp-deck-card-meta{color:#dacbff;}
   .fp-deck-card.type-ultra .fp-deck-card-meta{color:#ffa6ba;}
+  .fp-deck-card.type-fatality .fp-deck-card-meta{color:#fbbf24;}
+
+  /* Mortal Kombat — Fatality card tile, HUD slot, FINISH HIM! banner, & Fatality Victory Screen */
+  .card-tile.fatality{
+    border-color:#f59e0b;
+    background:linear-gradient(180deg,#2d120e 0%,#1a0a0d 62%,#120709 100%);
+    box-shadow:0 0 0 1px rgba(220,38,38,.45), 0 6px 18px rgba(185,28,28,.32);
+  }
+  .card-tile.fatality .ct-name{color:#fde68a;}
+  .card-tile.fatality .ct-type-chip{background:rgba(220,38,38,.34);border-color:rgba(245,158,11,.7);color:#fde68a;}
+  .card-tile.fatality.disabled{opacity:.42;filter:saturate(.45);}
+  .hud-fatality-slot{
+    display:inline-flex;align-items:center;gap:5px;
+    padding:3px 8px;border-radius:4px;
+    font-family:'JetBrains Mono',monospace;font-size:10.5px;font-weight:800;letter-spacing:.04em;
+    border:1px solid rgba(245,158,11,.55);
+    background:linear-gradient(90deg, rgba(127,29,29,.65) 0%, rgba(45,16,13,.85) 100%);
+    color:#fde68a;cursor:pointer;white-space:nowrap;
+    transition:border-color .15s, box-shadow .15s, transform .15s;
+  }
+  .hud-fatality-slot:hover{border-color:#fbbf24;box-shadow:0 0 10px rgba(245,158,11,.4);transform:translateY(-1px);}
+  .hud-fatality-slot.is-in-hand{
+    border-color:#ef4444;background:linear-gradient(90deg, rgba(185,28,28,.9) 0%, rgba(120,53,15,.92) 100%);
+    color:#fffbeb;box-shadow:0 0 12px rgba(239,68,68,.55);
+    animation:fatalityPulse 1.6s ease-in-out infinite;
+  }
+  .hud-fatality-slot.is-removed{
+    border-color:#3b4257;background:rgba(20,24,36,.75);color:#7b87a3;
+    text-decoration:line-through;opacity:.75;
+  }
+  @keyframes fatalityPulse{
+    0%,100%{box-shadow:0 0 8px rgba(239,68,68,.45);}
+    50%{box-shadow:0 0 16px rgba(245,158,11,.85);}
+  }
+  .finish-him-banner{
+    position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:48;
+    pointer-events:none;
+    display:flex;flex-direction:column;align-items:center;gap:2px;
+    padding:10px 28px;border-radius:6px;
+    background:linear-gradient(180deg, rgba(127,29,29,.95) 0%, rgba(28,8,10,.96) 100%);
+    border:2px solid #f59e0b;
+    box-shadow:0 12px 32px rgba(0,0,0,.75), 0 0 28px rgba(220,38,38,.55);
+    animation:finishHimSlam .42s cubic-bezier(.16,1,.3,1) both;
+  }
+  .finish-him-title{
+    font-family:'Rajdhani','Impact',sans-serif;font-size:30px;font-weight:900;letter-spacing:.16em;
+    text-transform:uppercase;line-height:1;
+    background:linear-gradient(180deg, #fef08a 0%, #f59e0b 48%, #dc2626 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 2px 6px rgba(0,0,0,.85));
+  }
+  .finish-him-sub{
+    font-family:'JetBrains Mono',monospace;font-size:11.5px;font-weight:800;letter-spacing:.08em;
+    color:#fde68a;text-transform:uppercase;
+  }
+  @keyframes finishHimSlam{
+    0%{opacity:0;transform:translateX(-50%) scale(1.35) translateY(-10px);}
+    100%{opacity:1;transform:translateX(-50%) scale(1) translateY(0);}
+  }
+  .fatality-victory-screen{
+    position:relative;overflow:hidden;
+    background:radial-gradient(ellipse at 50% 18%, rgba(220,38,38,.36) 0%, rgba(120,20,16,.22) 40%, #09060a 84%) !important;
+    border-color:#f59e0b !important;
+    box-shadow:0 24px 64px rgba(0,0,0,.85), 0 0 42px rgba(220,38,38,.45) !important;
+  }
+  .fatality-victory-banner{
+    font-family:'Rajdhani','Impact',sans-serif;font-size:clamp(42px,6vw,64px);font-weight:900;
+    letter-spacing:.18em;line-height:.95;text-transform:uppercase;margin:2px 0 4px;
+    background:linear-gradient(180deg, #fef08a 0%, #f59e0b 42%, #dc2626 95%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 4px 12px rgba(0,0,0,.9));
+  }
+  .fatality-victory-card{
+    display:inline-flex;align-items:center;gap:8px;padding:4px 14px;border-radius:4px;
+    border:1px solid rgba(245,158,11,.7);background:rgba(127,29,29,.55);
+    font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:800;letter-spacing:.1em;
+    color:#fde68a;text-transform:uppercase;margin-bottom:10px;
+  }
+  body.reduced-flash .hud-fatality-slot.is-in-hand,
+  body.reduced-flash .finish-him-banner{animation:none !important;}
+  @media (prefers-reduced-motion: reduce){
+    .hud-fatality-slot.is-in-hand,
+    .finish-him-banner{animation:none !important;}
+  }
   .fp-deck-inspect-cue{
     font-size:11px;font-weight:700;color:#8ba0ca;white-space:nowrap;flex-shrink:0;
   }
@@ -4701,6 +4800,7 @@ const SET_ORDER = [
   { key: 'sf', label: 'Street Fighter' },
   { key: 'gg', label: 'Guilty Gear Strive' },
   { key: 'bb', label: 'BlazBlue' },
+  { key: 'mk', label: 'Mortal Kombat' },
 ];
 function isHideCustomEnabled(){
   return typeof UXSettings !== 'undefined' && typeof UXSettings.get === 'function' && !!UXSettings.get('hideCustomFighters');

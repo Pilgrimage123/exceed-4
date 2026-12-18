@@ -225,6 +225,7 @@ export function buildGame() {
     'locales/cs-cards-sf.js',
     'locales/cs-cards-gg.js',
     'locales/cs-cards-bb.js',
+    'locales/cs-cards-mk.js',
     'locales/cs-log-coach.js',
     'ui.js',
     'telegraph.js',

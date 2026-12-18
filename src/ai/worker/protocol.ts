@@ -43,6 +43,8 @@ export interface PublicPlayerSnapshot {
   readonly advantage?: boolean;
   readonly extraActionsRemaining?: number;
   readonly astralState?: 'none' | 'out_of_play' | 'pending' | 'in_hand' | 'public';
+  readonly fatalityState?: 'none' | 'set_aside' | 'in_hand' | 'removed';
+  readonly removedKeys?: readonly string[];
   readonly eddiePos?: number | null;
   readonly hasChargedCard?: boolean;
   readonly chargedCardKey?: string | null;
@@ -135,6 +137,7 @@ export interface NeutralActionPayload {
   readonly followUpStrike?: boolean;
   readonly followUpAction?: boolean;
   readonly retreatAfterBoost?: boolean;
+  readonly moveAfterContinuousBoost?: 'advance' | 'retreat' | 'stay';
   readonly handToGaugeUid?: string | null;
   readonly handToGaugeKey?: string | null;
   readonly handToGaugeKeys?: readonly string[];

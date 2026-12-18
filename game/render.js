@@ -191,6 +191,26 @@ const MODE_HELP = {
     title: 'Innate option — pay now?',
     body: 'Your character’s Innate lets you pay a small cost right as you set this attack for an extra effect, applying only to this one Strike. It’s optional — skip it if you’d rather save the resource.',
   },
+  scorpion_exceed_pull_choice: {
+    title: 'Scorpion Exceed — Spend 1 Force to Pull 1?',
+    body: 'Before your attack checks range, you may discard 1 Force from Hand or Gauge to Pull your opponent 1 space closer. Fatalities cannot be spent for Force.',
+  },
+  ice_ball_cleanup_boost_choice: {
+    title: 'Ice Ball Cleanup — Put into play as Boost?',
+    body: 'Instead of sending Ice Ball to your Gauge during Cleanup, you may place it into play as its Continuous Boost ([+] +2 POW), activating Sub-Zero’s Continuous Boost chill passive immediately.',
+  },
+  move_after_continuous_boost_choice: {
+    title: 'Sub-Zero Exceed — Move 1?',
+    body: 'Whenever Exceeded Sub-Zero plays a Continuous Boost, you may Advance 1, Retreat 1, or Stay in place.',
+  },
+  action_adjacent_space_choice: {
+    title: 'Raiden Action — Place Adjacent',
+    body: 'Choose which empty space adjacent to the opponent to place yourself on. If you move past the opponent, you draw 1 card.',
+  },
+  raiden_exceed_push_choice: {
+    title: 'Raiden Exceed — Spend 1 Force to Push 2?',
+    body: 'On Hit, you may discard 1 Force from Hand or Gauge to Push your opponent 2 spaces. Once per Strike, if they cannot be Pushed the full distance, they lose 2 Life.',
+  },
 };
 
 // One glossary, used everywhere a stat/keyword/resource tooltip is shown — driven
@@ -202,7 +222,7 @@ const TERM_HELP = {
   'Speed': 'Decides which card activates first this Strike — higher Speed goes first.',
   'Armor': 'Subtracted from the attacker’s Power to find the actual damage taken.',
   'Guard': 'If the damage taken exceeds this, the defender is Stunned and their set card is discarded without resolving.',
-  'Gauge cost': 'Ultra Strikes cost Gauge to set — paid from cards already sitting in your Gauge pile.',
+  'Gauge cost': 'Ultra and Fatality Strikes cost Gauge to set — paid from cards already sitting in your Gauge pile.',
   'Force cost': 'Force to Boost this card is paid by discarding cards from your hand or Gauge — an Ultra counts as 2 Force, everything else as 1.',
   'Cancelable': 'After this Boost resolves, you may spend 1 Gauge to immediately take another action instead of ending your turn.',
   'Hand': 'Cards you’re currently holding and can play.',
@@ -217,6 +237,8 @@ const TERM_HELP = {
   'Now': 'Runs immediately when this card is set, before anything else in the Strike.',
   'Cleanup': 'Runs at the very end of the Strike, once both cards have fully resolved.',
   'Critical': 'Street Fighter fighters only: applies if you paid 1 Gauge for Critical when setting this attack.',
+  'Fatality': 'Mortal Kombat Set-Aside finisher. Enters hand when you are Exceeded and your opponent hits its Life threshold. Initiator only (2 Gauge); dealing ≥1 damage immediately wins the game.',
+  'Finish Him!': 'Triggered the instant a Mortal Kombat fighter is Exceeded and their opponent is at or below the Fatality’s Life threshold.',
 };
 
 // Renders one mode's coach tip as a `.coach-panel`, expanded/collapsed per ui.js's
@@ -587,7 +609,9 @@ function statLine(c, opts = {}) {
 // number since both badges can appear close together and a bare "[1]" wouldn't say
 // which currency it's in.
 function gaugeCostBadge(c) {
-  return c.type === 'ultra' ? ` <span class="gauge-cost" title="${esc(_termHelp('Gauge cost'))}">[${esc(_t('badge.gauge_cost', { count: c.gaugeCost }, `${c.gaugeCost} Gauge`))}]</span>` : '';
+  return (c.type === 'ultra' || c.isFatality || c.type === 'fatality') && c.gaugeCost != null
+    ? ` <span class="gauge-cost" title="${esc(_termHelp('Gauge cost'))}">[${esc(_t('badge.gauge_cost', { count: c.gaugeCost }, `${c.gaugeCost} Gauge`))}]</span>`
+    : '';
 }
 function attackForceCostBadge(c) {
   const f = (c && c.forceCost) || 0;
@@ -682,6 +706,10 @@ function rangeHoverAttrs(band, uid, isEX) {
 }
 
 function compactBoostTagHTML(c) {
+  if (c && (c.isFatality || c.type === 'fatality')) {
+    const thr = c.fatalityThreshold != null ? c.fatalityThreshold : 8;
+    return `<span class="boost-tag-summary">${esc(_t('card.fatality_no_boost', { threshold: thr }, `Fatality · Initiator only (≤${thr} HP)`))}</span>`;
+  }
   if (!c || !c.boost) return `<span class="boost-tag-summary">${esc(_t('card.no_boost', {}, 'No Boost'))}</span>`;
   const force = (c.boost && c.boost.force) || 0;
   const contTag = c.boost.continuous ? `<span class="boost-continuous-tag">${esc(_t('card.cont_short', {}, '[Cont]'))}</span>` : '';
@@ -692,7 +720,8 @@ function compactBoostTagHTML(c) {
 }
 
 function cardTile(c, opts = {}) {
-  const cls = ['card-tile', 'compact-card-tile', c.type];
+  const isFatality = !!(c && (c.isFatality || c.type === 'fatality'));
+  const cls = ['card-tile', 'compact-card-tile', isFatality ? 'fatality' : c.type];
   if (opts.selected) cls.push('selected');
   if (opts.disabled) cls.push('disabled');
   if (opts.lethalAura) cls.push('lethal-aura');
@@ -707,8 +736,11 @@ function cardTile(c, opts = {}) {
   const escUid = esc(c.uid || '');
   const displayName = _cardName(c, c.name);
   const exBadge = isEX ? '<span class="ex-chip">EX</span>' : '';
+  const fatalityBadge = isFatality
+    ? `<span class="ct-type-chip" title="${esc(_termHelp('Fatality'))}">FATALITY</span>`
+    : '';
   const exClickHandler = opts.exOnClick || `G.quickCommitEx('${escUid}', '${esc(opts.exOtherUid)}')`;
-  const exActionBtn = ((opts.quickCommit || opts.exOnClick) && opts.exOtherUid && !isEX && !opts.disabled)
+  const exActionBtn = ((opts.quickCommit || opts.exOnClick) && opts.exOtherUid && !isEX && !isFatality && !opts.disabled)
     ? `<button type="button" class="card-ex-btn" title="${esc(_t('card.ex_pair_title', {}, 'Pair duplicate cards for EX Strike (+1 All Stats)'))}" aria-label="${esc(_t('card.ex_aria', { name: displayName }, `EX Strike with ${displayName}`))}" onmouseenter="event.stopPropagation(); G && G.onCardHover('${escUid}', true)" onmouseleave="G && G.onCardHover('${escUid}', false)" onclick="event.stopPropagation(); ${exClickHandler}">EX</button>`
     : '';
   const gaugeBadge = opts.fromSource === 'gauge' ? `<span class="card-source-badge gauge-source-badge">${esc(_t('badge.gauge_upper', {}, 'GAUGE'))}</span>` : '';
@@ -722,7 +754,9 @@ function cardTile(c, opts = {}) {
     : '';
   const cardAttackTxt = _cardText(c, c.text || '') || _t('card.standard_strike', {}, 'Standard strike.');
   const cardCritTxt = _cardCritText(c, c.criticalText || '');
-  const cardBoostTxt = _cardBoostText(c, c.boostText || '') || _t('card.no_boost_effect', {}, 'No Boost effect.');
+  const cardBoostTxt = isFatality
+    ? _t('card.fatality_no_boost_full', {}, 'No Boost. Cannot be spent for Force or discarded.')
+    : (_cardBoostText(c, c.boostText || '') || _t('card.no_boost_effect', {}, 'No Boost effect.'));
   const attackTextHTML = `<div class="card-face-attack">${boldCardKeywords(esc(cardAttackTxt))}</div>`;
   const critTextHTML = cardCritTxt
     ? `<div class="card-face-crit">${boldCardKeywords(esc(cardCritTxt))}</div>`
@@ -734,7 +768,7 @@ function cardTile(c, opts = {}) {
   const strikePartRoleAttrs = opts.quickCommit
     ? ` role="button" tabindex="0" aria-label="${esc(_t('card.aria_strike', { name: displayName }, `Strike with ${displayName}`))}" onclick="G.quickCommitCard('${escUid}', 'strike')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();G.quickCommitCard('${escUid}','strike');}" title="${esc(_t('card.click_upper_strike', { name: displayName }, `Click upper half to Strike with ${displayName}`))}"`
     : '';
-  const hasBoost = !!c.boost;
+  const hasBoost = !!(c.boost && !isFatality);
   const boostCls = opts.quickCommit
     ? (hasBoost ? ' boost-clickable' : ' boost-empty')
     : '';
@@ -744,7 +778,7 @@ function cardTile(c, opts = {}) {
   return `<div class="${cls.join(' ')}" data-uid="${escUid}" ${dragAttrs}${tabAttr}${rootClickAttr}${inspectGestures}${rangeHoverAttrs(opts.band, inspectId, isEX)}>
     <div class="card-header-row">
       <span class="card-name${opts.quickCommit ? ' strike-clickable' : ''}"${strikeClickAttrs}>${esc(displayName)}${c.isEX ? ' (EX)' : ''}</span>
-      <span class="card-chips">${gaugeBadge}${exActionBtn}${exBadge}${gaugeCostBadge(c)}${attackForceCostBadge(c)}${rangeChipHTML(opts.rangeChip)}</span>
+      <span class="card-chips">${gaugeBadge}${fatalityBadge}${exActionBtn}${exBadge}${gaugeCostBadge(c)}${attackForceCostBadge(c)}${rangeChipHTML(opts.rangeChip)}</span>
     </div>
     <div class="strike-part${opts.quickCommit ? ' strike-clickable' : ''}"${strikePartRoleAttrs}>
       <div class="card-stats">${statLine(c)}</div>
@@ -998,12 +1032,14 @@ function boostEffectSummary(card, { full = false } = {}) {
 // naively taking the text before the first em-dash gives you).
 function charActionLabel(player) {
   const char = CHARACTERS[player.characterKey];
+  if (!player.exceeded && char && char.action && char.action.buttonLabel) return char.action.buttonLabel;
   const text = player.exceeded ? char.exceedText : char.innateText;
   const afterDash = text.split(' \u2014 ')[1] || text;
   // Prefer the actual `Action:` clause (skipping leading `When you Exceed, ...`
   // lines on fighters like Ken and Giovanna).
   const actionMatch = afterDash.match(/(?:^|[\n.\s])(?:\{\d+\}\s*)?Action:\s*([^\n]+)/i);
-  const raw = actionMatch ? actionMatch[1].trim() : afterDash.replace(/^(?:\{\d+\}\s*)?Action:\s*/i, '').trim();
+  const raw = (actionMatch ? actionMatch[1].trim() : afterDash.replace(/^(?:\{\d+\}\s*)?Action:\s*/i, '').trim())
+    .replace(/^Spend\s*\{\d+\}\.\s*/i, '');
   if (raw.length <= 45) return raw;
   const firstSentence = raw.match(/^[^.]+\./);
   return (firstSentence ? firstSentence[0] : raw).trim();
@@ -1092,6 +1128,28 @@ function lifeBar(g, who) {
     const pillTitle = `${bCardName}: ${fullEffectText}`;
     return `<span class="hud-pill boost-pill" role="button" tabindex="0" data-boost-uid="${bId}" title="${esc(pillTitle)}" onmouseenter="G.onHudPillHover('boost','${who}','${bId}')" onmouseleave="G.onHudPillHoverEnd()" onfocus="G.onHudPillHover('boost','${who}','${bId}')" onblur="G.onHudPillHoverEnd()" oncontextmenu="return G ? G.onCardContextMenu(event,'${bId}',false) : false" ondblclick="return G ? G.onCardDoubleClick(event,'${bId}',false) : false" onclick="event.stopPropagation(); (G.onHudPillClick ? G.onHudPillClick('boost','${who}','${bId}') : G.onHudPillHover('boost','${who}','${bId}'))">⚡ ${esc(effectText)}${exp}</span>`;
   }).join('');
+  const fState = typeof g.engine.fatalityStateOf === 'function' ? g.engine.fatalityStateOf(player) : (player.fatalityState || 'none');
+  const fCard = player.fatalityCard
+    || (player.hand || []).find(c => c && (c.isFatality || c.type === 'fatality'))
+    || (player.removedCards || []).find(c => c && (c.isFatality || c.type === 'fatality'))
+    || (CHARACTERS[player.characterKey] && (CHARACTERS[player.characterKey].specials || []).find(c => c.isFatality || c.type === 'fatality'));
+  let fatalityPillHTML = '';
+  if (fCard && fState !== 'none') {
+    const fName = _cardName(fCard, fCard.name);
+    const fThr = fCard.fatalityThreshold != null ? fCard.fatalityThreshold : 8;
+    const fCls = fState === 'in_hand' ? 'is-in-hand' : (fState === 'removed' ? 'is-removed' : 'is-set-aside');
+    const fText = fState === 'in_hand'
+      ? `🔥 ${_t('hud.fatality_in_hand', { name: fName }, `FINISH HIM! ${fName}`)}`
+      : (fState === 'removed'
+        ? `✖ ${_t('hud.fatality_removed', { name: fName }, `${fName} (Removed)`)}`
+        : `💀 ${_t('hud.fatality_set_aside', { name: fName, threshold: fThr }, `${fName} (≤${fThr} HP)`)}`);
+    const fTitle = fState === 'in_hand'
+      ? _t('hud.fatality_in_hand_title', { name: fName }, `Fatality unlocked in hand: ${fName} (2 Gauge, Initiator only — click to inspect)`)
+      : (fState === 'removed'
+        ? _t('hud.fatality_removed_title', { name: fName }, `Fatality removed from game: ${fName}`)
+        : _t('hud.fatality_set_aside_title', { name: fName, threshold: fThr }, `Set-Aside Fatality: ${fName} — unlocks in Exceed at ≤${fThr} opp Life (click to inspect)`));
+    fatalityPillHTML = `<span class="hud-fatality-slot ${fCls}" role="button" tabindex="0" title="${esc(fTitle)}" onmouseenter="G.onHudPillHover('fatality','${who}')" onmouseleave="G.onHudPillHoverEnd()" onfocus="G.onHudPillHover('fatality','${who}')" onblur="G.onHudPillHoverEnd()" onclick="event.stopPropagation(); (G.onHudPillClick ? G.onHudPillClick('fatality','${who}') : G.onHudPillHover('fatality','${who}'))">${esc(fText)}</span>`;
+  }
   return `<div class="life-panel slim-hud-bar ${accentClass}${lowHpCls}${exceedAuraCls}" onclick="G.openInfo('${who}')" role="button" tabindex="0" aria-label="${esc(_t('hud.details_aria', { label }, `${label} details`))}">
     <div class="life-top-row">
       ${fighterSilhouette(player.characterKey, silhouetteAccent)}
@@ -1126,8 +1184,9 @@ function lifeBar(g, who) {
       ${player.extraActionsRemaining > 0 ? `<span title="${esc(_termHelp('Actions'))}">${esc(_t('badge.actions_short', {}, 'Act'))} ${player.extraActionsRemaining}</span>` : ''}
     </div>
     <div class="hud-innate-inline${player.exceeded ? ' is-exceeded' : ''}" role="button" tabindex="0" title="${esc(activeInnateText)}" onmouseenter="G.onHudPillHover('innate','${who}')" onmouseleave="G.onHudPillHoverEnd()" onfocus="G.onHudPillHover('innate','${who}')" onblur="G.onHudPillHoverEnd()" onclick="event.stopPropagation(); (G.onHudPillClick ? G.onHudPillClick('innate','${who}') : G.onHudPillHover('innate','${who}'))"><span class="hud-innate-badge">${player.exceeded ? '★' : '✦'}</span><span class="hud-innate-text">${esc(activeInnateText)}</span></div>
-    <div class="hud-pills-row${hasBoosts ? ' has-boosts' : ''}">
+    <div class="hud-pills-row${hasBoosts || fatalityPillHTML ? ' has-boosts' : ''}">
       <span class="hud-pill innate-pill" role="button" tabindex="0" onmouseenter="G.onHudPillHover('innate','${who}')" onmouseleave="G.onHudPillHoverEnd()" onfocus="G.onHudPillHover('innate','${who}')" onblur="G.onHudPillHoverEnd()" onclick="event.stopPropagation(); (G.onHudPillClick ? G.onHudPillClick('innate','${who}') : G.onHudPillHover('innate','${who}'))">${innateLabel}</span>
+      ${fatalityPillHTML}
       ${boostPills}
     </div>
   </div>`;
@@ -1167,6 +1226,8 @@ function actionButtons(g) {
       } else if (char.action.needsHandToFuhaChoice) {
         if ((p.fuhaCards || []).length >= 3) blockedReason = _t('action.blocked_fuha_full', {}, 'Fuha full (3/3)');
         else if (p.hand.length === 0) blockedReason = _t('action.blocked_no_hand', {}, 'No cards in hand');
+      } else if (char.action.needsAdjacentSpace) {
+        if (g.engine.getAdjacentEmptySpaces(p, g.ai()).length === 0) blockedReason = 'No empty adjacent space';
       }
       const baseSub = p.exceeded ? _t('action.char_exceeded_sub', {}, 'Exceeded action') : _t('action.char_innate_sub', {}, 'Innate action');
       const sub = blockedReason
@@ -1270,6 +1331,7 @@ function deckReferenceHTML(charKey) {
   const qtyBadge = (c) => {
     const qty = c.copies == null ? 2 : c.copies;
     if (c.isAstral) return `<span class="ref-qty">\u00d7${qty} (Astral Heat)</span>`;
+    if (c.isFatality || c.type === 'fatality') return `<span class="ref-qty">\u00d7${qty} (Fatality \u00b7 Set Aside)</span>`;
     if (qty === 0) return `<span class="ref-qty">\u00d70 (starts in play)</span>`;
     return `<span class="ref-qty">\u00d7${qty}</span>`;
   };
@@ -1814,6 +1876,9 @@ function inspectorPanelHeaderTitle(g) {
     if (target.kind === 'boost' && target.card) {
       return `${target.card.name} (${target.who === 'human' ? 'You' : 'CPU'})`;
     }
+    if (target.kind === 'fatality' && target.card) {
+      return `${target.card.name} (Fatality)`;
+    }
   }
   if (g.mode === 'awaiting_action' && g.selectedActionCardUid) {
     const selCard = g.human().hand.find(c => c.uid === g.selectedActionCardUid);
@@ -1851,6 +1916,28 @@ function universalInspectorContentHTML(g) {
         </div>
         <div class="info-row char-ability ${!p.exceeded ? 'active-ability' : ''}"><b>Normal Innate:</b> ${esc(char.innateText || '')}</div>
         <div class="info-row char-ability ${p.exceeded ? 'active-ability' : ''}"><b>Exceeded [${char.exceedCost || 0} Gauge]:</b> ${esc(char.exceedText || '')}</div>
+      </div>`;
+    }
+    if (target.kind === 'fatality' && target.card && target.player) {
+      const p = target.player;
+      const c = target.card;
+      const whoLabel = target.who === 'human' ? 'You' : 'CPU';
+      const fState = typeof g.engine.fatalityStateOf === 'function' ? g.engine.fatalityStateOf(p) : (p.fatalityState || 'set_aside');
+      const thr = c.fatalityThreshold != null ? c.fatalityThreshold : 8;
+      const statusText = fState === 'in_hand'
+        ? 'UNLOCKED — In Hand (FINISH HIM!)'
+        : (fState === 'removed'
+          ? 'Removed from the game'
+          : `Set Aside — Unlocks in Exceed when opponent has ≤${thr} Life`);
+      return `${paneBar}<div class="inspector-ability-view">
+        <div class="inspector-head">
+          <span class="inspector-title">💀 ${esc(_cardName(c, c.name))} (${whoLabel})</span>
+          <span class="insp-type-badge ultra">FATALITY · ${c.gaugeCost || 2}G</span>
+        </div>
+        <div class="card-stats" style="margin:6px 0;">${statLine(c)}</div>
+        <div class="info-row char-ability active-ability"><b>Status:</b> ${esc(statusText)}</div>
+        <div class="info-row char-ability"><b>Effect:</b> ${boldCardKeywords(esc(_cardText(c, c.text || '')))}</div>
+        <div class="info-row char-ability"><b>Rules:</b> Initiator only (${c.gaugeCost || 2} Gauge). No Boost; cannot be spent for Force or discarded. Removed from the game if it fails to deal damage or is cancelled on Reveal.</div>
       </div>`;
     }
     if (target.kind === 'boost' && target.boostEntry && target.card) {
@@ -2177,10 +2264,20 @@ function promptCardModPreviewHTML(g) {
       tags.push(`Overpay: ${spentForce}F → ${req.max || 0}F cap`);
     }
     if (card && card.text) bodyNoteHTML = `<div class="prompt-mod-note">${boldCardKeywords(esc(card.text))}</div>`;
+  } else if (mode === 'scorpion_exceed_pull_choice' && req) {
+    titleText = (card && card.name) || req.cardName || 'Attack';
+    tags.push(`Before: Spend 1 Force → Pull ${req.pullAmount || 1}`);
+    if (card && card.text) bodyNoteHTML = `<div class="prompt-mod-note">${boldCardKeywords(esc(card.text))}</div>`;
+  } else if (mode === 'raiden_exceed_push_choice' && req) {
+    titleText = (card && card.name) || req.cardName || 'Attack';
+    tags.push(`Hit: Spend 1 Force → Push ${req.pushAmount || 2}`);
+    if (!req.shortPushTriggered) tags.push('Short Push: −2 Life');
+    if (card && card.text) bodyNoteHTML = `<div class="prompt-mod-note">${boldCardKeywords(esc(card.text))}</div>`;
   } else if (
     (mode === 'optional_gauge_spend_choice' ||
      mode === 'optional_retreat_choice' ||
      mode === 'hadoken_recycle_choice' ||
+     mode === 'ice_ball_cleanup_boost_choice' ||
      mode === 'grasp_choice' ||
      mode === 'place_eddie_choice' ||
      mode === 'place_whirlwind_choice' ||
@@ -2198,6 +2295,8 @@ function promptCardModPreviewHTML(g) {
       tags.push(`${dir === 'advance' ? 'Pull' : 'Push'} ${amt}`);
     } else if (mode === 'hadoken_recycle_choice') {
       tags.push('Hit: Deck Top vs Keep in Gauge');
+    } else if (mode === 'ice_ball_cleanup_boost_choice') {
+      tags.push('Cleanup: Put in play as Boost ([+] +2 POW) vs Gauge');
     } else if (mode === 'optional_gauge_spend_choice' && req) {
       tags.push(`Optional: Spend ${req.amount} Gauge`);
     } else if (mode === 'optional_retreat_choice' && req) {
@@ -2329,6 +2428,15 @@ function stagePromptBarHTML(g) {
       <div class="btn-row">
         <button type="button" class="big-btn" onclick="G.resolveRetreatAfterBoostChoice(true)">Retreat 1</button>
         <button type="button" class="cancel-btn" onclick="G.resolveRetreatAfterBoostChoice(false)">Don't retreat</button>
+      </div>
+    </div>`;
+  } else if (g.mode === 'move_after_continuous_boost_choice') {
+    content = `<div class="stage-prompt-inline">
+      <span class="stage-prompt-title">Exceeded — Move 1 after Continuous Boost?</span>
+      <div class="btn-row">
+        <button type="button" class="big-btn" onclick="G.resolveMoveAfterContinuousBoostChoice('advance')">Advance 1</button>
+        <button type="button" class="big-btn" onclick="G.resolveMoveAfterContinuousBoostChoice('retreat')">Retreat 1</button>
+        <button type="button" class="cancel-btn" onclick="G.resolveMoveAfterContinuousBoostChoice('stay')">Stay</button>
       </div>
     </div>`;
   } else if (g.mode === 'name_choice') {
@@ -2494,6 +2602,15 @@ function stagePromptBarHTML(g) {
         <button type="button" class="cancel-btn" onclick="G.resolveHadokenRecycle(false)">Keep in Gauge</button>
       </div>
     </div>`;
+  } else if (g.mode === 'ice_ball_cleanup_boost_choice') {
+    const req = g.sel.request;
+    content = `<div class="stage-prompt-inline">
+      <span class="stage-prompt-title">${esc((req && req.cardName) || 'Ice Ball')} Cleanup — put into play as Boost (${esc((req && req.boostText) || '[+] +2 POW.')}) instead of Gauge?</span>
+      <div class="btn-row">
+        <button type="button" class="big-btn" onclick="G.resolveIceBallCleanupBoost(true)">Put into play as Boost</button>
+        <button type="button" class="cancel-btn" onclick="G.resolveIceBallCleanupBoost(false)">Add to Gauge</button>
+      </div>
+    </div>`;
   } else if (g.mode === 'sustain_choice') {
     const req = g.sel.request;
     content = `<div class="stage-prompt-inline">
@@ -2531,6 +2648,31 @@ function stagePromptBarHTML(g) {
       <span class="stage-prompt-title">${esc(req.cardName)}: click Hand/Gauge cards to spend up to ${req.max}F (${effectDesc}) — Selected: ${spentForce}F (${selectedDesc})</span>
       ${overpayWarn}
       <button type="button" class="big-btn" onclick="G.confirmForcePow();">${bonusPow > 0 ? `Confirm (${selectedDesc})` : 'Skip (0F)'}</button>
+    </div>`;
+  } else if (g.mode === 'scorpion_exceed_pull_choice') {
+    const req = g.sel.request;
+    const chosen = (g.sel && g.sel.chosen) || [];
+    const spentForce = g.engine.sumForceValue(g.human(), chosen);
+    const pullAmt = req.pullAmount || 1;
+    content = `<div class="stage-prompt-inline">
+      <span class="stage-prompt-title">Scorpion Exceed (${esc(req.cardName)}): click 1 Hand/Gauge card to spend 1 Force &amp; Pull ${pullAmt} — Selected: ${spentForce}F</span>
+      <div class="btn-row">
+        <button type="button" class="big-btn" ${spentForce >= 1 ? '' : 'disabled'} onclick="G.confirmScorpionExceedPull()">Spend 1F &amp; Pull ${pullAmt}</button>
+        <button type="button" class="cancel-btn" onclick="G.skipScorpionExceedPull()">Skip</button>
+      </div>
+    </div>`;
+  } else if (g.mode === 'raiden_exceed_push_choice') {
+    const req = g.sel.request;
+    const chosen = (g.sel && g.sel.chosen) || [];
+    const spentForce = g.engine.sumForceValue(g.human(), chosen);
+    const pushAmt = req.pushAmount || 2;
+    const burnNote = !req.shortPushTriggered ? ' (Short Push: −2 Life)' : '';
+    content = `<div class="stage-prompt-inline">
+      <span class="stage-prompt-title">Raiden Exceed (${esc(req.cardName)}): click 1 Hand/Gauge card to spend 1 Force &amp; Push ${pushAmt}${burnNote} — Selected: ${spentForce}F</span>
+      <div class="btn-row">
+        <button type="button" class="big-btn" ${spentForce >= 1 ? '' : 'disabled'} onclick="G.confirmRaidenExceedPush()">Spend 1F &amp; Push ${pushAmt}</button>
+        <button type="button" class="cancel-btn" onclick="G.skipRaidenExceedPush()">Skip</button>
+      </div>
     </div>`;
   } else if (g.mode === 'cancel_choice') {
     const gauge = g.human().gauge.length;
@@ -2716,6 +2858,19 @@ function stagePromptBarHTML(g) {
         <button type="button" class="cancel-btn" onclick="G.setMode('awaiting_action', {}); render();">Cancel</button>
       </div>
     </div>`;
+  } else if (g.mode === 'action_adjacent_space_choice') {
+    const p = g.human(), o = g.ai();
+    const spaces = (g.sel && g.sel.spaces) || [];
+    content = `<div class="stage-prompt-inline">
+      <span class="stage-prompt-title">${esc((g.sel && g.sel.title) || 'Choose adjacent space')}</span>
+      <div class="btn-row">
+        ${spaces.map(sp => {
+          const crossed = (p.pos < o.pos && sp > o.pos) || (p.pos > o.pos && sp < o.pos);
+          return `<button type="button" class="big-btn" onclick="G.pickActionAdjacentSpace(${sp})">Sp ${sp + 1}${crossed ? ' ⇄ Cross-Up (Draw 1)' : ''}</button>`;
+        }).join('')}
+        <button type="button" class="cancel-btn" onclick="G.setMode('awaiting_action', {}); render();">Cancel</button>
+      </div>
+    </div>`;
   } else if (g.mode === 'exceed_advance_choice') {
     const opts = (g.sel && g.sel.options) || [];
     content = `<div class="stage-prompt-inline">
@@ -2748,7 +2903,7 @@ function stagePromptBarHTML(g) {
     const req = g.sel.request;
     const p = g.human(), o = g.ai();
     const spaces = (req && req.spaces) || [];
-    const modeTitle = req.mode === 'teleport' ? 'Teleport' : (req.mode === 'move_adjacent' ? 'Move Adjacent' : (req.mode === 'advance' ? 'Advance' : 'Move'));
+    const modeTitle = req.mode === 'teleport' ? 'Teleport' : (req.mode === 'move_adjacent' ? 'Move Adjacent' : (req.mode === 'advance_or_retreat' ? 'Advance or Retreat' : (req.mode === 'advance' ? 'Advance' : (req.mode === 'retreat' ? 'Retreat' : 'Move'))));
     content = `<div class="stage-prompt-inline">
       <span class="stage-prompt-title">${esc(req.cardName)} (${req.timing === 'after' ? 'After' : 'Before'}) — ${modeTitle} to space:</span>
       <div class="btn-row">
@@ -2986,7 +3141,8 @@ function actionPromptBarHTML(g) {
   }
   if (g.mode === 'discard_to_seven') {
     const maxHand = engine.getMaxHandSize(p.characterKey);
-    const need = Math.max(0, p.hand.length - maxHand);
+    const discardableCount = p.hand.filter(c => !(typeof engine.isFatalityCard === 'function' ? engine.isFatalityCard(c) : (c && (c.isFatality || c.type === 'fatality')))).length;
+    const need = Math.min(Math.max(0, p.hand.length - maxHand), discardableCount);
     const chosen = g.sel.chosen || [];
     return `<div class="action-prompt-row">
       <span class="prompt-label">Hand size limit is ${maxHand} — discard ${need} card(s)</span>
@@ -3158,43 +3314,45 @@ function unifiedHandDockHTML(g) {
     return `<div id="unified-hand-dock" class="hand-dock-band"><div class="hand-row${orderedCards.length > 7 ? ' hand-row-scroll' : ''}">${inner}</div></div>`;
   }
 
+  const isFatCard = (c) => !!(c && (typeof engine.isFatalityCard === 'function' ? engine.isFatalityCard(c) : (c.isFatality || c.type === 'fatality')));
+
   if (g.mode === 'move_force_select') {
     const chosen = g.sel.chosen || [];
-    return `<div id="unified-hand-dock" class="hand-dock-band">${renderUnifiedTilesWithGauge(g, p.hand, p.gauge, (c) => ({
+    return `<div id="unified-hand-dock" class="hand-dock-band">${renderUnifiedTilesWithGauge(g, p.hand, p.gauge, (c) => (isFatCard(c) ? { disabled: true } : {
       selected: chosen.includes(c.uid),
       onclick: `G.toggleMoveForceCard('${c.uid}')`,
     }))}</div>`;
   }
   if (g.mode === 'boost_force_select') {
     const handPool = p.hand.filter(c => c.uid !== g.sel.cardUid);
-    return `<div id="unified-hand-dock" class="hand-dock-band">${renderUnifiedTilesWithGauge(g, handPool, p.gauge, (c) => ({
+    return `<div id="unified-hand-dock" class="hand-dock-band">${renderUnifiedTilesWithGauge(g, handPool, p.gauge, (c) => (isFatCard(c) ? { disabled: true } : {
       selected: (g.sel.chosen || []).includes(c.uid),
       onclick: `G.toggleForceCard('${c.uid}')`,
     }))}</div>`;
   }
   if (g.mode === 'action_force_select') {
-    return `<div id="unified-hand-dock" class="hand-dock-band">${renderUnifiedTilesWithGauge(g, p.hand, p.gauge, (c) => ({
+    return `<div id="unified-hand-dock" class="hand-dock-band">${renderUnifiedTilesWithGauge(g, p.hand, p.gauge, (c) => (isFatCard(c) ? { disabled: true } : {
       selected: (g.sel.chosen || []).includes(c.uid),
       onclick: `G.toggleActionForceCard('${c.uid}')`,
     }))}</div>`;
   }
   if (g.mode === 'changecards_select') {
     const chosen = g.sel.chosen || [];
-    return `<div id="unified-hand-dock" class="hand-dock-band">${renderUnifiedTilesWithGauge(g, p.hand, p.gauge, (c) => ({
+    return `<div id="unified-hand-dock" class="hand-dock-band">${renderUnifiedTilesWithGauge(g, p.hand, p.gauge, (c) => (isFatCard(c) ? { disabled: true } : {
       selected: chosen.includes(c.uid),
       onclick: `G.toggleChangeCard('${c.uid}')`,
     }))}</div>`;
   }
   if (g.mode === 'boost_bonus_force_select') {
     const handPool = p.hand.filter(c => c.uid !== g.sel.cardUid);
-    return `<div id="unified-hand-dock" class="hand-dock-band">${renderUnifiedTilesWithGauge(g, handPool, p.gauge, (c) => ({
+    return `<div id="unified-hand-dock" class="hand-dock-band">${renderUnifiedTilesWithGauge(g, handPool, p.gauge, (c) => (isFatCard(c) ? { disabled: true } : {
       selected: (g.sel.bonusChosen || []).includes(c.uid),
       onclick: `G.toggleBonusForceCard('${c.uid}')`,
     }))}</div>`;
   }
   if (g.mode === 'set_time_option_force_select') {
     const chosen = g.sel.chosen || [];
-    return `<div id="unified-hand-dock" class="hand-dock-band">${renderUnifiedTilesWithGauge(g, p.hand, p.gauge, (c) => ({
+    return `<div id="unified-hand-dock" class="hand-dock-band">${renderUnifiedTilesWithGauge(g, p.hand, p.gauge, (c) => (isFatCard(c) ? { disabled: true } : {
       selected: chosen.includes(c.uid),
       onclick: `G.toggleSetTimeOptionForceCard('${c.uid}')`,
     }))}</div>`;
@@ -3290,7 +3448,7 @@ function unifiedHandDockHTML(g) {
     const forcedCard = forcedUid ? p.hand.find(c => c.uid === forcedUid) : null;
     const forcedKey = (g.sel && g.sel.forcedKey) || (forcedCard && forcedCard.key) || null;
     const defendTileOpts = (c, memo) => {
-      const validStrike = typeof engine.isValidStrikeCard !== 'function' || engine.isValidStrikeCard(p, c);
+      const validStrike = typeof engine.isValidStrikeCard !== 'function' || engine.isValidStrikeCard(p, c, { isInitiator: false });
       if (!validStrike) return { disabled: true };
       const sameKeyUids = dupMap.get(c.key) || [];
       const candOtherUid = sameKeyUids.length >= 2 ? sameKeyUids.find(u => u !== c.uid) : null;
@@ -3327,7 +3485,7 @@ function unifiedHandDockHTML(g) {
 
   if (g.mode === 'boost_select') {
     return `<div id="unified-hand-dock" class="hand-dock-band">${handHTML(g, {
-      tileOpts: (c) => ({ onclick: `G.pickBoostCard('${c.uid}')`, highlight: 'boost' }),
+      tileOpts: (c) => (isFatCard(c) || !c.boost ? { disabled: true } : { onclick: `G.pickBoostCard('${c.uid}')`, highlight: 'boost' }),
     })}</div>`;
   }
 
@@ -3341,14 +3499,14 @@ function unifiedHandDockHTML(g) {
   if (g.mode === 'discard_to_seven') {
     const chosen = g.sel.chosen || [];
     return `<div id="unified-hand-dock" class="hand-dock-band">${handHTML(g, {
-      tileOpts: (c) => ({ selected: chosen.includes(c.uid), onclick: `G.toggleDiscardChoice('${c.uid}')` }),
+      tileOpts: (c) => (isFatCard(c) ? { disabled: true } : { selected: chosen.includes(c.uid), onclick: `G.toggleDiscardChoice('${c.uid}')` }),
     })}</div>`;
   }
 
   if (g.mode === 'block_force_choice') {
     const chosen = g.sel.chosen || [];
     return `<div id="unified-hand-dock" class="hand-dock-band">${handHTML(g, {
-      tileOpts: (c) => ({ selected: chosen.includes(c.uid), onclick: `G.toggleBlockForceCard('${c.uid}')` }),
+      tileOpts: (c) => (isFatCard(c) ? { disabled: true } : { selected: chosen.includes(c.uid), onclick: `G.toggleBlockForceCard('${c.uid}')` }),
     })}</div>`;
   }
 
@@ -3358,6 +3516,7 @@ function unifiedHandDockHTML(g) {
     const spentForce = engine.sumForceValue(p, chosen);
     const atCap = spentForce >= (req.max || 0);
     return `<div id="unified-hand-dock" class="hand-dock-band">${renderUnifiedTilesWithGauge(g, p.hand, p.gauge, (c) => {
+      if (isFatCard(c)) return { disabled: true };
       const isSelected = chosen.includes(c.uid);
       return isSelected
         ? { selected: true, onclick: `G.toggleForcePowCard('${c.uid}')` }
@@ -3365,11 +3524,35 @@ function unifiedHandDockHTML(g) {
     })}</div>`;
   }
 
+  if (g.mode === 'scorpion_exceed_pull_choice') {
+    const chosen = g.sel.chosen || [];
+    const spentForce = engine.sumForceValue(p, chosen);
+    return `<div id="unified-hand-dock" class="hand-dock-band">${renderUnifiedTilesWithGauge(g, p.hand, p.gauge, (c) => {
+      if (isFatCard(c)) return { disabled: true };
+      const isSelected = chosen.includes(c.uid);
+      return isSelected
+        ? { selected: true, onclick: `G.toggleScorpionPullCard('${c.uid}')` }
+        : (spentForce >= 1 ? { disabled: true } : { onclick: `G.toggleScorpionPullCard('${c.uid}')` });
+    })}</div>`;
+  }
+
+  if (g.mode === 'raiden_exceed_push_choice') {
+    const chosen = g.sel.chosen || [];
+    const spentForce = engine.sumForceValue(p, chosen);
+    return `<div id="unified-hand-dock" class="hand-dock-band">${renderUnifiedTilesWithGauge(g, p.hand, p.gauge, (c) => {
+      if (isFatCard(c)) return { disabled: true };
+      const isSelected = chosen.includes(c.uid);
+      return isSelected
+        ? { selected: true, onclick: `G.toggleRaidenPushCard('${c.uid}')` }
+        : (spentForce >= 1 ? { disabled: true } : { onclick: `G.toggleRaidenPushCard('${c.uid}')` });
+    })}</div>`;
+  }
+
   if (g.mode === 'action_gauge_select') {
     const chosen = g.sel.chosen || [];
     const excludeSet = new Set((g.sel && g.sel.excludeUids) || []);
     return `<div id="unified-hand-dock" class="hand-dock-band">${handHTML(g, {
-      tileOpts: (c) => (excludeSet.has(c.uid)
+      tileOpts: (c) => (excludeSet.has(c.uid) || isFatCard(c)
         ? { disabled: true }
         : { selected: chosen.includes(c.uid), onclick: `G.toggleActionGaugeCard('${c.uid}')` }),
     })}</div>`;
@@ -3518,6 +3701,7 @@ function paint() {
     return;
   }
   const engine = G.engine;
+  if (typeof G.consumeFinishHimEvents === 'function') G.consumeFinishHimEvents();
 
   if (G.mode === 'game_over') {
     setGameplayBodyClass(false, 'gameover');
@@ -3525,6 +3709,23 @@ function paint() {
       StrikePreviewController.clear();
     }
     const winnerName = engine.winner === G.humanId ? 'You win!' : 'CPU wins!';
+    const winnerPlayer = engine.winner ? engine.P(engine.winner) : null;
+    if (engine.winReason === 'fatality') {
+      const winCard = engine.winCardName || 'Fatality';
+      const winCharName = (winnerPlayer && CHARACTERS[winnerPlayer.characterKey] && CHARACTERS[winnerPlayer.characterKey].name) || (winnerPlayer && winnerPlayer.name) || '';
+      const portraitHTML = winnerPlayer ? `<div style="margin:8px auto 6px;">${fighterSilhouette(winnerPlayer.characterKey, engine.winner === G.humanId ? 'accent-you' : 'accent-cpu')}</div>` : '';
+      const fatalityIcon = (winnerPlayer && winnerPlayer.characterKey === 'raiden') ? '⚡' : ((winnerPlayer && winnerPlayer.characterKey === 'subzero') ? '❄️' : '🔥');
+      app.innerHTML = `<div class="center-screen fatality-victory-screen">
+        ${portraitHTML}
+        <div class="fatality-victory-banner">FATALITY</div>
+        <div class="fatality-victory-card">${fatalityIcon} ${esc(winCard)} — ${esc(winCharName)}</div>
+        <h2 style="margin:0 0 12px;font-size:20px;color:#fde68a;">${winnerName}</h2>
+        <button class="big-btn" onclick="location.reload()">Play again</button>
+        ${logHTML(engine)}
+      </div>`;
+      applyPendingShake(app);
+      return;
+    }
     app.innerHTML = `<div class="center-screen">
       <h1>${winnerName}</h1>
       <button class="big-btn" onclick="location.reload()">Play again</button>
@@ -3538,6 +3739,12 @@ function paint() {
 
   const mobileTab = G.mobilePanelTab || 'inspector';
   const cardViewMode = (typeof G.getCardViewMode === 'function') ? G.getCardViewMode() : 'auto';
+  const finishHimHTML = G.finishHimBanner
+    ? `<div class="finish-him-banner" role="status" aria-live="polite">
+        <div class="finish-him-title">FINISH HIM!</div>
+        <div class="finish-him-sub">${esc(G.finishHimBanner.sub)}</div>
+      </div>`
+    : '';
   app.innerHTML = `
     <div class="gameplay-stage${G.rightRailCollapsed ? ' rail-collapsed' : ''}" data-mobile-tab="${mobileTab}" data-card-view="${cardViewMode}">
       <main class="main-stage">
@@ -3547,6 +3754,7 @@ function paint() {
           ${lifeBar(G, 'ai')}
         </div>
         <div class="arena-stage-band">
+          ${finishHimHTML}
           ${boardHTML(engine)}
           ${stagePromptBarHTML(G)}
         </div>

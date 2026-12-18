@@ -131,6 +131,9 @@ export interface StrikeYieldRequest {
     | 'may_exceed_choice'
     | 'named_choice_effect'
     | 'self_move'
+    | 'scorpion_exceed_pull_choice'
+    | 'ice_ball_cleanup_boost_choice'
+    | 'raiden_exceed_push_choice'
     | string;
   readonly playerId: 'p1' | 'p2';
   readonly cardName?: string;
@@ -163,10 +166,15 @@ export interface StrikeYieldRequest {
   readonly anySpace?: boolean;
   readonly selfPos?: number;
   readonly opponentPos?: number;
+  readonly attackerPos?: number;
+  readonly defenderPos?: number;
+  readonly defenderImmune?: boolean;
+  readonly shortPushTriggered?: boolean;
+  readonly shortPushDamage?: number;
   readonly timing?: 'before' | 'after';
   readonly inRange?: boolean;
   readonly dist?: number;
-  readonly mode?: 'advance' | 'teleport' | 'move';
+  readonly mode?: 'advance' | 'teleport' | 'move' | 'advance_or_retreat' | 'move_adjacent';
   readonly defaultSpace?: number;
   readonly cardRange?: readonly [number, number] | null;
   readonly prefersCrossUp?: boolean;
@@ -179,6 +187,8 @@ export interface StrikeYieldRequest {
   readonly pushPerForce?: number;
   readonly thenPush?: number;
   readonly edgePushDamage?: number;
+  readonly pullAmount?: number;
+  readonly isFatality?: boolean;
 }
 
 export interface StrikeTranspositionCacheLike {
@@ -230,6 +240,9 @@ export interface Layer2EnginePlayer {
   kunai?: number;
   chargedCard?: Layer2CardInstance | null;
   fuhaCards?: Layer2CardInstance[];
+  fatalityCard?: Layer2CardInstance | null;
+  fatalityState?: 'none' | 'set_aside' | 'in_hand' | 'removed';
+  removedCards?: Layer2CardInstance[];
   knownDeckTop: string[];
   knownDeckBottom: string[];
   turnState: {
@@ -248,7 +261,7 @@ export interface Layer2CardInstance {
   uid: string;
   key: string;
   name: string;
-  type: 'normal' | 'special' | 'ultra' | 'unique';
+  type: 'normal' | 'special' | 'ultra' | 'unique' | 'fatality';
   range: [number, number] | null;
   pow: number;
   spd: number;
@@ -258,12 +271,16 @@ export interface Layer2CardInstance {
   exExtraGaugeCost?: number;
   alwaysMiss?: boolean;
   isAstral?: boolean;
+  isFatality?: boolean;
+  fatalityThreshold?: number;
   isEX?: boolean;
   before?: Record<string, any> | null;
   critical?: Record<string, unknown> | null;
   hooks?: Record<string, unknown> | null;
   fuha?: Record<string, any> | null;
   allowsExtraFuhaSpend?: boolean;
+  text?: string;
+  boostText?: string;
   boost?: {
     name?: string;
     statMods?: { pow?: number; spd?: number; arm?: number; grd?: number };
@@ -307,7 +324,7 @@ export interface Layer2EngineInstance {
   forceValueOfCard(card: Layer2CardInstance): number;
   exceedCostFor(player: Layer2EnginePlayer): number;
   getMaxHandSize(characterKey: string): number;
-  isValidStrikeCard(player: Layer2EnginePlayer, card: Layer2CardInstance): boolean;
+  isValidStrikeCard(player: Layer2EnginePlayer, card: Layer2CardInstance, opts?: { isInitiator?: boolean }): boolean;
   canPayStrikeCard?(player: Layer2EnginePlayer, card: Layer2CardInstance, opts?: { isEX?: boolean; secondCard?: Layer2CardInstance | null }): boolean;
   mustWildSwing(initiator: Layer2EnginePlayer, defender: Layer2EnginePlayer): boolean;
   canPayCritical(player: Layer2EnginePlayer): boolean;

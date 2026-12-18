@@ -131,7 +131,7 @@ const PENDING_PORTRAIT_KEYS = new Set<string>();
 test('Portrait Manifest covers all non-pending CHARACTERS with valid Source Art paths and status invariants', () => {
   const { characters, photos, headshots, manifest } = loadPortraitsAndRoster();
   const rosterKeys = Object.keys(characters).filter(k => !PENDING_PORTRAIT_KEYS.has(k));
-  assert.equal(rosterKeys.length, 50, 'Expected 50 non-pending CHARACTERS');
+  assert.equal(rosterKeys.length, 53, 'Expected 53 non-pending CHARACTERS');
   assert.equal(manifest.version, 1);
   assert.ok(manifest.fighters && typeof manifest.fighters === 'object');
 
@@ -231,7 +231,7 @@ test('1:1 square portrait pipeline math preserves 480x720 inner band, distortion
 test('Pop-out fighters have valid 720x720 alpha WebP base+overhang layers, locked hashes, and clean applyOverhangMask behavior', () => {
   const { popouts, manifest } = loadPortraitsAndRoster();
   const allFighterKeys = Object.keys(manifest.fighters);
-  assert.equal(allFighterKeys.length, 50, `Expected 50 fighters in manifest (got ${allFighterKeys.length})`);
+  assert.equal(allFighterKeys.length, 53, `Expected 53 fighters in manifest (got ${allFighterKeys.length})`);
   for (const key of allFighterKeys) {
     assert.equal(manifest.fighters[key]?.popout?.enabled, true, `Expected ${key} pop-out to be enabled in manifest`);
     assert.equal(manifest.fighters[key]?.locked, true, `Expected ${key} to be locked after verification`);
@@ -514,11 +514,11 @@ test('PortraitTester preserves Original Cammy as Universal Reference alongside L
   assert.equal(ctx.PortraitTester.state.compareKey, 'millia');
 });
 
-test('Fast WebP portrait delivery variants exist for all 50 fighters and reduce transfer size', () => {
+test('Fast WebP portrait delivery variants exist for all 53 fighters and reduce transfer size', () => {
   const { characters } = loadPortraitsAndRoster();
   const fastRoot = path.join(ROOT, 'public', 'assets', 'portraits', 'fast');
   const keys = Object.keys(characters).filter(k => !PENDING_PORTRAIT_KEYS.has(k));
-  assert.equal(keys.length, 50);
+  assert.equal(keys.length, 53);
 
   let origBytes = 0;
   let fastBytes = 0;

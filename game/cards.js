@@ -1019,31 +1019,16 @@ const VEGA = [
     boostText: 'Advance as far as possible.',
     hooks: {
       before(ctx) {
-        // Advance "as far as possible" — essentially advanceSelf with allowPass=true to edge
-        let moved = 0;
-        while (ctx.attacker.pos !== ctx.defender.pos &&
-               (ctx.attacker.pos < ctx.engine.BOARD_SIZE - 1 || ctx.attacker.pos > 0)) {
-          const dir = ctx.attacker.pos < ctx.defender.pos ? 1 : -1;
-          const next = ctx.attacker.pos + dir;
-          if (next < 0 || next >= ctx.engine.BOARD_SIZE) break;
-          ctx.attacker.pos = next;
-          moved++;
-        }
+        const before = ctx.attacker.pos < ctx.defender.pos;
+        ctx.engine.advanceAsFarAsPossible(ctx.attacker, ctx.defender);
+        if ((ctx.attacker.pos < ctx.defender.pos) !== before) ctx.sideSwapped = true;
         ctx.engine.closeSelf(ctx.attacker, ctx.defender, 1);
       }
     },
     critical: { statMods: { pow: 2 } },
     boost: { force: 0, continuous: false,
       resolve(ctx) {
-        let moved = 0;
-        while (ctx.player.pos !== ctx.opponent.pos &&
-               (ctx.player.pos < 5 || ctx.player.pos > 0)) {
-          const dir = ctx.player.pos < ctx.opponent.pos ? 1 : -1;
-          const next = ctx.player.pos + dir;
-          if (next < 0 || next >= 5) break;
-          ctx.player.pos = next;
-          moved++;
-        }
+        ctx.engine.advanceAsFarAsPossible(ctx.player, ctx.opponent);
       }
     }
   },
@@ -3292,6 +3277,426 @@ const KIMBERLY = [
         const steps = ctx.advanceSteps != null ? ctx.advanceSteps : 3;
         if (steps > 0) ctx.engine.advanceSelf(ctx.player, ctx.opponent, steps, true);
       },
+    },
+  },
+];
+
+// === SCORPION (owner: 'scorpion', Mortal Kombat Custom Season) ===
+// Shirai Ryu spectre: Pull-combo control, teleport cross-ups, armor-piercing Hellfire,
+// and the Mortal Kombat season FINISH HIM! Fatality ("Toasty!").
+const SCORPION = [
+  {
+    key: 'scorpion_spear', name: 'Spear', type: 'special', owner: 'scorpion',
+    range: [2, 4], pow: 4, spd: 4, arm: 0, grd: 0,
+    text: 'Hit: Pull 3.',
+    boostText: '[+] +0~1 RNG. Hit: Pull 2.',
+    hooks: {
+      hit(ctx) {
+        ctx.engine.pushToward(ctx.defender, ctx.attacker, 3);
+      },
+    },
+    boost: {
+      force: 0, continuous: true, rangeMaxBonus: 1,
+      onHit(ctx) {
+        ctx.engine.pushToward(ctx.defender, ctx.attacker, 2);
+      },
+    },
+  },
+  {
+    key: 'scorpion_hellport', name: 'Hellport', type: 'special', owner: 'scorpion',
+    range: [1, 2], pow: 4, spd: 5, arm: 0, grd: 0,
+    text: 'Before: Advance 3. If you moved past the opponent, +1 POW.',
+    boostText: 'Move to the space directly behind the opponent, then Strike.',
+    hooks: {
+      before(ctx) {
+        const beforeSide = ctx.attacker.pos < ctx.defender.pos;
+        ctx.engine.advanceSelf(ctx.attacker, ctx.defender, 3, true);
+        if (beforeSide !== (ctx.attacker.pos < ctx.defender.pos)) ctx.sideSwapped = true;
+      },
+      bonusIfSideSwapped: { pow: 1 },
+    },
+    boost: {
+      force: 1, continuous: false, triggersStrike: true,
+      resolve(ctx) {
+        const dir = ctx.opponent.pos > ctx.player.pos ? 1 : -1;
+        const behind = ctx.opponent.pos + dir;
+        if (behind >= 0 && behind < BOARD_SIZE) {
+          if (ctx.engine.cappedSelfMove(ctx.player, 1) > 0) {
+            ctx.engine.placeSelf(ctx.player, ctx.opponent, behind, 'Hellport');
+          }
+        } else {
+          ctx.engine.logMsg(`${ctx.player.name}'s Hellport finds no space behind ${ctx.opponent.name} (arena edge).`, 'move', ctx.player.id);
+        }
+      },
+    },
+  },
+  {
+    key: 'scorpion_hellfire', name: 'Hellfire', type: 'special', owner: 'scorpion',
+    range: [3, 5], pow: 4, spd: 3, arm: 0, grd: 0,
+    text: 'Before: Ignore Armor.',
+    boostText: '[+] +2 POW. Ignore Armor.',
+    hooks: {
+      ignoreArmor: true,
+    },
+    boost: {
+      force: 0, continuous: true, statMods: { pow: 2 }, ignoreArmor: true,
+    },
+  },
+  {
+    key: 'scorpion_leg_takedown', name: 'Leg Takedown', type: 'special', owner: 'scorpion',
+    range: [1, 2], pow: 3, spd: 6, arm: 0, grd: 0,
+    text: 'Hit: Push 1. Gain Advantage.',
+    boostText: '[+] +1 SPD, +2 GRD.',
+    hooks: {
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 1);
+        ctx.engine.grantAdvantage(ctx.attacker, 'Leg Takedown');
+      },
+    },
+    boost: {
+      force: 0, continuous: true, statMods: { spd: 1, grd: 2 },
+    },
+  },
+  {
+    key: 'scorpion_demon_breath', name: 'Demon Breath', type: 'special', owner: 'scorpion',
+    range: [1, 3], pow: 5, spd: 3, arm: 0, grd: 4,
+    text: 'Before: Retreat 1.',
+    boostText: 'Gain 1 Gauge and draw 1 card.',
+    hooks: {
+      before(ctx) {
+        ctx.engine.retreatSelf(ctx.attacker, ctx.defender, 1);
+      },
+    },
+    boost: {
+      force: 0, continuous: false,
+      resolve(ctx) {
+        ctx.engine.addTopDeckToGauge(ctx.player, 'Demon Breath');
+        ctx.engine.draw(ctx.player, 1);
+      },
+    },
+  },
+  {
+    key: 'scorpion_netherrealm_chains', name: 'Netherrealm Chains', type: 'ultra', owner: 'scorpion', gaugeCost: 2,
+    range: [2, 5], pow: 5, spd: 5, arm: 0, grd: 0,
+    text: 'Hit: Pull 3. Gain Advantage.',
+    boostText: '[+] +2 POW, +1 SPD.',
+    hooks: {
+      hit(ctx) {
+        ctx.engine.pushToward(ctx.defender, ctx.attacker, 3);
+        ctx.engine.grantAdvantage(ctx.attacker, 'Netherrealm Chains');
+      },
+    },
+    boost: {
+      force: 0, continuous: true, statMods: { pow: 2, spd: 1 },
+    },
+  },
+  {
+    key: 'scorpion_inferno_slam', name: 'Inferno Slam', type: 'ultra', owner: 'scorpion', gaugeCost: 3,
+    range: [1, 2], pow: 8, spd: 4, arm: 2, grd: 4,
+    text: 'Before: Advance 2.\nHit: Push 2.',
+    boostText: '[+] +3 POW, +2 ARM.',
+    hooks: {
+      before(ctx) {
+        ctx.engine.advanceSelf(ctx.attacker, ctx.defender, 2, true);
+      },
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 2);
+      },
+    },
+    boost: {
+      force: 0, continuous: true, statMods: { pow: 3, arm: 2 },
+    },
+  },
+  {
+    key: 'scorpion_toasty', name: 'Toasty!', type: 'fatality', owner: 'scorpion',
+    copies: 1, isFatality: true, fatalityThreshold: 8, gaugeCost: 2,
+    range: [2, 4], pow: 5, spd: 4, arm: 0, grd: 0,
+    text: 'FINISH HIM! (Unlock when Exceeded and opponent is at 8 or less Life. Initiate only.)\nHit: If this deals damage, you win the game.\nCleanup: Remove this card from the game.',
+    boostText: 'Fatality: Cannot be played as a Boost, spent for Force, or discarded.',
+    hooks: {
+      winIfDealsDamage: true,
+    },
+  },
+];
+
+// === SUB-ZERO (KUAI LIANG) (owner: 'subzero') ===
+// Lin Kuei Grandmaster: Continuous Boost chill (-1 SPD to opp, +1 ARM & Move 1 on Continuous Boost in Exceed),
+// Ice Ball freeze-into-kombo cleanup boost, Ice Klone decoy trap, Ground Freeze lockdown, Kori Blade,
+// and the Mortal Kombat season FINISH HIM! Fatality ("Spine Rip").
+const SUBZERO = [
+  {
+    key: 'subzero_ice_ball', name: 'Ice Ball', type: 'special', owner: 'subzero',
+    range: [2, 4], pow: 3, spd: 4, arm: 0, grd: 0,
+    text: 'Hit: Gain Advantage. If this would go to Gauge during Cleanup, you may put it into play as its Boost instead.',
+    boostText: '[+] +2 POW.',
+    hooks: {
+      hit(ctx) {
+        ctx.engine.grantAdvantage(ctx.attacker, 'Ice Ball');
+      },
+      mayPutIntoPlayAsBoostOnCleanup: true,
+    },
+    boost: {
+      force: 1, continuous: true, statMods: { pow: 2 },
+    },
+  },
+  {
+    key: 'subzero_ice_slide', name: 'Ice Slide', type: 'special', owner: 'subzero',
+    range: [1, 1], pow: 4, spd: 5, arm: 0, grd: 0,
+    text: 'Before: Close 3. If you moved 2 or more spaces, +1 POW.\nHit: Push 1.',
+    boostText: '[+] Before: Close 2.',
+    hooks: {
+      before(ctx) {
+        const startPos = ctx.attacker.pos;
+        ctx.engine.closeSelf(ctx.attacker, ctx.defender, 3);
+        const moved = Math.abs(ctx.attacker.pos - startPos);
+        if (moved >= 2) {
+          ctx.powBonus = (ctx.powBonus || 0) + 1;
+          ctx.engine.logMsg(`${ctx.attacker.name}'s Ice Slide moved ${moved} spaces (+1 POW)!`, 'buff', ctx.attacker.id);
+        }
+      },
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 1);
+      },
+    },
+    boost: {
+      force: 0, continuous: true, grantsBeforeClose: 2,
+    },
+  },
+  {
+    key: 'subzero_ice_klone', name: 'Ice Klone', type: 'special', owner: 'subzero',
+    range: [2, 3], pow: 3, spd: 5, arm: 0, grd: 0,
+    text: 'Before: Retreat 1 or 2.',
+    boostText: '[+] Before: Retreat 1. If the opponent\'s attack misses, Gain Advantage.',
+    hooks: {
+      beforeInteractiveMove: { kind: 'retreat', min: 1, max: 2 },
+    },
+    boost: {
+      force: 1, continuous: true, grantsBeforeRetreat: 1, advantageIfOpponentMisses: true,
+    },
+  },
+  {
+    key: 'subzero_ground_freeze', name: 'Ground Freeze', type: 'special', owner: 'subzero',
+    range: [2, 3], pow: 4, spd: 3, arm: 0, grd: 4,
+    text: 'During this Strike, the opponent cannot Advance or Retreat.\nHit: Push 1 or Pull 1.',
+    boostText: '[+] The opponent cannot Advance or Retreat.',
+    hooks: {
+      opponentCannotMoveDuringStrike: true,
+      interactiveHit: 'grasp_move', moveMin: 1, moveMax: 1,
+    },
+    boost: {
+      force: 1, continuous: true, opponentCannotMove: true,
+    },
+  },
+  {
+    key: 'subzero_kori_blade', name: 'Kori Blade', type: 'special', owner: 'subzero',
+    range: [1, 2], pow: 6, spd: 3, arm: 0, grd: 5,
+    text: 'This attack ignores Armor.',
+    boostText: '[+] +1 POW. Your attacks ignore Armor.',
+    hooks: {
+      ignoreArmor: true,
+    },
+    boost: {
+      force: 1, continuous: true, statMods: { pow: 1 }, ignoreArmor: true,
+    },
+  },
+  {
+    key: 'subzero_deep_freeze', name: 'Deep Freeze', type: 'ultra', owner: 'subzero', gaugeCost: 2,
+    range: [1, 1], pow: 6, spd: 4, arm: 2, grd: 6,
+    text: 'Before: Close 2.\nHit: Push 1.',
+    boostText: '[+] +2 ARM, +2 GRD.',
+    hooks: {
+      before(ctx) {
+        ctx.engine.closeSelf(ctx.attacker, ctx.defender, 2);
+      },
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 1);
+      },
+    },
+    boost: {
+      force: 0, continuous: true, statMods: { arm: 2, grd: 2 },
+    },
+  },
+  {
+    key: 'subzero_ice_shower', name: 'Ice Shower', type: 'ultra', owner: 'subzero', gaugeCost: 2,
+    range: [2, 4], pow: 5, spd: 5, arm: 0, grd: 0,
+    text: 'Hit: Gain Advantage.',
+    boostText: 'Move up to 2, then Strike.',
+    hooks: {
+      hit(ctx) {
+        ctx.engine.grantAdvantage(ctx.attacker, 'Ice Shower');
+      },
+    },
+    boost: {
+      force: 0, continuous: false,
+      choice: { kind: 'self_move_up_to', max: 2 },
+      triggersStrike: true,
+      resolve(ctx) {
+        const steps = (ctx.advanceSteps != null) ? Math.max(0, Math.min(2, ctx.advanceSteps | 0)) : 2;
+        const dir = ctx.moveDirection || 'advance';
+        if (steps > 0) {
+          if (dir === 'advance') ctx.engine.advanceSelf(ctx.player, ctx.opponent, steps, true);
+          else ctx.engine.retreatSelf(ctx.player, ctx.opponent, steps);
+        }
+      },
+    },
+  },
+  {
+    key: 'subzero_spine_rip', name: 'Spine Rip', type: 'fatality', owner: 'subzero',
+    copies: 1, isFatality: true, fatalityThreshold: 6, gaugeCost: 2,
+    range: [1, 2], pow: 6, spd: 3, arm: 2, grd: 6,
+    text: 'FINISH HIM! (Unlock when Exceeded and opponent is at 6 or less Life. Initiate only.)\nHit: You win the game.\nCleanup: Remove this card from the game.',
+    boostText: 'Fatality: Cannot be played as a Boost, spent for Force, or discarded.',
+    hooks: {
+      winOnHit: true,
+    },
+  },
+];
+
+// === RAIDEN (owner: 'raiden') ===
+// Earthrealm's Thunder God: 1 Force Normal-side Action to teleport adjacent (and draw 1 on cross-up),
+// Exceed passive allowing {1} Push 2 on Hit plus 2 Life loss once per Strike on short Push,
+// high-velocity corner-pushing Specials/Ultras, and the Mortal Kombat season FINISH HIM! Fatality ("Electric Decapitation").
+const RAIDEN = [
+  {
+    key: 'raiden_electric_fly', name: 'Electric Fly', type: 'special', owner: 'raiden',
+    range: [1, 1], pow: 4, spd: 5, arm: 0, grd: 0,
+    text: 'Before: Close 3.\nHit: Push 2.',
+    boostText: '[+] Before: Close 2. Hit: Push 2.',
+    hooks: {
+      before(ctx) {
+        ctx.engine.closeSelf(ctx.attacker, ctx.defender, 3);
+      },
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 2);
+      },
+    },
+    boost: {
+      force: 0, continuous: true, grantsBeforeClose: 2,
+      onHit(ctx) {
+        ctx.engine.pushAway(ctx.opponent, ctx.player, 2);
+      },
+    },
+  },
+  {
+    key: 'raiden_lightning_bolt', name: 'Lightning Bolt', type: 'special', owner: 'raiden',
+    range: [2, 6], pow: 3, spd: 4, arm: 0, grd: 0,
+    text: 'Before: If the opponent is at the edge of the arena, +2 POW.\nHit: Push 1.',
+    boostText: '[+] +1 RNG, +1 SPD.',
+    hooks: {
+      before(ctx) {
+        if (ctx.engine.isAtEdge(ctx.defender)) {
+          ctx.powBonus = (ctx.powBonus || 0) + 2;
+          ctx.engine.logMsg(`${ctx.attacker.name}'s Lightning Bolt traps ${ctx.defender.name} at the edge (+2 POW)!`, 'buff', ctx.attacker.id);
+        }
+      },
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 1);
+      },
+    },
+    boost: {
+      force: 0, continuous: true, rangeMaxBonus: 1, statMods: { spd: 1 },
+    },
+  },
+  {
+    key: 'raiden_shocker', name: 'Shocker', type: 'special', owner: 'raiden',
+    range: [1, 1], pow: 3, spd: 6, arm: 0, grd: 0,
+    text: 'Before: Ignore Armor.\nHit: Gain 1 Gauge.',
+    boostText: '[+] +1 POW. Ignore Guard.',
+    hooks: {
+      ignoreArmor: true,
+      hit(ctx) {
+        ctx.engine.addTopDeckToGauge(ctx.attacker, 'Shocker');
+      },
+    },
+    boost: {
+      force: 0, continuous: true, statMods: { pow: 1 }, ignoreGuard: true,
+    },
+  },
+  {
+    key: 'raiden_storm_cell', name: 'Storm Cell', type: 'special', owner: 'raiden',
+    range: [1, 2], pow: 5, spd: 3, arm: 1, grd: 5,
+    text: 'Hit: Push 2.',
+    boostText: '[+] +2 ARM, +2 GRD.',
+    hooks: {
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 2);
+      },
+    },
+    boost: {
+      force: 0, continuous: true, statMods: { arm: 2, grd: 2 },
+    },
+  },
+  {
+    key: 'raiden_sparkport', name: 'Sparkport', type: 'special', owner: 'raiden',
+    range: [1, 3], pow: 4, spd: 4, arm: 0, grd: 0,
+    text: 'Before: Advance 2 or Retreat 2.\nHit: Gain Advantage.',
+    boostText: 'Place yourself on an empty space adjacent to the opponent.',
+    hooks: {
+      beforeInteractiveMove: { kind: 'advance_or_retreat', amount: 2 },
+      hit(ctx) {
+        ctx.engine.grantAdvantage(ctx.attacker, 'Sparkport');
+      },
+    },
+    boost: {
+      force: 0, continuous: false,
+      choice: { kind: 'teleport_adjacent' },
+      resolve(ctx) {
+        const legal = ctx.engine.getAdjacentEmptySpaces(ctx.player, ctx.opponent);
+        const dest = ctx.teleportSpace;
+        const target = (Number.isInteger(dest) && legal.includes(dest))
+          ? dest
+          : ctx.engine.chooseDefaultAdjacentTeleportSpace(ctx.player, ctx.opponent, legal);
+        if (target != null && target !== ctx.player.pos) {
+          ctx.engine.placeSelf(ctx.player, ctx.opponent, target, 'Sparkport');
+        }
+      },
+    },
+  },
+  {
+    key: 'raiden_shock_therapy', name: 'Shock Therapy', type: 'ultra', owner: 'raiden', gaugeCost: 2,
+    range: [1, 1], pow: 4, spd: 5, arm: 0, grd: 0,
+    text: 'Before: Place yourself on an empty space adjacent to the opponent.\nHit: Push 2. Gain Advantage.',
+    boostText: '[+] +1 POW, +1 SPD.',
+    hooks: {
+      beforeInteractiveMove: { kind: 'move_adjacent', isPlace: true },
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 2);
+        ctx.engine.grantAdvantage(ctx.attacker, 'Shock Therapy');
+      },
+    },
+    boost: {
+      force: 0, continuous: true, statMods: { pow: 1, spd: 1 },
+    },
+  },
+  {
+    key: 'raiden_wrath_of_the_elder_gods', name: 'Wrath of the Elder Gods', type: 'ultra', owner: 'raiden', gaugeCost: 3,
+    range: [1, 4], pow: 7, spd: 3, arm: 2, grd: 5,
+    text: 'Before: Ignore Armor.\nHit: Push 3.',
+    boostText: '[+] +3 POW. Hit: Push 3.',
+    hooks: {
+      ignoreArmor: true,
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 3);
+      },
+    },
+    boost: {
+      force: 0, continuous: true, statMods: { pow: 3 },
+      onHit(ctx) {
+        ctx.engine.pushAway(ctx.opponent, ctx.player, 3);
+      },
+    },
+  },
+  {
+    key: 'raiden_electric_decapitation', name: 'Electric Decapitation', type: 'fatality', owner: 'raiden',
+    copies: 1, isFatality: true, fatalityThreshold: 8, gaugeCost: 2,
+    range: [1, 1], pow: 5, spd: 5, arm: 0, grd: 0,
+    text: 'FINISH HIM! (Unlock when Exceeded and opponent is at 8 or less Life. Initiate only.)\nBefore: Close 1.\nHit: If this deals damage, you win the game.\nCleanup: Remove this card from the game.',
+    boostText: 'Fatality: Cannot be played as a Boost, spent for Force, or discarded.',
+    hooks: {
+      before(ctx) {
+        ctx.engine.closeSelf(ctx.attacker, ctx.defender, 1);
+      },
+      winIfDealsDamage: true,
     },
   },
 ];
@@ -8044,6 +8449,119 @@ const CHARACTERS = {
     // card type itself rather than adding a specials-only sibling of normalsHitHook.
     *attackHitHook(ctx) {
       if (ctx.attacker.exceeded && ctx.attackerCard.type === 'special') ctx.engine.draw(ctx.attacker, 2);
+    },
+  },
+
+  scorpion: {
+    key: 'scorpion', name: 'Scorpion', exceedCost: 3, isStreetFighter: false, isMortalKombat: true, isCustom: true, normals: NORMALS,
+    innateText: 'Innate — Once per turn, when you Pull the opponent, draw 1 card.\nFINISH HIM! — Begins with Toasty! (Fatality) set aside. Unlock it to hand when Exceeded and the opponent is at 8 or less Life.',
+    exceedText: 'Exceeded — Before: You may spend {1} to Pull 1.\nFINISH HIM! — Unlock Toasty! to hand when the opponent is at 8 or less Life.',
+    blurb: 'Netherrealm spectre. Yanks foes into lethal range with chains, teleports behind their guard, and finishes weakened rivals with Toasty!.',
+    specials: SCORPION,
+    persona: { style: 'midrange', preferredRanges: [2, 4], aggression: 0.62, defensiveHabit: 0.38, signatureKeys: ['scorpion_spear', 'scorpion_hellport', 'scorpion_netherrealm_chains'] },
+    preferredExceedReserveGauge: 2,
+    beforeOptionalForceSpendForPull: 1,
+    onPullOpponent(engine, source, target) {
+      if (!source || source.exceeded || source.life <= 0 || engine.gameOver) return;
+      if (source.turnState && !source.turnState.scorpionPullDrawUsedThisTurn) {
+        source.turnState.scorpionPullDrawUsedThisTurn = true;
+        engine.logMsg(`${source.name}'s Innate triggers on Pull: draw 1 card.`, 'draw', source.id);
+        engine.draw(source, 1);
+      }
+    },
+  },
+
+  subzero: {
+    key: 'subzero', name: 'Sub-Zero', exceedCost: 3, isStreetFighter: false, isMortalKombat: true, isCustom: true, normals: NORMALS,
+    innateText: 'Innate — While you have a Continuous Boost in play, the opponent has -1 SPD.\nFINISH HIM! — Begins with Spine Rip (Fatality) set aside. Unlock it to hand when Exceeded and the opponent is at 6 or less Life.',
+    exceedText: 'Exceeded — While you have a Continuous Boost in play, the opponent has -1 SPD and you have +1 ARM. When you play a Continuous Boost, you may Move 1.\nFINISH HIM! — Unlock Spine Rip to hand when the opponent is at 6 or less Life.',
+    blurb: 'Lin Kuei Grandmaster Kuai Liang. Chills foes with Continuous Boosts, traps swings with Ice Klone, locks footing with Ground Freeze, and finishes battered rivals with Spine Rip.',
+    specials: SUBZERO,
+    persona: { style: 'setup', preferredRanges: [1, 3], aggression: 0.56, defensiveHabit: 0.44, signatureKeys: ['subzero_ice_ball', 'subzero_ice_slide', 'subzero_ice_klone', 'subzero_kori_blade'] },
+    preferredExceedReserveGauge: 2,
+    mayMove1AfterContinuousBoost: true,
+    opponentStatModsIfOwnContinuousBoost(owner) {
+      return (owner && owner.boostsInPlay && owner.boostsInPlay.length > 0) ? { spd: -1 } : null;
+    },
+    attackStatMods(owner) {
+      return (owner && owner.exceeded && owner.boostsInPlay && owner.boostsInPlay.length > 0) ? { arm: 1 } : null;
+    },
+  },
+
+  raiden: {
+    key: 'raiden', name: 'Raiden', exceedCost: 3, isStreetFighter: false, isMortalKombat: true, isCustom: true, normals: NORMALS,
+    innateText: 'Innate — Action: Spend {1}. Place yourself on an empty space adjacent to the opponent. If you moved past the opponent, draw 1 card.\nFINISH HIM! — Begins with Electric Decapitation (Fatality) set aside. Unlock it to hand when Exceeded and the opponent is at 8 or less Life.',
+    exceedText: 'Exceeded — Hit: You may spend {1} to Push 2. Once per Strike, if the opponent cannot be Pushed the full distance, they lose 2 Life.\nFINISH HIM! — Unlock Electric Decapitation to hand when the opponent is at 8 or less Life.',
+    blurb: 'Thunder God and protector of Earthrealm. Teleports beside foes for cross-up pressure, batters them into the corner with crushing Pushes, and delivers Electric Decapitation.',
+    specials: RAIDEN,
+    persona: { style: 'mixup', preferredRanges: [1, 3], aggression: 0.64, defensiveHabit: 0.36, signatureKeys: ['raiden_electric_fly', 'raiden_sparkport', 'raiden_shock_therapy'] },
+    preferredExceedReserveGauge: 2,
+    shortPushLifeLoss: 2,
+    actionForceCost(player) { return player.exceeded ? 0 : 1; },
+    action: {
+      label: 'Place adjacent (1 Force; Cross-up: Draw 1)',
+      buttonLabel: 'Place Adjacent',
+      normalOnly: true,
+      needsAdjacentSpace: true,
+      planning: { base: 0.35, closes: 2, draws: 1, wantsOutOfRange: true },
+      resolve(engine, player, opponent, targetPos) {
+        const legal = engine.getAdjacentEmptySpaces(player, opponent);
+        if (!legal.length) return {};
+        const dest = (Number.isInteger(targetPos) && legal.includes(targetPos))
+          ? targetPos
+          : engine.chooseDefaultAdjacentTeleportSpace(player, opponent, legal, null, true);
+        if (dest == null || dest === player.pos) return {};
+        const beforeSide = player.pos < opponent.pos;
+        const moved = engine.placeSelf(player, opponent, dest, "Raiden's Action");
+        if (moved && beforeSide !== (player.pos < opponent.pos)) {
+          engine.logMsg(`${player.name} moved past ${opponent.name} — draws 1 card!`, 'draw', player.id);
+          engine.draw(player, 1);
+        }
+        return {};
+      },
+    },
+    *attackHitHook(ctx) {
+      const attacker = ctx.attacker;
+      const defender = ctx.defender;
+      if (!attacker || !attacker.exceeded || attacker.life <= 0 || defender.life <= 0 || ctx.engine.gameOver) return;
+      const spendableHand = attacker.hand.filter(c => ctx.engine.canSpendForForce(c));
+      const spendableGauge = attacker.gauge.filter(c => ctx.engine.canSpendForForce(c));
+      const totalSpendable = [...spendableHand, ...spendableGauge].reduce((s, c) => s + ctx.engine.forceValueOfCard(c), 0);
+      if (totalSpendable < 1) return;
+      const shortPushTriggered = !!(attacker.strikeState && attacker.strikeState.shortPushTriggeredThisStrike);
+      const defenderImmune = !!ctx.engine.isPushPullImmune(defender);
+      const ans = yield {
+        type: 'raiden_exceed_push_choice',
+        playerId: attacker.id,
+        cardName: ctx.attackerCard ? ctx.attackerCard.name : 'Attack',
+        cardKey: ctx.attackerCard ? ctx.attackerCard.key : null,
+        pushAmount: 2,
+        defenderPos: defender.pos,
+        attackerPos: attacker.pos,
+        defenderLife: defender.life,
+        defenderImmune,
+        shortPushTriggered,
+        shortPushDamage: shortPushTriggered ? 0 : 2,
+        hand: spendableHand.map(c => ({ uid: c.uid, key: c.key, name: c.name, forceValue: ctx.engine.forceValueOfCard(c) })),
+        gauge: spendableGauge.map(c => ({ uid: c.uid, key: c.key, name: c.name, forceValue: ctx.engine.forceValueOfCard(c) })),
+      };
+      let paidUids = null;
+      if (ans && typeof ans === 'object' && Array.isArray(ans.uids) && ans.uids.length > 0) {
+        const validUids = ans.uids.filter(u => {
+          const c = ctx.engine.findCardInHandOrGauge(attacker, u);
+          return c && ctx.engine.canSpendForForce(c);
+        });
+        if (ctx.engine.sumForceValue(attacker, validUids) >= 1) paidUids = validUids;
+      } else if (ans === true || ans === 1) {
+        paidUids = ctx.engine.pickExactForceCards(attacker, 1);
+      }
+      if (!paidUids || paidUids.length === 0) return;
+      const paid = ctx.engine.payForceFromHandOrGauge(attacker, paidUids, "Thunder God's Push 2");
+      if (!paid) return;
+      const beforePos = defender.pos;
+      ctx.engine.pushAway(defender, attacker, 2);
+      const actualMoved = Math.abs(defender.pos - beforePos);
+      ctx.engine.logMsg(`${attacker.name} spends {1} to Push ${defender.name} ${ctx.engine.spaceWord(actualMoved)} (Thunder God).`, 'move', attacker.id);
     },
   },
 }

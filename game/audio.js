@@ -244,6 +244,26 @@ const AudioManager = (() => {
       }
       if (bgmEl) { bgmEl.pause(); }
     },
+    finishHim() {
+      if (!playOverride('finishHim')) {
+        // Dramatic low gong + resonant Netherrealm brass swell
+        tone(65, 0.85, 'sawtooth', 0.28, 42);
+        tone(130.8, 0.65, 'triangle', 0.24, 98, 0.04);
+        noiseBurst(0.22, 0.24, 620, 0.02);
+        tone(196, 0.55, 'sawtooth', 0.14, 146.8, 0.14);
+      }
+      duckBgm(0.45);
+    },
+    fatalityWin() {
+      if (!playOverride('fatalityWin')) {
+        // Heavy cinematic impact + descending dark triad
+        noiseBurst(0.32, 0.36, 520, 0);
+        tone(73.4, 0.95, 'sawtooth', 0.34, 29, 0);
+        tone(220, 0.45, 'sawtooth', 0.18, 155.6, 0.12);
+        tone(146.8, 0.75, 'triangle', 0.22, 73.4, 0.30);
+      }
+      if (bgmEl) { bgmEl.pause(); }
+    },
   };
 
   if (typeof EventBus !== 'undefined') {
@@ -257,6 +277,8 @@ const AudioManager = (() => {
     EventBus.on('OnGuardBreak', () => cues.guardBreak());
     EventBus.on('OnStrikeHit', (p) => cues.strikeHit(p ? p.damage : 1, p));
     EventBus.on('OnLethalDetected', () => cues.koFinish());
+    EventBus.on('OnFatalityUnlocked', () => cues.finishHim());
+    EventBus.on('OnFatalityWin', () => cues.fatalityWin());
   }
 
   return { registerAudioAsset, setBgmTrack, duckBgm, cues };

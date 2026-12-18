@@ -3,7 +3,7 @@
  * Core immutable catalog types, public/hidden zone schemas, and reachability math.
  */
 
-export type CardType = 'normal' | 'special' | 'ultra' | 'unique';
+export type CardType = 'normal' | 'special' | 'ultra' | 'unique' | 'fatality';
 
 export type PublicZoneName =
   | 'discard'
@@ -15,7 +15,7 @@ export type PublicZoneName =
   | 'outOfPlay';
 
 export interface BeforeMoveSpec {
-  readonly kind: 'advance' | 'close' | 'teleport';
+  readonly kind: 'advance' | 'close' | 'retreat' | 'teleport' | 'advance_retreat' | 'adjacent';
   readonly amount: number;
   readonly upTo: boolean;
 }
@@ -26,9 +26,9 @@ export interface CardDescriptor {
   readonly key: string;
   readonly name: string;
   readonly type: CardType;
-  /** Number of copies present in the starting deck (0 for out-of-play Astral / summoned cards). */
+  /** Number of copies present in the starting deck (0 for out-of-play Astral / Fatality / summoned cards). */
   readonly initialDeckCopies: number;
-  /** Total copies tracked across all zones including out-of-play (e.g., 1 for BlazBlue Astral Heat). */
+  /** Total copies tracked across all zones including out-of-play (e.g., 1 for BlazBlue Astral Heat / MK Fatality). */
   readonly totalCopies: number;
   readonly range: readonly [number, number] | null;
   readonly pow: number;
@@ -36,10 +36,12 @@ export interface CardDescriptor {
   readonly arm: number;
   readonly grd: number;
   readonly gaugeCost: number;
-  /** Force generated when discarded from hand (Ultras = 2, Normals/Specials = 1). */
-  readonly forceValue: 1 | 2;
+  /** Force generated when discarded from hand (Ultras = 2, Normals/Specials = 1, Fatalities = 0). */
+  readonly forceValue: 0 | 1 | 2;
   readonly alwaysMiss: boolean;
   readonly isAstral: boolean;
+  readonly isFatality?: boolean;
+  readonly fatalityThreshold?: number;
   readonly isDefensive: boolean;
   readonly beforeMove: BeforeMoveSpec | null;
   readonly rangeMaxBonusIfInitiating: number;
@@ -177,7 +179,16 @@ export function distanceAfterFreeMove(dist: number, amount: number, kind: 'advan
  */
 export function parseBeforeMoveSpec(text: string | undefined): BeforeMoveSpec | null {
   if (!text) return null;
-  const farMatch = text.match(/Before:\s*(Advance|Close)\s+as far as possible/i);
+  const beforeMatch = /Before:\s*([^\n]+)/i.exec(text);
+  if (!beforeMatch) return null;
+  const clause = beforeMatch[1];
+  const firstSentence = clause.split('.')[0] || clause;
+  // Conditional "Before: If you were hit, ..." does not grant proactive reach.
+  // Allow unconditional moves whose *later* sentence mentions "If you were hit" (e.g., Anji Fuujin/Kou).
+  if (/^\s*If\s+you\s+were\s+hit\b/i.test(firstSentence)) return null;
+  // Skip deferred scaling Gauge-spend Before clauses (e.g., Tager Genesic/Magna Tech Wheel, Chipp Zansei Rouga).
+  if (/^\s*Spend\s+up\s+to\s+\[\d+\]/i.test(firstSentence)) return null;
+  const farMatch = clause.match(/^(?:You\s+may\s+)?(Advance|Close)\s+as\s+far\s+as\s+possible/i);
   if (farMatch) {
     return {
       kind: farMatch[1].toLowerCase() as 'advance' | 'close',
@@ -185,19 +196,30 @@ export function parseBeforeMoveSpec(text: string | undefined): BeforeMoveSpec | 
       upTo: true,
     };
   }
-  const match = text.match(
-    /Before:\s*(Advance|Close)\s+(?:up to\s+(\d+)|(\d+)\s+or\s+(\d+)|(\d+))/i,
+  const advOrRet = firstSentence.match(/Advance\s+(?:(\d+)\s+)?or\s+Retreat\s+(\d+)/i);
+  if (advOrRet) {
+    const amt = Math.max(advOrRet[1] ? parseInt(advOrRet[1], 10) : 0, parseInt(advOrRet[2], 10));
+    return {
+      kind: 'advance_retreat',
+      amount: amt,
+      upTo: /you\s+may/i.test(firstSentence),
+    };
+  }
+  const match = firstSentence.match(
+    /(You\s+may\s+)?(Advance|Close|Pull|Retreat)\s+(?:up to\s+(\d+)|(\d+)\s+or\s+(\d+)|(\d+))/i,
   );
   if (!match) return null;
-  const kind = match[1].toLowerCase() as 'advance' | 'close';
-  if (match[2]) {
-    return { kind, amount: parseInt(match[2], 10), upTo: true };
+  const isMay = !!match[1];
+  const rawKind = match[2].toLowerCase();
+  const kind = (rawKind === 'pull' ? 'close' : rawKind) as 'advance' | 'close' | 'retreat';
+  if (match[3]) {
+    return { kind, amount: parseInt(match[3], 10), upTo: true };
   }
-  if (match[3] && match[4]) {
-    return { kind, amount: Math.max(parseInt(match[3], 10), parseInt(match[4], 10)), upTo: true };
+  if (match[4] && match[5]) {
+    return { kind, amount: Math.max(parseInt(match[4], 10), parseInt(match[5], 10)), upTo: true };
   }
-  if (match[5]) {
-    return { kind, amount: parseInt(match[5], 10), upTo: false };
+  if (match[6]) {
+    return { kind, amount: parseInt(match[6], 10), upTo: isMay };
   }
   return null;
 }
@@ -342,6 +364,26 @@ export class CardPool {
       const minLanded = Math.max(1, effectiveDist - spec.amount);
       const maxLanded = Math.min(BOARD_SIZE - 1, effectiveDist + spec.amount + boostRetreat);
       return maxLanded >= lo && minLanded <= hi;
+    }
+
+    if (spec?.kind === 'adjacent') {
+      const landed = Math.min(BOARD_SIZE - 1, 1 + boostRetreat);
+      return landed >= lo && landed <= hi;
+    }
+
+    if (spec?.kind === 'advance_retreat') {
+      const advLanded = Math.min(BOARD_SIZE - 1, distanceAfterFreeMove(effectiveDist, spec.amount + boostAdvance, 'advance') + boostRetreat);
+      const retLanded = Math.min(BOARD_SIZE - 1, effectiveDist + spec.amount + boostRetreat);
+      return (advLanded >= lo && advLanded <= hi) || (retLanded >= lo && retLanded <= hi);
+    }
+
+    if (spec?.kind === 'retreat') {
+      const startAmt = spec.upTo ? 0 : 1;
+      for (let a = startAmt; a <= spec.amount; a++) {
+        const landed = Math.min(BOARD_SIZE - 1, effectiveDist + a + boostRetreat);
+        if (landed >= lo && landed <= hi) return true;
+      }
+      return false;
     }
 
     if (!spec && boostAdvance === 0 && boostRetreat === 0) {

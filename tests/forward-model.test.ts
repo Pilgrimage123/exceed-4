@@ -243,10 +243,10 @@ test('Milestone 1: Engine.fromInformationSet guarantees Information-Set isolatio
   );
 });
 
-test('Milestone 1: getLegalNeutralActions enumerates valid actions across all 50 fighters and respects special rules', () => {
+test('Milestone 1: getLegalNeutralActions enumerates valid actions across all 53 fighters and respects special rules', () => {
   const { CHARACTERS, Engine } = loadHeadlessEngineContext();
   const keys = Object.keys(CHARACTERS);
-  assert.equal(keys.length, 50, 'expected full 50-fighter roster');
+  assert.equal(keys.length, 53, 'expected full 53-fighter roster');
 
   for (const key of keys) {
     const e = makeStartedEngine(Engine, key, 'ryu', { silent: true, seed: 500 + key.length });
@@ -395,7 +395,7 @@ test('Milestone 1: inline Blob Web Worker bundle executes in isolated VM Worker 
   assert.equal(directPing.ok, true);
   if (directPing.ok && directPing.type === 'ping') {
     assert.equal(directPing.payload.ready, true);
-    assert.equal(directPing.payload.rosterCount, 50);
+    assert.equal(directPing.payload.rosterCount, 53);
     assert.equal(directPing.payload.layer1Ready, true);
     assert.equal(directPing.payload.forwardModelReady, true);
   }
