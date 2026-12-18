@@ -208,30 +208,34 @@ interface BeforeReachSpec {
   readonly asFar: boolean;
   readonly thenClose: number;
   readonly onlyWhenHit: boolean;
+  readonly onlyAtEdge: boolean;
   readonly missOnSideSwap: boolean;
   readonly minGaugeForMove: number;
   readonly perGaugeSpendMax: number;
   readonly perGaugeAmount: number;
 }
 
+const NO_BEFORE_REACH_SPEC: BeforeReachSpec = Object.freeze({
+  kind: 'none',
+  amount: 0,
+  minAmount: 0,
+  upTo: false,
+  asFar: false,
+  thenClose: 0,
+  onlyWhenHit: false,
+  onlyAtEdge: false,
+  missOnSideSwap: false,
+  minGaugeForMove: 0,
+  perGaugeSpendMax: 0,
+  perGaugeAmount: 0,
+});
+
 const BEFORE_REACH_SPEC_CACHE = new WeakMap<object, BeforeReachSpec>();
 
 function parseCardBeforeReachSpec(card: Layer2CardInstance): BeforeReachSpec {
   const cached = BEFORE_REACH_SPEC_CACHE.get(card);
   if (cached !== undefined) return cached;
-  const empty: BeforeReachSpec = {
-    kind: 'none',
-    amount: 0,
-    minAmount: 0,
-    upTo: false,
-    asFar: false,
-    thenClose: 0,
-    onlyWhenHit: false,
-    missOnSideSwap: false,
-    minGaugeForMove: 0,
-    perGaugeSpendMax: 0,
-    perGaugeAmount: 0,
-  };
+  const empty = NO_BEFORE_REACH_SPEC;
   const text = (card as Record<string, any>).text;
   if (typeof text !== 'string' || !text.includes('Before:')) {
     BEFORE_REACH_SPEC_CACHE.set(card, empty);
@@ -246,12 +250,13 @@ function parseCardBeforeReachSpec(card: Layer2CardInstance): BeforeReachSpec {
   // Only treat as hit-gated if "If you were hit" starts the Before clause
   // (preserves unconditional movement in e.g. Anji's "Before: Close 2. If you were hit, +2 POW.").
   const onlyWhenHit = /^\s*If\s+you\s+were\s+hit\b/i.test(firstSentence);
+  const onlyAtEdge = /^\s*If\s+you\s+are\s+at\s+the\s+edge(?:\s+of\s+the\s+arena)?\b/i.test(firstSentence);
   const missOnSideSwap = /If\s+you\s+(?:Advanced|moved)\s+past\s+the\s+opponent[^.]*,?\s*this\s+attack\s+does\s+not\s+hit/i.test(text);
 
   const farMatch = /(?:You\s+may\s+)?Advance\s+as\s+far\s+as\s+possible(?:,\s*then\s+Close\s+(\d+))?/i.exec(clause);
   if (farMatch) {
     const thenClose = farMatch[1] ? parseInt(farMatch[1], 10) : 0;
-    const spec: BeforeReachSpec = { ...empty, kind: 'advance', amount: ARENA_BOARD_SIZE, upTo: false, asFar: true, thenClose, onlyWhenHit, missOnSideSwap };
+    const spec: BeforeReachSpec = { ...empty, kind: 'advance', amount: ARENA_BOARD_SIZE, upTo: false, asFar: true, thenClose, onlyWhenHit, onlyAtEdge, missOnSideSwap };
     BEFORE_REACH_SPEC_CACHE.set(card, spec);
     return spec;
   }
@@ -275,6 +280,7 @@ function parseCardBeforeReachSpec(card: Layer2CardInstance): BeforeReachSpec {
       amount: k * per,
       upTo: true,
       onlyWhenHit,
+      onlyAtEdge,
       missOnSideSwap,
       perGaugeSpendMax: k,
       perGaugeAmount: per,
@@ -290,7 +296,7 @@ function parseCardBeforeReachSpec(card: Layer2CardInstance): BeforeReachSpec {
   }
 
   // "You must spend [K] if able. If you do, Close/Advance/Pull N"
-  const mustSpend = /must\s+spend\s+\[(\d+)\]\s+if\s+able\.\s*If\s+you\s+do,\s*(Close|Advance|Pull)\s+(?:up\s+to\s+(\d+)|(\d+)\s+or\s+(\d+)|(\d+))/i.exec(clause);
+  const mustSpend = /must\s+spend\s+\[(\d+)\]\s+if\s+able\.\s*If\s+you\s+do,\s*(Close|Advance|Pull)\s+(?:up\s+to\s+(\d+)|(\d+)(?:\s+or\s+|\s*[-–]\s*)(\d+)|(\d+))/i.exec(clause);
   if (mustSpend) {
     const minG = parseInt(mustSpend[1], 10);
     const kind = mustSpend[2].toLowerCase() as 'close' | 'advance' | 'pull';
@@ -310,6 +316,7 @@ function parseCardBeforeReachSpec(card: Layer2CardInstance): BeforeReachSpec {
       minAmount,
       upTo,
       onlyWhenHit,
+      onlyAtEdge,
       missOnSideSwap,
       minGaugeForMove: minG,
     };
@@ -331,14 +338,15 @@ function parseCardBeforeReachSpec(card: Layer2CardInstance): BeforeReachSpec {
       minAmount: upTo ? 0 : Math.min(ARENA_BOARD_SIZE, amt),
       upTo,
       onlyWhenHit,
+      onlyAtEdge,
       missOnSideSwap,
     };
     BEFORE_REACH_SPEC_CACHE.set(card, spec);
     return spec;
   }
 
-  // Standard "[You may] Advance/Close/Pull/Retreat (up to N | X or Y | N)"
-  const mv = /(You\s+may\s+)?(Advance|Close|Pull|Retreat)\s+(?:up\s+to\s+(\d+)|(\d+)\s+or\s+(\d+)|(\d+))/i.exec(firstSentence);
+  // Standard "[You may] Advance/Close/Pull/Retreat (up to N | X or Y | X-Y | N)"
+  const mv = /(You\s+may\s+)?(Advance|Close|Pull|Retreat)\s+(?:up\s+to\s+(\d+)|(\d+)(?:\s+or\s+|\s*[-–]\s*)(\d+)|(\d+))/i.exec(firstSentence);
   if (mv) {
     const isMay = !!mv[1];
     const kind = mv[2].toLowerCase() as 'advance' | 'close' | 'pull' | 'retreat';
@@ -359,6 +367,7 @@ function parseCardBeforeReachSpec(card: Layer2CardInstance): BeforeReachSpec {
       minAmount,
       upTo,
       onlyWhenHit,
+      onlyAtEdge,
       missOnSideSwap,
     };
     BEFORE_REACH_SPEC_CACHE.set(card, spec);
@@ -374,7 +383,7 @@ export function getCardBeforeMoveAmount(card: Layer2CardInstance): number {
   if (cached !== undefined) return cached;
   const spec = parseCardBeforeReachSpec(card);
   let amt = 0;
-  if (!spec.onlyWhenHit && (spec.kind === 'advance' || spec.kind === 'close' || spec.kind === 'pull')) {
+  if (!spec.onlyWhenHit && !spec.onlyAtEdge && (spec.kind === 'advance' || spec.kind === 'close' || spec.kind === 'pull')) {
     amt = spec.amount;
   }
   BEFORE_MOVE_CACHE.set(card, amt);
@@ -436,7 +445,9 @@ export function canCardReachAtDist(
   if (hooks && typeof hooks.dynamicRangeMaxBonus === 'function') {
     maxR += hooks.dynamicRangeMaxBonus(player, opponent, null, true) || 0;
   }
-  const spec = parseCardBeforeReachSpec(card);
+  const rawSpec = parseCardBeforeReachSpec(card);
+  const selfAtEdge = player.pos === 0 || player.pos === ARENA_MAX_POS;
+  const spec = rawSpec.onlyAtEdge && !selfAtEdge ? NO_BEFORE_REACH_SPEC : rawSpec;
   let extraBoostAdvance = 0;
   let extraBoostClose = 0;
   let extraBoostRetreat = 0;
@@ -864,6 +875,14 @@ export function getBoostEffectSummary(
       discardOpponentContinuousBoost() {},
       discardContinuousBoostInPlay() {},
       discardAllHand() {},
+      discardFromHand(p: any, uid: string) {
+        if (!p || !Array.isArray(p.hand)) return null;
+        const idx = p.hand.findIndex((c: any) => c && c.uid === uid);
+        return idx >= 0 ? p.hand.splice(idx, 1)[0] : null;
+      },
+      discardFromGauge() { return null; },
+      moveChoice() {},
+      reviveBestContinuousBoostFromDiscard() {},
       gainLife() {},
       discardAllContinuousBoosts() {},
       recordHandReveal() {},

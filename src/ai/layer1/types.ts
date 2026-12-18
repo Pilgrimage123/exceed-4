@@ -186,6 +186,8 @@ export function parseBeforeMoveSpec(text: string | undefined): BeforeMoveSpec | 
   // Conditional "Before: If you were hit, ..." does not grant proactive reach.
   // Allow unconditional moves whose *later* sentence mentions "If you were hit" (e.g., Anji Fuujin/Kou).
   if (/^\s*If\s+you\s+were\s+hit\b/i.test(firstSentence)) return null;
+  // Conditional "Before: If you are at the edge, ..." is position-dependent and cannot be evaluated position-free.
+  if (/^\s*If\s+you\s+are\s+at\s+the\s+edge\b/i.test(firstSentence)) return null;
   // Skip deferred scaling Gauge-spend Before clauses (e.g., Tager Genesic/Magna Tech Wheel, Chipp Zansei Rouga).
   if (/^\s*Spend\s+up\s+to\s+\[\d+\]/i.test(firstSentence)) return null;
   const farMatch = clause.match(/^(?:You\s+may\s+)?(Advance|Close)\s+as\s+far\s+as\s+possible/i);
@@ -206,7 +208,7 @@ export function parseBeforeMoveSpec(text: string | undefined): BeforeMoveSpec | 
     };
   }
   const match = firstSentence.match(
-    /(You\s+may\s+)?(Advance|Close|Pull|Retreat)\s+(?:up to\s+(\d+)|(\d+)\s+or\s+(\d+)|(\d+))/i,
+    /(You\s+may\s+)?(Advance|Close|Pull|Retreat)\s+(?:up to\s+(\d+)|(\d+)(?:\s+or\s+|\s*[-–]\s*)(\d+)|(\d+))/i,
   );
   if (!match) return null;
   const isMay = !!match[1];

@@ -62,7 +62,7 @@ const NO_POS_FLAGS: PositioningTextFlags = {
   boostCountScale: false,
 };
 
-function getPositioningTextFlags(card: Layer2CardInstance): PositioningTextFlags {
+export function getPositioningTextFlags(card: Layer2CardInstance): PositioningTextFlags {
   const cached = POSITIONING_FLAGS_CACHE.get(card);
   if (cached !== undefined) return cached;
   const text = card.text;
@@ -79,12 +79,12 @@ function getPositioningTextFlags(card: Layer2CardInstance): PositioningTextFlags
   let range1Bonus = false;
   let distSpdScale = false;
   let boostCountScale = false;
-  if (text.includes('Pushed fewer')) {
-    const m = /Pushed\s+fewer\s+than\s+(\d+)\s+space/i.exec(text);
+  if (text.includes('ushed fewer')) {
+    const m = /Pushed\s+fewer\s+than\s+(\d+)/i.exec(text);
     if (m) pushShortfall = parseInt(m[1], 10);
   }
-  if (text.includes('Closed fewer')) {
-    const m = /Closed\s+fewer\s+than\s+(\d+)\s+space/i.exec(text);
+  if (text.includes('losed fewer')) {
+    const m = /Closed\s+fewer\s+than\s+(\d+)/i.exec(text);
     if (m) closeShortfall = parseInt(m[1], 10);
   }
   if (text.includes('discard')) {
@@ -101,7 +101,7 @@ function getPositioningTextFlags(card: Layer2CardInstance): PositioningTextFlags
     range1Bonus = /at\s+Range\s+1\b/i.test(text);
   }
   if (text.includes('SPD') && text.includes('space')) {
-    distSpdScale = /\+\d+\s*SPD\s+for\s+each\s+space/i.test(text);
+    distSpdScale = /\+\d+\s*SPD\s+for\s+each\s+space|For\s+each\s+space\b[^.\n]*?,\s*\+\d+\s*SPD/i.test(text);
   }
   if (text.includes('Boost') && text.includes('in play')) {
     boostCountScale = /each\s+Boost\s+you\s+have\s+in\s+play/i.test(text);

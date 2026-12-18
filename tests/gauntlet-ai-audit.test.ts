@@ -18,6 +18,7 @@ import {
 } from '../src/ai/layer3/force-pruner.ts';
 import {
   evaluateSinglePlayerNeutralEquity,
+  getPositioningTextFlags,
   scoreNeutralActionQuick,
 } from '../src/ai/layer3/neutral-evaluator.ts';
 import { chooseModernMulliganKeys } from '../src/ai/layer3/policy.ts';
@@ -589,5 +590,73 @@ test('Audit regression: reachability, boost summaries, continuous scoring, quick
   const setAside = chooseModernMulliganKeys([econBlock, bareBlock, keepProbe], CHARACTERS.ryu, CHARACTERS.ryu);
   assert.ok(setAside.includes('b2'), 'Bare Block should be mulliganed');
   assert.ok(!setAside.includes('b1'), 'Block with nowDraw: 2 should be kept');
+});
+
+test('Full-roster audit regressions: edge-gated Before, hyphen ranges, shortfall/SPD phrasing', () => {
+  const { Engine, CHARACTERS, NORMALS } = loadHeadlessGlobals();
+
+  const checkReach = (
+    fighterKey: string,
+    cardKey: string,
+    p1Pos: number,
+    p2Pos: number,
+    gaugeCount: number,
+    expected: boolean,
+    label?: string,
+  ) => {
+    const eng = new Engine(fighterKey, 'ryu', { seed: 1 });
+    const p1 = eng.P('p1');
+    const p2 = eng.P('p2');
+    p1.pos = p1Pos;
+    p2.pos = p2Pos;
+    p1.gauge = makeGauge(NORMALS, gaugeCount);
+    const card = findCard(CHARACTERS, fighterKey, cardKey);
+    const dist = Math.abs(p1Pos - p2Pos);
+    const got = canCardReachAtDist(card, dist, p1, p2, CHARACTERS[fighterKey]);
+    assert.equal(got, expected, label || `${fighterKey}.${cardKey} at c=${p1Pos},o=${p2Pos},g=${gaugeCount}`);
+  };
+
+  // Taokaka Trick Edge: "Before: If you are at the edge of the arena, Close 3."
+  const trickEdge = findCard(CHARACTERS, 'taokaka', 'tao_trick_edge');
+  checkReach('taokaka', 'tao_trick_edge', 0, 3, 0, true, 'At left edge, Close 3 reaches dist 3');
+  checkReach('taokaka', 'tao_trick_edge', 8, 5, 0, true, 'At right edge, Close 3 reaches dist 3');
+  checkReach('taokaka', 'tao_trick_edge', 1, 4, 0, false, 'Not at edge, Close 3 must not apply');
+  checkReach('taokaka', 'tao_trick_edge', 2, 6, 0, false, 'Not at edge, dist 4 out of range');
+  checkReach('taokaka', 'tao_trick_edge', 1, 2, 0, true, 'Already at Range 1 regardless of edge');
+  assert.equal(parseBeforeMoveSpec(trickEdge.text), null);
+
+  // Platinum Dramatic Sammy: "Before: Advance 1-2."
+  const sammy = findCard(CHARACTERS, 'platinum', 'plat_dramatic_sammy');
+  checkReach('platinum', 'plat_dramatic_sammy', 0, 3, 0, true, 'Hyphen Advance 1-2 reaches dist 3');
+  checkReach('platinum', 'plat_dramatic_sammy', 0, 4, 0, false, 'Hyphen Advance 1-2 does not reach dist 4');
+  assert.deepEqual(parseBeforeMoveSpec(sammy.text), { kind: 'advance', amount: 2, upTo: true });
+
+  // Positioning text flags: Sol shortfall wording (lowercase, no "space") and Vega reversed SPD-per-space
+  assert.equal(getPositioningTextFlags(findCard(CHARACTERS, 'sol', 'tyrant_rave')).pushShortfall, 2);
+  assert.equal(getPositioningTextFlags(findCard(CHARACTERS, 'sol', 'night_raid_vortex')).closeShortfall, 3);
+  assert.equal(getPositioningTextFlags(findCard(CHARACTERS, 'vega', 'rolling_crystal_flash')).distSpdScale, true);
+  // Regression guard for existing Ramlethal & May shortfall flags
+  assert.equal(getPositioningTextFlags(findCard(CHARACTERS, 'ramlethal', 'ram_bajoneto')).pushShortfall, 2);
+  assert.equal(getPositioningTextFlags(findCard(CHARACTERS, 'may', 'may_mr_dolphin')).closeShortfall, 2);
+
+  // Confirm Class B gauge/draw boosts are already valued via getBoostTextFlags
+  for (const [fighter, key] of [
+    ['mbison', 'nightmare_booster'],
+    ['jacko', 'jacko_countdown'],
+    ['nagoriyuki', 'nago_kamuriyuki'],
+    ['nagoriyuki', 'nago_wasureyuki'],
+  ] as const) {
+    const eng = new Engine(fighter, 'ryu', { seed: 1 });
+    const p1 = eng.P('p1');
+    const p2 = eng.P('p2');
+    p1.pos = 0;
+    p2.pos = 4;
+    p1.discard = makeGauge(NORMALS, 3);
+    p1.hand = makeGauge(NORMALS, 4);
+    p1.gauge = [];
+    const card = findCard(CHARACTERS, fighter, key);
+    const val = estimateQuickBoostValue(card, p1, p2, 4, eng, CHARACTERS[fighter]);
+    assert.ok(val > 0, `${fighter}.${key} should already have positive quick boost value (got ${val})`);
+  }
 });
 
