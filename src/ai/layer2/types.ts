@@ -56,6 +56,13 @@ export interface StrikeSolveOptions {
   readonly oppKnownFaceUpKey?: string | null;
   /** Optional known opponent EX flag when oppKnownFaceUpKey is set. */
   readonly oppKnownFaceUpEx?: boolean;
+  /** Optional public hint when opponent sets their Strike card first (e.g. Fakeout). Never reveals hidden card face. */
+  readonly oppSetHint?: {
+    readonly fromWildSwing: boolean;
+    readonly isEX: boolean;
+    readonly cardsCommitted: 0 | 1 | 2;
+    readonly faceUpCardKey?: string | null;
+  } | null;
   /** Optional shared per-turn transposition cache. */
   readonly cache?: StrikeTranspositionCacheLike;
   /** Optional fast Wild Swing expectation (top-4 deck cards) for high-throughput IS-MCTS rollouts. */
@@ -325,6 +332,7 @@ export interface Layer2EngineInstance {
   exceedCostFor(player: Layer2EnginePlayer): number;
   getMaxHandSize(characterKey: string): number;
   isValidStrikeCard(player: Layer2EnginePlayer, card: Layer2CardInstance, opts?: { isInitiator?: boolean }): boolean;
+  effectiveUltraGaugeCost?(player: Layer2EnginePlayer, card: Layer2CardInstance): number;
   canPayStrikeCard?(player: Layer2EnginePlayer, card: Layer2CardInstance, opts?: { isEX?: boolean; secondCard?: Layer2CardInstance | null }): boolean;
   mustWildSwing(initiator: Layer2EnginePlayer, defender: Layer2EnginePlayer): boolean;
   canPayCritical(player: Layer2EnginePlayer): boolean;

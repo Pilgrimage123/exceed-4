@@ -2684,6 +2684,26 @@ class Engine {
     this.logMsg(`${player.name} takes ${amount} non-lethal damage (now ${player.life} life).`, 'damage', player.id, { amount });
   }
 
+  // Spend life as a cost (cannot spend down to 0 life; does not trigger hit/damage hooks).
+  // Used by "Spend up to N life to draw that many cards" boosts (e.g. Gohadoken).
+  spendLife(player, requested, maxAllowed = 5, sourceName = 'Boost') {
+    if (!player) return 0;
+    const cap = Math.min(Math.max(0, maxAllowed | 0), Math.max(0, (player.life || 1) - 1));
+    const spend = Math.max(0, Math.min(cap, Number(requested || 0) | 0));
+    if (spend > 0) {
+      player.life -= spend;
+      this.logMsg(`${player.name} spends ${spend} life (${sourceName}, now ${player.life} life).`, 'action', player.id);
+    }
+    return spend;
+  }
+
+  // True when `player` has an active Continuous Boost that forces the defender
+  // to set their Strike card before the initiator (e.g. Hyakkishu's Fakeout).
+  hasOpponentSetsFirstBoost(player) {
+    return !!(player && Array.isArray(player.boostsInPlay) &&
+      player.boostsInPlay.some(b => b.card && b.card.boost && b.card.boost.opponentSetsFirst));
+  }
+
   // Get a character's max hand size (default 7 for all base-game characters,
   // but Goldlewis uses 9). Read from character definition or default to 7.
   getMaxHandSize(characterKey) {
@@ -2865,6 +2885,8 @@ class Engine {
       advanceSteps: null,
       teleportSpace: null,
       poisonCloudSpaces: null,
+      lifeSpendForDraw: 0,
+      gaugeOrMoveChoice: 'gauge',
       extra: {},
       handToGaugeUid: undefined,
       oppDiscardUid: undefined,
@@ -2962,6 +2984,8 @@ class Engine {
       whirlwindChoice: extra && extra.whirlwindChoice,
       whirlwindDelta: extra && extra.whirlwindDelta,
       poisonCloudSpaces: extra && extra.poisonCloudSpaces,
+      lifeSpendForDraw: extra && extra.lifeSpendForDraw != null ? extra.lifeSpendForDraw : 0,
+      gaugeOrMoveChoice: (extra && extra.gaugeOrMoveChoice) || 'gauge',
       extra: extra || {},
       handToGaugeUid: extra ? extra.handToGaugeUid : undefined,
       oppDiscardUid: extra ? extra.oppDiscardUid : undefined,
@@ -3113,6 +3137,8 @@ class Engine {
         }
       }
       const pendingOppHandDiscard = !!(card.boost.choice && card.boost.choice.kind === 'opp_hand_discard' && extra && extra.deferOppHandDiscard && opponent && opponent.hand.length > 0);
+      if (card.boost.nowDraw) this.draw(player, card.boost.nowDraw);
+      if (card.boost.nowClose) this.closeSelf(player, opponent, card.boost.nowClose);
       if (card.boost.resolve) card.boost.resolve(ctx);
       // GG Cross: "if the opponent was Pulled past you, add this card to your
       // Gauge" instead of the normal discard-after-a-one-shot-boost fate — the
@@ -3983,9 +4009,13 @@ class Engine {
         ? (card.hooks.liveStatMods(owner, opponent, this, { initiator: owner.id === initiator, fromWildSwing: !!fromWildSwing, dist: this.range(owner, opponent) }) || {})
         : {};
       const statTotal = { pow: card.pow, spd: card.spd, arm: card.arm, grd: card.guardEqualsHandSize ? owner.hand.length : card.grd };
+      const printedBasePow = (card && card._baseCard ? card._baseCard.pow : (card && card.pow)) || 0;
+      let positivePowBonus = Math.max(0, ((card && card.pow) || 0) - printedBasePow);
       const addStatMods = (m) => {
         if (!m) return;
-        statTotal.pow += m.pow || 0;
+        const dp = m.pow || 0;
+        statTotal.pow += dp;
+        if (dp > 0) positivePowBonus += dp;
         statTotal.spd += m.spd || 0;
         statTotal.arm += m.arm || 0;
         statTotal.grd += m.grd || 0;
@@ -4055,11 +4085,15 @@ class Engine {
           }
         }
       }
+      if (cancelBonus > 0) positivePowBonus += cancelBonus;
+      if (actionStrikeBonus > 0) positivePowBonus += actionStrikeBonus;
+      if (oppPowDebuff > 0) positivePowBonus += oppPowDebuff;
       statTotal.pow += cancelBonus + actionStrikeBonus + oppPowDebuff;
       statTotal.spd += rangeSpdBonus + gaugeSpdBonus;
       if (card.hooks && card.hooks.selfArmorZero) statTotal.arm = 0;
       return {
         pow: statTotal.pow,
+        positivePowBonus,
         spd: statTotal.spd,
         // Sickle Storm's "Lose all Armor" — an UNCONDITIONAL self-modifier (no
         // "if X" clause), so it belongs here in the initial liveStats pass,
@@ -4106,8 +4140,13 @@ class Engine {
       const ownerChar = CHARACTERS[owner.characterKey];
       if (ownerCriticalPaid && ownerChar.grantsMutualCriticalPow) {
         const bonus = ownerChar.grantsMutualCriticalPow(owner) || {};
-        aStats.pow += (bonus.pow || 0);
-        dStats.pow += (bonus.pow || 0);
+        const dp = bonus.pow || 0;
+        aStats.pow += dp;
+        dStats.pow += dp;
+        if (dp > 0) {
+          aStats.positivePowBonus = (aStats.positivePowBonus || 0) + dp;
+          dStats.positivePowBonus = (dStats.positivePowBonus || 0) + dp;
+        }
       }
     };
     applyMutualCriticalGrant(A, !!gp[A.id]);
@@ -4116,7 +4155,12 @@ class Engine {
     if (aCard.hooks) {
       if (aCard.hooks.spdBonusIfDefending && A.id !== initiator) aStats.spd += aCard.hooks.spdBonusIfDefending;
       if (aCard.hooks.spdBonusIfInitiating && A.id === initiator) aStats.spd += aCard.hooks.spdBonusIfInitiating;
-      if (aCard.hooks.powBonusIfInitiating && A.id === initiator) aStats.pow += aCard.hooks.powBonusIfInitiating;
+      if (aCard.hooks.powBonusIfInitiating && A.id === initiator) {
+        aStats.pow += aCard.hooks.powBonusIfInitiating;
+        if (aCard.hooks.powBonusIfInitiating > 0) {
+          aStats.positivePowBonus = (aStats.positivePowBonus || 0) + aCard.hooks.powBonusIfInitiating;
+        }
+      }
       // Sol Badguy's Volcanic Viper: "If you initiated, +2POW. Otherwise,
       // +2ARM." — the "otherwise" half, symmetric to spdBonusIfDefending's
       // existing shape but on Armor instead of Speed.
@@ -4125,25 +4169,32 @@ class Engine {
     if (dCard.hooks) {
       if (dCard.hooks.spdBonusIfDefending && D.id !== initiator) dStats.spd += dCard.hooks.spdBonusIfDefending;
       if (dCard.hooks.spdBonusIfInitiating && D.id === initiator) dStats.spd += dCard.hooks.spdBonusIfInitiating;
-      if (dCard.hooks.powBonusIfInitiating && D.id === initiator) dStats.pow += dCard.hooks.powBonusIfInitiating;
+      if (dCard.hooks.powBonusIfInitiating && D.id === initiator) {
+        dStats.pow += dCard.hooks.powBonusIfInitiating;
+        if (dCard.hooks.powBonusIfInitiating > 0) {
+          dStats.positivePowBonus = (dStats.positivePowBonus || 0) + dCard.hooks.powBonusIfInitiating;
+        }
+      }
       if (dCard.hooks.armBonusIfDefending && D.id !== initiator) dStats.arm += dCard.hooks.armBonusIfDefending;
     }
 
     // Akuma's Demon Armageddon ("All positive POW bonuses applied to you are doubled")
     // and Wrath of the Raging Demon's Instant Hell Murder boost ("If you have 3 or more
-    // bonus POW, +3 SPD") — evaluated after all set-time POW modifiers have landed and
-    // before Speed order is decided.
+    // bonus POW, +3 SPD") — evaluated after all set-time POW modifiers (including EX +1
+    // POW) have landed and before Speed order is decided. Tracks positive POW bonuses
+    // separately from negative POW debuffs (e.g. Gohadoken Critical -2 POW).
     const applyPowDoublingAndBonusPowSpd = (owner, card, stats) => {
       const doublePow = !!(card && card.hooks && card.hooks.doublePositivePowBonuses) ||
         owner.boostsInPlay.some(b => b.card.boost && b.card.boost.doublePositivePowBonuses);
-      const basePow = (card && card.pow) || 0;
-      if (doublePow && stats.pow > basePow) {
-        stats.pow += (stats.pow - basePow);
+      let posBonus = Math.max(0, stats.positivePowBonus || 0);
+      if (doublePow && posBonus > 0) {
+        stats.pow += posBonus;
+        posBonus *= 2;
+        stats.positivePowBonus = posBonus;
       }
-      const bonusPow = Math.max(0, stats.pow - basePow);
       for (const b of owner.boostsInPlay) {
         const spec = b.card.boost && b.card.boost.spdBonusIfBonusPowAtLeast;
-        if (spec && bonusPow >= (spec.threshold || 3)) {
+        if (spec && posBonus >= (spec.threshold || 3)) {
           stats.spd += (spec.spd || 0);
         }
       }
@@ -7408,7 +7459,7 @@ class Engine {
         const oppPublic = publicInfoOf(opp, engine);
         const mods = engine.activeBoostMods(player);
         const choiceKind = card.boost && card.boost.choice && card.boost.choice.kind;
-        let namedKey = null, namedRange = null, targetBoostUid = null, pushPullDirection = null, moveDirection = null, bonusForceUids = null, eddieSpace = null, handToGaugeUid = undefined, advanceSteps = undefined, teleportSpace = undefined, oppDiscardUid = undefined, whirlwindChoice = undefined, whirlwindDelta = undefined, poisonCloudSpaces = undefined;
+        let namedKey = null, namedRange = null, targetBoostUid = null, pushPullDirection = null, moveDirection = null, bonusForceUids = null, eddieSpace = null, handToGaugeUid = undefined, advanceSteps = undefined, teleportSpace = undefined, oppDiscardUid = undefined, whirlwindChoice = undefined, whirlwindDelta = undefined, poisonCloudSpaces = undefined, lifeSpendForDraw = undefined, gaugeOrMoveChoice = undefined;
         if (choiceKind === 'card_name') {
           const oppPool = [];
           const seen = new Set();
@@ -7545,11 +7596,31 @@ class Engine {
           const maxC = (card.boost.choice && card.boost.choice.maxCount) || 2;
           const valid = engine.getEmptyPoisonCloudSpaces(player, opp, minR, maxR);
           poisonCloudSpaces = engine.chooseDefaultPoisonCloudSpaces(player, opp, valid, maxC);
+        } else if (choiceKind === 'life_for_draw') {
+          const maxL = (card.boost.choice && card.boost.choice.max) || 5;
+          const maxHand = engine.getMaxHandSize(player.characterKey);
+          const handAfter = Math.max(0, player.hand.length - 1 - (baseForceUids ? baseForceUids.length : 0));
+          const room = Math.max(0, maxHand - handAfter);
+          const safeBudget = Math.max(0, player.life - 12);
+          lifeSpendForDraw = Math.min(maxL, room, safeBudget, Math.max(0, player.life - 1));
+          if (player.life >= 16 && handAfter <= 2) lifeSpendForDraw = Math.max(lifeSpendForDraw, Math.min(3, player.life - 10));
+        } else if (choiceKind === 'gauge_or_move') {
+          const distNow = engine.range(player, opp);
+          const needExceed = !player.exceeded && player.gauge.length < engine.exceedCostFor(player);
+          if (needExceed || player.gauge.length < 2) {
+            gaugeOrMoveChoice = 'gauge';
+          } else {
+            const advPos = engine.simulateAdvance(player.pos, opp.pos, 1, player).pos;
+            const advDist = Math.abs(advPos - opp.pos);
+            const inRangeNow = player.hand.filter(c => c.uid !== card.uid && c.range && distNow >= c.range[0] && distNow <= c.range[1]).length;
+            const inRangeAdv = player.hand.filter(c => c.uid !== card.uid && c.range && advDist >= c.range[0] && advDist <= c.range[1]).length;
+            gaugeOrMoveChoice = inRangeAdv >= inRangeNow + 2 ? 'advance' : 'gauge';
+          }
         }
         if (card.boost && card.boost.optionalForceSpend) {
           bonusForceUids = chooseOptionalBoostForceSpend({ player, oppPublic, card, baseForceUids });
         }
-        return { namedCardKey: namedKey, namedRange, targetBoostUid, pushPullDirection, moveDirection, bonusForceUids, eddieSpace, handToGaugeUid, advanceSteps, teleportSpace, oppDiscardUid, whirlwindChoice, whirlwindDelta, poisonCloudSpaces };
+        return { namedCardKey: namedKey, namedRange, targetBoostUid, pushPullDirection, moveDirection, bonusForceUids, eddieSpace, handToGaugeUid, advanceSteps, teleportSpace, oppDiscardUid, whirlwindChoice, whirlwindDelta, poisonCloudSpaces, lifeSpendForDraw, gaugeOrMoveChoice };
       },
       chooseChargeCardUid(engine, player, opp) {
         return engine.chooseDefaultChargeCard(player, opp);
@@ -7650,6 +7721,7 @@ class Engine {
         });
       },
       chooseFaceUp(engine, player, opp, card, isInitiator, preselectedFaceUp) {
+        if (!isInitiator) return false;
         if (typeof preselectedFaceUp === 'boolean') return preselectedFaceUp;
         if (!canGoFaceUp(CHARACTERS[player.characterKey], card)) return false;
         return chooseFaceUp({
@@ -7805,7 +7877,7 @@ class Engine {
         }
       }
 
-      if (!sel.fromWildSwing && canGoFaceUp(CHARACTERS[player.characterKey], sel.card)) {
+      if (isInitiator && !sel.fromWildSwing && canGoFaceUp(CHARACTERS[player.characterKey], sel.card)) {
         const wantsFaceUp = policy.chooseFaceUp(e, player, opp, sel.card, isInitiator, preselectedFaceUp);
         if (wantsFaceUp) {
           sel.faceUp = true;
@@ -7865,12 +7937,71 @@ class Engine {
       const initPolicy = policies[initiatorId];
       const defPolicy = policies[defenderId];
 
-      let aSel = preselectedAttackerSel;
-      if (!aSel) {
+      const oppSetsFirst = !preselectedAttackerSel && e.hasOpponentSetsFirstBoost(initiator);
+      const makeOppSetHint = (sel) => ({
+        fromWildSwing: !!(sel && sel.fromWildSwing),
+        isEX: !!(sel && sel.isEX),
+        cardsCommitted: sel ? (sel.fromWildSwing ? 0 : (sel.isEX ? 2 : 1)) : 0,
+        faceUpCardKey: (sel && sel.faceUp && !sel.fromWildSwing && sel.card) ? sel.card.key : null,
+      });
+
+      const resolveDefenderSel = (knownAttackerSel) => {
+        const reading = e.consumeReading();
+        const oppKnownStrike = (knownAttackerSel && knownAttackerSel.faceUp && !knownAttackerSel.fromWildSwing) ? knownAttackerSel : null;
+        let sel = null;
+        if (defender.chargedCard) {
+          const policyChoice = typeof defPolicy.chooseStrike === 'function'
+            ? defPolicy.chooseStrike(e, defender, initiator, { iAmInitiator: false, oppKnownStrike })
+            : null;
+          let rawD = null;
+          if (policyChoice && (policyChoice.type === 'charged' || policyChoice.type === 'ex_charged')) {
+            if (policyChoice.type === 'ex_charged') {
+              const partner = defender.hand.find(c => c.uid === policyChoice.uid2 && c.key === defender.chargedCard.key);
+              if (partner && e.canPayStrikeCard(defender, defender.chargedCard, { isEX: true, secondCard: partner })) {
+                rawD = { type: 'ex_charged', uid2: partner.uid };
+              }
+            }
+            if (!rawD) rawD = { type: 'charged' };
+          } else {
+            const matchInHand = defender.hand.find(c => c.key === defender.chargedCard.key);
+            const canEx = !!(matchInHand && !defender.chargedCard.alwaysMiss && e.canPayStrikeCard(defender, defender.chargedCard, { isEX: true, secondCard: matchInHand }));
+            rawD = canEx && defender.hand.length >= 2 ? { type: 'ex_charged', uid2: matchInHand.uid } : { type: 'charged' };
+          }
+          sel = prepareAttackSelection(defenderId, rawD, false, undefined);
+        } else if (e.mustWildSwing(initiator, defender)) {
+          sel = prepareAttackSelection(defenderId, { type: 'wildswing' }, false, false);
+        } else if (reading && reading.boosterId === initiatorId) {
+          const forcedCopies = defender.hand.filter(c => c.key === reading.cardKey);
+          if (forcedCopies.length > 0) {
+            if (forcedCopies.length >= 2 && defender.hand.length >= 3) {
+              const rawD = defPolicy.chooseStrike(e, defender, initiator, { iAmInitiator: false, handOverride: forcedCopies, oppKnownStrike });
+              if (rawD && rawD.type === 'ex') {
+                sel = prepareAttackSelection(defenderId, rawD, false, rawD.faceUp);
+              }
+            }
+            if (!sel) {
+              sel = prepareAttackSelection(defenderId, { type: 'hand', uid: forcedCopies[0].uid }, false, undefined);
+            }
+          } else {
+            e.recordHandReveal(defender);
+          }
+        }
+        if (!sel && !e.gameOver) {
+          if (defender.hand.length === 0) {
+            sel = prepareAttackSelection(defenderId, { type: 'wildswing' }, false, false);
+          } else {
+            const rawD = defPolicy.chooseStrike(e, defender, initiator, { iAmInitiator: false, oppKnownStrike });
+            sel = prepareAttackSelection(defenderId, rawD, false, rawD && rawD.faceUp);
+          }
+        }
+        return sel;
+      };
+
+      const resolveInitiatorSel = (oppSetHint = null) => {
         if (initiator.chargedCard) {
           const activeReadingKey = (e._reading && e._reading.boosterId === initiatorId) ? e._reading.cardKey : null;
           const policyChoice = typeof initPolicy.chooseStrike === 'function'
-            ? initPolicy.chooseStrike(e, initiator, defender, { iAmInitiator: true, activeReadingKey })
+            ? initPolicy.chooseStrike(e, initiator, defender, { iAmInitiator: true, activeReadingKey, oppSetHint })
             : null;
           let rawA = null;
           if (policyChoice && (policyChoice.type === 'charged' || policyChoice.type === 'ex_charged')) {
@@ -7886,68 +8017,29 @@ class Engine {
             const canEx = !!(matchInHand && !initiator.chargedCard.alwaysMiss && e.canPayStrikeCard(initiator, initiator.chargedCard, { isEX: true, secondCard: matchInHand }));
             rawA = canEx && initiator.hand.length >= 2 ? { type: 'ex_charged', uid2: matchInHand.uid } : { type: 'charged' };
           }
-          aSel = prepareAttackSelection(initiatorId, rawA, true, undefined);
-        } else if (initiator.hand.length === 0) {
-          aSel = prepareAttackSelection(initiatorId, { type: 'wildswing' }, true, undefined);
-        } else {
-          const activeReadingKey = (e._reading && e._reading.boosterId === initiatorId) ? e._reading.cardKey : null;
-          const rawA = initPolicy.chooseStrike(e, initiator, defender, { iAmInitiator: true, activeReadingKey });
-          aSel = prepareAttackSelection(initiatorId, rawA, true, rawA && rawA.faceUp);
+          return prepareAttackSelection(initiatorId, rawA, true, undefined);
         }
-      }
-      if (!aSel) return null;
+        if (initiator.hand.length === 0) {
+          return prepareAttackSelection(initiatorId, { type: 'wildswing' }, true, undefined);
+        }
+        const activeReadingKey = (e._reading && e._reading.boosterId === initiatorId) ? e._reading.cardKey : null;
+        const rawA = initPolicy.chooseStrike(e, initiator, defender, { iAmInitiator: true, activeReadingKey, oppSetHint });
+        return prepareAttackSelection(initiatorId, rawA, true, rawA && rawA.faceUp);
+      };
 
-      const reading = e.consumeReading();
+      let aSel = preselectedAttackerSel;
       let dSel = null;
-      if (defender.chargedCard) {
-        const oppKnownStrike = (aSel.faceUp && !aSel.fromWildSwing) ? aSel : null;
-        const policyChoice = typeof defPolicy.chooseStrike === 'function'
-          ? defPolicy.chooseStrike(e, defender, initiator, { iAmInitiator: false, oppKnownStrike })
-          : null;
-        let rawD = null;
-        if (policyChoice && (policyChoice.type === 'charged' || policyChoice.type === 'ex_charged')) {
-          if (policyChoice.type === 'ex_charged') {
-            const partner = defender.hand.find(c => c.uid === policyChoice.uid2 && c.key === defender.chargedCard.key);
-            if (partner && e.canPayStrikeCard(defender, defender.chargedCard, { isEX: true, secondCard: partner })) {
-              rawD = { type: 'ex_charged', uid2: partner.uid };
-            }
-          }
-          if (!rawD) rawD = { type: 'charged' };
-        } else {
-          const matchInHand = defender.hand.find(c => c.key === defender.chargedCard.key);
-          const canEx = !!(matchInHand && !defender.chargedCard.alwaysMiss && e.canPayStrikeCard(defender, defender.chargedCard, { isEX: true, secondCard: matchInHand }));
-          rawD = canEx && defender.hand.length >= 2 ? { type: 'ex_charged', uid2: matchInHand.uid } : { type: 'charged' };
-        }
-        dSel = prepareAttackSelection(defenderId, rawD, false, undefined);
-      } else if (e.mustWildSwing(initiator, defender)) {
-        dSel = prepareAttackSelection(defenderId, { type: 'wildswing' }, false, false);
-      } else if (reading && reading.boosterId === initiatorId) {
-        const forcedCopies = defender.hand.filter(c => c.key === reading.cardKey);
-        const oppKnownStrike = (aSel.faceUp && !aSel.fromWildSwing) ? aSel : null;
-        if (forcedCopies.length > 0) {
-          if (forcedCopies.length >= 2 && defender.hand.length >= 3) {
-            const rawD = defPolicy.chooseStrike(e, defender, initiator, { iAmInitiator: false, handOverride: forcedCopies, oppKnownStrike });
-            if (rawD && rawD.type === 'ex') {
-              dSel = prepareAttackSelection(defenderId, rawD, false, rawD.faceUp);
-            }
-          }
-          if (!dSel) {
-            dSel = prepareAttackSelection(defenderId, { type: 'hand', uid: forcedCopies[0].uid }, false, undefined);
-          }
-        } else {
-          e.recordHandReveal(defender);
-        }
+      if (oppSetsFirst) {
+        dSel = resolveDefenderSel(null);
+        if (!dSel) return null;
+        aSel = resolveInitiatorSel(makeOppSetHint(dSel));
+        if (!aSel) return null;
+      } else {
+        if (!aSel) aSel = resolveInitiatorSel(null);
+        if (!aSel) return null;
+        dSel = resolveDefenderSel(aSel);
+        if (!dSel) return null;
       }
-      if (!dSel && !e.gameOver) {
-        const oppKnownStrike = (aSel.faceUp && !aSel.fromWildSwing) ? aSel : null;
-        if (defender.hand.length === 0) {
-          dSel = prepareAttackSelection(defenderId, { type: 'wildswing' }, false, false);
-        } else {
-          const rawD = defPolicy.chooseStrike(e, defender, initiator, { iAmInitiator: false, oppKnownStrike });
-          dSel = prepareAttackSelection(defenderId, rawD, false, rawD && rawD.faceUp);
-        }
-      }
-      if (!dSel) return null;
 
       initiator.turnState.strikeThisTurn = true;
       const gaugePay = { [initiatorId]: !!aSel.criticalPaid, [defenderId]: !!dSel.criticalPaid };
@@ -8514,7 +8606,7 @@ class Engine {
 
     const p1 = e.P('p1'), p2 = e.P('p2');
     const reason = e.winner
-      ? ((p1.life <= 0 || p2.life <= 0) ? 'ko' : 'deckout')
+      ? (e.winReason === 'fatality' ? 'fatality' : (p1.life <= 0 || p2.life <= 0) ? 'ko' : 'deckout')
       : 'turn_cap';
 
     return {

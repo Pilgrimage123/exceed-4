@@ -95,7 +95,7 @@ Use this checklist whenever adding or updating a fighter:
 
 ### A. Card Data & Formatting (`game/cards.js`, `scripts/validate-card-schema.mjs`)
 - [ ] If the fighter is a homebrew/custom creation (not an official published Exceed set fighter), set `isCustom: true` on `CHARACTERS[key]`.
-- [ ] Exactly 14 unique Special/Ultra definitions (2 copies each = 14 cards) + 16 Normals = **30-card deck** via `buildDeck(key, rng)`.
+- [ ] Exactly 7 unique Special/Ultra definitions (2 copies each = 14 cards) + 16 Normals = **30-card deck** via `buildDeck(key, rng)`.
 - [ ] All Critical effects live in `criticalText` (never embedded inside `text`), and `criticalText` ↔ `critical` are in sync.
 - [ ] Continuous boosts (`boost.continuous: true`) prefix `boostText` with `[+] `; non-continuous boosts do not.
 - [ ] No flavor names in `boostText`, `innateText`, or `exceedText`.
@@ -123,3 +123,74 @@ Use this checklist whenever adding or updating a fighter:
 - [ ] Dedicated unit + regression tests added and wired into `package.json`'s `"test"` script (using dynamic `CHARACTERS` derivation rather than hardcoded roster counts).
 - [ ] Missing **Locale Overlay** entries warn non-blockingly and fall back cleanly to canonical English (ADR-0016 / ADR-0018).
 - [ ] `npm run build:game`, `npm run lint`, and `npm test` (including `tests/roster-consistency.test.ts`) all pass.
+
+---
+
+## 4. Lessons from Goro, MK Fatalities & Balance Gauntlet Tuning (2026-12-18)
+
+Follow-up lessons learned from implementing **Goro** (54th fighter, 4th Mortal Kombat), fixing cross-roster inconsistencies, auditing the **Enemy CPU** (`src/ai/`), and tuning him inside the certified 12-fighter **Balance Gauntlet**:
+
+1. **Test every `Engine.playBoost` branch, not just `resolve(ctx)`:**
+   - `Engine.playBoost` previously executed `nowDraw` and `nowClose` only in the continuous branch, silently dropping those fields on three existing non-continuous boosts (`baiken_karatakewari`, `gio_sol_nascente`, `gio_ventania`). Exercise non-continuous instant fields through real `Engine.playBoost` calls.
+2. **Never hardcode season thresholds or `buttonLabel` overrides:**
+   - Mortal Kombat `fatalityThreshold` varies per fighter (`subzero: 6`, `goro: 7`, `scorpion`/`raiden: 8`). Hardcoded `<= 8` / `<= 10` checks in `src/ai/layer2/evaluator.ts`, `src/ai/layer2/yield-policy.ts`, and `src/ai/layer3/neutral-evaluator.ts` gave false Exceed urgency bonuses — always read `player.fatalityCard.fatalityThreshold` (with fallback `8`).
+   - Hardcoding `action.buttonLabel` overrides `charActionLabel()`'s dynamic Normal/Exceeded text and breaks EN/CS parity. Leave it unset unless the label cannot be derived from `Action:`.
+3. **Preserve new terminal `winReason` values end-to-end in headless harnesses:**
+   - `Engine.runHeadlessMatch` mapped every life/KO ending to `'ko'`, hiding Fatality victories in `scripts/benchmark-ai.mjs`. Whenever adding a new win condition, propagate `e.winReason` through `runHeadlessMatch` and add it to benchmark `reasons` tallies.
+4. **Audit keyword stacks & boost costs against season peers before trusting "looks reasonable":**
+   - Goro's initial draft stacked `6` premium keywords (`2` `stunImmune`, `2` `ignoreGuard`, `2` `ignoreArmor`) vs. `1–2` on Scorpion, Sub-Zero, and Raiden, plus a `0`-Gauge adjacent-place attack (`Leaping Stomp`) and a `0`-Force `[+] +3 POW + stunImmune` boost (`Shokan Slam`). That combination invalidated zoners and mobile fighters (`axl`, `millia`, `ramlethal` all `6–0`), driving him to **`70.8%` WR (`51–21–0`)**.
+5. **Separate overtuned cards from Enemy AI failures using telemetry & clean probes:**
+   - Check `strike / boost / hit-rate` splits first: `goro_telestomp` showed **`92` strikes / `0` boosts (`95.7%` HR)**, an unmistakable autopilot button. After removing `stunImmune` and toning down stats, usage normalized to **`33` strikes / `15` boosts**.
+   - Verify Layer 1/2/3 probes directly (`canCardReachAtDist(card, dist, player, opponent, charDef, boostRangeMaxBonus, isInitiating)`, `SimulateStrikePreview` differential parity, and `solveStrike` at `60` vs. `200` iterations) before blaming opponent AI for blowouts. Note that when replaying live matches, wrap policy callbacks instead of patching `Engine.prototype.logMsg` globally — IS-MCTS rollout clones fire `logMsg` thousands of times and drown/time out logs.
+6. **Surgical nerfs hit the `[40%, 60%]` band fast without losing fighter identity:**
+   - Four targeted adjustments (`Leaping Stomp` `POW 5→4`, `ARM 2→1`, `GRD 4→2`, no `stunImmune`; `Punch Walk` `ARM 1→0`; `Dragon Fangs` `POW 6→5`, boost dropped `+1 ARM`; `Shokan Slam` boost `force: 0→1`) moved Goro across 72 `Modern Champion` gauntlet games from **`51–21–0` (`70.8%`, `avgLifeDiff +7.42`, three `6–0` sweeps)** to **`38–34–0` (`52.8%`, CI `[41.4%, 63.9%]`, P1/P2 `52.8%/52.8%`, `avgLifeDiff +0.94`, `meanTurns 26.3`, `0` sweeps, `0` illegal fallbacks, `7` Fatality wins)**.
+7. **Sync exports and Locale Overlays in lockstep after every card edit:**
+   - Run `npm run native:export-roster` after modifying `game/cards.js` (stale `native/generated/card-dsl.json` fails `tests/native-protocol.test.ts`), sync Czech `actionLabel` / card text (`cs-cards-*.js`) whenever EN text changes, and keep roster-count comments in `game/fighter-preview.js` current.
+   - Note on benchmark runtime: 72-game `--runs=3 --rollouts=64` gauntlet runs on 4 workers take ~6 minutes, which can brush HTTP exec timeouts even when the JSON output completes — pass `--out=/tmp/<name>.json` so results are always persisted and inspectable.
+
+---
+
+## 5. Custom Normal Splits: `2×8` vs. `3/1` vs. `0`-Copy Cuts (2026-12-19)
+
+When evaluating whether extreme custom fighters should shift their Normal ratios past **Ibuki**'s `3/1` split—or drop a Normal type to `0` copies—we audited all **16** `isCustom: true` fighters (`game/cards.js`) against *Exceed*'s RPS triangle (`docs/exceed-strategy-guides-and-ai-analysis.md`) and live kit data.
+
+### Key Design Lessons
+1. **Avoid `0`-copy cuts — they create permanent Turn-1 "Liberated Zones":**
+   - In *Exceed*, *"the threat is stronger than the execution."* Even a single hidden copy keeps the opponent respecting that option; starting at `0` solves a branch of the opponent's Normal Matrix before the game begins.
+   - **`Dive: 0` is uniquely punishing:** among all 16 custom fighters, **only E. Honda** (`Salt Throw`) has a built-in opponent Continuous Boost wipe. Everyone else relies strictly on `Dive`'s `Tech` Boost as their pressure valve against stacked buffs.
+   - **`Focus: 0`** permanently forfeits **`Reading`** (checkmate/initiative Boost) and the sole `2 ARM / 5 GRD` stall card for `0`-Armor fighters (**Rashid**, **Kimberly**).
+   - **`Cross: 0`** gives up the Range-2 `SPD 6` check (especially dangerous on slow kits like **Goro** at `avgSpd: 3.00`).
+   - **`Assault: 0`** sacrifices `0F: Retreat up to 4`, a top emergency escape button even on zoners (**Dhalsim**, **F.A.N.G**) whose attack half prefers mid-range.
+   - **`Spike: 0`** removes the universal `Ignore Armor, Ignore Guard` poke, letting armored walls (**Focus**, **Potemkin**, **E. Honda**, **Goro**) stall until Special/Gauge pierce arrives.
+   - **`Sweep: 0`** drops the `6 POW / 6 GRD` mid-range check (`7 POW` stun threshold) and `[+] +2 SPD` Boost.
+2. **Treat Normals as abstract archetypes, not literal animations:**
+   - Do not cut a Normal purely for literal visual wording. For example, **Balrog**'s `Sweep` reads cleanly as a slow, heavy looping haymaker/overhand punch that knocks a card out of the opponent's hand rather than a literal kick; **Dhalsim**'s `Grasp` is a stretchy-arm throw; **Goro**'s `Dive` is a leaping tackle.
+3. **Remember `3` copies triples EX-pair combinations:**
+   - Raising a Normal from `2 → 3` copies jumps from `C(2,2) = 1` pair combination to `C(3,2) = 3` (`3×` EX-pair odds), while dropping its counterpart to `1` makes the match swingier once that single copy enters Discard/Gauge.
+4. **The sweet spot across the roster:**
+   - **Standard `2×8`** for balanced all-rounders (**Sub-Zero**, **Scorpion**, and all official published fighters).
+   - **`3/1` (`makeCustomNormals`, always `16` Normals total, every type `≥ 1`)** for strong archetypes—preserves character identity without creating Turn-1 deadzones.
+   - *(Tech note: `buildDeck`, `FighterPreview`, `normalMatrixData`, and Layer 1 belief already support `copies: 0`, though `normalMatrixHTML` in `game/render.js` would need filtering if `0`-copy rows are ever introduced.)*
+
+### Applied Custom Normal Splits (All 16 `isCustom: true` Fighters)
+
+| Fighter | Set | Split | `3×` Normals | `1×` Normals | Rationale |
+| :--- | :---: | :---: | :--- | :--- | :--- |
+| **Ibuki** | SF | `3/1` | `Cross`, `Dive` | `Block`, `Focus` | Benchmark kunoichi hit-and-run & cross-up mix-up (`0` Armor). |
+| **Blanka** | SF | `3/1` | `Dive`, `Cross` | `Block`, `Spike` | Cross-up trickster; keeps `Spike:1` as live armor-pierce threat. |
+| **Dhalsim** | SF | `3/1` | `Spike`, `Sweep` | `Assault`, `Grasp` | Extreme zoner; keeps `Assault:1` (`Retreat ≤4`) & `Dive:2` (`Tech`). |
+| **Balrog** | SF | `3/1` | `Assault`, `Focus` | `Sweep`, `Dive` | Charge boxer; `Sweep:1` reads as heavy haymaker, `Dive:1` keeps `Tech`. |
+| **Juri Han** | SF | `3/1` | `Assault`, `Sweep` | `Block`, `Focus` | Fast Taekwondo rushdown (`avgSpd: 4.86`, `0` Armor). |
+| **E. Honda** | SF | `3/1` | `Focus`, `Grasp` | `Cross`, `Dive` | Armored sumo grappler (`Focus`/`Grasp` wall & throws; `Salt Throw` covers extra Boost hate). |
+| **F.A.N.G** | SF | `3/1` | `Cross`, `Spike` | `Focus`, `Assault` | Slippery trap zoner (`16/34 = 47%` Normal share). |
+| **Kimberly** | SF | `3/1` | `Assault`, `Dive` | `Block`, `Focus` | Hyper-fast Bushinryu ninja (`+1 SPD / −1 POW` Normals, `0` Armor). |
+| **Rashid** *(added 2026-12-19)* | SF | `3/1` | `Assault`, `Cross` | `Block`, `Focus` | Highest aggression (`0.84`), lowest defense (`0.25`); maximizes Whirlwind-surfing movement. |
+| **Raiden** *(added 2026-12-19)* | MK | `3/1` | `Assault`, `Grasp` | `Block`, `Focus` | Teleport mix-up & corner push (`Grasp` sets up Exceeded short-push **2 Life Loss**). |
+| **Goro** *(added 2026-12-19)* | MK | `3/1` | `Focus`, `Grasp` | `Cross`, `Dive` | Slowest brute (`avgSpd: 3.00`, `+1 ARM` Normals); keeps `Cross:1` & `Dive:1` live. |
+| **Scorpion** | MK | `2×8` | — | — | Balanced midrange all-rounder (Pull-draw Innate benefits from keeping `Grasp:2`). |
+| **Sub-Zero** | MK | `2×8` | — | — | Most balanced custom setup/control fighter. |
+| **Johnny Cage** *(added 2026-12-19)* | MK | `3/1` | `Cross`, `Sweep` | `Block`, `Focus` | Face-Up pressure & rushdown striker (`Cross`/`Sweep` initiative checks). |
+| **Sonya Blade** *(added 2026-12-19)* | MK | `3/1` | `Assault`, `Spike` | `Block`, `Sweep` | Range 2+ mobile initiator (`Assault`/`Spike` precision & pierce). |
+| **Liu Kang** *(added 2026-12-19)* | MK | `3/1` | `Dive`, `Sweep` | `Block`, `Focus` | Normal-Attack initiation specialist (`Dive`/`Sweep` pressure with `+1 POW`). |
+
+

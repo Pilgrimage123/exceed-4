@@ -11,6 +11,10 @@
  */
 
 import {
+  getEffectiveCardGaugeCost,
+  isHighValueFreeContinuousBoost,
+} from '../calibration/features.ts';
+import {
   StrikeTranspositionCache,
   canCardReachAtDist,
   canCardReachAtDistWithSetOption,
@@ -78,8 +82,10 @@ export function chooseModernMulliganKeys(
 
     let score = 0;
     const gCost = c.gaugeCost || 0;
-    if (gCost >= 3) score -= 2.4; // Unaffordable Turn-1 Ultra brick
-    else if (gCost >= 2) score -= 1.3;
+    const freeSynergyBoost = isHighValueFreeContinuousBoost(c);
+    if (gCost >= 3) score -= freeSynergyBoost ? 0.35 : 2.4; // Keep Ultras with high-impact 0-Force synergy boosts
+    else if (gCost >= 2) score -= freeSynergyBoost ? 0.15 : 1.3;
+    if (freeSynergyBoost) score += 0.85;
 
     if (c.alwaysMiss) {
       // Passive Block on Turn 1 is low utility unless its boost is strong economy
@@ -231,7 +237,7 @@ export function createModernAiPolicy(
     for (const hc of player.hand) totalForce += engine.forceValueOfCard(hc);
     for (const gc of player.gauge) totalForce += engine.forceValueOfCard(gc);
     return player.hand.some((c) => {
-      if ((c.gaugeCost || 0) > gaugeCount) return false;
+      if (getEffectiveCardGaugeCost(engine, player, c) > gaugeCount) return false;
       const remForce = Math.max(0, totalForce - engine.forceValueOfCard(c));
       return canCardReachAtDistWithSetOption(c, dist, player, opp, charDef, remForce, gaugeCount, true);
     });
@@ -502,7 +508,7 @@ export function createModernAiPolicy(
       let bestBoost: Layer2CardInstance | null = null;
       let bestBoostScore = -1e9;
       for (const c of peeked) {
-        if (!c.alwaysMiss && c.range && dist >= c.range[0] && dist <= c.range[1] && (c.gaugeCost || 0) <= gauge) {
+        if (!c.alwaysMiss && c.range && dist >= c.range[0] && dist <= c.range[1] && getEffectiveCardGaugeCost(engine, player, c) <= gauge) {
           const s = (c.pow || 0) + (c.spd || 0) * 0.5;
           if (s > bestStrikeScore) {
             bestStrikeScore = s;
@@ -649,7 +655,7 @@ export function createModernAiPolicy(
     },
 
     chooseCancelMoveDirection(
-      _engine: Layer2EngineInstance,
+      engine: Layer2EngineInstance,
       player: Layer2EnginePlayer,
       opp: Layer2EnginePlayer,
       moveAmount: number,
@@ -661,7 +667,7 @@ export function createModernAiPolicy(
       const amt = moveAmount || 1;
       const charDef = globals.CHARACTERS[player.characterKey] as Record<string, any> | undefined;
       const fit = (d: number) =>
-        player.hand.filter((c) => (c.gaugeCost || 0) <= player.gauge.length && canCardReachAtDist(c, d, player, opp, charDef)).length;
+        player.hand.filter((c) => getEffectiveCardGaugeCost(engine, player, c) <= player.gauge.length && canCardReachAtDist(c, d, player, opp, charDef)).length;
       const stayFit = fit(dist);
       const advFit = fit(Math.max(1, dist - amt));
       const retFit = fit(Math.min(8, dist + amt));
@@ -679,6 +685,7 @@ export function createModernAiPolicy(
         handOverride?: readonly Layer2CardInstance[] | null;
         oppKnownStrike?: { card: Layer2CardInstance; isEx?: boolean } | null;
         activeReadingKey?: string | null;
+        oppSetHint?: { fromWildSwing: boolean; isEX: boolean; cardsCommitted: 0 | 1 | 2; faceUpCardKey?: string | null } | null;
       },
     ) {
       syncTurnCache(engine);
@@ -701,6 +708,7 @@ export function createModernAiPolicy(
         activeReadingKey: ctx.activeReadingKey || null,
         oppKnownFaceUpKey: ctx.oppKnownStrike && ctx.oppKnownStrike.card ? ctx.oppKnownStrike.card.key : null,
         oppKnownFaceUpEx: !!(ctx.oppKnownStrike && ctx.oppKnownStrike.isEx),
+        oppSetHint: ctx.oppSetHint || null,
         useAnalyticBaseline: !!opts.useAnalyticBaseline,
         seed: nextSeed(),
         cache: strikeCache,

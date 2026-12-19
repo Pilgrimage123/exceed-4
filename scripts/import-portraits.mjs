@@ -1,3 +1,9 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
+
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
 }
@@ -418,4 +424,714 @@ export function analyzePortraitQuality(rawBuf, matBuf, backdropMode = 'black-mat
       inkRatio,
     },
   };
+}
+
+// ============================================================
+// OVER-THE-TOP ACTION ENERGY STANDARD & AUTOMATED GATE
+// Calibrated empirically across all 54 approved 1:1 portraits
+// (min spanW=89.4%, min wingFg=10.8%, min vivid=5.8%, min rim=21.9%).
+// ============================================================
+
+export const ACTION_ENERGY_SPEC = Object.freeze({
+  styleAnchor: 'Strict semi-realistic painterly realism (Ryu / Cammy benchmark) on pure #000000 black-matte — zero flat anime cel-shading, zero caricature drift, zero generic wrist rings.',
+  hallmarks: Object.freeze([
+    {
+      id: 'foreshortening_dutch_tilt',
+      label: 'Extreme 35mm Foreshortening & 5–15° Dutch Camera Tilt',
+      requirement: 'Punch, kick, weapon, or focal limb lunges forcefully toward the lens with dynamic diagonal energy — never a stiff passport bust or neutral standing pose.',
+    },
+    {
+      id: 'wind_whipped_motion',
+      label: 'Wind-Whipped Hair, Ribbons & Cloth',
+      requirement: 'Hair locks, headbands, scarves, sashes, sleeves, or cloaks whip violently in a coherent motion arc.',
+    },
+    {
+      id: 'explosive_vfx_and_rim_light',
+      label: 'Explosive Impact VFX, Kinetic Streaks & Electric Rim Light',
+      requirement: 'Lore-accurate sparks, shockwaves, elemental surges, and high-chroma chiaroscuro rim lighting separate dark edges (>= RGB 20–24) from #000000.',
+    },
+    {
+      id: 'theatrical_fighting_expression',
+      label: 'Big Theatrical Fighting Expression (Temperament-Matched)',
+      requirement: 'Intense kiai shout, fierce grin, predatory focus, or icy battle glare with unique brow geometry — never a blank, polite, or catalog face.',
+    },
+    {
+      id: 'heroic_exaggerated_proportions',
+      label: 'Exaggerated 90s-Arcade Heroic Proportions & Wing Breakout',
+      requirement: 'Core head/torso centered in inner 2:3 band (16.7%–83.3% X) while limbs, weapons, hair, or VFX surge boldly into the outer left/right pop-out wings (2–4% clean T/L/R #000000 margins; bottom-only leg exit).',
+    },
+  ]),
+  thresholds: Object.freeze({
+    minSpanWError: 0.76,
+    minSpanWWarn: 0.84,
+    minWingFgError: 0.04,
+    minWingFgWarn: 0.08,
+    minVividWarn: 0.03,
+    minRimWarn: 0.15,
+  }),
+});
+
+export function analyzeActionEnergy(matBuf) {
+  const { data, width: w, height: h } = matBuf;
+  const wingLeftEnd = Math.floor(w * 0.17);
+  const wingRightStart = Math.ceil(w * 0.83);
+  const bodyMaxY = Math.floor(h * 0.85);
+
+  let fgPx = 0;
+  let wingFgPx = 0;
+  let vividPx = 0;
+  let perimPx = 0;
+  let rimPx = 0;
+  let minX = w;
+  let maxX = -1;
+
+  for (let y = 0; y < bodyMaxY; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      if (data[i + 3] < 64) continue;
+      fgPx++;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (x < wingLeftEnd || x >= wingRightStart) wingFgPx++;
+
+      const r = data[i];
+      const g = data[i + 1];
+      const b = data[i + 2];
+      const maxC = Math.max(r, g, b);
+      const minC = Math.min(r, g, b);
+      const sat = maxC - minC;
+      if (sat >= 75 && maxC >= 135) vividPx++;
+
+      if (x > 0 && x < w - 1 && y > 0 && y < bodyMaxY - 1) {
+        const adjBg =
+          data[(y * w + (x - 1)) * 4 + 3] < 64 ||
+          data[(y * w + (x + 1)) * 4 + 3] < 64 ||
+          data[((y - 1) * w + x) * 4 + 3] < 64;
+        if (adjBg) {
+          perimPx++;
+          if (maxC >= 110 || sat >= 50) rimPx++;
+        }
+      }
+    }
+  }
+
+  const spanW = maxX >= minX ? (maxX - minX + 1) / Math.max(1, w) : 0;
+  const wingFgPct = wingFgPx / Math.max(1, fgPx);
+  const vividPct = vividPx / Math.max(1, fgPx);
+  const rimPct = rimPx / Math.max(1, perimPx);
+
+  const errors = [];
+  const warnings = [];
+  const t = ACTION_ENERGY_SPEC.thresholds;
+
+  if (spanW < t.minSpanWError) {
+    errors.push({
+      code: 'static-narrow-silhouette',
+      message: `Pose too narrow/static for over-the-top action standard (spanW ${(spanW * 100).toFixed(1)}% < ${(t.minSpanWError * 100).toFixed(0)}%; roster min 89.4%)`,
+    });
+  } else if (spanW < t.minSpanWWarn) {
+    warnings.push({
+      code: 'low-action-reach',
+      message: `Moderate action reach (spanW ${(spanW * 100).toFixed(1)}% < ${(t.minSpanWWarn * 100).toFixed(0)}%) — push foreshortening/limbs wider into pop-out wings`,
+    });
+  }
+
+  if (wingFgPct < t.minWingFgError) {
+    errors.push({
+      code: 'no-wing-breakout',
+      message: `No dynamic wing breakout (outer-wing pixels ${(wingFgPct * 100).toFixed(1)}% < ${(t.minWingFgError * 100).toFixed(0)}%; roster min 10.8%) — extend limbs, weapons, hair, or VFX into left/right wings`,
+    });
+  } else if (wingFgPct < t.minWingFgWarn) {
+    warnings.push({
+      code: 'weak-wing-breakout',
+      message: `Light wing breakout (${(wingFgPct * 100).toFixed(1)}% < ${(t.minWingFgWarn * 100).toFixed(0)}%) — verify dramatic Fighter Preview pop-out silhouette`,
+    });
+  }
+
+  if (vividPct < t.minVividWarn) {
+    warnings.push({
+      code: 'low-kinetic-vfx',
+      message: `Low high-chroma kinetic VFX/energy (${(vividPct * 100).toFixed(1)}% < ${(t.minVividWarn * 100).toFixed(0)}%) — verify explosive sparks, elemental surge, or vivid rim accents`,
+    });
+  }
+
+  if (rimPct < t.minRimWarn) {
+    warnings.push({
+      code: 'weak-rim-separation',
+      message: `Weak chiaroscuro rim-light separation (${(rimPct * 100).toFixed(1)}% < ${(t.minRimWarn * 100).toFixed(0)}%) — strengthen electric rim lighting against #000000`,
+    });
+  }
+
+  return {
+    passed: errors.length === 0,
+    errors,
+    warnings,
+    metrics: {
+      spanW,
+      wingFgPct,
+      vividPct,
+      rimPct,
+    },
+    checklist: ACTION_ENERGY_SPEC.hallmarks.map((h) => ({ id: h.id, label: h.label })),
+  };
+}
+
+// ============================================================
+// UNIFIED PORTRAIT PIPELINE CLI
+// Enforces: lock guard, archive/rollback, black-matte + seedBgPoints only
+// (no unmultGlowRegions for new/unlocked fighters), over-the-top action energy
+// gate, Retina 720/480/720 fast/ WebPs, contact + 2x QA zoom sheets, and
+// SHA-256 hash verification.
+// ============================================================
+
+const ROOT = path.resolve(import.meta.dirname, '..');
+const MANIFEST_PATH = path.join(ROOT, 'assets', 'portraits', 'manifest.json');
+const ARCHIVE_ROOT = path.join(ROOT, 'assets', 'portraits', 'archive');
+const PUBLIC_PORTRAITS = path.join(ROOT, 'public', 'assets', 'portraits');
+const FAST_PORTRAITS = path.join(PUBLIC_PORTRAITS, 'fast');
+const RETINA_FAST_SPECS = Object.freeze({
+  photo: { width: 720, height: 720, quality: 72 },
+  headshot: { width: 480, height: 600, quality: 72 },
+  popout: { width: 720, height: 720, quality: 68, alphaQuality: 55 },
+});
+
+function sha256DataUri(buf, mime) {
+  return crypto.createHash('sha256').update(`data:${mime};base64,${buf.toString('base64')}`, 'utf8').digest('hex');
+}
+
+function readManifest() {
+  return JSON.parse(fs.readFileSync(MANIFEST_PATH, 'utf8'));
+}
+
+function writeManifest(manifest) {
+  fs.writeFileSync(MANIFEST_PATH, JSON.stringify(manifest, null, 2) + '\n', 'utf8');
+}
+
+function parseJpegDims(buf) {
+  let i = 2;
+  while (i < buf.length) {
+    if (buf[i] !== 0xff) { i++; continue; }
+    const marker = buf[i + 1];
+    if (marker === 0xc0 || marker === 0xc2) {
+      return { height: buf.readUInt16BE(i + 5), width: buf.readUInt16BE(i + 7) };
+    }
+    const len = buf.readUInt16BE(i + 2);
+    i += 2 + len;
+  }
+  return { width: 0, height: 0 };
+}
+
+function parseWebpDims(buf) {
+  const tag = buf.toString('ascii', 12, 16);
+  if (tag === 'VP8X') return { width: 1 + buf.readUIntLE(24, 3), height: 1 + buf.readUIntLE(27, 3) };
+  if (tag === 'VP8 ') return { width: buf.readUInt16LE(26) & 0x3fff, height: buf.readUInt16LE(28) & 0x3fff };
+  if (tag === 'VP8L') {
+    const b = buf.readUInt32LE(21);
+    return { width: (b & 0x3fff) + 1, height: ((b >> 14) & 0x3fff) + 1 };
+  }
+  return { width: 0, height: 0 };
+}
+
+function parseKeyList(raw) {
+  return String(raw || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function getArgValue(args, flag) {
+  const idx = args.indexOf(flag);
+  if (idx === -1 || idx + 1 >= args.length) return null;
+  const val = args[idx + 1];
+  return val.startsWith('--') ? null : val;
+}
+
+function getSecondArgValue(args, flag) {
+  const idx = args.indexOf(flag);
+  if (idx === -1 || idx + 2 >= args.length) return null;
+  const val = args[idx + 2];
+  return val.startsWith('--') ? null : val;
+}
+
+function archiveFighterAssets(key, entry) {
+  const ts = new Date().toISOString().replace(/[:.]/g, '-');
+  const dir = path.join(ARCHIVE_ROOT, `${key}_${ts}`);
+  fs.mkdirSync(dir, { recursive: true });
+  const files = [
+    ['photo.jpg', path.join(PUBLIC_PORTRAITS, 'photos', `${key}.jpg`)],
+    ['headshot.jpg', path.join(PUBLIC_PORTRAITS, 'headshots', `${key}.jpg`)],
+    ['base.webp', path.join(PUBLIC_PORTRAITS, 'popouts', `${key}_base.webp`)],
+    ['overhang.webp', path.join(PUBLIC_PORTRAITS, 'popouts', `${key}_overhang.webp`)],
+    ['fast_photo.webp', path.join(FAST_PORTRAITS, 'photos', `${key}.webp`)],
+    ['fast_headshot.webp', path.join(FAST_PORTRAITS, 'headshots', `${key}.webp`)],
+    ['fast_base.webp', path.join(FAST_PORTRAITS, 'popouts', `${key}_base.webp`)],
+    ['fast_overhang.webp', path.join(FAST_PORTRAITS, 'popouts', `${key}_overhang.webp`)],
+  ];
+  if (entry?.sourcePath) {
+    const rawAbs = path.join(ROOT, entry.sourcePath);
+    if (fs.existsSync(rawAbs)) {
+      files.push([`raw${path.extname(rawAbs)}`, rawAbs]);
+    }
+  }
+  const saved = [];
+  for (const [name, src] of files) {
+    if (fs.existsSync(src)) {
+      fs.copyFileSync(src, path.join(dir, name));
+      saved.push(name);
+    }
+  }
+  fs.writeFileSync(path.join(dir, 'manifest-entry.json'), JSON.stringify(entry ?? null, null, 2) + '\n', 'utf8');
+  return { dir, saved };
+}
+
+function generateFastWebps(key) {
+  const pSrc = path.join(PUBLIC_PORTRAITS, 'photos', `${key}.jpg`);
+  const hSrc = path.join(PUBLIC_PORTRAITS, 'headshots', `${key}.jpg`);
+  const bSrc = path.join(PUBLIC_PORTRAITS, 'popouts', `${key}_base.webp`);
+  const oSrc = path.join(PUBLIC_PORTRAITS, 'popouts', `${key}_overhang.webp`);
+
+  const pDst = path.join(FAST_PORTRAITS, 'photos', `${key}.webp`);
+  const hDst = path.join(FAST_PORTRAITS, 'headshots', `${key}.webp`);
+  const bDst = path.join(FAST_PORTRAITS, 'popouts', `${key}_base.webp`);
+  const oDst = path.join(FAST_PORTRAITS, 'popouts', `${key}_overhang.webp`);
+
+  for (const d of [path.dirname(pDst), path.dirname(hDst), path.dirname(bDst)]) {
+    fs.mkdirSync(d, { recursive: true });
+  }
+
+  execFileSync('convert', [pSrc, '-strip', '-resize', `${RETINA_FAST_SPECS.photo.width}x${RETINA_FAST_SPECS.photo.height}>`, '-quality', String(RETINA_FAST_SPECS.photo.quality), '-define', 'webp:method=5', pDst]);
+  execFileSync('convert', [hSrc, '-strip', '-resize', `${RETINA_FAST_SPECS.headshot.width}x${RETINA_FAST_SPECS.headshot.height}>`, '-quality', String(RETINA_FAST_SPECS.headshot.quality), '-define', 'webp:method=5', hDst]);
+  for (const [src, dst] of [[bSrc, bDst], [oSrc, oDst]]) {
+    execFileSync('convert', [
+      src, '-strip', '-resize', `${RETINA_FAST_SPECS.popout.width}x${RETINA_FAST_SPECS.popout.height}>`,
+      '-quality', String(RETINA_FAST_SPECS.popout.quality),
+      '-define', 'webp:lossless=false',
+      '-define', 'webp:alpha-compression=1',
+      '-define', 'webp:alpha-filtering=1',
+      '-define', `webp:alpha-quality=${RETINA_FAST_SPECS.popout.alphaQuality}`,
+      '-define', 'webp:method=5',
+      dst,
+    ]);
+  }
+}
+
+function buildQaSheets(key, stageDir, rawPath, photoPath, hsPath, basePath, overhangPath) {
+  const contactPath = path.join(stageDir, `${key}_contact-sheet.png`);
+  const zoomPath = path.join(stageDir, `${key}_qa-zoom-sheet.png`);
+  // Contact sheet: Raw | Full Photo | Headshot | Popout Base
+  execFileSync('ffmpeg', [
+    '-v', 'error', '-y',
+    '-i', rawPath,
+    '-i', photoPath,
+    '-i', hsPath,
+    '-i', basePath,
+    '-filter_complex',
+    '[0:v]scale=360:360[v0];[1:v]scale=360:360[v1];[2:v]scale=288:360,pad=360:360:(ow-iw)/2:0:black[v2];[3:v]scale=360:360[v3];[v0][v1][v2][v3]hstack=inputs=4[out]',
+    '-map', '[out]',
+    contactPath,
+  ]);
+  // 2x QA Zoom sheet: Headshot vs Overhang side by side at high resolution
+  execFileSync('ffmpeg', [
+    '-v', 'error', '-y',
+    '-i', hsPath,
+    '-i', overhangPath,
+    '-filter_complex',
+    '[0:v]scale=576:720[z0];[1:v]scale=720:720[z1];[z0][z1]hstack=inputs=2[out]',
+    '-map', '[out]',
+    zoomPath,
+  ]);
+  return { contactPath, zoomPath };
+}
+
+function decodeWebpRgbaScaled(filePath, size = 180) {
+  const raw = execFileSync('ffmpeg', [
+    '-v', 'error',
+    '-i', filePath,
+    '-vf', `scale=${size}:${size}`,
+    '-f', 'rawvideo',
+    '-pix_fmt', 'rgba',
+    '-',
+  ], { maxBuffer: 8 * 1024 * 1024 });
+  return { data: new Uint8ClampedArray(raw), width: size, height: size };
+}
+
+function runAudit(manifest) {
+  const issues = [];
+  const legacyUnmult = [];
+  const nonRetinaFast = [];
+  const actionEnergyWarnings = [];
+  const keys = Object.keys(manifest.fighters).sort();
+
+  for (const key of keys) {
+    const entry = manifest.fighters[key];
+    const unmult = Array.isArray(entry.backdrop?.unmultGlowRegions) ? entry.backdrop.unmultGlowRegions : [];
+    if (unmult.length > 0) {
+      if (entry.locked) legacyUnmult.push(key);
+      else issues.push(`${key}: unlocked/new entry uses banned backdrop.unmultGlowRegions`);
+    }
+    if (entry.locked && entry.status !== 'approved') {
+      issues.push(`${key}: locked=true requires status="approved" (got "${entry.status}")`);
+    }
+    const pPath = path.join(PUBLIC_PORTRAITS, 'photos', `${key}.jpg`);
+    const hPath = path.join(PUBLIC_PORTRAITS, 'headshots', `${key}.jpg`);
+    const bPath = path.join(PUBLIC_PORTRAITS, 'popouts', `${key}_base.webp`);
+    const oPath = path.join(PUBLIC_PORTRAITS, 'popouts', `${key}_overhang.webp`);
+
+    for (const [label, fPath, expectedMime, expectedHash, checkFn] of [
+      ['photo', pPath, 'image/jpeg', entry.fullHash, (buf) => {
+        const d = parseJpegDims(buf);
+        return d.width === 720 && d.height === 720 ? null : `expected 720x720 (got ${d.width}x${d.height})`;
+      }],
+      ['headshot', hPath, 'image/jpeg', entry.headshotHash, (buf) => {
+        const d = parseJpegDims(buf);
+        return d.width === 480 && d.height === 600 ? null : `expected 480x600 (got ${d.width}x${d.height})`;
+      }],
+      ['base', bPath, 'image/webp', entry.popout?.baseHash, (buf) => {
+        const d = parseWebpDims(buf);
+        return d.width === 720 && d.height === 720 ? null : `expected 720x720 (got ${d.width}x${d.height})`;
+      }],
+      ['overhang', oPath, 'image/webp', entry.popout?.overhangHash, (buf) => {
+        const d = parseWebpDims(buf);
+        return d.width === 720 && d.height === 720 ? null : `expected 720x720 (got ${d.width}x${d.height})`;
+      }],
+    ]) {
+      if (!fs.existsSync(fPath)) {
+        issues.push(`${key}: missing canonical ${label} (${fPath})`);
+        continue;
+      }
+      const buf = fs.readFileSync(fPath);
+      const dimErr = checkFn(buf);
+      if (dimErr) issues.push(`${key}: ${label} ${dimErr}`);
+      if (entry.locked && expectedHash) {
+        const actualHash = sha256DataUri(buf, expectedMime);
+        if (actualHash !== expectedHash) {
+          issues.push(`${key}: ${label} SHA-256 drift (expected ${expectedHash.slice(0, 12)}, got ${actualHash.slice(0, 12)})`);
+        }
+      }
+    }
+
+    if (fs.existsSync(bPath)) {
+      const ae = analyzeActionEnergy(decodeWebpRgbaScaled(bPath, 180));
+      for (const err of ae.errors) {
+        issues.push(`${key}: action-energy ${err.code} — ${err.message}`);
+      }
+      for (const warn of ae.warnings) {
+        actionEnergyWarnings.push(`${key}: ${warn.code}`);
+      }
+    }
+
+    for (const [sub, ext, expW, expH] of [
+      ['photos', '.webp', 720, 720],
+      ['headshots', '.webp', 480, 600],
+      ['popouts', '_base.webp', 720, 720],
+      ['popouts', '_overhang.webp', 720, 720],
+    ]) {
+      const fp = path.join(FAST_PORTRAITS, sub, `${key}${ext}`);
+      if (!fs.existsSync(fp)) {
+        issues.push(`${key}: missing fast WebP ${fp}`);
+        continue;
+      }
+      const d = parseWebpDims(fs.readFileSync(fp));
+      if (d.width !== expW || d.height !== expH) {
+        nonRetinaFast.push(`${key}:${sub}${ext}=${d.width}x${d.height}`);
+      }
+    }
+  }
+
+  return {
+    totalFighters: keys.length,
+    lockedCount: keys.filter((k) => manifest.fighters[k].locked).length,
+    legacyUnmultCount: legacyUnmult.length,
+    nonRetinaFastCount: nonRetinaFast.length,
+    actionEnergyWarningCount: actionEnergyWarnings.length,
+    issues,
+  };
+}
+
+function printPromptBrief(key) {
+  console.log(`=== OVER-THE-TOP ACTION ENERGY PORTRAIT BRIEF (${key || '<fighter_key>'}) ===
+Style Anchor: ${ACTION_ENERGY_SPEC.styleAnchor}
+
+MANDATORY 5 OVER-THE-TOP 90s-ARCADE ACTION HALLMARKS:
+${ACTION_ENERGY_SPEC.hallmarks.map((h, i) => `  ${i + 1}. ${h.label}: ${h.requirement}`).join('\n')}
+
+FRAMING & CANON GUARDRAILS:
+  - 1:1 square (1024x1024) on pure solid #000000 black studio backdrop (no checkerboards, no guide bars).
+  - Core head/torso centered in inner 2:3 band (16.7%-83.3% X), eyes ~18-25% Y, chin ~30-33% Y.
+  - 2-4% clean pure #000000 margins on top, left, and right; ONLY lower thighs/legs exit the bottom margin.
+  - Flip-safe (passes horizontal scaleX(-1) mirror; no legible text, no flat 90-degree profile).
+  - Strict hand wear & weapon fidelity (L:5 / R:5 fingers, rare open palm, zero generic wrist rings).
+
+AUTOMATED PIPELINE ACTION-ENERGY GATE (analyzeActionEnergy):
+  - Blocking errors: spanW < 76% (static-narrow-silhouette), outer-wing pixels < 4% (no-wing-breakout)
+  - Warnings: spanW < 84%, outer-wing pixels < 8%, vivid kinetic VFX < 3%, rim separation < 15%
+  - Matting: pure black-matte + seedBgPoints ONLY (backdrop.unmultGlowRegions is banned).
+`);
+}
+
+function printCliHelp() {
+  console.log(`Unified Portrait Pipeline CLI (scripts/import-portraits.mjs)
+
+Commands:
+  --audit                                              Verify locks, dims, Retina fast WebPs, unmult ban, and action-energy gate
+  --prompt-brief [<key>]                               Print Over-the-Top Action Energy + Ryu/Cammy painterly realism prompt brief
+  --list                                               List fighters and lock status
+  --unlock <k1,k2>                                     Unlock fighters before staging/ingesting
+  --lock <k1,k2>                                       Recompute SHA-256 hashes and lock approved fighters
+  --stage-candidate <key> [candidateFile] --out <dir>  Stage assets + contact/2x QA zoom sheets + Quality & Action-Energy gates
+  --ingest <key> [approvedFile] [--stage <dir>]        Archive old assets, enforce lock/unmult/QA/action-energy gates, install canonical + Retina fast WebPs
+  --rollback <key>                                     Restore the most recent archive snapshot for <key>
+  --optimize-fast [<k1,k2>]                            Regenerate Retina 720/480/720 fast WebPs from canonical assets
+`);
+}
+
+async function runCli(args) {
+  if (args.length === 0 || args.includes('--help') || args.includes('-h')) {
+    printCliHelp();
+    return;
+  }
+
+  if (args.includes('--prompt-brief')) {
+    printPromptBrief(getArgValue(args, '--prompt-brief'));
+    return;
+  }
+
+  const manifest = readManifest();
+
+  if (args.includes('--list')) {
+    const keys = Object.keys(manifest.fighters).sort();
+    for (const k of keys) {
+      const e = manifest.fighters[k];
+      const u = Array.isArray(e.backdrop?.unmultGlowRegions) && e.backdrop.unmultGlowRegions.length > 0 ? ' [legacy-unmult]' : '';
+      console.log(`${k.padEnd(14)} status=${String(e.status).padEnd(10)} locked=${Boolean(e.locked)}${u}`);
+    }
+    return;
+  }
+
+  if (args.includes('--audit')) {
+    const report = runAudit(manifest);
+    console.log(JSON.stringify(report, null, 2));
+    if (report.issues.length > 0) process.exit(1);
+    return;
+  }
+
+  const unlockRaw = getArgValue(args, '--unlock');
+  if (unlockRaw) {
+    for (const k of parseKeyList(unlockRaw)) {
+      if (!manifest.fighters[k]) throw new Error(`Unknown fighter: ${k}`);
+      manifest.fighters[k].locked = false;
+      console.log(`Unlocked: ${k}`);
+    }
+    writeManifest(manifest);
+    return;
+  }
+
+  const lockRaw = getArgValue(args, '--lock');
+  if (lockRaw) {
+    for (const k of parseKeyList(lockRaw)) {
+      const e = manifest.fighters[k];
+      if (!e) throw new Error(`Unknown fighter: ${k}`);
+      const pBuf = fs.readFileSync(path.join(PUBLIC_PORTRAITS, 'photos', `${k}.jpg`));
+      const hBuf = fs.readFileSync(path.join(PUBLIC_PORTRAITS, 'headshots', `${k}.jpg`));
+      const bBuf = fs.readFileSync(path.join(PUBLIC_PORTRAITS, 'popouts', `${k}_base.webp`));
+      const oBuf = fs.readFileSync(path.join(PUBLIC_PORTRAITS, 'popouts', `${k}_overhang.webp`));
+      e.fullHash = sha256DataUri(pBuf, 'image/jpeg');
+      e.headshotHash = sha256DataUri(hBuf, 'image/jpeg');
+      e.popout.baseHash = sha256DataUri(bBuf, 'image/webp');
+      e.popout.overhangHash = sha256DataUri(oBuf, 'image/webp');
+      e.status = 'approved';
+      e.locked = true;
+      console.log(`Locked: ${k}`);
+    }
+    writeManifest(manifest);
+    return;
+  }
+
+  if (args.includes('--optimize-fast')) {
+    const idx = args.indexOf('--optimize-fast');
+    const explicit = args[idx + 1] && !args[idx + 1].startsWith('--') ? parseKeyList(args[idx + 1]) : null;
+    const keys = explicit || Object.keys(manifest.fighters).sort();
+    for (const k of keys) {
+      generateFastWebps(k);
+    }
+    console.log(`Regenerated Retina 720/480/720 fast WebPs for ${keys.length} fighter(s).`);
+    return;
+  }
+
+  const stageKey = getArgValue(args, '--stage-candidate');
+  if (stageKey) {
+    const entry = manifest.fighters[stageKey];
+    const explicitSrc = getSecondArgValue(args, '--stage-candidate');
+    if (!entry && !explicitSrc) {
+      throw new Error(`Unknown fighter "${stageKey}". Provide a candidate image path: --stage-candidate ${stageKey} <path/to/raw.jpg>`);
+    }
+    const unmult = Array.isArray(entry?.backdrop?.unmultGlowRegions) ? entry.backdrop.unmultGlowRegions : [];
+    if (unmult.length > 0) {
+      throw new Error(`Fighter "${stageKey}" defines banned backdrop.unmultGlowRegions. Remove it and use pure black-matte + seedBgPoints.`);
+    }
+    const outDir = path.resolve(ROOT, getArgValue(args, '--out') || path.join('.playwright-cli', 'portrait-stage', stageKey));
+    fs.mkdirSync(outDir, { recursive: true });
+    const srcPath = explicitSrc ? path.resolve(ROOT, explicitSrc) : path.join(ROOT, entry.sourcePath);
+    if (!fs.existsSync(srcPath)) throw new Error(`Missing raw source: ${srcPath}`);
+
+    const { removeBlackMatte } = await import('./process-portraits.mjs');
+    const photoPath = path.join(outDir, `${stageKey}.jpg`);
+    const hsPath = path.join(outDir, `${stageKey}_headshot.jpg`);
+    const basePath = path.join(outDir, `${stageKey}_base.webp`);
+    const overhangPath = path.join(outDir, `${stageKey}_overhang.webp`);
+
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', srcPath, '-vf', 'scale=720:720:flags=lanczos,unsharp=3:3:0.35:3:3:0.0', '-q:v', '2', photoPath]);
+    const rawRgba = execFileSync('ffmpeg', ['-v', 'error', '-i', srcPath, '-vf', 'scale=720:720:flags=lanczos', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'], { maxBuffer: 32 * 1024 * 1024 });
+    const raw720 = { data: new Uint8ClampedArray(rawRgba), width: 720, height: 720 };
+    const mat = removeBlackMatte(raw720, { ...(entry?.backdrop ?? {}), unmultGlowRegions: [] });
+    const tapered = taperSquareEdgeEffects(mat, true);
+    const overhang = applyOverhangMask(tapered, entry?.popout?.overhangMask ?? { maxY: 0.87, featherPx: 20 });
+    const quality = analyzePortraitQuality(raw720, tapered, entry?.backdrop?.mode ?? 'black-matte', 'square');
+    const actionEnergy = analyzeActionEnergy(tapered);
+
+    let crop = entry?.crop;
+    if (!crop) {
+      const auto720 = computeAutoHeadshotCrop(tapered);
+      const scale = 1024 / 720;
+      crop = {
+        x: Math.round(auto720.x * scale),
+        y: Math.round(auto720.y * scale),
+        w: Math.round(auto720.w * scale),
+        h: Math.round(auto720.h * scale),
+      };
+    }
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', srcPath, '-vf', `crop=${crop.w}:${crop.h}:${crop.x}:${crop.y},scale=480:600:flags=lanczos,unsharp=3:3:0.35:3:3:0.0`, '-q:v', '2', hsPath]);
+
+    for (const [img, dst] of [[tapered, basePath], [overhang, overhangPath]]) {
+      execFileSync(
+        'ffmpeg',
+        ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', '720x720', '-i', '-', '-c:v', 'libwebp', '-quality', '90', '-compression_level', '5', dst],
+        { input: Buffer.from(img.data.buffer, img.data.byteOffset, img.data.byteLength) },
+      );
+    }
+
+    const sheets = buildQaSheets(stageKey, outDir, srcPath, photoPath, hsPath, basePath, overhangPath);
+    const resultPath = path.join(outDir, 'results.json');
+    const payload = { key: stageKey, crop, quality, actionEnergy, photoPath, hsPath, basePath, overhangPath, ...sheets };
+    fs.writeFileSync(resultPath, JSON.stringify(payload, null, 2) + '\n', 'utf8');
+    console.log(JSON.stringify({ key: stageKey, quality, actionEnergy, resultPath, ...sheets }, null, 2));
+    return;
+  }
+
+  const ingestKey = getArgValue(args, '--ingest');
+  if (ingestKey) {
+    const entry = manifest.fighters[ingestKey];
+    if (!entry) throw new Error(`Unknown fighter: ${ingestKey} (add its manifest.json entry first)`);
+    if (entry.locked) {
+      throw new Error(`Fighter "${ingestKey}" is locked. Run: node scripts/import-portraits.mjs --unlock ${ingestKey}`);
+    }
+    const unmult = Array.isArray(entry.backdrop?.unmultGlowRegions) ? entry.backdrop.unmultGlowRegions : [];
+    if (unmult.length > 0) {
+      throw new Error(`Fighter "${ingestKey}" defines banned backdrop.unmultGlowRegions. Remove it before ingesting.`);
+    }
+    const allowQaErrors = args.includes('--allow-qa-errors');
+    const allowLowAction = args.includes('--allow-low-action');
+    const archived = archiveFighterAssets(ingestKey, entry);
+
+    const newRawArg = getSecondArgValue(args, '--ingest');
+    if (newRawArg) {
+      const absNewRaw = path.resolve(ROOT, newRawArg);
+      if (!fs.existsSync(absNewRaw)) throw new Error(`Missing approved raw file: ${absNewRaw}`);
+      const ext = path.extname(absNewRaw).toLowerCase() || '.jpg';
+      const relTarget = `assets/portraits/raw/${ingestKey}${ext}`;
+      fs.copyFileSync(absNewRaw, path.join(ROOT, relTarget));
+      entry.sourcePath = relTarget;
+    }
+
+    const stageDir = getArgValue(args, '--stage');
+    if (stageDir) {
+      const absStage = path.resolve(ROOT, stageDir);
+      const resPath = path.join(absStage, 'results.json');
+      if (fs.existsSync(resPath)) {
+        const stagedRes = JSON.parse(fs.readFileSync(resPath, 'utf8'));
+        if (!allowQaErrors && stagedRes.quality && !stagedRes.quality.passed) {
+          throw new Error(`Staged portrait for "${ingestKey}" failed QA errors: ${JSON.stringify(stagedRes.quality.errors)}`);
+        }
+        if (!allowLowAction && stagedRes.actionEnergy && !stagedRes.actionEnergy.passed) {
+          throw new Error(`Staged portrait for "${ingestKey}" failed Over-the-Top Action Energy gate: ${JSON.stringify(stagedRes.actionEnergy.errors)}`);
+        }
+      }
+      fs.copyFileSync(path.join(absStage, `${ingestKey}.jpg`), path.join(PUBLIC_PORTRAITS, 'photos', `${ingestKey}.jpg`));
+      fs.copyFileSync(path.join(absStage, `${ingestKey}_headshot.jpg`), path.join(PUBLIC_PORTRAITS, 'headshots', `${ingestKey}.jpg`));
+      fs.copyFileSync(path.join(absStage, `${ingestKey}_base.webp`), path.join(PUBLIC_PORTRAITS, 'popouts', `${ingestKey}_base.webp`));
+      fs.copyFileSync(path.join(absStage, `${ingestKey}_overhang.webp`), path.join(PUBLIC_PORTRAITS, 'popouts', `${ingestKey}_overhang.webp`));
+      generateFastWebps(ingestKey);
+      entry.fullHash = sha256DataUri(fs.readFileSync(path.join(PUBLIC_PORTRAITS, 'photos', `${ingestKey}.jpg`)), 'image/jpeg');
+      entry.headshotHash = sha256DataUri(fs.readFileSync(path.join(PUBLIC_PORTRAITS, 'headshots', `${ingestKey}.jpg`)), 'image/jpeg');
+      entry.popout.baseHash = sha256DataUri(fs.readFileSync(path.join(PUBLIC_PORTRAITS, 'popouts', `${ingestKey}_base.webp`)), 'image/webp');
+      entry.popout.overhangHash = sha256DataUri(fs.readFileSync(path.join(PUBLIC_PORTRAITS, 'popouts', `${ingestKey}_overhang.webp`)), 'image/webp');
+      entry.status = 'approved';
+      entry.locked = false;
+    } else {
+      const { processPortraitKey } = await import('./process-portraits.mjs');
+      const proc = processPortraitKey(ingestKey, manifest, {
+        allowLocked: false,
+        allowLegacyUnmult: false,
+        allowLowAction,
+        autoLock: false,
+      });
+      if (!allowQaErrors && !proc.quality.passed) {
+        throw new Error(`Portrait for "${ingestKey}" failed QA errors: ${JSON.stringify(proc.quality.errors)}`);
+      }
+    }
+    writeManifest(manifest);
+    console.log(JSON.stringify({
+      key: ingestKey,
+      archived: archived.dir,
+      locked: false,
+      nextStep: `Inspect at 2x zoom (including all 5 Over-the-Top Action Energy hallmarks), then run: node scripts/import-portraits.mjs --lock ${ingestKey}`,
+    }, null, 2));
+    return;
+  }
+
+  const rollbackKey = getArgValue(args, '--rollback');
+  if (rollbackKey) {
+    if (!fs.existsSync(ARCHIVE_ROOT)) throw new Error(`No archive directory found at ${ARCHIVE_ROOT}`);
+    const candidates = fs.readdirSync(ARCHIVE_ROOT)
+      .filter((name) => name.startsWith(`${rollbackKey}_`))
+      .sort()
+      .reverse();
+    if (candidates.length === 0) throw new Error(`No archived snapshots found for "${rollbackKey}"`);
+    const snapDir = path.join(ARCHIVE_ROOT, candidates[0]);
+    const copies = [
+      ['photo.jpg', path.join(PUBLIC_PORTRAITS, 'photos', `${rollbackKey}.jpg`)],
+      ['headshot.jpg', path.join(PUBLIC_PORTRAITS, 'headshots', `${rollbackKey}.jpg`)],
+      ['base.webp', path.join(PUBLIC_PORTRAITS, 'popouts', `${rollbackKey}_base.webp`)],
+      ['overhang.webp', path.join(PUBLIC_PORTRAITS, 'popouts', `${rollbackKey}_overhang.webp`)],
+      ['fast_photo.webp', path.join(FAST_PORTRAITS, 'photos', `${rollbackKey}.webp`)],
+      ['fast_headshot.webp', path.join(FAST_PORTRAITS, 'headshots', `${rollbackKey}.webp`)],
+      ['fast_base.webp', path.join(FAST_PORTRAITS, 'popouts', `${rollbackKey}_base.webp`)],
+      ['fast_overhang.webp', path.join(FAST_PORTRAITS, 'popouts', `${rollbackKey}_overhang.webp`)],
+    ];
+    for (const [srcName, dst] of copies) {
+      const src = path.join(snapDir, srcName);
+      if (fs.existsSync(src)) fs.copyFileSync(src, dst);
+    }
+    const savedEntry = JSON.parse(fs.readFileSync(path.join(snapDir, 'manifest-entry.json'), 'utf8'));
+    if (savedEntry?.sourcePath) {
+      const ext = path.extname(savedEntry.sourcePath);
+      const rawSnap = path.join(snapDir, `raw${ext}`);
+      if (fs.existsSync(rawSnap)) fs.copyFileSync(rawSnap, path.join(ROOT, savedEntry.sourcePath));
+    }
+    if (savedEntry) {
+      manifest.fighters[rollbackKey] = savedEntry;
+      writeManifest(manifest);
+    }
+    console.log(`Rolled back ${rollbackKey} from ${snapDir}`);
+    return;
+  }
+
+  throw new Error(`Unrecognized arguments: ${args.join(' ')}. Run with --help for usage.`);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  runCli(process.argv.slice(2)).catch((err) => {
+    console.error(err.message || err);
+    process.exit(1);
+  });
 }

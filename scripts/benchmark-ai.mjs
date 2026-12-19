@@ -1167,7 +1167,7 @@ export async function runBalanceBenchmarkParallel(opts = {}) {
     let wins = 0, losses = 0, draws = 0;
     let p1Games = 0, p1Wins = 0, p2Games = 0, p2Wins = 0;
     let turnSum = 0, lifeDiffSum = 0, illegalFallbacks = 0;
-    const reasons = { ko: 0, deckout: 0, turn_cap: 0 };
+    const reasons = { ko: 0, fatality: 0, deckout: 0, turn_cap: 0 };
     const byOpp = {};
     const aggTel = { ...emptySeatTelemetry(), exceedCount: 0, exceedTurnSum: 0 };
 
@@ -1287,7 +1287,7 @@ export async function runGauntletRoundRobinParallel(opts = {}) {
       turnSum: 0,
       lifeDiffSum: 0,
       illegalFallbacks: 0,
-      reasons: { ko: 0, deckout: 0, turn_cap: 0 },
+      reasons: { ko: 0, fatality: 0, deckout: 0, turn_cap: 0 },
       byOpponent: {},
     };
   }

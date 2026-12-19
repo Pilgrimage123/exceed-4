@@ -1150,10 +1150,14 @@ const AKUMA = [
     criticalText: 'Critical: +1 SPD, -2 POW.',
     boostText: '[+] +1 POW.\nNow: Spend up to 5 life to draw that many cards.',
     critical: { statMods: { spd: 1, pow: -2 } },
-    // HARD PART: "spend up to X life to draw that many cards" needs a new
-    // life-for-cards yield type (amount choice + life deduction). Not in
-    // engine.js today. Deferred — boost still grants its printed +1 POW below.
-    boost: { force: 0, continuous: true, statMods: { pow: 1 } }
+    boost: {
+      force: 0, continuous: true, statMods: { pow: 1 },
+      choice: { kind: 'life_for_draw', max: 5, lifePerDraw: 1 },
+      resolve(ctx) {
+        const spend = ctx.engine.spendLife(ctx.player, ctx.lifeSpendForDraw || 0, 5, 'Gohadoken');
+        if (spend > 0) ctx.engine.draw(ctx.player, spend);
+      },
+    }
   },
   {
     key: 'goshoryuken', name: 'Goshoryuken', type: 'special', owner: 'akuma',
@@ -1164,12 +1168,21 @@ const AKUMA = [
       before(ctx) { ctx.engine.closeSelf(ctx.attacker, ctx.defender, 1); },
       hit(ctx) { ctx.engine.pushAway(ctx.defender, ctx.attacker, 2); },
     },
-    // HARD PART: "Add to Gauge OR Move 1" is a real choice; simplified to
-    // always Gauge (the stronger/simpler of the two — Move 1 with no direction
-    // specified is of unclear value here anyway) rather than offering the
-    // choice. The "then take another action" part is NOT simplified — it's a
-    // real bonusAction, same as every other card using this shape.
-    boost: { force: 1, continuous: false, toGaugeInstead: true, bonusAction: true }
+    boost: {
+      force: 1, continuous: false, bonusAction: true,
+      choice: { kind: 'gauge_or_move', amount: 1 },
+      resolve(ctx) {
+        const pick = ctx.gaugeOrMoveChoice || 'gauge';
+        if (pick === 'advance') {
+          ctx.engine.advanceSelf(ctx.player, ctx.opponent, 1, true);
+        } else if (pick === 'retreat') {
+          ctx.engine.retreatSelf(ctx.player, ctx.opponent, 1);
+        } else {
+          ctx.gaugeInsteadOfDiscard = true;
+          ctx.engine.logMsg(`Goshoryuken is added directly to ${ctx.player.name}'s Gauge.`, 'gauge', ctx.player.id);
+        }
+      },
+    }
   },
   {
     key: 'hyakkishu', name: 'Hyakkishu', type: 'special', owner: 'akuma',
@@ -1183,7 +1196,7 @@ const AKUMA = [
       before(ctx) { ctx.engine.closeSelf(ctx.attacker, ctx.defender, 2); },
       after(ctx) { ctx.attacker.strikeState.rangeImmune.push(1); },
     },
-    boost: { force: 0, continuous: true, triggersStrike: true, toGaugeAfterStrike: true }
+    boost: { force: 0, continuous: true, triggersStrike: true, toGaugeAfterStrike: true, opponentSetsFirst: true }
   },
   {
     key: 'tatsumaki_zankukyaku', name: 'Tatsumaki Zankukyaku', type: 'special', owner: 'akuma',
@@ -1197,7 +1210,11 @@ const AKUMA = [
         const after = ctx.attacker.pos < ctx.defender.pos;
         if (before !== after) ctx.sideSwapped = true;
       },
-      hit(ctx) { if (ctx.sideSwapped) ctx.engine.randomDiscardFromHand(ctx.defender, 1); },
+      hit(ctx) {
+        if (ctx.sideSwapped || (ctx.attacker.strikeState && ctx.attacker.strikeState.movedPastOpponent)) {
+          ctx.engine.randomDiscardFromHand(ctx.defender, 1);
+        }
+      },
     },
     boost: { force: 0, continuous: true, statMods: { spd: 1 }, toGaugeIfHitThisStrike: true }
   },
@@ -1209,7 +1226,10 @@ const AKUMA = [
     boostText: '[+] +2 POW.\nHit: Add this card to your Gauge.',
     critical: { hit(ctx) { ctx.engine.grantAdvantage(ctx.attacker, 'Zugaihasatsu'); } },
     hooks: {
-      hit(ctx) { if ((ctx.defenderCard.grd || 0) >= 4) ctx.powBonus = (ctx.powBonus || 0) + 2; },
+      hit(ctx) {
+        const defGrd = ctx.defStats ? ctx.defStats.grd : (ctx.defenderCard.grd || 0);
+        if (defGrd >= 4) ctx.powBonus = (ctx.powBonus || 0) + 2;
+      },
     },
     boost: { force: 0, continuous: true, statMods: { pow: 2 }, toGaugeIfHitThisStrike: true }
   },
@@ -2391,7 +2411,7 @@ const JURI = [
   },
 ];
 
-// Custom Street Fighter 3/1 Normal Splits (16 Normals total each: 2x3 + 4x2 + 2x1)
+// Custom Fighter 3/1 Normal Splits (16 Normals total each: 2x3 + 4x2 + 2x1)
 function makeCustomNormals(threeKeys, oneKeys) {
   const threes = new Set(threeKeys);
   const ones = new Set(oneKeys);
@@ -2410,6 +2430,12 @@ const BLANKA_NORMALS   = makeCustomNormals(['dive', 'cross'],    ['block', 'spik
 const BALROG_NORMALS   = makeCustomNormals(['assault', 'focus'], ['sweep', 'dive']);
 const JURI_NORMALS     = makeCustomNormals(['assault', 'sweep'], ['block', 'focus']);
 const IBUKI_NORMALS    = makeCustomNormals(['cross', 'dive'],    ['block', 'focus']);
+const RASHID_NORMALS   = makeCustomNormals(['assault', 'cross'], ['block', 'focus']);
+const RAIDEN_NORMALS   = makeCustomNormals(['assault', 'grasp'], ['block', 'focus']);
+const GORO_NORMALS     = makeCustomNormals(['focus', 'grasp'],   ['cross', 'dive']);
+const JOHNNY_NORMALS   = makeCustomNormals(['cross', 'sweep'],   ['block', 'focus']);
+const SONYA_NORMALS    = makeCustomNormals(['assault', 'spike'], ['block', 'sweep']);
+const LIUKANG_NORMALS  = makeCustomNormals(['dive', 'sweep'],    ['block', 'focus']);
 
 const IBUKI = [
   {
@@ -3691,6 +3717,627 @@ const RAIDEN = [
     copies: 1, isFatality: true, fatalityThreshold: 8, gaugeCost: 2,
     range: [1, 1], pow: 5, spd: 5, arm: 0, grd: 0,
     text: 'FINISH HIM! (Unlock when Exceeded and opponent is at 8 or less Life. Initiate only.)\nBefore: Close 1.\nHit: If this deals damage, you win the game.\nCleanup: Remove this card from the game.',
+    boostText: 'Fatality: Cannot be played as a Boost, spent for Force, or discarded.',
+    hooks: {
+      before(ctx) {
+        ctx.engine.closeSelf(ctx.attacker, ctx.defender, 1);
+      },
+      winIfDealsDamage: true,
+    },
+  },
+];
+
+// === GORO (owner: 'goro') ===
+// Prince of the Shokan: four-armed heavyweight grappler with +1 ARM Normals,
+// 1-Force Close 2 + Strike action (+1 POW in Exceed), armor-breaking throws,
+// Stun-immune Leaping Stomp, and the Mortal Kombat season FINISH HIM! Fatality ("Torso Rip").
+const GORO = [
+  {
+    key: 'goro_shokan_grab', name: 'Shokan Grab', type: 'special', owner: 'goro',
+    range: [1, 1], pow: 5, spd: 3, arm: 1, grd: 4,
+    text: 'Before: Ignore Guard.\nHit: Push 2.',
+    boostText: '[+] +1 POW, +1 ARM.',
+    hooks: {
+      ignoreGuard: true,
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 2);
+      },
+    },
+    boost: {
+      force: 0, continuous: true, statMods: { pow: 1, arm: 1 },
+    },
+  },
+  {
+    key: 'goro_green_fireball', name: 'Green Fireball', type: 'special', owner: 'goro',
+    range: [2, 6], pow: 3, spd: 4, arm: 0, grd: 0,
+    text: 'Before: If the opponent is at Range 4 or more, +1 POW.\nHit: Gain 1 Gauge.',
+    boostText: '[+] +1 RNG, +1 SPD.',
+    hooks: {
+      before(ctx) {
+        if (ctx.engine.range(ctx.attacker, ctx.defender) >= 4) {
+          ctx.powBonus = (ctx.powBonus || 0) + 1;
+          ctx.engine.logMsg(`${ctx.attacker.name}'s Green Fireball burns from afar (+1 POW)!`, 'buff', ctx.attacker.id);
+        }
+      },
+      hit(ctx) {
+        ctx.engine.addTopDeckToGauge(ctx.attacker, 'Green Fireball');
+      },
+    },
+    boost: {
+      force: 0, continuous: true, rangeMaxBonus: 1, statMods: { spd: 1 },
+    },
+  },
+  {
+    key: 'goro_punch_walk', name: 'Punch Walk', type: 'special', owner: 'goro',
+    range: [1, 2], pow: 4, spd: 3, arm: 0, grd: 0,
+    text: 'Before: Advance 2. Ignore Armor.\nHit: Advance 1.',
+    boostText: '[+] Before: Close 2. +1 POW.',
+    hooks: {
+      ignoreArmor: true,
+      before(ctx) {
+        ctx.engine.advanceSelf(ctx.attacker, ctx.defender, 2, true);
+      },
+      hit(ctx) {
+        ctx.engine.advanceSelf(ctx.attacker, ctx.defender, 1, true);
+      },
+    },
+    boost: {
+      force: 0, continuous: true, grantsBeforeClose: 2, statMods: { pow: 1 },
+    },
+  },
+  {
+    key: 'goro_telestomp', name: 'Leaping Stomp', type: 'special', owner: 'goro',
+    range: [1, 2], pow: 4, spd: 2, arm: 1, grd: 2,
+    text: 'Before: Place yourself on an empty space adjacent to the opponent.',
+    boostText: 'Place yourself on an empty space adjacent to the opponent.',
+    hooks: {
+      beforeInteractiveMove: { kind: 'move_adjacent', isPlace: true },
+    },
+    boost: {
+      force: 0, continuous: false,
+      choice: { kind: 'teleport_adjacent' },
+      resolve(ctx) {
+        const legal = ctx.engine.getAdjacentEmptySpaces(ctx.player, ctx.opponent);
+        const dest = ctx.teleportSpace;
+        const target = (Number.isInteger(dest) && legal.includes(dest))
+          ? dest
+          : ctx.engine.chooseDefaultAdjacentTeleportSpace(ctx.player, ctx.opponent, legal);
+        if (target != null && target !== ctx.player.pos) {
+          ctx.engine.placeSelf(ctx.player, ctx.opponent, target, 'Leaping Stomp');
+        }
+      },
+    },
+  },
+  {
+    key: 'goro_chest_lunge', name: 'Chest Lunge', type: 'special', owner: 'goro',
+    range: [1, 1], pow: 4, spd: 4, arm: 0, grd: 0,
+    text: 'Before: Close 2.\nHit: Push 1. Gain Advantage.',
+    boostText: 'Draw 2. Close 1.',
+    hooks: {
+      before(ctx) {
+        ctx.engine.closeSelf(ctx.attacker, ctx.defender, 2);
+      },
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 1);
+        ctx.engine.grantAdvantage(ctx.attacker, 'Chest Lunge');
+      },
+    },
+    boost: {
+      force: 0, continuous: false,
+      resolve(ctx) {
+        ctx.engine.draw(ctx.player, 2);
+        ctx.engine.closeSelf(ctx.player, ctx.opponent, 1);
+      },
+    },
+  },
+  {
+    key: 'goro_dragon_fangs', name: 'Dragon Fangs', type: 'ultra', owner: 'goro', gaugeCost: 2,
+    range: [1, 2], pow: 5, spd: 3, arm: 1, grd: 4,
+    text: 'Before: Close 2. Ignore Armor.\nHit: Push 2. Gain Advantage.',
+    boostText: '[+] +2 POW.',
+    hooks: {
+      ignoreArmor: true,
+      before(ctx) {
+        ctx.engine.closeSelf(ctx.attacker, ctx.defender, 2);
+      },
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 2);
+        ctx.engine.grantAdvantage(ctx.attacker, 'Dragon Fangs');
+      },
+    },
+    boost: {
+      force: 0, continuous: true, statMods: { pow: 2 },
+    },
+  },
+  {
+    key: 'goro_shokan_slam', name: 'Shokan Slam', type: 'ultra', owner: 'goro', gaugeCost: 3,
+    range: [1, 1], pow: 7, spd: 2, arm: 2, grd: 5,
+    text: 'Before: Ignore Guard. You cannot be Stunned or moved during this Strike.\nHit: Push 3.',
+    boostText: '[+] +3 POW. You cannot be Stunned.',
+    hooks: {
+      ignoreGuard: true,
+      stunImmune: true,
+      movementImmune: true,
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 3);
+      },
+    },
+    boost: {
+      force: 1, continuous: true, statMods: { pow: 3 }, stunImmune: true,
+    },
+  },
+  {
+    key: 'goro_torso_rip', name: 'Torso Rip', type: 'fatality', owner: 'goro',
+    copies: 1, isFatality: true, fatalityThreshold: 7, gaugeCost: 2,
+    range: [1, 1], pow: 6, spd: 3, arm: 1, grd: 4,
+    text: 'FINISH HIM! (Unlock when Exceeded and opponent is at 7 or less Life. Initiate only.)\nBefore: Close 1. Ignore Guard.\nHit: If this deals damage, you win the game.\nCleanup: Remove this card from the game.',
+    boostText: 'Fatality: Cannot be played as a Boost, spent for Force, or discarded.',
+    hooks: {
+      ignoreGuard: true,
+      before(ctx) {
+        ctx.engine.closeSelf(ctx.attacker, ctx.defender, 1);
+      },
+      winIfDealsDamage: true,
+    },
+  },
+];
+
+// === JOHNNY CAGE (owner: 'johnnycage') — Custom Mortal Kombat Season Fighter ===
+// Hollywood action star & Earthrealm martial artist.
+// Specials and Ultras may be initiated face up for Spotlight stats (+1 POW; +1 POW/+1 SPD in Exceed)
+// and Hit bonuses (Gain 1 Gauge; plus Gain Advantage in Exceed), culminating in his classic MK1
+// FINISH HIM! Fatality ("Head Uppercut").
+const JOHNNY_CAGE = [
+  {
+    key: 'johnnycage_shadow_kick', name: 'Shadow Kick', type: 'special', owner: 'johnnycage',
+    range: [1, 1], pow: 4, spd: 4, arm: 0, grd: 0,
+    text: 'Before: Close 3.\nHit: Push 1.',
+    boostText: '[+] Before: Close 2. +1 SPD.',
+    hooks: {
+      before(ctx) {
+        ctx.engine.closeSelf(ctx.attacker, ctx.defender, 3);
+      },
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 1);
+      },
+    },
+    boost: {
+      force: 0, continuous: true, grantsBeforeClose: 2, statMods: { spd: 1 },
+    },
+  },
+  {
+    key: 'johnnycage_nut_punch', name: 'Nut Punch', type: 'special', owner: 'johnnycage',
+    range: [1, 1], pow: 3, spd: 5, arm: 0, grd: 0,
+    text: 'Before: Ignore Guard.\nHit: Gain Advantage.',
+    boostText: '[+] +1 POW. Ignore Guard.',
+    hooks: {
+      ignoreGuard: true,
+      hit(ctx) {
+        ctx.engine.grantAdvantage(ctx.attacker, 'Nut Punch');
+      },
+    },
+    boost: {
+      force: 1, continuous: true, statMods: { pow: 1 }, ignoreGuard: true,
+    },
+  },
+  {
+    key: 'johnnycage_forceball', name: 'Forceball', type: 'special', owner: 'johnnycage',
+    range: [2, 5], pow: 3, spd: 4, arm: 0, grd: 0,
+    text: 'Before: Retreat 1.\nHit: Gain 1 Gauge.',
+    boostText: '[+] +0~1 RNG, +1 POW.',
+    hooks: {
+      before(ctx) {
+        ctx.engine.retreatSelf(ctx.attacker, ctx.defender, 1);
+      },
+      hit(ctx) {
+        ctx.engine.addTopDeckToGauge(ctx.attacker, 'Forceball');
+      },
+    },
+    boost: {
+      force: 0, continuous: true, rangeMaxBonus: 1, statMods: { pow: 1 },
+    },
+  },
+  {
+    key: 'johnnycage_rising_shadow', name: 'Rising Shadow', type: 'special', owner: 'johnnycage',
+    range: [1, 2], pow: 5, spd: 3, arm: 0, grd: 4,
+    text: 'Before: Ignore Armor.\nHit: Push 2.',
+    boostText: '[+] +1 ARM, +2 GRD.',
+    hooks: {
+      ignoreArmor: true,
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 2);
+      },
+    },
+    boost: {
+      force: 0, continuous: true, statMods: { arm: 1, grd: 2 },
+    },
+  },
+  {
+    key: 'johnnycage_flip_kick', name: 'Flip Kick', type: 'special', owner: 'johnnycage',
+    range: [1, 2], pow: 4, spd: 5, arm: 0, grd: 0,
+    text: 'Before: Advance 2 or Retreat 2.\nHit: Push 1.',
+    boostText: 'Move up to 2. Draw 1 card.',
+    hooks: {
+      beforeInteractiveMove: { kind: 'advance_or_retreat', amount: 2 },
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 1);
+      },
+    },
+    boost: {
+      force: 0, continuous: false,
+      choice: { kind: 'self_move_up_to', max: 2 },
+      resolve(ctx) {
+        const steps = (ctx.advanceSteps != null) ? Math.max(0, Math.min(2, ctx.advanceSteps | 0)) : 2;
+        const dir = ctx.moveDirection || 'advance';
+        if (steps > 0) {
+          if (dir === 'advance') ctx.engine.advanceSelf(ctx.player, ctx.opponent, steps, true);
+          else ctx.engine.retreatSelf(ctx.player, ctx.opponent, steps);
+        }
+        ctx.engine.draw(ctx.player, 1);
+      },
+    },
+  },
+  {
+    key: 'johnnycage_shadow_rush', name: 'Shadow Rush', type: 'ultra', owner: 'johnnycage', gaugeCost: 2,
+    range: [1, 2], pow: 5, spd: 5, arm: 0, grd: 0,
+    text: 'Before: Close 2.\nHit: Push 1. Gain Advantage.',
+    boostText: 'Move up to 2, then Strike.',
+    hooks: {
+      before(ctx) {
+        ctx.engine.closeSelf(ctx.attacker, ctx.defender, 2);
+      },
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 1);
+        ctx.engine.grantAdvantage(ctx.attacker, 'Shadow Rush');
+      },
+    },
+    boost: {
+      force: 0, continuous: false,
+      choice: { kind: 'self_move_up_to', max: 2 },
+      triggersStrike: true,
+      resolve(ctx) {
+        const steps = (ctx.advanceSteps != null) ? Math.max(0, Math.min(2, ctx.advanceSteps | 0)) : 2;
+        const dir = ctx.moveDirection || 'advance';
+        if (steps > 0) {
+          if (dir === 'advance') ctx.engine.advanceSelf(ctx.player, ctx.opponent, steps, true);
+          else ctx.engine.retreatSelf(ctx.player, ctx.opponent, steps);
+        }
+      },
+    },
+  },
+  {
+    key: 'johnnycage_showstopper', name: 'Showstopper', type: 'ultra', owner: 'johnnycage', gaugeCost: 3,
+    range: [1, 2], pow: 7, spd: 4, arm: 1, grd: 5,
+    text: 'Before: Advance 2. Ignore Armor.\nHit: Push 2.',
+    boostText: '[+] +2 POW, +1 SPD.',
+    hooks: {
+      ignoreArmor: true,
+      before(ctx) {
+        ctx.engine.advanceSelf(ctx.attacker, ctx.defender, 2, true);
+      },
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 2);
+      },
+    },
+    boost: {
+      force: 0, continuous: true, statMods: { pow: 2, spd: 1 },
+    },
+  },
+  {
+    key: 'johnnycage_head_uppercut', name: 'Head Uppercut', type: 'fatality', owner: 'johnnycage',
+    copies: 1, isFatality: true, fatalityThreshold: 6, gaugeCost: 2,
+    range: [1, 1], pow: 5, spd: 5, arm: 0, grd: 0,
+    text: 'FINISH HIM! (Unlock when Exceeded and opponent is at 6 or less Life. Initiate only.)\nBefore: Close 1.\nHit: If this deals damage, you win the game.\nCleanup: Remove this card from the game.',
+    boostText: 'Fatality: Cannot be played as a Boost, spent for Force, or discarded.',
+    hooks: {
+      before(ctx) {
+        ctx.engine.closeSelf(ctx.attacker, ctx.defender, 1);
+      },
+      winIfDealsDamage: true,
+    },
+  },
+];
+
+// === SONYA BLADE (owner: 'sonya') — Custom Mortal Kombat Season Fighter ===
+// Earthrealm Special Forces lieutenant.
+// Dominates midrange spacing via Range 2+ Initiator Precision (+1 SPD; +1 POW/+1 SPD in Exceed
+// with onExceed Retreat 1 & Draw 1), culminating in her classic MK1 Fatality ("Kiss of Death").
+const SONYA = [
+  {
+    key: 'sonya_energy_ring', name: 'Energy Ring', type: 'special', owner: 'sonya',
+    range: [2, 5], pow: 3, spd: 4, arm: 0, grd: 0,
+    text: 'Before: Retreat 1.\nHit: Push 1.',
+    boostText: '[+] +0~1 RNG, +1 SPD.',
+    hooks: {
+      before(ctx) {
+        ctx.engine.retreatSelf(ctx.attacker, ctx.defender, 1);
+      },
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 1);
+      },
+    },
+    boost: {
+      force: 0, continuous: true, rangeMaxBonus: 1, statMods: { spd: 1 },
+    },
+  },
+  {
+    key: 'sonya_leg_grab', name: 'Leg Grab', type: 'special', owner: 'sonya',
+    range: [1, 2], pow: 4, spd: 4, arm: 0, grd: 0,
+    text: 'Before: Ignore Guard.\nHit: Advance 2.',
+    boostText: '[+] +1 POW. Ignore Guard.',
+    hooks: {
+      ignoreGuard: true,
+      hit(ctx) {
+        ctx.engine.advanceSelf(ctx.attacker, ctx.defender, 2, true);
+      },
+    },
+    boost: {
+      force: 1, continuous: true, statMods: { pow: 1 }, ignoreGuard: true,
+    },
+  },
+  {
+    key: 'sonya_square_wave', name: 'Square Wave Flight', type: 'special', owner: 'sonya',
+    range: [1, 2], pow: 3, spd: 4, arm: 0, grd: 0,
+    text: 'Before: Advance 3. If you moved past the opponent, +1 POW.\nHit: Push 1.',
+    boostText: 'Advance 2, then Strike.',
+    hooks: {
+      bonusIfSideSwapped: { pow: 1 },
+      before(ctx) {
+        const beforeSide = ctx.attacker.pos < ctx.defender.pos;
+        ctx.engine.advanceSelf(ctx.attacker, ctx.defender, 3, true);
+        if (beforeSide !== (ctx.attacker.pos < ctx.defender.pos)) ctx.sideSwapped = true;
+      },
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 1);
+      },
+    },
+    boost: {
+      force: 0, continuous: false, triggersStrike: true,
+      resolve(ctx) {
+        ctx.engine.advanceSelf(ctx.player, ctx.opponent, 2, true);
+      },
+    },
+  },
+  {
+    key: 'sonya_arc_kick', name: 'Arc Kick', type: 'special', owner: 'sonya',
+    range: [1, 2], pow: 4, spd: 4, arm: 0, grd: 4,
+    text: 'Before: Ignore Armor.\nHit: Push 2.',
+    boostText: '[+] +1 ARM, +2 GRD.',
+    hooks: {
+      ignoreArmor: true,
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 2);
+      },
+    },
+    boost: {
+      force: 0, continuous: true, statMods: { arm: 1, grd: 2 },
+    },
+  },
+  {
+    key: 'sonya_tactical_roll', name: 'Tactical Roll', type: 'special', owner: 'sonya',
+    range: [1, 3], pow: 3, spd: 4, arm: 0, grd: 0,
+    text: 'Before: Retreat 2.\nHit: Gain Advantage.',
+    boostText: 'Move up to 2. Draw 1 card.',
+    hooks: {
+      before(ctx) {
+        ctx.engine.retreatSelf(ctx.attacker, ctx.defender, 2);
+      },
+      hit(ctx) {
+        ctx.engine.grantAdvantage(ctx.attacker, 'Tactical Roll');
+      },
+    },
+    boost: {
+      force: 0, continuous: false,
+      choice: { kind: 'self_move_up_to', max: 2 },
+      resolve(ctx) {
+        const steps = (ctx.advanceSteps != null) ? Math.max(0, Math.min(2, ctx.advanceSteps | 0)) : 2;
+        const dir = ctx.moveDirection || 'advance';
+        if (steps > 0) {
+          if (dir === 'advance') ctx.engine.advanceSelf(ctx.player, ctx.opponent, steps, true);
+          else ctx.engine.retreatSelf(ctx.player, ctx.opponent, steps);
+        }
+        ctx.engine.draw(ctx.player, 1);
+      },
+    },
+  },
+  {
+    key: 'sonya_ring_barrage', name: 'Ring Barrage', type: 'ultra', owner: 'sonya', gaugeCost: 2,
+    range: [2, 5], pow: 4, spd: 4, arm: 0, grd: 0,
+    text: 'Before: Retreat 1. Ignore Armor.\nHit: Push 2. Gain Advantage.',
+    boostText: '[+] +2 POW, +1 SPD.',
+    hooks: {
+      ignoreArmor: true,
+      before(ctx) {
+        ctx.engine.retreatSelf(ctx.attacker, ctx.defender, 1);
+      },
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 2);
+        ctx.engine.grantAdvantage(ctx.attacker, 'Ring Barrage');
+      },
+    },
+    boost: {
+      force: 0, continuous: true, statMods: { pow: 2, spd: 1 },
+    },
+  },
+  {
+    key: 'sonya_special_forces_assault', name: 'Special Forces Assault', type: 'ultra', owner: 'sonya', gaugeCost: 3,
+    range: [1, 3], pow: 5, spd: 4, arm: 1, grd: 4,
+    text: 'Before: Close 2. Ignore Guard.\nHit: Push 2.',
+    boostText: 'Move up to 2, then Strike.',
+    hooks: {
+      ignoreGuard: true,
+      before(ctx) {
+        ctx.engine.closeSelf(ctx.attacker, ctx.defender, 2);
+      },
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 2);
+      },
+    },
+    boost: {
+      force: 0, continuous: false,
+      choice: { kind: 'self_move_up_to', max: 2 },
+      triggersStrike: true,
+      resolve(ctx) {
+        const steps = (ctx.advanceSteps != null) ? Math.max(0, Math.min(2, ctx.advanceSteps | 0)) : 2;
+        const dir = ctx.moveDirection || 'advance';
+        if (steps > 0) {
+          if (dir === 'advance') ctx.engine.advanceSelf(ctx.player, ctx.opponent, steps, true);
+          else ctx.engine.retreatSelf(ctx.player, ctx.opponent, steps);
+        }
+      },
+    },
+  },
+  {
+    key: 'sonya_kiss_of_death', name: 'Kiss of Death', type: 'fatality', owner: 'sonya',
+    copies: 1, isFatality: true, fatalityThreshold: 6, gaugeCost: 2,
+    range: [1, 3], pow: 4, spd: 4, arm: 0, grd: 0,
+    text: 'FINISH HIM! (Unlock when Exceeded and opponent is at 6 or less Life. Initiate only.)\nHit: If this deals damage, you win the game.\nCleanup: Remove this card from the game.',
+    boostText: 'Fatality: Cannot be played as a Boost, spent for Force, or discarded.',
+    hooks: {
+      winIfDealsDamage: true,
+    },
+  },
+];
+
+// === LIU KANG (owner: 'liukang') — Custom Mortal Kombat Season Fighter ===
+// Chosen Champion of Earthrealm and Shaolin Monk.
+// Masters disciplined Normal Attack initiation (+1 POW; +1 POW/+1 SPD in Exceed with
+// onExceed Close 2 & Draw 1, plus Dragon Spirit +1 Life on Special/Ultra hit in Exceed),
+// culminating in his iconic Fatality ("Dragon Transformation").
+const LIUKANG = [
+  {
+    key: 'liukang_flying_dragon_kick', name: 'Flying Dragon Kick', type: 'special', owner: 'liukang',
+    range: [1, 1], pow: 4, spd: 5, arm: 0, grd: 0,
+    text: 'Before: Close 3.\nHit: Push 2.',
+    boostText: '[+] Before: Close 2. +1 POW.',
+    hooks: {
+      before(ctx) {
+        ctx.engine.closeSelf(ctx.attacker, ctx.defender, 3);
+      },
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 2);
+      },
+    },
+    boost: {
+      force: 0, continuous: true, grantsBeforeClose: 2, statMods: { pow: 1 },
+    },
+  },
+  {
+    key: 'liukang_dragon_fireball', name: 'Dragon Fireball', type: 'special', owner: 'liukang',
+    range: [2, 5], pow: 3, spd: 4, arm: 0, grd: 0,
+    text: 'Hit: Gain 1 Gauge.',
+    boostText: '[+] +0~1 RNG, +1 SPD.',
+    hooks: {
+      hit(ctx) {
+        ctx.engine.addTopDeckToGauge(ctx.attacker, 'Dragon Fireball');
+      },
+    },
+    boost: {
+      force: 0, continuous: true, rangeMaxBonus: 1, statMods: { spd: 1 },
+    },
+  },
+  {
+    key: 'liukang_low_fireball', name: 'Low Fireball', type: 'special', owner: 'liukang',
+    range: [2, 4], pow: 3, spd: 4, arm: 0, grd: 0,
+    text: 'Before: Retreat 1. Ignore Guard.',
+    boostText: '[+] +1 POW. Ignore Guard.',
+    hooks: {
+      ignoreGuard: true,
+      before(ctx) {
+        ctx.engine.retreatSelf(ctx.attacker, ctx.defender, 1);
+      },
+    },
+    boost: {
+      force: 1, continuous: true, statMods: { pow: 1 }, ignoreGuard: true,
+    },
+  },
+  {
+    key: 'liukang_bicycle_kick', name: 'Bicycle Kick', type: 'special', owner: 'liukang',
+    range: [1, 2], pow: 4, spd: 4, arm: 0, grd: 0,
+    text: 'Before: Advance 2.\nHit: Push 2. Gain Advantage.',
+    boostText: 'Advance 2, then Strike.',
+    hooks: {
+      before(ctx) {
+        ctx.engine.advanceSelf(ctx.attacker, ctx.defender, 2, true);
+      },
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 2);
+        ctx.engine.grantAdvantage(ctx.attacker, 'Bicycle Kick');
+      },
+    },
+    boost: {
+      force: 0, continuous: false, triggersStrike: true,
+      resolve(ctx) {
+        ctx.engine.advanceSelf(ctx.player, ctx.opponent, 2, true);
+      },
+    },
+  },
+  {
+    key: 'liukang_shaolin_stance', name: 'Shaolin Stance', type: 'special', owner: 'liukang',
+    range: [1, 2], pow: 4, spd: 3, arm: 1, grd: 4,
+    text: 'Before: Ignore Armor.\nHit: Push 1.',
+    boostText: '[+] +1 ARM, +2 GRD.',
+    hooks: {
+      ignoreArmor: true,
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 1);
+      },
+    },
+    boost: {
+      force: 0, continuous: true, statMods: { arm: 1, grd: 2 },
+    },
+  },
+  {
+    key: 'liukang_flaming_bicycle', name: 'Flaming Bicycle Kick', type: 'ultra', owner: 'liukang', gaugeCost: 2,
+    range: [1, 2], pow: 5, spd: 5, arm: 0, grd: 0,
+    text: 'Before: Close 3.\nHit: Push 3. Gain Advantage.',
+    boostText: 'Move up to 2. Draw 1 card.',
+    hooks: {
+      before(ctx) {
+        ctx.engine.closeSelf(ctx.attacker, ctx.defender, 3);
+      },
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 3);
+        ctx.engine.grantAdvantage(ctx.attacker, 'Flaming Bicycle Kick');
+      },
+    },
+    boost: {
+      force: 0, continuous: false,
+      choice: { kind: 'self_move_up_to', max: 2 },
+      resolve(ctx) {
+        const steps = (ctx.advanceSteps != null) ? Math.max(0, Math.min(2, ctx.advanceSteps | 0)) : 2;
+        const dir = ctx.moveDirection || 'advance';
+        if (steps > 0) {
+          if (dir === 'advance') ctx.engine.advanceSelf(ctx.player, ctx.opponent, steps, true);
+          else ctx.engine.retreatSelf(ctx.player, ctx.opponent, steps);
+        }
+        ctx.engine.draw(ctx.player, 1);
+      },
+    },
+  },
+  {
+    key: 'liukang_dragons_wrath', name: "Dragon's Wrath", type: 'ultra', owner: 'liukang', gaugeCost: 3,
+    range: [1, 3], pow: 7, spd: 4, arm: 1, grd: 4,
+    text: 'Before: Advance 2. Ignore Armor.\nHit: Push 2.',
+    boostText: '[+] +2 POW, +1 SPD.',
+    hooks: {
+      ignoreArmor: true,
+      before(ctx) {
+        ctx.engine.advanceSelf(ctx.attacker, ctx.defender, 2, true);
+      },
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 2);
+      },
+    },
+    boost: {
+      force: 0, continuous: true, statMods: { pow: 2, spd: 1 },
+    },
+  },
+  {
+    key: 'liukang_dragon_fatality', name: 'Dragon Transformation', type: 'fatality', owner: 'liukang',
+    copies: 1, isFatality: true, fatalityThreshold: 6, gaugeCost: 2,
+    range: [1, 2], pow: 5, spd: 4, arm: 0, grd: 0,
+    text: 'FINISH HIM! (Unlock when Exceeded and opponent is at 6 or less Life. Initiate only.)\nBefore: Close 1.\nHit: If this deals damage, you win the game.\nCleanup: Remove this card from the game.',
     boostText: 'Fatality: Cannot be played as a Boost, spent for Force, or discarded.',
     hooks: {
       before(ctx) {
@@ -7862,7 +8509,7 @@ const CHARACTERS = {
     innateText: 'Innate — Setup: Place Whirlwind 1 space ahead. After Prepare: place it 1 space ahead or move it 1 toward opponent.\nOnce per action, Moving/Advancing/Closing through Whirlwind grants +1 movement.\nOn Reveal, if Whirlwind is between you and opponent (or on them), you may remove it for Critical (+1 POW if none).\n+1 POW vs. opponent on Whirlwind.',
     exceedText: 'Exceeded — On Exceed: place Whirlwind within Range 2 or move it up to 2.\nAfter Prepare: place 1 space ahead or move up to 2 toward opponent.\nSurfing Whirlwind during a Strike also grants +1 POW.\nvs. opponent on Whirlwind: +1 POW and "Hit: You may Push 1."',
     blurb: 'High-mobility wind rushdown. Positions a movable Whirlwind launchpad ahead of him to surf for extended movement, threaten +1 POW space control, and burn on reveal for free Criticals.',
-    specials: RASHID,
+    normals: RASHID_NORMALS, specials: RASHID,
     persona: { style: 'rushdown', preferredRanges: [1, 2], aggression: 0.84, defensiveHabit: 0.25, signatureKeys: ['rashid_spinning_mixer', 'rashid_eagle_spike', 'rashid_arabian_skyhigh'] },
     *attackHitHook(ctx) {
       if (!ctx.attacker.exceeded || ctx.defender.life <= 0) return;
@@ -8489,7 +9136,7 @@ const CHARACTERS = {
   },
 
   raiden: {
-    key: 'raiden', name: 'Raiden', exceedCost: 3, isStreetFighter: false, isMortalKombat: true, isCustom: true, normals: NORMALS,
+    key: 'raiden', name: 'Raiden', exceedCost: 3, isStreetFighter: false, isMortalKombat: true, isCustom: true, normals: RAIDEN_NORMALS,
     innateText: 'Innate — Action: Spend {1}. Place yourself on an empty space adjacent to the opponent. If you moved past the opponent, draw 1 card.\nFINISH HIM! — Begins with Electric Decapitation (Fatality) set aside. Unlock it to hand when Exceeded and the opponent is at 8 or less Life.',
     exceedText: 'Exceeded — Hit: You may spend {1} to Push 2. Once per Strike, if the opponent cannot be Pushed the full distance, they lose 2 Life.\nFINISH HIM! — Unlock Electric Decapitation to hand when the opponent is at 8 or less Life.',
     blurb: 'Thunder God and protector of Earthrealm. Teleports beside foes for cross-up pressure, batters them into the corner with crushing Pushes, and delivers Electric Decapitation.',
@@ -8562,6 +9209,119 @@ const CHARACTERS = {
       ctx.engine.pushAway(defender, attacker, 2);
       const actualMoved = Math.abs(defender.pos - beforePos);
       ctx.engine.logMsg(`${attacker.name} spends {1} to Push ${defender.name} ${ctx.engine.spaceWord(actualMoved)} (Thunder God).`, 'move', attacker.id);
+    },
+  },
+
+  goro: {
+    key: 'goro', name: 'Goro', exceedCost: 3, isStreetFighter: false, isMortalKombat: true, isCustom: true, normals: GORO_NORMALS,
+    innateText: 'Innate — Your Normals have +1 ARM. {1} Action: Close 2. Strike.\nFINISH HIM! — Begins with Torso Rip (Fatality) set aside. Unlock it to hand when Exceeded and the opponent is at 7 or less Life.',
+    exceedText: 'Exceeded — When you Exceed, draw 1 card and Close 2. Your Normals have +1 ARM. {1} Action: Close 2. Strike with +1 POW.\nFINISH HIM! — Unlock Torso Rip to hand when the opponent is at 7 or less Life.',
+    blurb: 'Four-armed Prince of the Shokan. Shrugs off pokes with Armored Normals, barges straight into Range 1 with Close 2 + Strike, and finishes rivals with Torso Rip.',
+    specials: GORO,
+    persona: { style: 'grappler', preferredRanges: [1, 2], aggression: 0.72, defensiveHabit: 0.50, signatureKeys: ['goro_shokan_grab', 'goro_punch_walk', 'goro_telestomp', 'goro_dragon_fangs'] },
+    preferredExceedReserveGauge: 2,
+    actionForceCost: 1,
+    actionStrikePowBonus: 1,
+    normalsStatMods() { return { arm: 1 }; },
+    onExceed(engine, player, opponent) {
+      engine.draw(player, 1);
+      engine.closeSelf(player, opponent, 2);
+      return {};
+    },
+    action: {
+      label: 'Close 2. Strike. (1 Force)',
+      needsDirection: false,
+      alwaysStrikes: true,
+      planCloses: 2,
+      planning: { base: 0.25, closes: 2, alwaysStrikes: true, wantsOutOfRange: true, exceededBonus: 0.15, exceededPowBonus: 1 },
+      resolve(engine, player, opponent) {
+        engine.closeSelf(player, opponent, 2);
+        return { triggersStrike: true };
+      },
+    },
+  },
+
+  johnnycage: {
+    key: 'johnnycage', name: 'Johnny Cage', exceedCost: 3, isStreetFighter: false, isMortalKombat: true, isCustom: true, normals: JOHNNY_NORMALS,
+    innateText: 'Innate — When you initiate a Strike with a Special or Ultra, you may set it face up for +1 POW. Hit (Face Up): Gain 1 Gauge.\nFINISH HIM! — Begins with Head Uppercut (Fatality) set aside. Unlock it to hand when Exceeded and the opponent is at 6 or less Life.',
+    exceedText: 'Exceeded — When you Exceed, draw 1 card. When you initiate a Strike with a Special or Ultra, you may set it face up for +1 POW and +1 SPD. Hit (Face Up): Gain 1 Gauge and Gain Advantage.\nFINISH HIM! — Unlock Head Uppercut to hand when the opponent is at 6 or less Life.',
+    blurb: 'Hollywood action star and Earthrealm martial artist. Calls his shot with Face-Up Specials to build emerald shadow Gauge, takes Advantage in Exceed, and ends bouts with Head Uppercut.',
+    specials: JOHNNY_CAGE,
+    persona: { style: 'rushdown', preferredRanges: [1, 3], aggression: 0.70, defensiveHabit: 0.34, signatureKeys: ['johnnycage_shadow_kick', 'johnnycage_nut_punch', 'johnnycage_flip_kick', 'johnnycage_shadow_rush'] },
+    preferredExceedReserveGauge: 2,
+    canGoFaceUp(card) {
+      return !!(card && (card.type === 'special' || card.type === 'ultra'));
+    },
+    faceUpStatBonus(player) {
+      return player && player.exceeded ? { pow: 1, spd: 1 } : { pow: 1 };
+    },
+    onExceed(engine, player) {
+      engine.draw(player, 1);
+      return {};
+    },
+    *attackHitHook(ctx) {
+      const attacker = ctx.attacker;
+      const defender = ctx.defender;
+      if (!attacker || !defender || attacker.life <= 0 || defender.life <= 0 || ctx.engine.gameOver) return;
+      if (attacker.strikeState && attacker.strikeState.faceUp) {
+        ctx.engine.addTopDeckToGauge(attacker, "Johnny Cage's Spotlight");
+        if (attacker.exceeded) {
+          ctx.engine.grantAdvantage(attacker, "Johnny Cage's Green Shadow");
+        }
+      }
+    },
+  },
+
+  sonya: {
+    key: 'sonya', name: 'Sonya Blade', exceedCost: 3, isStreetFighter: false, isMortalKombat: true, isCustom: true, normals: SONYA_NORMALS,
+    innateText: 'Innate — When you initiate a Strike at Range 2 or more, +1 SPD.\nFINISH HIM! — Begins with Kiss of Death (Fatality) set aside. Unlock it to hand when Exceeded and the opponent is at 6 or less Life.',
+    exceedText: 'Exceeded — When you Exceed, Retreat 1 and draw 1 card. When you initiate a Strike at Range 2 or more, +1 POW and +1 SPD.\nFINISH HIM! — Unlock Kiss of Death to hand when the opponent is at 6 or less Life.',
+    blurb: 'Earthrealm Special Forces lieutenant. Controls midrange initiative with Range 2+ Precision, fires Energy Rings and acrobatic dives, and finishes targets with Kiss of Death.',
+    specials: SONYA,
+    persona: { style: 'footsies', preferredRanges: [2, 4], aggression: 0.64, defensiveHabit: 0.42, signatureKeys: ['sonya_energy_ring', 'sonya_square_wave', 'sonya_tactical_roll', 'sonya_ring_barrage'] },
+    preferredExceedReserveGauge: 2,
+    attackStatMods(player, card, info = {}) {
+      if (card && card.alwaysMiss) return {};
+      if (info && info.initiator && info.dist != null && info.dist >= 2) {
+        return player && player.exceeded ? { pow: 1, spd: 1 } : { spd: 1 };
+      }
+      return {};
+    },
+    onExceed(engine, player, opponent) {
+      engine.retreatSelf(player, opponent, 1);
+      engine.draw(player, 1);
+      return {};
+    },
+  },
+
+  liukang: {
+    key: 'liukang', name: 'Liu Kang', exceedCost: 3, isStreetFighter: false, isMortalKombat: true, isCustom: true, normals: LIUKANG_NORMALS,
+    innateText: 'Innate — When you initiate a Strike with a Normal Attack, +1 POW.\nFINISH HIM! — Begins with Dragon Transformation (Fatality) set aside. Unlock it to hand when Exceeded and the opponent is at 6 or less Life.',
+    exceedText: 'Exceeded — When you Exceed, Close 2 and draw 1 card. When you initiate a Strike with a Normal Attack, +1 POW and +1 SPD. Hit (Special or Ultra): Gain 1 Life.\nFINISH HIM! — Unlock Dragon Transformation to hand when the opponent is at 6 or less Life.',
+    blurb: 'Shaolin Monk and Chosen Champion of Earthrealm. Punishes foes with empowered Normal Attacks, relentless Flying Dragon & Bicycle Kicks, and Dragon Transformation.',
+    specials: LIUKANG,
+    persona: { style: 'rushdown', preferredRanges: [1, 3], aggression: 0.72, defensiveHabit: 0.40, signatureKeys: ['liukang_flying_dragon_kick', 'liukang_bicycle_kick', 'liukang_dragon_fireball', 'liukang_flaming_bicycle'] },
+    preferredExceedReserveGauge: 2,
+    attackStatMods(player, card, info = {}) {
+      if (!card || card.type !== 'normal' || card.alwaysMiss) return {};
+      if (info && info.initiator) {
+        return player && player.exceeded ? { pow: 1, spd: 1 } : { pow: 1 };
+      }
+      return {};
+    },
+    onExceed(engine, player, opponent) {
+      engine.closeSelf(player, opponent, 2);
+      engine.draw(player, 1);
+      return {};
+    },
+    *attackHitHook(ctx) {
+      const attacker = ctx.attacker;
+      const defender = ctx.defender;
+      const card = ctx.attackerCard;
+      if (!attacker || !defender || !attacker.exceeded || attacker.life <= 0 || defender.life <= 0 || ctx.engine.gameOver) return;
+      if (card && (card.type === 'special' || card.type === 'ultra')) {
+        ctx.engine.gainLife(attacker, 1, 'Dragon Spirit');
+      }
     },
   },
 }

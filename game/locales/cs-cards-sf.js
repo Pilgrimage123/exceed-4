@@ -7,11 +7,13 @@
         blurb: 'Zónovací a trestající shoto bojovník. Hadoken hrozí z dálky, Shoryuken trestá bezhlavé útoky zblízka a Metsu Shoryuken ukončuje zápasy.',
         innateText: 'Základní — Akce: Pohyb 1.',
         exceedText: 'Exceed — Akce: Pohyb 1 a dober 1.',
+        actionLabel: 'Pohyb 1',
       },
       ken: {
         blurb: 'Neúnavný nátlakový bojovník. Schopnost přiblížení s dobráním ho drží u těla soupeře, Tatsumaki a Shinryuken trestají rychlé zkrácení vzdálenosti.',
         innateText: 'Základní — Akce: Přiblížení 1, dober 1.',
         exceedText: 'Exceed — Při aktivaci Exceedu dober 1 a Přibliž se až o 2. Akce: Přiblížení 1 a dober 1. Poté můžeš provést Úder.',
+        actionLabel: 'Přiblížení 1, dober 1',
       },
       cammy: {
         blurb: 'Pohyblivá bojovnice založená na přeskocích přes soupeře — řada jejích karet Postoupí dost daleko na prohození stran a její pasivní schopnost z toho dělá jistý zásah.',
@@ -57,6 +59,7 @@
         blurb: 'Speciální akce na zdroje. Exceed umožní okamžitou přeměnu Ruky na Ukazatel.',
         innateText: 'Základní — Akce: Přidej kartu z Ruky do Ukazatele a dober 1.',
         exceedText: 'Exceed — Akce: Přidej až 3 karty z Ruky do Ukazatele a dober tolik karet.\nPři aktivaci Exceedu můžeš tuto akci provést okamžitě.',
+        actionLabel: 'Karta z Ruky do Ukazatele',
       },
       sagat: {
         blurb: 'Mechanika odhalených Úderů pro statové bonusy. Exceed zvyšuje iniciativu.',

@@ -1,0 +1,69 @@
+{
+  "sourcePath": "assets/portraits/raw/goro.jpg",
+  "status": "approved",
+  "locked": false,
+  "backdrop": {
+    "mode": "black-matte",
+    "removeInteriorPockets": true,
+    "edgeDecontam": true,
+    "protectRects": [],
+    "seedBgPoints": [
+      [
+        0.05,
+        0.05
+      ],
+      [
+        0.95,
+        0.05
+      ],
+      [
+        0.05,
+        0.95
+      ],
+      [
+        0.95,
+        0.95
+      ],
+      [
+        0.25,
+        0.72
+      ],
+      [
+        0.75,
+        0.72
+      ],
+      [
+        0.69,
+        0.87
+      ]
+    ]
+  },
+  "fullCrop": null,
+  "crop": {
+    "x": 340,
+    "y": 24,
+    "w": 392,
+    "h": 490
+  },
+  "popout": {
+    "enabled": true,
+    "panX": "-1%",
+    "zoomHeight": "114%",
+    "overhangMask": {
+      "maxY": 0.88,
+      "featherPx": 18,
+      "organicFade": true,
+      "edgeFeather": {
+        "leftPx": 10,
+        "rightPx": 10,
+        "topPx": 0
+      },
+      "excludePolys": []
+    },
+    "baseHash": "2e596e8f142dcbb77b1cad515dcf99cadafd92a07914daa6394c49b9e5104e9e",
+    "overhangHash": "3caf9d4b3c1f5c72fd5f1255b6487c29e06b1a6d51be18d2b98395333481ded2"
+  },
+  "notes": "Mortal Kombat season custom fighter: Prince Goro (four-armed Shokan warrior) with crimson loincloth, MK dragon belt, studded bronze-gold bracers, and emerald energy shards",
+  "fullHash": "a232877c597a0e94f8ad64e9baa6a4514a6dc93533bf2fe45867cd72ccdbcad6",
+  "headshotHash": "f27c39d1d5f194afe55a45a29db5cef58f366483814dc82a5ce4b13a5f50427e"
+}

@@ -1,4 +1,4 @@
-﻿# Calibrated 12-Fighter Official Balance Gauntlet
+# Calibrated 12-Fighter Official Balance Gauntlet
 
 ## Status
 accepted
@@ -11,5 +11,6 @@ We adopted a calibrated 12-fighter **Balance Gauntlet** (`ragna`, `akuma`, `ken`
 - **Include Custom Fighters or `cviper`:** Rejected so homebrew fighters are never measured circularly against each other and known-underpowered outliers (`cviper`) do not skew the baseline.
 
 ## Consequences
-- **Balance Gauntlet** membership requires: (1) official published fighters only (no **Custom Fighters**, no `cviper`), (2) `6` archetypes Ă— `2` representatives (`All-Rounder / Footsies`, `Rushdown`, `Grappler / Armored Brawler`, `Zoner`, `Cross-Up / Mobility`, `Setup / Resource / Value`), (3) `>= 3` fighters from each season (Street Fighter, BlazBlue, Guilty Gear Strive), and (4) Stage 2 `Champion` round-robin certification (`40%â€“60%` win rate per fighter, `0` illegal fallbacks, `<= 5%` draws).
+- **Balance Gauntlet** membership requires: (1) official published fighters only (no **Custom Fighters**, no `cviper`), (2) `6` archetypes × `2` representatives (`All-Rounder / Footsies`, `Rushdown`, `Grappler / Armored Brawler`, `Zoner`, `Cross-Up / Mobility`, `Setup / Resource / Value`), (3) `>= 3` fighters from each season (Street Fighter, BlazBlue, Guilty Gear Strive), and (4) Stage 2 `Champion` round-robin certification (`40%–60%` win rate per fighter, `0` illegal fallbacks, `<= 5%` draws).
+- **Custom Fighter Acceptance Gate (2026-12-19):** Every new custom fighter (#55+) must pass a **`120`-game Balance Gauntlet (`node scripts/benchmark-ai.mjs --mode=balance --fighters=<key> --runs=5 --rollouts=64 --out=/tmp/<key>.json`)** with **`40%–60%` win rate**, `0` illegal fallbacks, and low draws. Automated tests must assert roster invariants dynamically against `Object.keys(CHARACTERS).length` rather than hardcoding a fixed roster count.
 - Any future AI overhaul or roster addition that changes **Balance Gauntlet** membership must re-run `node scripts/benchmark-ai.mjs --mode=gauntlet-rr --runs=3 --rollouts=64` and update [`docs/balance-gauntlet-calibration.md`](../balance-gauntlet-calibration.md).

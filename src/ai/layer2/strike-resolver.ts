@@ -28,7 +28,7 @@ import {
   evaluateNormalizedUtility,
   evaluatePostStrikeState,
 } from './evaluator.ts';
-import { getCardBeforeMoveAmount } from '../calibration/features.ts';
+import { getCardBeforeMoveAmount, getEffectiveCardGaugeCost } from '../calibration/features.ts';
 import type {
   EquilibriumActionEntry,
   EquilibriumResult,
@@ -125,13 +125,13 @@ function makeAction(spec: Omit<StrikeAction, 'id'>): StrikeAction {
 function cardHasMechanicalCritical(
   card: Layer2CardInstance,
   charDef: Record<string, any> | undefined,
-  oppCharDef: Record<string, any> | undefined,
+  dist: number,
   fromWildSwing: boolean,
 ): boolean {
   if (card.critical != null) return true;
-  if (charDef && (charDef.criticalStatMods || charDef.criticalHook || charDef.criticalRange1Bonus)) return true;
-  if (oppCharDef && oppCharDef.mutualCriticalGrant) return true;
-  if (fromWildSwing && charDef && (charDef.wildSwingCritical || charDef.wildSwingCriticalStatMods)) return true;
+  if (charDef && charDef.grantsMutualCriticalPow) return true;
+  if (charDef && charDef.extraCriticalStatsIfOpponentAtRange1 && dist === 1) return true;
+  if (fromWildSwing && charDef && charDef.wildSwingCriticalStatMods) return true;
   return false;
 }
 
@@ -207,9 +207,9 @@ export function enumerateActorStrikeActions(
 ): StrikeAction[] {
   const player = engine.P(actorId);
   const opp = engine.P(engine.other(actorId));
+  const distNow = Math.abs(player.pos - opp.pos);
   const isInitiator = actorId === initiatorId;
   const charDef = globals.CHARACTERS[player.characterKey] as Record<string, any> | undefined;
-  const oppCharDef = globals.CHARACTERS[opp.characterKey] as Record<string, any> | undefined;
 
   // Forced Wild Swing (e.g., opponent initiated with GG Focus boost) — unless actor has a Charged Card
   if (!player.chargedCard && !isInitiator && engine.mustWildSwing(opp, player)) {
@@ -252,12 +252,12 @@ export function enumerateActorStrikeActions(
     cardsCommitted: 0 | 1 | 2,
     fromChargedCard = false,
   ) => {
-    const baseGauge = card.gaugeCost || 0;
+    const baseGauge = getEffectiveCardGaugeCost(engine, player, card);
     if (!fromChargedCard && baseGauge > gaugeCount) return;
     if (!fromChargedCard && !engine.isValidStrikeCard(player, card, { isInitiator })) return;
 
     const freeCrit = !!(opts.pendingFreeCritical || engine.hasFreeCriticalBoost(player, card));
-    const hasCrit = cardHasMechanicalCritical(card, charDef, oppCharDef, false);
+    const hasCrit = cardHasMechanicalCritical(card, charDef, distNow, false);
     const critOptions: boolean[] = [false];
     if (baseGauge <= gaugeCount && hasCrit && (freeCrit || (canPayCrit && gaugeCount >= baseGauge + 1))) {
       if (freeCrit) {
@@ -269,7 +269,7 @@ export function enumerateActorStrikeActions(
       }
     }
 
-    const faceUpOptions: boolean[] = canFaceUpFn && canFaceUpFn(card) ? [false, true] : [false];
+    const faceUpOptions: boolean[] = isInitiator && canFaceUpFn && canFaceUpFn(card) ? [false, true] : [false];
 
     const setOptOffer = engine.setTimeOptionFor(player, card, isInitiator);
     const setOptOptions: boolean[] = [false];
@@ -380,9 +380,9 @@ export function enumerateActorStrikeActions(
       }),
     );
     const hasCritMechanic = !!(
-      charDef?.wildSwingCritical ||
       charDef?.wildSwingCriticalStatMods ||
-      oppCharDef?.mutualCriticalGrant
+      charDef?.grantsMutualCriticalPow ||
+      (charDef?.extraCriticalStatsIfOpponentAtRange1 && distNow === 1)
     );
     if (canPayCrit && gaugeCount >= 1 && hasCritMechanic) {
       actions.push(
@@ -439,6 +439,7 @@ function enumerateOpponentCandidates(
     mode: StrikeSolveMode;
     oppKnownFaceUpKey?: string | null;
     oppKnownFaceUpEx?: boolean;
+    oppSetHint?: StrikeSolveOptions['oppSetHint'];
   },
 ): {
   candidates: OpponentCandidateSpec[];
@@ -448,10 +449,29 @@ function enumerateOpponentCandidates(
 } {
   const opp = engine.P(oppId);
   const actor = engine.P(engine.other(oppId));
+  const distNow = Math.abs(actor.pos - opp.pos);
   const oppIsInitiator = oppId === initiatorId;
   const oppChar = globals.CHARACTERS[opp.characterKey] as Record<string, any> | undefined;
-  const actorChar = globals.CHARACTERS[actor.characterKey] as Record<string, any> | undefined;
   const pool = compiledBelief.state.pool;
+
+  // Case 1b: Opponent set first (e.g. Fakeout) and publicly Wild Swung
+  if (opts.oppSetHint && opts.oppSetHint.fromWildSwing) {
+    const ws = makeAction({
+      kind: 'wild_swing',
+      cardKey: null,
+      gaugeCost: 0,
+      cardsCommitted: 0,
+      spendCrit: false,
+      faceUp: false,
+      spendSetTimeOption: false,
+    });
+    return {
+      candidates: [{ action: ws, cap: 1.0, familyKey: '__ws__' }],
+      familyIds: [0],
+      familyCaps: [1.0],
+      wildSwingIndex: 0,
+    };
+  }
 
   // Case 1: Opponent's attack is already known face-up (e.g., actor defending against face-up attack)
   if (opts.oppKnownFaceUpKey && pool.hasKey(opts.oppKnownFaceUpKey)) {
@@ -522,14 +542,18 @@ function enumerateOpponentCandidates(
     return idx;
   };
 
+  const hintRequireEx = !!(opts.oppSetHint && !opts.oppSetHint.fromWildSwing && opts.oppSetHint.isEX);
+  const hintForbidEx = !!(opts.oppSetHint && !opts.oppSetHint.fromWildSwing && !opts.oppSetHint.isEX && opts.oppSetHint.cardsCommitted === 1);
+  const hintForbidWs = !!(opts.oppSetHint && !opts.oppSetHint.fromWildSwing);
+
   for (let i = 0; i < pool.size; i++) {
     const desc = pool.cards[i];
-    if (!oppHasCharged && desc.gaugeCost > gaugeCount) continue;
-
-    // Build a probe instance to validate character invalidStrikeCard / critical clauses
+    // Build a probe instance to validate character invalidStrikeCard / cost overrides / critical clauses
     const probeCard = (globals.Engine as unknown as {
       createCardInstance: (charKey: string, cardKey: string, uidFn?: () => string) => Layer2CardInstance;
     }).createCardInstance(opp.characterKey, desc.key);
+    const effGaugeCost = getEffectiveCardGaugeCost(engine, opp, probeCard);
+    if (!oppHasCharged && effGaugeCost > gaugeCount) continue;
     if (!engine.isValidStrikeCard(opp, probeCard, { isInitiator: oppIsInitiator })) continue;
 
     const breakdown = compiledBelief.queryCardIndex(i);
@@ -542,16 +566,16 @@ function enumerateOpponentCandidates(
     const hasCrit =
       !freeCrit &&
       canPayCrit &&
-      gaugeCount >= desc.gaugeCost + 1 &&
-      cardHasMechanicalCritical(probeCard, oppChar, actorChar, false);
-    const canFaceUp = !!(oppChar && typeof oppChar.canGoFaceUp === 'function' && oppChar.canGoFaceUp(probeCard));
+      gaugeCount >= effGaugeCost + 1 &&
+      cardHasMechanicalCritical(probeCard, oppChar, distNow, false);
+    const canFaceUp = !!(oppIsInitiator && oppChar && typeof oppChar.canGoFaceUp === 'function' && oppChar.canGoFaceUp(probeCard));
     const setOptOffer = engine.setTimeOptionFor(opp, probeCard, oppIsInitiator);
     let hasSetOpt = false;
     let setOptGauge = 0;
     if (setOptOffer) {
       const optCost = setOptOffer.cost || {};
       setOptGauge = optCost.gauge || 0;
-      const gaugeOk = !setOptGauge || gaugeCount >= desc.gaugeCost + setOptGauge;
+      const gaugeOk = !setOptGauge || gaugeCount >= effGaugeCost + setOptGauge;
       // Opponent has at least 1 other card in hand/gauge if hand.length >= 2 or gauge.length >= 1
       const approxRemForce = Math.max(0, opp.hand.length - 1) + opp.gauge.length;
       const forceOk = !optCost.force || approxRemForce >= optCost.force;
@@ -578,42 +602,45 @@ function enumerateOpponentCandidates(
         ? (opp.exceeded ? ['none', 'both'] : ['none', 'pow', 'spd'])
         : ['none'];
 
-    const exGaugeNeeded = desc.gaugeCost + (Number((probeCard as Record<string, any>).exExtraGaugeCost) || 0);
+    const exGaugeNeeded = effGaugeCost + (Number((probeCard as Record<string, any>).exExtraGaugeCost) || 0);
 
     for (const spendCrit of critFlags) {
       const cCost = spendCrit ? 1 : 0;
       for (const faceUp of faceUpFlags) {
         for (const spendSetTimeOption of setOptFlags) {
           const oCost = spendSetTimeOption ? setOptGauge : 0;
-          if (!oppHasCharged && desc.gaugeCost + cCost + oCost > gaugeCount) continue;
+          if (!oppHasCharged && effGaugeCost + cCost + oCost > gaugeCount) continue;
           for (const fuhaSpent of oppFuhaOptions) {
             for (const kunaiMode of oppKunaiOptions) {
-              // Single-card column (or mandatory Charged Card column for opponent Balrog)
-              candidates.push({
-                action: makeAction({
-                  kind: 'single',
-                  cardKey: desc.key,
-                  gaugeCost: Math.min(gaugeCount, desc.gaugeCost + cCost + oCost),
-                  cardsCommitted: oppHasCharged ? 0 : 1,
-                  spendCrit,
-                  faceUp,
-                  spendSetTimeOption,
-                  ...(oppHasCharged ? { fromChargedCard: true } : {}),
-                  ...(oppHasFuhaChar ? { fuhaSpent } : {}),
-                  ...(oppHasKunaiChar ? { kunaiMode } : {}),
-                }),
-                cap: oppHasCharged
-                  ? (breakdown.probAtLeastOne / Math.max(1, opp.hand.length + 1)) *
-                    getChargedCardPriorWeight(desc.key, oppSpecMap.get(desc.key), gaugeCount, oppChargeDist)
-                  : breakdown.probAtLeastOne,
-                familyKey: desc.key,
-              });
-              familyIds.push(famIdx);
+              // Single-card column (omitted when public oppSetHint already revealed an EX 2-card set)
+              if (!hintRequireEx) {
+                candidates.push({
+                  action: makeAction({
+                    kind: 'single',
+                    cardKey: desc.key,
+                    gaugeCost: Math.min(gaugeCount, effGaugeCost + cCost + oCost),
+                    cardsCommitted: oppHasCharged ? 0 : 1,
+                    spendCrit,
+                    faceUp,
+                    spendSetTimeOption,
+                    ...(oppHasCharged ? { fromChargedCard: true } : {}),
+                    ...(oppHasFuhaChar ? { fuhaSpent } : {}),
+                    ...(oppHasKunaiChar ? { kunaiMode } : {}),
+                  }),
+                  cap: oppHasCharged
+                    ? (breakdown.probAtLeastOne / Math.max(1, opp.hand.length + 1)) *
+                      getChargedCardPriorWeight(desc.key, oppSpecMap.get(desc.key), gaugeCount, oppChargeDist)
+                    : breakdown.probAtLeastOne,
+                  familyKey: desc.key,
+                });
+                familyIds.push(famIdx);
+              }
 
               // EX column when P(H_c >= 2) > 0 (and EX gauge cost is affordable)
               if (
+                !hintForbidEx &&
                 breakdown.probExReady > 1e-9 &&
-                (opts.mode !== 'waterfill' || breakdown.probExReady >= 0.02) &&
+                (opts.mode !== 'waterfill' || breakdown.probExReady >= 0.02 || hintRequireEx) &&
                 exGaugeNeeded + cCost + oCost <= gaugeCount
               ) {
                 candidates.push({
@@ -667,7 +694,7 @@ function enumerateOpponentCandidates(
   }
 
   let wildSwingIndex = -1;
-  if ((!oppHasCharged && canPlayerWildSwing(opp)) || candidates.length === 0) {
+  if ((!oppHasCharged && !hintForbidWs && canPlayerWildSwing(opp)) || candidates.length === 0) {
     wildSwingIndex = candidates.length;
     const wsFam = registerFamily('__ws__', 1.0);
     candidates.push({
@@ -927,7 +954,7 @@ function computeActorWildSwingDist(
   if (player.deck.length > 0 && player.knownDeckTop.length > 0) {
     const topKey = player.knownDeckTop[player.knownDeckTop.length - 1];
     const topCard = player.deck.find((c) => c.key === topKey);
-    if (topCard && engine.isValidStrikeCard(player, topCard) && (topCard.gaugeCost || 0) <= gaugeCount) {
+    if (topCard && engine.isValidStrikeCard(player, topCard) && getEffectiveCardGaugeCost(engine, player, topCard) <= gaugeCount) {
       return { dist: new Map([[topKey, 1.0]]), expectedInvalidFlips: 0, fromKnownDeckTop: true };
     }
   }
@@ -936,7 +963,7 @@ function computeActorWildSwingDist(
   let legalTotal = 0;
   let invalidTotal = 0;
   for (const c of sourceCards) {
-    if (engine.isValidStrikeCard(player, c) && (c.gaugeCost || 0) <= gaugeCount) {
+    if (engine.isValidStrikeCard(player, c) && getEffectiveCardGaugeCost(engine, player, c) <= gaugeCount) {
       legalCounts.set(c.key, (legalCounts.get(c.key) || 0) + 1);
       legalTotal++;
     } else {
@@ -1182,6 +1209,7 @@ export function solveStrike(
       mode,
       oppKnownFaceUpKey: opts.oppKnownFaceUpKey,
       oppKnownFaceUpEx: opts.oppKnownFaceUpEx,
+      oppSetHint: opts.oppSetHint,
     },
   );
   const oppActions = oppCandidates.map((c) => c.action);
@@ -1193,6 +1221,9 @@ export function solveStrike(
 
   // Check Equilibrium-level transposition cache
   const beliefSig = oppCandidates.map((c) => `${c.action.id}:${Math.round(c.cap * 100)}`).join(',');
+  const hintSig = opts.oppSetHint
+    ? `${opts.oppSetHint.fromWildSwing ? 'w' : ''}${opts.oppSetHint.isEX ? 'e' : 's'}${opts.oppSetHint.cardsCommitted}`
+    : '';
   const eqCacheKey = [
     mode,
     beliefMode,
@@ -1204,6 +1235,7 @@ export function solveStrike(
     opts.exploitLambda ?? 0,
     opts.activeReadingKey ?? '',
     opts.oppKnownFaceUpKey ?? '',
+    hintSig,
   ].join('#');
 
   const selectActionIndexForTier = (

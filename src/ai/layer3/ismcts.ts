@@ -12,6 +12,7 @@
  *   - Bounded-rationality QRE Softmax root selection for difficulty tiers (Champion / Warrior / Student)
  */
 
+import { getEffectiveCardGaugeCost } from '../calibration/features.ts';
 import {
   CompiledBeliefModel,
   buildOpponentBeliefForTier,
@@ -116,7 +117,7 @@ function computeInfoSetKey(
     for (const c of act.hand) {
       totalForce += engine.forceValueOfCard(c);
       keyCounts.set(c.key, (keyCounts.get(c.key) || 0) + 1);
-      if (!c.alwaysMiss && (c.gaugeCost || 0) <= gauge && canCardReachAtDist(c, dist, act, opp, charDef)) {
+      if (!c.alwaysMiss && getEffectiveCardGaugeCost(engine, act, c) <= gauge && canCardReachAtDist(c, dist, act, opp, charDef)) {
         inRangeCount++;
         if (c.type === 'ultra' || (c.pow || 0) >= 5 || (keyCounts.get(c.key) || 0) >= 2) {
           hasStrongOrEx = true;
@@ -395,7 +396,7 @@ function pickFastRolloutStrikeSelection(
   if (player.chargedCard) {
     const ch = player.chargedCard;
     const partner = player.hand.find((c) => c.key === ch.key);
-    const inRange = canCardReachAtDist(ch, dist, player, opp, charDef);
+    const inRange = canCardReachAtDist(ch, dist, player, opp, charDef, undefined, isInitiator);
     const canEx = !!(partner && inRange && !ch.alwaysMiss &&
       (typeof simEngine.canPayStrikeCard !== 'function' || simEngine.canPayStrikeCard(player, ch, { isEX: true, secondCard: partner })));
     const choice = canEx && player.hand.length >= 2
@@ -423,9 +424,9 @@ function pickFastRolloutStrikeSelection(
 
   for (const copies of byKey.values()) {
     const c = copies[0];
-    if (!c || (c.gaugeCost || 0) > gaugeCount) continue;
+    if (!c || getEffectiveCardGaugeCost(simEngine, player, c) > gaugeCount) continue;
     if (!simEngine.isValidStrikeCard(player, c)) continue;
-    const inRange = canCardReachAtDist(c, dist, player, opp, charDef);
+    const inRange = canCardReachAtDist(c, dist, player, opp, charDef, undefined, isInitiator);
     let score = inRange
       ? 1.8 + 0.35 * (c.pow || 0) + 0.32 * (c.spd || 0) + 0.2 * (c.arm || 0) + 0.12 * (c.grd || 0)
       : -0.6 + 0.15 * (c.arm || 0) + 0.1 * (c.grd || 0);
@@ -444,7 +445,33 @@ function pickFastRolloutStrikeSelection(
     sel = simEngine.resolveStrikeCardSelection(player, { type: 'wildswing' });
   }
   if (!sel) return null;
-  sel.criticalPaid = !!(pendingFreeCritical || simEngine.hasFreeCriticalBoost(player, sel.card));
+  const freeCrit = !!(pendingFreeCritical || simEngine.hasFreeCriticalBoost(player, sel.card));
+  let critPaid = freeCrit;
+  if (!freeCrit && simEngine.canPayCritical(player) && sel.card && !sel.card.alwaysMiss) {
+    const cardCost = getEffectiveCardGaugeCost(simEngine, player, sel.card);
+    const remGauge = simEngine.gaugeCount(player) - cardCost;
+    const inRangeSel = !sel.fromWildSwing && canCardReachAtDist(sel.card, dist, player, opp, charDef, undefined, isInitiator);
+    const hasCharCrit = !!(
+      (charDef && charDef.grantsMutualCriticalPow) ||
+      (charDef && charDef.extraCriticalStatsIfOpponentAtRange1 && dist === 1) ||
+      (sel.fromWildSwing && charDef && charDef.wildSwingCriticalStatMods)
+    );
+    const hasCardCrit = !!sel.card.critical;
+    if (remGauge >= 1 && (hasCharCrit || hasCardCrit) && (inRangeSel || sel.fromWildSwing)) {
+      const exceedCost = typeof simEngine.exceedCostFor === 'function' ? simEngine.exceedCostFor(player) : 3;
+      const hasPowSynergyBoost = player.boostsInPlay.some(
+        (b) => b.card && b.card.boost && (b.card.boost.spdBonusIfBonusPowAtLeast || b.card.boost.doublePositivePowBonuses),
+      );
+      const canSpendWithoutBreakingExceed =
+        player.exceeded || exceedCost <= 0 || remGauge > exceedCost || opp.life <= 10 || hasPowSynergyBoost;
+      if (canSpendWithoutBreakingExceed && (hasCharCrit || hasPowSynergyBoost || opp.life <= 10 || isInitiator)) {
+        const spent = simEngine.spendGauge(player, 1);
+        player.discard.push(...spent);
+        critPaid = true;
+      }
+    }
+  }
+  sel.criticalPaid = critPaid;
 
   if (
     !sel.fromWildSwing &&
@@ -457,7 +484,7 @@ function pickFastRolloutStrikeSelection(
     typeof simEngine.spendFuha === 'function'
   ) {
     const cardFuha = (sel.card as Record<string, any>).fuha as Record<string, any> | undefined;
-    const inRangeWithFuha = canCardReachAtDist(sel.card, dist, player, opp, charDef);
+    const inRangeWithFuha = canCardReachAtDist(sel.card, dist, player, opp, charDef, undefined, isInitiator);
     if (sel.card.allowsExtraFuhaSpend && inRangeWithFuha) {
       sel.fuhaSpent = simEngine.spendFuha(player, player.fuhaCards.length);
     } else if (inRangeWithFuha && (player.exceeded || cardFuha || isInitiator)) {
@@ -473,7 +500,7 @@ function pickFastRolloutStrikeSelection(
     !sel.card.alwaysMiss &&
     typeof simEngine.spendSetTimeKunai === 'function'
   ) {
-    const inRange = canCardReachAtDist(sel.card, dist, player, opp, charDef);
+    const inRange = canCardReachAtDist(sel.card, dist, player, opp, charDef, undefined, isInitiator);
     if (inRange && simEngine.spendSetTimeKunai(player)) {
       (sel as Record<string, unknown>).kunaiMode = player.exceeded ? 'both' : ((sel.card.spd || 0) >= 4 ? 'spd' : 'pow');
     }

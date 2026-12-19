@@ -789,7 +789,8 @@ export function resolveStrikeYield(
       if (currentlyInRange || !pulledInRange) return { uids: [] };
       const pick = selectCheapestForceUids(engine, player, opp, 1, charactersMap);
       if (pick.totalForce < 1 || pick.uids.length === 0) return { uids: [] };
-      if (req.isFatality || (req.defenderLife != null && req.defenderLife <= 8) || pick.opportunityCost <= 2.4) {
+      const fThresh = (player.fatalityCard && player.fatalityCard.fatalityThreshold) || 8;
+      if (req.isFatality || (req.defenderLife != null && req.defenderLife <= fThresh) || pick.opportunityCost <= 2.4) {
         return { uids: pick.uids };
       }
       return { uids: [] };
@@ -855,8 +856,9 @@ export function resolveStrikeYield(
           });
         });
         if (stayPhi !== null && pushPhi !== null) {
+          const fThresh = (player.fatalityCard && player.fatalityCard.fatalityThreshold) || 8;
           const fatalityUnlockBonus =
-            burnDmg > 0 && player.fatalityState === 'set_aside' && opp.life > 8 && opp.life - burnDmg <= 8
+            burnDmg > 0 && player.fatalityState === 'set_aside' && opp.life > fThresh && opp.life - burnDmg <= fThresh
               ? 1.5
               : 0;
           return pushPhi + fatalityUnlockBonus > stayPhi + 0.05 ? { uids: pick.uids } : { uids: [] };

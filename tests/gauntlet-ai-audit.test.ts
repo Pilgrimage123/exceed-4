@@ -658,5 +658,109 @@ test('Full-roster audit regressions: edge-gated Before, hyphen ranges, shortfall
     const val = estimateQuickBoostValue(card, p1, p2, 4, eng, CHARACTERS[fighter]);
     assert.ok(val > 0, `${fighter}.${key} should already have positive quick boost value (got ${val})`);
   }
-});
 
+  // Initiation-gated Before moves: Sol Heavy Mob Cemetery (Close 3) & Giovanna Ventania (Close 2)
+  const checkInitReach = (
+    fighterKey: string,
+    cardKey: string,
+    dist: number,
+    isInitiating: boolean,
+    expected: boolean,
+    label: string,
+  ) => {
+    const eng = new Engine(fighterKey, 'ryu', { seed: 1 });
+    const p1 = eng.P('p1');
+    const p2 = eng.P('p2');
+    p1.pos = 0;
+    p2.pos = dist;
+    p1.gauge = makeGauge(NORMALS, 4);
+    const card = findCard(CHARACTERS, fighterKey, cardKey);
+    assert.equal(canCardReachAtDist(card, dist, p1, p2, CHARACTERS[fighterKey], undefined, isInitiating), expected, label);
+  };
+  checkInitReach('sol', 'heavy_mob_cemetery', 4, true, true, 'HMC reaches dist 4 when initiating');
+  checkInitReach('sol', 'heavy_mob_cemetery', 4, false, false, 'HMC must not claim Close 3 when defending');
+  checkInitReach('sol', 'heavy_mob_cemetery', 1, false, true, 'HMC still hits at dist 1 when defending');
+  checkInitReach('giovanna', 'gio_ventania', 4, true, true, 'Ventania reaches dist 4 when initiating');
+  checkInitReach('giovanna', 'gio_ventania', 4, false, false, 'Ventania must not claim Close 2 when defending');
+  checkInitReach('giovanna', 'gio_ventania', 2, false, true, 'Ventania still hits at dist 2 when defending');
+  assert.equal(parseBeforeMoveSpec(findCard(CHARACTERS, 'sol', 'heavy_mob_cemetery').text), null);
+  assert.equal(parseBeforeMoveSpec(findCard(CHARACTERS, 'giovanna', 'gio_ventania').text), null);
+
+  // Boost choices: poison_clouds, eddie_space, discard_boost
+  {
+    const engF = new Engine('fang', 'ryu', { seed: 1 });
+    engF.P('p1').pos = 0;
+    engF.P('p2').pos = 4;
+    engF.P('p1').poisonClouds = [];
+    const nishikyu = findCard(CHARACTERS, 'fang', 'fang_nishikyu');
+    assert.ok(
+      estimateQuickBoostValue(nishikyu, engF.P('p1'), engF.P('p2'), 4, engF, CHARACTERS.fang) > 0,
+      'F.A.N.G Nishikyu boost should value placing Poison Clouds when < 2 in play',
+    );
+    engF.P('p1').poisonClouds = [1, 2];
+    assert.equal(
+      estimateQuickBoostValue(nishikyu, engF.P('p1'), engF.P('p2'), 4, engF, CHARACTERS.fang),
+      0,
+      'F.A.N.G Nishikyu boost should not add cloud value when 2 clouds are already in play',
+    );
+
+    const engZ = new Engine('zato1', 'ryu', { seed: 1 });
+    engZ.P('p1').pos = 0;
+    engZ.P('p2').pos = 4;
+    assert.ok(
+      estimateQuickBoostValue(
+        findCard(CHARACTERS, 'zato1', 'zato_invite_hell'),
+        engZ.P('p1'),
+        engZ.P('p2'),
+        4,
+        engZ,
+        CHARACTERS.zato1,
+      ) > 0,
+      'Zato Invite Hell boost should value eddie_space placement',
+    );
+
+    const engV = new Engine('cviper', 'ryu', { seed: 1 });
+    engV.P('p1').pos = 0;
+    engV.P('p2').pos = 4;
+    engV.P('p1').discard = [{ uid: 'nc1', type: 'normal', boost: { continuous: false } }];
+    const temple = findCard(CHARACTERS, 'cviper', 'temple_massage');
+    assert.equal(
+      estimateQuickBoostValue(temple, engV.P('p1'), engV.P('p2'), 4, engV, CHARACTERS.cviper),
+      0,
+      'Temple Massage should score 0 when discard has no Continuous Boost',
+    );
+    engV.P('p1').discard = [{ uid: 'cb1', type: 'special', boost: { continuous: true } }];
+    assert.ok(
+      estimateQuickBoostValue(temple, engV.P('p1'), engV.P('p2'), 4, engV, CHARACTERS.cviper) > 0,
+      'Temple Massage should value reviving a Continuous Boost from discard',
+    );
+  }
+
+  // Gauge-scaling ARM MRV (Tager King of Tager)
+  {
+    const kot = findCard(CHARACTERS, 'tager', 'tager_king_of_tager');
+    const kotMrv = (gCount: number) => {
+      const eng = new Engine('tager', 'ryu', { seed: 1 });
+      const p1 = eng.P('p1');
+      const p2 = eng.P('p2');
+      p1.pos = 2;
+      p2.pos = 4;
+      p1.gauge = makeGauge(NORMALS, gCount);
+      p1.hand = [{ ...kot, uid: 'k1' }, { ...NORMALS[0], uid: 'n1' }];
+      return computeHandCardMrv(p1.hand[0], {
+        engine: eng,
+        player: p1,
+        opp: p2,
+        targetDist: 2,
+        handCounts: new Map([['tager_king_of_tager', 1], [NORMALS[0].key, 1]]),
+        gaugeCount: gCount,
+        exceedCost: 3,
+        maxHandSize: 7,
+        afterEndTurnDraw: false,
+        lethalDanger: false,
+        charDef: CHARACTERS.tager,
+      });
+    };
+    assert.ok(kotMrv(4) > kotMrv(0), 'Tager King of Tager MRV should scale up with Gauge');
+  }
+});

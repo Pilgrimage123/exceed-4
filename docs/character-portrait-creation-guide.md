@@ -8,6 +8,8 @@ This guide defines the canonical visual style, anatomical proportions, framing s
 > - **Operational Ingestion & Locking SOP:** [`docs/portrait-upload-guide.md`](./portrait-upload-guide.md) (CLI staging, 4-ratio diff sheets, `manifest.json` overrides, and hash locking)
 > - **Pipeline Architecture:** [`docs/adr/0010-manifest-locked-fighter-portrait-pipeline.md`](./adr/0010-manifest-locked-fighter-portrait-pipeline.md)
 > - **Canonical Terminology:** [`GLOSSARY.md`](../GLOSSARY.md) (`Source Art`, `Fighter Portrait`, `Full Portrait`, `Headshot`, `Portrait Manifest`, `Source-Damaged`, `Pipeline-Damaged`)
+>
+> **2026-12-19 Policy Update:** Every new and unlocked fighter (including `#51–#57` Mortal Kombat) must use **strict semi-realistic painterly realism** anchored to `ryu` and `cammy` (no caricature drift), **pure `black-matte` + `seedBgPoints` with zero `unmultGlowRegions`**, **Retina `fast/` WebPs (`720×720` / `480×600` / `720×720`)**, and the unified CLI (`node scripts/import-portraits.mjs --stage-candidate / --ingest / --rollback / --unlock / --lock / --audit`).
 
 ---
 

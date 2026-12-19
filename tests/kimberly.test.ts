@@ -652,7 +652,7 @@ test('Bushin Scramble (Advance 3 cross-up +2 POW, Push/Pull 2, Bushin Hojin Kick
   assert.equal(res.p2Finished, true);
 });
 
-test('Custom SF 3/1 Normal splits: exact copy counts across buildDeck, FighterPreview, and Normal Matrix', () => {
+test('Custom 3/1 Normal splits & MK 2x8: exact copy counts across buildDeck, FighterPreview, and Normal Matrix', () => {
   const { evalExpr } = loadGameSandbox();
   const res = evalExpr<Record<string, {
     total: number;
@@ -664,7 +664,7 @@ test('Custom SF 3/1 Normal splits: exact copy counts across buildDeck, FighterPr
     matrixPips: Record<string, number>;
   }>>(`
     (() => {
-      const keys = ['ehonda', 'dhalsim', 'fang', 'kimberly', 'blanka', 'balrog', 'juri', 'ibuki'];
+      const keys = ['ehonda', 'dhalsim', 'fang', 'kimberly', 'blanka', 'balrog', 'juri', 'ibuki', 'rashid', 'raiden', 'goro', 'johnnycage', 'sonya', 'liukang', 'scorpion', 'subzero'];
       const out = {};
       for (const k of keys) {
         const e = new Engine(k, 'ryu', () => 0.5);
@@ -705,6 +705,14 @@ test('Custom SF 3/1 Normal splits: exact copy counts across buildDeck, FighterPr
     balrog:   { three: ['assault', 'focus'], one: ['sweep', 'dive'] },
     juri:     { three: ['assault', 'sweep'], one: ['block', 'focus'] },
     ibuki:    { three: ['cross', 'dive'],    one: ['block', 'focus'] },
+    rashid:   { three: ['assault', 'cross'], one: ['block', 'focus'] },
+    raiden:   { three: ['assault', 'grasp'], one: ['block', 'focus'] },
+    goro:       { three: ['focus', 'grasp'],   one: ['cross', 'dive'] },
+    johnnycage: { three: ['cross', 'sweep'],   one: ['block', 'focus'] },
+    sonya:      { three: ['assault', 'spike'], one: ['block', 'sweep'] },
+    liukang:    { three: ['dive', 'sweep'],    one: ['block', 'focus'] },
+    scorpion:   { three: [],                   one: [] },
+    subzero:    { three: [],                   one: [] },
   };
   const allNormalKeys = ['grasp', 'cross', 'assault', 'dive', 'spike', 'sweep', 'focus', 'block'];
 

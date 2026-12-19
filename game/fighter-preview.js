@@ -15,7 +15,7 @@ var FighterPreview = (() => {
     inspectedDeckFilter: null,
   };
 
-  // Canonical Mechanical Complexity ratings for all 46 playable fighters (Section 1 of fighter_rating.md)
+  // Canonical Mechanical Complexity ratings for all 57 playable fighters (Section 1 of fighter_rating.md)
   // Measures rules machinery, extra zones/tokens, non-standard deck rules, and interactive engine prompts.
   const FIGHTER_COMPLEXITY = {
     zato1:      { score: 5.0, stars: '★★★★★', rank: 1,  tier: 'Master',       hook: 'Eddie (eddiePos) — third board token with two space pickers, Eddie-origin range math, and post-Special removal' },
@@ -40,6 +40,10 @@ var FighterPreview = (() => {
     scorpion:   { score: 3.0, stars: '★★★',   rank: 51, tier: 'Intermediate', hook: 'Set-Aside Fatality (FINISH HIM! at ≤8 opp Life in Exceed), once-per-turn Pull Draw 1, Exceed Before: 1-Force Pull 1 prompt, and Hellport side-swap' },
     subzero:    { score: 3.0, stars: '★★★',   rank: 52, tier: 'Intermediate', hook: 'Set-Aside Fatality (FINISH HIM! at ≤6 opp Life in Exceed), Continuous Boost aura (-1 opp SPD, +1 ARM & Move 1 in Exceed), Ice Ball cleanup boost loop, Ice Klone retreat/miss trap, and Ground Freeze movement lock' },
     raiden:     { score: 3.0, stars: '★★★',   rank: 53, tier: 'Intermediate', hook: 'Set-Aside Fatality (FINISH HIM! at ≤8 opp Life in Exceed), 1-Force Normal-side adjacent placement + cross-up draw, Exceed {1} Push 2 yield with once-per-Strike 2 Life short-push burn, and Sparkport choice' },
+    goro:       { score: 2.5, stars: '★★½',   rank: 54, tier: 'Moderate',     hook: 'Set-Aside Fatality (FINISH HIM! at ≤7 opp Life in Exceed), +1 ARM on all Normals, 1-Force Close 2 + Strike action (+1 POW in Exceed), armor-breaking Shokan grapples, and Leaping Stomp adjacent placement' },
+    johnnycage: { score: 2.5, stars: '★★½',   rank: 55, tier: 'Moderate',     hook: 'Set-Aside Fatality (FINISH HIM! at ≤6 opp Life in Exceed), optional Face-Up initiation on Specials/Ultras (+1 POW & Hit: +1 Gauge; +1 POW/+1 SPD & Advantage in Exceed), and Flip Kick direction choice' },
+    sonya:      { score: 2.0, stars: '★★',    rank: 56, tier: 'Moderate',     hook: 'Set-Aside Fatality (FINISH HIM! at ≤6 opp Life in Exceed), Range 2+ initiator bonus (+1 SPD; +1 POW/+1 SPD in Exceed with Retreat 1 & Draw 1), Square Wave cross-up bonus, and variable-step mobility boosts' },
+    liukang:    { score: 2.0, stars: '★★',    rank: 57, tier: 'Moderate',     hook: 'Set-Aside Fatality (FINISH HIM! at ≤6 opp Life in Exceed), Normal-Attack initiator passive (+1 POW; +1 POW/+1 SPD in Exceed with Close 2 & Draw 1), and Exceed Dragon Spirit (+1 Life on Special/Ultra hits)' },
     jin:        { score: 3.0, stars: '★★★',   rank: 16, tier: 'Intermediate', hook: 'Set-time 1-Gauge prompt for After: Draw 2, Exceed on-hit forced discard, Overdrive draw loop, and five strike boosts' },
     mbison:     { score: 3.0, stars: '★★★',   rank: 17, tier: 'Intermediate', hook: 'Bespoke multi-card hand-to-Gauge selection mode (1–3 cards) with replacement draws and immediate Exceed Action prompt' },
     testament:  { score: 3.0, stars: '★★★',   rank: 18, tier: 'Intermediate', hook: 'Character-level normalsHitHook prompting for optional Push or Pull 1 on every connecting Normal (+Draw 1 in Exceed)' },
@@ -73,7 +77,7 @@ var FighterPreview = (() => {
     giovanna:   { score: 1.5, stars: '★½',    rank: 46, tier: 'Low',          hook: 'Direct rushdown Action: initiate a Strike with automatic Hit: Draw 1 (+1 POW & Draw 2 in Exceed)' },
   };
 
-  // Canonical Play Difficulty (Náročnost hraní / Pilot Difficulty) ratings for all 46 fighters (Section 2 of fighter_rating.md)
+  // Canonical Play Difficulty (Náročnost hraní / Pilot Difficulty) ratings for all 57 fighters (Section 2 of fighter_rating.md)
   // Measures tactical execution demand, spacing/resource error margins, self-bricking risk, and multi-turn setup pressure.
   const FIGHTER_DIFFICULTY = {
     zato1:      { score: 5.0, stars: '★★★★★', rank: 1,  tier: 'Master',       hook: 'Must choreograph a two-step plant-with-Normals / spend-with-Specials cycle while protecting Zato on two spatial fronts' },
@@ -105,6 +109,10 @@ var FighterPreview = (() => {
     scorpion:   { score: 3.0, stars: '★★★',   rank: 51, tier: 'Intermediate', hook: 'Zero-Armor midrange harpooner who must sequence Pull draw loops and bank 2 Gauge in Exceed to threaten lethal Toasty! without walking into high-Armor trades' },
     subzero:    { score: 3.0, stars: '★★★',   rank: 52, tier: 'Intermediate', hook: 'Tempo-driven cryomancer who must keep Continuous Boosts active to chill opponent Speed, convert Ice Ball hits into free +2 POW setups, and close to Range 1–2 for Spine Rip' },
     raiden:     { score: 3.0, stars: '★★★',   rank: 53, tier: 'Intermediate', hook: 'Explosive corner-pushing mixup brawler who uses 1-Force adjacent teleports to cross up and draw cards, then pins opponents at the wall with Exceeded short-Push burn and Electric Decapitation' },
+    goro:       { score: 2.0, stars: '★★',    rank: 54, tier: 'Low',          hook: 'Forgiving four-armed Shokan bruiser with +1 ARM Normals, Stun-immune leaps, and a 1-Force gap-closing Strike action that bullies foes into Range 1 for Torso Rip' },
+    johnnycage: { score: 3.0, stars: '★★★',   rank: 55, tier: 'Intermediate', hook: 'High-swagger rushdown who must weigh revealing Specials face up for +1 POW and Spotlight Gauge acceleration against giving the defender perfect information to counter-pick' },
+    sonya:      { score: 3.0, stars: '★★★',   rank: 56, tier: 'Intermediate', hook: 'Disciplined midrange specialist who thrives at Range 2–4 with +1 SPD Precision and retreats, but must respect close-range blind spots while setting up Kiss of Death' },
+    liukang:    { score: 2.0, stars: '★★',    rank: 57, tier: 'Low',          hook: 'Accessible Earthrealm champion with straightforward Normal-Attack pressure, reliable gap closers, Exceed Dragon Spirit healing, and clean Range 1–2 Dragon Transformation setups' },
     balrog:     { score: 3.0, stars: '★★★',   rank: 23, tier: 'Intermediate', hook: 'Telegraphing a face-down Charged card locks in your next Strike; choosing the right punch to commit without getting spaced out or bricking an unpaid Ultra defines his high-low pressure' },
     testament:  { score: 3.0, stars: '★★★',   rank: 24, tier: 'Intermediate', hook: 'Rewards methodical midrange spacing, using every Normal hit’s Push or Pull 1 to nudge foes outside their sweet spot' },
     chunli:     { score: 3.0, stars: '★★★',   rank: 25, tier: 'Intermediate', hook: 'Modest single-hit damage requires weaving post-boost 1-space retreats and Continuous Boost stacks to win by spacing' },

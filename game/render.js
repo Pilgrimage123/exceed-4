@@ -2192,6 +2192,9 @@ function promptCardModPreviewHTML(g) {
     deltas.arm += bonus.arm || 0;
     deltas.grd += bonus.grd || 0;
     if (bonus.ignoreArmor) tags.push('Ignores Armor');
+    if (p.characterKey === 'johnnycage') {
+      tags.push(p.exceeded ? 'Hit: +1 Gauge & Advantage' : 'Hit: +1 Gauge');
+    }
     if (card.text) bodyNoteHTML = `<div class="prompt-mod-note">${boldCardKeywords(esc(card.text))}</div>`;
   } else if (mode === 'kunai_spend_choice' && card) {
     titleText = card.name + (card.isEX ? ' (EX)' : '');
@@ -2467,9 +2470,18 @@ function stagePromptBarHTML(g) {
     </div>`;
   } else if (g.mode === 'face_up_choice') {
     const card = g.sel.card;
-    const char = CHARACTERS[g.human().characterKey];
-    const bonus = (char.faceUpStatBonus && card) ? (char.faceUpStatBonus(g.human()) || {}) : {};
-    const bonusText = [bonus.pow ? `+${bonus.pow}POW` : '', bonus.spd ? `+${bonus.spd}SPD` : '', bonus.ignoreArmor ? 'Ignores ARM' : ''].filter(Boolean).join(' and ');
+    const human = g.human();
+    const char = CHARACTERS[human.characterKey];
+    const bonus = (char.faceUpStatBonus && card) ? (char.faceUpStatBonus(human) || {}) : {};
+    const parts = [
+      bonus.pow ? `+${bonus.pow}POW` : '',
+      bonus.spd ? `+${bonus.spd}SPD` : '',
+      bonus.ignoreArmor ? 'Ignores ARM' : '',
+    ];
+    if (human.characterKey === 'johnnycage') {
+      parts.push(human.exceeded ? 'Hit: +1 Gauge & Advantage' : 'Hit: +1 Gauge');
+    }
+    const bonusText = parts.filter(Boolean).join(', ');
     content = `<div class="stage-prompt-inline">
       <span class="stage-prompt-title">Set ${esc(card ? card.name : 'attack')} face up?</span>
       <div class="btn-row">
@@ -2725,6 +2737,30 @@ function stagePromptBarHTML(g) {
         <button type="button" class="big-btn" onclick="G.pickMoveDirection('advance')">Advance ${amt}</button>
         <button type="button" class="big-btn" onclick="G.pickMoveDirection('retreat')">Retreat ${amt}</button>
         ${g.sel && g.sel.optional ? `<button type="button" class="cancel-btn" onclick="G.pickMoveDirection('stay')">Stay put</button>` : ''}
+        ${g.sel && g.sel.canCancel ? `<button type="button" class="cancel-btn" onclick="G.setMode('awaiting_action', {}); render();">Cancel</button>` : ''}
+      </div>
+    </div>`;
+  } else if (g.mode === 'life_for_draw_choice') {
+    const maxSpend = (g.sel && g.sel.maxSpend) || 0;
+    const btns = [];
+    for (let k = 0; k <= maxSpend; k++) {
+      btns.push(`<button type="button" class="${k === 0 ? 'cancel-btn' : 'big-btn'}" onclick="G.pickLifeForDraw(${k})">${k === 0 ? 'Spend 0 (Draw 0)' : `Spend ${k} Life → Draw ${k}`}</button>`);
+    }
+    content = `<div class="stage-prompt-inline">
+      <span class="stage-prompt-title">${esc((g.sel && g.sel.promptText) || 'Spend life to draw?')}</span>
+      <div class="btn-row">
+        ${btns.join('')}
+        ${g.sel && g.sel.canCancel ? `<button type="button" class="cancel-btn" onclick="G.setMode('awaiting_action', {}); render();">Cancel</button>` : ''}
+      </div>
+    </div>`;
+  } else if (g.mode === 'gauge_or_move_choice') {
+    const amt = (g.sel && g.sel.amount) || 1;
+    content = `<div class="stage-prompt-inline">
+      <span class="stage-prompt-title">${esc((g.sel && g.sel.promptText) || `Add to Gauge or Move ${amt}?`)}</span>
+      <div class="btn-row">
+        <button type="button" class="big-btn" onclick="G.pickGaugeOrMove('gauge')">Add to Gauge</button>
+        <button type="button" class="big-btn" onclick="G.pickGaugeOrMove('advance')">Advance ${amt}</button>
+        <button type="button" class="big-btn" onclick="G.pickGaugeOrMove('retreat')">Retreat ${amt}</button>
         ${g.sel && g.sel.canCancel ? `<button type="button" class="cancel-btn" onclick="G.setMode('awaiting_action', {}); render();">Cancel</button>` : ''}
       </div>
     </div>`;
@@ -3024,11 +3060,13 @@ function actionPromptBarHTML(g) {
         <button type="button" class="cancel-btn" onclick="G.mode='awaiting_action'; render();">Cancel</button>
       </div>`;
     }
+    const oppHintNote = (g.sel && g.sel.oppSetLabel) ? ` — <b>${esc(g.sel.oppSetLabel)}</b>` : '';
+    const lockedNoCancel = !!(g.sel && g.sel.lockedNoCancel);
     return `<div class="action-prompt-row">
-      <span class="prompt-label">Strike — pick a card to set face down</span>
+      <span class="prompt-label">Strike — pick a card to set face down${oppHintNote}</span>
       <button type="button" class="big-btn wildswing-btn" onclick="G.pickWildSwing()">Wild Swing (top of deck)</button>
       <button type="button" onclick="G.suggestStrike(false)">Ask Coach</button>
-      <button type="button" class="cancel-btn" onclick="G.mode='awaiting_action'; render();">Cancel</button>
+      ${lockedNoCancel ? '' : `<button type="button" class="cancel-btn" onclick="G.mode='awaiting_action'; render();">Cancel</button>`}
     </div>`;
   }
   if (g.mode === 'defend_select') {
@@ -3714,7 +3752,15 @@ function paint() {
       const winCard = engine.winCardName || 'Fatality';
       const winCharName = (winnerPlayer && CHARACTERS[winnerPlayer.characterKey] && CHARACTERS[winnerPlayer.characterKey].name) || (winnerPlayer && winnerPlayer.name) || '';
       const portraitHTML = winnerPlayer ? `<div style="margin:8px auto 6px;">${fighterSilhouette(winnerPlayer.characterKey, engine.winner === G.humanId ? 'accent-you' : 'accent-cpu')}</div>` : '';
-      const fatalityIcon = (winnerPlayer && winnerPlayer.characterKey === 'raiden') ? '⚡' : ((winnerPlayer && winnerPlayer.characterKey === 'subzero') ? '❄️' : '🔥');
+      const FATALITY_ICONS = {
+        raiden: '⚡',
+        subzero: '❄️',
+        goro: '👊',
+        johnnycage: '🕶️',
+        sonya: '💋',
+        liukang: '🐉',
+      };
+      const fatalityIcon = (winnerPlayer && FATALITY_ICONS[winnerPlayer.characterKey]) || '🔥';
       app.innerHTML = `<div class="center-screen fatality-victory-screen">
         ${portraitHTML}
         <div class="fatality-victory-banner">FATALITY</div>

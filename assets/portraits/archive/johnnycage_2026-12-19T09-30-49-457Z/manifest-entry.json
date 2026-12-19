@@ -1,0 +1,98 @@
+{
+  "sourcePath": "assets/portraits/raw/johnnycage.jpg",
+  "status": "approved",
+  "locked": false,
+  "backdrop": {
+    "mode": "black-matte",
+    "removeInteriorPockets": true,
+    "edgeDecontam": true,
+    "protectRects": [
+      {
+        "x": 0.31,
+        "y": 0.78,
+        "w": 0.33,
+        "h": 0.12
+      },
+      {
+        "x": 0.28,
+        "y": 0.87,
+        "w": 0.24,
+        "h": 0.12
+      },
+      {
+        "x": 0.56,
+        "y": 0.81,
+        "w": 0.24,
+        "h": 0.12
+      },
+      {
+        "x": 0.68,
+        "y": 0.88,
+        "w": 0.18,
+        "h": 0.11
+      }
+    ],
+    "seedBgPoints": [
+      [
+        0.05,
+        0.05
+      ],
+      [
+        0.95,
+        0.05
+      ],
+      [
+        0.05,
+        0.95
+      ],
+      [
+        0.95,
+        0.95
+      ],
+      [
+        0.08,
+        0.5
+      ],
+      [
+        0.92,
+        0.5
+      ],
+      [
+        0.57,
+        0.97
+      ],
+      [
+        0.9,
+        0.78
+      ],
+      [
+        0.72,
+        0.7
+      ]
+    ]
+  },
+  "fullCrop": null,
+  "crop": {
+    "x": 416,
+    "y": 48,
+    "w": 384,
+    "h": 480
+  },
+  "popout": {
+    "enabled": true,
+    "panX": "-1%",
+    "zoomHeight": "114%",
+    "overhangMask": {
+      "maxY": 0.88,
+      "featherPx": 18,
+      "organicFade": true,
+      "edgeFeather": {
+        "leftPx": 10,
+        "rightPx": 10,
+        "topPx": 0
+      },
+      "excludePolys": []
+    }
+  },
+  "notes": "Mortal Kombat season custom fighter: Johnny Cage (Hollywood martial artist) with iconic tilted sunglasses, windswept chestnut hair, bare-chested classic MK silhouette, black fingerless gloves, royal-blue waist sash, and blazing emerald-green shadow afterimage energy"
+}

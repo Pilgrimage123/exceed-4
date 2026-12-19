@@ -188,6 +188,8 @@ export function parseBeforeMoveSpec(text: string | undefined): BeforeMoveSpec | 
   if (/^\s*If\s+you\s+were\s+hit\b/i.test(firstSentence)) return null;
   // Conditional "Before: If you are at the edge, ..." is position-dependent and cannot be evaluated position-free.
   if (/^\s*If\s+you\s+are\s+at\s+the\s+edge\b/i.test(firstSentence)) return null;
+  // Conditional "Before: If you initiated, ..." does not grant defensive reach (e.g., Sol Heavy Mob Cemetery, Giovanna Ventania).
+  if (/^\s*If\s+you\s+initiated\b/i.test(firstSentence)) return null;
   // Skip deferred scaling Gauge-spend Before clauses (e.g., Tager Genesic/Magna Tech Wheel, Chipp Zansei Rouga).
   if (/^\s*Spend\s+up\s+to\s+\[\d+\]/i.test(firstSentence)) return null;
   const farMatch = clause.match(/^(?:You\s+may\s+)?(Advance|Close)\s+as\s+far\s+as\s+possible/i);

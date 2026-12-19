@@ -6,8 +6,9 @@ This document is an **operational playbook for the AI** when processing **Source
 
 ## 1. Canonical Storage & Portrait Manifest
 
-- **Immutable Source Art:** `assets/portraits/raw/<key>.<ext>` (all 48 fighters; runtime standees and UI art remain in `public/assets/aistudio/`).
-- **Portrait Manifest:** `assets/portraits/manifest.json` (single source of truth for `sourcePath`, `status`, `locked`, `backdrop` controls, `fullCrop`/`crop` boxes, and SHA-256 `fullHash`/`headshotHash`).
+- **Immutable Source Art:** `assets/portraits/raw/<key>.<ext>` (all 57 fighters; runtime UI art remains in `public/assets/aistudio/`).
+- **Portrait Manifest:** `assets/portraits/manifest.json` (single source of truth for `sourcePath`, `status`, `locked`, `backdrop` controls, `fullCrop`/`crop` boxes, and SHA-256 `fullHash`/`headshotHash`/`baseHash`/`overhangHash`).
+- **External Delivery & Retina `fast/` WebPs:** Canonical assets live under `public/assets/portraits/` (`720×720` `photos/`, `480×600` `headshots/`, `720×720` `popouts/`), paired with Retina `fast/` WebPs (`720×720` / `480×600` / `720×720`) served transparently by `server.ts`.
 - **Status lifecycle:**
   - `unaudited`: Not yet visually verified against **Source Art** (`locked: false`).
   - `approved`: Visually verified across all 4 UI aspect ratios (`3:4`, `4:5`, `1:1`, `5:6`) and locked (`locked: true` + SHA-256 hashes enforced by `npm test`).
@@ -17,11 +18,11 @@ This document is an **operational playbook for the AI** when processing **Source
 
 ## 2. Pending Source Replacements
 
-All **48 / 48** live fighters (including **`rashid`** and the **`ibuki`** 1:1 painterly redraw) are now **100% unified at `1:1` square `black-matte`** (`status: "approved"`, `locked: true`), pass automated QA with **`0` blocking errors**, and have their `4:5` `FIGHTER_HEADSHOTS` `crop` boxes calibrated to **Zangief's close-up face scale**. Original `2:3` `white-matte` Cammy is permanently preserved as the Universal Reference at `assets/portraits/reference/cammy_original.png` and Column 1 of `PortraitTester` (`game/portrait-tester.js`). No fighter is flagged `needs-source`.
+All **57 / 57** live fighters are unified at `1:1` square `black-matte` (`status: "approved"`, `locked: true`), pass automated QA and the **Over-the-Top Action Energy Gate** with **`0` blocking errors**, and have their `4:5` `FIGHTER_HEADSHOTS` `crop` boxes calibrated to **Zangief's close-up face scale**. Original `2:3` `white-matte` Cammy is permanently preserved as the Universal Reference at `assets/portraits/reference/cammy_original.png` and Column 1 of `PortraitTester` (`game/portrait-tester.js`). No fighter is flagged `needs-source`.
 
 | Key | Fighter | Issue Summary | Target Replacement |
 | :--- | :--- | :--- | :--- |
-| _(none — 48 / 48 locked)_ | — | — | — |
+| _(none — 57 / 57 locked)_ | — | — | — |
 
 ---
 
@@ -44,63 +45,46 @@ All **48 / 48** live fighters (including **`rashid`** and the **`ibuki`** 1:1 pa
 
 ---
 
-## 4. Automated Pipeline & Portrait QA Gate (SOP)
+## 4. Automated Pipeline, Action-Energy Gate & Portrait QA SOP
 
-1. **Stage candidates NON-DESTRUCTIVELY first (before modifying `assets/portraits/raw/` or `manifest.json`):**
+> **2026-12-19 Hard Rules:** Every new/unlocked fighter (including all 7 MK fighters `#51–#57`) must use **strict `ryu`/`cammy` semi-realistic painterly realism** (no caricature drift), **pure `black-matte` + `seedBgPoints` with zero `unmultGlowRegions`**, **Over-the-Top 90s-Arcade Action Energy** (`analyzeActionEnergy`), and **Retina `fast/` WebPs (`720×720` / `480×600` / `720×720`)**.
+
+1. **Print the Over-the-Top Action Energy Prompt Brief before generating art:**
    ```bash
-   node scripts/import-portraits.mjs --stage-candidate <key> <candidateFilePath> --out .playwright-cli/portrait-batch --run-headless
-   # Or multiple candidates at once:
-   node scripts/import-portraits.mjs --stage-candidate k1=path1.jpg,k2=path2.jpg --out .playwright-cli/portrait-batch --run-headless
+   node scripts/import-portraits.mjs --prompt-brief <key>
    ```
-   - `--run-headless` runs `analyzePortraitQuality()` automatically and writes three artifacts: `results.json`, `contact-sheet.png` (4 UI ratios), and **`qa-zoom-sheet.png`** (2× zoomed tiles of **Face & Eyes**, **Left Arm/Hand/Weapon**, **Right Arm/Hand/Weapon**, and **Lower Torso/Belt/Crop**).
-   - **Automated QA Blocking Errors (`FAIL`):** `non-black-backdrop` (any `1:1` square portrait not detected as `black-matte`), `edge-clip-top/left/right` (`>= 26%` solid border clipping), and `baked-guide-bars` (grey vertical framing bars in outer black wings).
-   - **Automated QA Warnings (`WARN`):** `edge-clip-top/left/right` (`3%–26%` aura/foreground border touch) and `heavy-comic-ink` (`>= 8%` interior dark-valley comic ink density).
-   - Visually inspect **BOTH** `contact-sheet.png` AND `qa-zoom-sheet.png` and complete the **8-Point Canon + Kinetic + Lore-VFX 2× Zoom Audit** (`docs/character-portrait-creation-guide.md` §7.2 #7/#8 — explicit `L:5 / R:5` digit count, shoulder-to-wrist limb trace, weapon/chain/scabbard physics, canon face/mask/headgear geometry, all 5 90s arcade kinetic hallmarks, `black-matte` `0`-error QA, `ink < 4.5%` painterly check, lore-authentic hand VFX with zero generic wrist rings, and the zero-rationalization rule). If a candidate fails, reject it right here — zero repo files were touched.
-2. **Ingest approved Source Art (auto-archives previous raw to `assets/portraits/archive/` before overwriting `assets/portraits/raw/<key>.<ext>`):**
+2. **Stage candidates NON-DESTRUCTIVELY first (before modifying `assets/portraits/raw/` or `manifest.json`):**
    ```bash
-   node scripts/import-portraits.mjs --ingest <key> <approvedFilePath>
+   node scripts/import-portraits.mjs --stage-candidate <key> [candidateFilePath] --out .playwright-cli/portrait-batch
    ```
-   - Whenever an existing raw portrait is replaced, `--ingest` automatically copies the previous file to `assets/portraits/archive/<key>.<timestamp>.<ext>` so it is never lost (even without git history).
-   - **Instant Rollback:** If a newly ingested raw file needs to be reverted, run:
-     ```bash
-     node scripts/import-portraits.mjs --rollback <key>
-     ```
-     which restores the newest archived raw file back to `assets/portraits/raw/<key>.<ext>` and unlocks the fighter for re-staging.
-3. **Unlock an existing `approved` fighter if repairing a Pipeline-Damaged portrait:**
+   - Runs **both** `analyzePortraitQuality()` and **`analyzeActionEnergy()`** automatically and writes `results.json`, `<key>_contact-sheet.png`, and **`<key>_qa-zoom-sheet.png`**.
+   - **Automated Quality Blocking Errors (`FAIL`):** `non-black-backdrop` (any `1:1` square portrait not detected as `black-matte`), `edge-clip-top/left/right` (`>= 26%` solid border clipping), and `baked-guide-bars` (grey vertical framing bars in outer black wings).
+   - **Automated Over-the-Top Action Energy Blocking Errors (`FAIL`):** `static-narrow-silhouette` (`spanW < 76%`; roster minimum is `89.4%`) and `no-wing-breakout` (outer-wing foreground pixels `< 4%`; roster minimum is `10.8%`).
+   - **Automated Warnings (`WARN`):** `edge-clip-top/left/right` (`3%–26%`), `heavy-comic-ink` (`>= 4.0%` interior dark-valley comic ink density), `low-action-reach` (`spanW < 84%`), `weak-wing-breakout` (`< 8%`), `low-kinetic-vfx` (`< 3%` high-chroma energy), and `weak-rim-separation` (`< 15%` lit perimeter).
+   - Visually inspect **BOTH** sheets and complete the **5 Over-the-Top Action Energy Hallmarks** + **2× Zoom Canon & Anatomy Audit** (`L:5 / R:5`, zero wrist rings, rare open palm, zero-rationalization rule). Reject weak or static candidates right here — zero repo files were touched.
+3. **Unlock (if updating an existing fighter), ingest, and verify:**
    ```bash
    node scripts/import-portraits.mjs --unlock <key>
+   node scripts/import-portraits.mjs --ingest <key> [approvedFilePath] --stage .playwright-cli/portrait-batch
+   npm run build:game
    ```
-   Optionally tune per-fighter `backdrop` settings in `assets/portraits/manifest.json`:
-   - `mode`: `'auto' | 'none' | 'alpha' | 'checkerboard' | 'white-matte' | 'black-matte'` (pure `#000000` new art auto-detects as `'black-matte'`)
-   - `removeInteriorPockets`: `boolean`
-   - `edgeDecontam`: `boolean`
-   - `protectRects`: `[{ "x": 0, "y": 0, "w": 100, "h": 100 }]` (keep-foreground boxes never erased or edge-decontaminated — useful for shielding ultra-dark matte cloth near the border in `black-matte` or pure-white fabric in `white-matte`)
-   - `extraSeeds`: `[{ "x": 120, "y": 400 }]` (manual pixel seeds for isolated enclosed `#FFFFFF` or `#000000` pockets)
-   - `naturalEdgeCrop`: `boolean | object` (auto-enabled for `1:1` square / `popout.enabled` fighters via `taperSquareEdgeEffects()`; pass `false` to disable, or `{ depthFrac, leftDepthFrac, rightDepthFrac, topDepthFrac, outerPadFrac, cornerPullFrac, waveAmp, legGuardY, minEdgeCoverage, protectAnatomy, protectRects, edges }` to tune). Automatically detects left, right, or top borders where energy effects sit flush against the square canvas edge (`>= 5%` edge coverage) and dissolves them with multi-harmonic wavy luminance-guided needle wisps while protecting skin, neutral cloth, and opposing-hue gear.
-4. **Stage ingested fighter(s), tune `4:5` headshot crop if needed, and re-inspect diff + zoom sheets:**
+   - `--ingest` hard-fails if `locked: true`, if `backdrop.unmultGlowRegions` is present, if `analyzePortraitQuality()` has blocking errors, or if `analyzeActionEnergy()` fails (static/narrow pose). It automatically snapshots previous raw + canonical + `fast/` assets and `manifest-entry.json` into `assets/portraits/archive/<key>_<timestamp>/` before writing canonical assets and Retina `720/480/720` `fast/` WebPs.
+   - **Instant Rollback:** `node scripts/import-portraits.mjs --rollback <key>` restores the newest archived snapshot (raw, canonical, `fast/`, and manifest entry).
+4. **Inspect live at `2×` zoom, lock, and audit:**
    ```bash
-   node scripts/import-portraits.mjs --stage --only <key> --out .playwright-cli/portrait-batch --run-headless
-   ```
-   - `--stage` skips `locked: true` fighters by default (unless `--force-stage` is passed).
-   - `--run-headless` launches headless Chromium automatically, writes `results.json`, `contact-sheet.png`, and `qa-zoom-sheet.png`, prints the per-fighter QA report, and exits cleanly. (Use `--serve --port 3099` instead if you want to inspect `processor.html` interactively.)
-5. **Apply, lock, and verify:**
-   ```bash
-   node scripts/import-portraits.mjs --apply .playwright-cli/portrait-batch/results.json
    node scripts/import-portraits.mjs --lock <key>
-   npm run build:game && npm test && npm run lint && npm run build
+   node scripts/import-portraits.mjs --audit
+   npm run build:game && npm run lint && npm test
    ```
-   - `--apply` **hard-fails** if `results.json` contains any `locked: true` fighter (unless `--unlock <keys>` is passed) **OR** if any affected fighter has blocking `qa.errors` from `analyzePortraitQuality()` (unless `--allow-qa-errors` is explicitly passed for an audited legacy asset).
-   - `--lock <key>` records SHA-256 `fullHash`/`headshotHash` (and `popout.baseHash`/`popout.overhangHash` when `popout.enabled` is true) and sets `status: "approved"`, `locked: true`.
-6. **Run a full 43-fighter audit against any git ref:**
-   ```bash
-   node scripts/import-portraits.mjs --audit --out ../.scratch/portrait-audit --compare-ref adc29ad~1
-   ```
+   - `--lock <key>` records SHA-256 `fullHash`/`headshotHash`/`popout.baseHash`/`popout.overhangHash` and sets `status: "approved"`, `locked: true`.
+   - `--audit` checks all fighters for SHA-256 lock integrity, canonical dimensions, Retina `720/480/720` `fast/` WebPs, `unmultGlowRegions` ban on unlocked entries, and `analyzeActionEnergy()` compliance.
+   - `--optimize-fast [<k1,k2>]` regenerates Retina `720/480/720` `fast/` WebPs from canonical assets.
 
 ---
 
 ## 5. Opt-In Fighter Preview Out-of-Bounds Pop-Outs (`FIGHTER_POPOUTS`)
 
-`1:1` square fighters with outstretched arms, weapons, energy, or headgear use the **Two-Layer Sandwich Stack** in the **Fighter Preview dossier modal** (`.fp-modal.has-popout` / `.fp-portrait-stage.has-popout`) without altering Character Select cards, HUD avatars, or board tokens. All **`48 / 48`** roster fighters are now enabled, live `2×`-zoom verified, and SHA-256 hash-locked (with **`ryu`** as the visual benchmark). See **[`docs/portrait-popout-guide.md`](./portrait-popout-guide.md)** for the full Ryu benchmark coordinate math, **5 Anti-Square Composition Rules**, CSS `drop-shadow` interior-seam rule, verified recipes, and maintenance SOP for future redraws.
+`1:1` square fighters with outstretched arms, weapons, energy, or headgear use the **Two-Layer Sandwich Stack** in the **Fighter Preview dossier modal** (`.fp-modal.has-popout` / `.fp-portrait-stage.has-popout`) without altering Character Select cards, HUD avatars, or board tokens. All **`57 / 57`** roster fighters are enabled, live `2×`-zoom verified, and SHA-256 hash-locked (with **`ryu`** as the visual benchmark). See **[`docs/portrait-popout-guide.md`](./portrait-popout-guide.md)** for the full Ryu benchmark coordinate math, **5 Anti-Square Composition Rules**, CSS `drop-shadow` interior-seam rule, verified recipes, and maintenance SOP for future redraws.
 
 - **Manifest recipe (`assets/portraits/manifest.json` -> `fighters.<key>.popout`):**
   ```json

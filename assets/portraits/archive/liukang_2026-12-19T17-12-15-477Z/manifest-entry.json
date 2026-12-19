@@ -1,0 +1,134 @@
+{
+  "sourcePath": "assets/portraits/raw/liukang.jpg",
+  "status": "approved",
+  "locked": false,
+  "backdrop": {
+    "mode": "black-matte",
+    "removeInteriorPockets": false,
+    "edgeDecontam": true,
+    "protectRects": [
+      {
+        "x": 0.41,
+        "y": 0.085,
+        "w": 0.11,
+        "h": 0.06
+      },
+      {
+        "x": 0.38,
+        "y": 0.12,
+        "w": 0.17,
+        "h": 0.06
+      },
+      {
+        "x": 0.285,
+        "y": 0.95,
+        "w": 0.145,
+        "h": 0.05
+      },
+      {
+        "x": 0.57,
+        "y": 0.95,
+        "w": 0.13,
+        "h": 0.05
+      },
+      {
+        "x": 0.385,
+        "y": 0.765,
+        "w": 0.23,
+        "h": 0.055
+      },
+      {
+        "x": 0.37,
+        "y": 0.82,
+        "w": 0.255,
+        "h": 0.06
+      },
+      {
+        "x": 0.34,
+        "y": 0.88,
+        "w": 0.295,
+        "h": 0.03
+      },
+      {
+        "x": 0.32,
+        "y": 0.91,
+        "w": 0.325,
+        "h": 0.02
+      },
+      {
+        "x": 0.31,
+        "y": 0.93,
+        "w": 0.135,
+        "h": 0.02
+      },
+      {
+        "x": 0.545,
+        "y": 0.93,
+        "w": 0.125,
+        "h": 0.02
+      }
+    ],
+    "seedBgPoints": [
+      [
+        0.05,
+        0.05
+      ],
+      [
+        0.95,
+        0.05
+      ],
+      [
+        0.05,
+        0.95
+      ],
+      [
+        0.95,
+        0.95
+      ],
+      [
+        0.22,
+        0.42
+      ],
+      [
+        0.76,
+        0.22
+      ],
+      [
+        0.61,
+        0.56
+      ],
+      [
+        0.76,
+        0.62
+      ]
+    ]
+  },
+  "fullCrop": null,
+  "crop": {
+    "x": 282,
+    "y": 28,
+    "w": 356,
+    "h": 445
+  },
+  "popout": {
+    "enabled": true,
+    "panX": "-1%",
+    "zoomHeight": "114%",
+    "overhangMask": {
+      "maxY": 0.88,
+      "featherPx": 18,
+      "organicFade": true,
+      "edgeFeather": {
+        "leftPx": 10,
+        "rightPx": 10,
+        "topPx": 0
+      },
+      "excludePolys": []
+    },
+    "baseHash": "2072dba3db544fe066f7df8dc2f1c70314a6277e6320b2047667eb97f9ac330b",
+    "overhangHash": "96625cea1b0230d8dec82f4167d948b19676905784baadaf905ea02b60d1e669"
+  },
+  "notes": "Mortal Kombat season custom fighter: Liu Kang with crimson-red headband, taped Shaolin fists, black martial arts pants with white trim, and roaring crimson-gold Dragon Fire spirit",
+  "fullHash": "b428c5839c8de2a49ec0ef954c9959839f2914557af2839255b47c000623fa1e",
+  "headshotHash": "0a07a2709a7856671e3c102606f6625f8144d2bc13034a624347bdbe5fbacea7"
+}

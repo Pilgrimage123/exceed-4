@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import {
+  analyzeActionEnergy,
   analyzePortraitQuality,
   applyOverhangMask,
   taperSquareEdgeEffects,
@@ -373,6 +374,13 @@ export function removeBlackMatte({ data, width, height }, backdropCfg = {}) {
 export function processPortraitKey(key, manifest, options = {}) {
   const entry = manifest.fighters[key];
   if (!entry) throw new Error(`Missing manifest entry for ${key}`);
+  if (entry.locked && !options.allowLocked) {
+    throw new Error(`Fighter "${key}" is locked in manifest.json. Unlock it first via: node scripts/import-portraits.mjs --unlock ${key}`);
+  }
+  const unmultRegions = Array.isArray(entry.backdrop?.unmultGlowRegions) ? entry.backdrop.unmultGlowRegions : [];
+  if (unmultRegions.length > 0 && !options.allowLegacyUnmult) {
+    throw new Error(`Fighter "${key}" uses banned backdrop.unmultGlowRegions. New/updated portraits must use pure black-matte + seedBgPoints only.`);
+  }
   const srcPath = path.join(ROOT, entry.sourcePath);
   if (!fs.existsSync(srcPath)) throw new Error(`Missing raw source: ${srcPath}`);
 
@@ -390,6 +398,10 @@ export function processPortraitKey(key, manifest, options = {}) {
   const baseMat = removeBlackMatte(raw720, entry.backdrop ?? {});
   const taperedBase = taperSquareEdgeEffects(baseMat, true);
   const quality = analyzePortraitQuality(raw720, taperedBase, entry.backdrop?.mode ?? 'black-matte', 'square');
+  const actionEnergy = analyzeActionEnergy(taperedBase);
+  if (!actionEnergy.passed && !options.allowLowAction) {
+    throw new Error(`Fighter "${key}" failed Over-the-Top Action Energy gate: ${actionEnergy.errors.map((e) => e.message).join('; ')}`);
+  }
 
   const overhangMasked = applyOverhangMask(taperedBase, entry.popout.overhangMask ?? {});
 
@@ -405,22 +417,24 @@ export function processPortraitKey(key, manifest, options = {}) {
   const fastBaseOut = path.join(PUBLIC_PORTRAITS, 'fast', 'popouts', `${key}_base.webp`);
   const fastOverhangOut = path.join(PUBLIC_PORTRAITS, 'fast', 'popouts', `${key}_overhang.webp`);
 
-  encodeFastWebpFromImage(fullOutPath, fastPhotoOut, 640, 640, 82);
-  encodeFastWebpFromImage(hsOutPath, fastHsOut, 480, 600, 84);
-  encodeFastWebpFromImage(baseOutPath, fastBaseOut, 540, 540, 82);
-  encodeFastWebpFromImage(overhangOutPath, fastOverhangOut, 540, 540, 82);
+  // Retina fast/ WebP standard: 720x720 photos, 480x600 headshots, 720x720 popouts
+  encodeFastWebpFromImage(fullOutPath, fastPhotoOut, 720, 720, 72);
+  encodeFastWebpFromImage(hsOutPath, fastHsOut, 480, 600, 72);
+  encodeFastWebpFromImage(baseOutPath, fastBaseOut, 720, 720, 68);
+  encodeFastWebpFromImage(overhangOutPath, fastOverhangOut, 720, 720, 68);
 
   entry.fullHash = sha256DataUri(fs.readFileSync(fullOutPath), 'image/jpeg');
   entry.headshotHash = sha256DataUri(fs.readFileSync(hsOutPath), 'image/jpeg');
   entry.popout.baseHash = sha256DataUri(fs.readFileSync(baseOutPath), 'image/webp');
   entry.popout.overhangHash = sha256DataUri(fs.readFileSync(overhangOutPath), 'image/webp');
-  entry.status = 'approved';
-  entry.locked = true;
+  entry.status = options.keepStatus ? entry.status : 'approved';
+  entry.locked = options.autoLock === true;
 
-  return { key, quality };
+  return { key, quality, actionEnergy };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
+  console.warn('[deprecated] Use the unified CLI: node scripts/import-portraits.mjs --help');
   const manifest = JSON.parse(fs.readFileSync(MANIFEST_PATH, 'utf8'));
   const results = [];
   for (const k of process.argv.slice(2)) {
@@ -429,6 +443,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       preserveExistingPhoto: flags?.includes('P') ?? false,
       preserveExistingHeadshot: flags?.includes('H') ?? false,
       preserveExistingPopouts: flags?.includes('O') ?? false,
+      allowLocked: flags?.includes('U') ?? false,
+      allowLegacyUnmult: flags?.includes('M') ?? false,
+      autoLock: false,
     };
     results.push(processPortraitKey(key, manifest, opts));
   }

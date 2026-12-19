@@ -71,8 +71,9 @@ export function scoreContinuousBoostCard(card: Layer2CardInstance, dist?: number
     v += dist !== undefined ? (dist <= maxR ? 0.85 : 0.25) : 0.55;
   }
   if (b.toGaugeIfHitThisStrike || b.toGaugeIfWasHitThisStrike || b.toGaugeAfterStrike || b.expireToGaugeAtStartOfNextTurn || b.expireToGaugeAfterTurns) v += 0.25;
-  if (b.doublePositivePowBonuses) v += 0.85;
-  if (b.spdBonusIfBonusPowAtLeast) v += 0.45;
+  if (b.doublePositivePowBonuses) v += 1.15;
+  if (b.spdBonusIfBonusPowAtLeast) v += 0.95;
+  if (b.opponentSetsFirst) v += 0.35;
   if (b.opponentCannotMove) v += 0.85;
   if (b.initiatorStatMods || b.defenderStatMods) {
     const im = b.initiatorStatMods || {};
@@ -117,6 +118,60 @@ export function scoreContinuousBoostCard(card: Layer2CardInstance, dist?: number
   if (b.sustainIfNoNormalUsed || b.sustainIfNotStunned || b.sustainIfNotStunnedCost || b.sustainOnHitGaugeCost) v += 0.15;
   if (dist === undefined) b._staticScore = v;
   return v;
+}
+
+/**
+ * Returns the true runtime Gauge cost of a card, honoring character cost overrides
+ * (e.g., Exceeded Hakumen `gaugeCostsFree`, Bang `ultraCostAdjust`).
+ */
+export function getEffectiveCardGaugeCost(
+  engine: Layer2EngineInstance | null | undefined,
+  player: Layer2EnginePlayer,
+  card: Layer2CardInstance | { type?: string; gaugeCost?: number; key?: string } | null | undefined,
+): number {
+  if (!card) return 0;
+  const raw = card.gaugeCost || 0;
+  if (raw <= 0) return 0;
+  if (
+    engine &&
+    typeof engine.effectiveUltraGaugeCost === 'function' &&
+    (card.type === 'ultra' || (card as Layer2CardInstance).isAstral)
+  ) {
+    return engine.effectiveUltraGaugeCost(player, card as Layer2CardInstance);
+  }
+  return raw;
+}
+
+/**
+ * True when a card carries a high-impact 0-Force Continuous Boost (e.g., POW doubling,
+ * conditional +3 SPD, free Critical, Burst action) that makes it valuable to retain
+ * even when its Ultra attack side is not yet Gauge-affordable.
+ */
+export function isHighValueFreeContinuousBoost(card: Layer2CardInstance | null | undefined): boolean {
+  const b = card && (card.boost as Record<string, any> | undefined);
+  if (!b || !b.continuous || (b.force || 0) > 0) return false;
+  return !!(
+    b.doublePositivePowBonuses ||
+    b.spdBonusIfBonusPowAtLeast ||
+    b.forcesFreeCritical ||
+    b.freeCritical ||
+    b.grantsBurstAction ||
+    b.forcesOpponentWildSwingOnInitiate ||
+    b.opponentCannotMove ||
+    b.stunImmune
+  );
+}
+
+/**
+ * True when a fighter's kit includes an Astral Heat card (BlazBlue / Season 5).
+ */
+export function hasAstralInKit(charDef: Record<string, any> | undefined): boolean {
+  if (!charDef) return false;
+  if (charDef.astral) return true;
+  if (Array.isArray(charDef.specials)) {
+    return charDef.specials.some((c: any) => !!(c && c.isAstral));
+  }
+  return false;
 }
 
 /**
@@ -209,6 +264,7 @@ interface BeforeReachSpec {
   readonly thenClose: number;
   readonly onlyWhenHit: boolean;
   readonly onlyAtEdge: boolean;
+  readonly onlyWhenInitiating: boolean;
   readonly missOnSideSwap: boolean;
   readonly minGaugeForMove: number;
   readonly perGaugeSpendMax: number;
@@ -224,6 +280,7 @@ const NO_BEFORE_REACH_SPEC: BeforeReachSpec = Object.freeze({
   thenClose: 0,
   onlyWhenHit: false,
   onlyAtEdge: false,
+  onlyWhenInitiating: false,
   missOnSideSwap: false,
   minGaugeForMove: 0,
   perGaugeSpendMax: 0,
@@ -251,12 +308,13 @@ function parseCardBeforeReachSpec(card: Layer2CardInstance): BeforeReachSpec {
   // (preserves unconditional movement in e.g. Anji's "Before: Close 2. If you were hit, +2 POW.").
   const onlyWhenHit = /^\s*If\s+you\s+were\s+hit\b/i.test(firstSentence);
   const onlyAtEdge = /^\s*If\s+you\s+are\s+at\s+the\s+edge(?:\s+of\s+the\s+arena)?\b/i.test(firstSentence);
+  const onlyWhenInitiating = /^\s*If\s+you\s+initiated\b/i.test(firstSentence);
   const missOnSideSwap = /If\s+you\s+(?:Advanced|moved)\s+past\s+the\s+opponent[^.]*,?\s*this\s+attack\s+does\s+not\s+hit/i.test(text);
 
   const farMatch = /(?:You\s+may\s+)?Advance\s+as\s+far\s+as\s+possible(?:,\s*then\s+Close\s+(\d+))?/i.exec(clause);
   if (farMatch) {
     const thenClose = farMatch[1] ? parseInt(farMatch[1], 10) : 0;
-    const spec: BeforeReachSpec = { ...empty, kind: 'advance', amount: ARENA_BOARD_SIZE, upTo: false, asFar: true, thenClose, onlyWhenHit, onlyAtEdge, missOnSideSwap };
+    const spec: BeforeReachSpec = { ...empty, kind: 'advance', amount: ARENA_BOARD_SIZE, upTo: false, asFar: true, thenClose, onlyWhenHit, onlyAtEdge, onlyWhenInitiating, missOnSideSwap };
     BEFORE_REACH_SPEC_CACHE.set(card, spec);
     return spec;
   }
@@ -281,6 +339,7 @@ function parseCardBeforeReachSpec(card: Layer2CardInstance): BeforeReachSpec {
       upTo: true,
       onlyWhenHit,
       onlyAtEdge,
+      onlyWhenInitiating,
       missOnSideSwap,
       perGaugeSpendMax: k,
       perGaugeAmount: per,
@@ -317,6 +376,7 @@ function parseCardBeforeReachSpec(card: Layer2CardInstance): BeforeReachSpec {
       upTo,
       onlyWhenHit,
       onlyAtEdge,
+      onlyWhenInitiating,
       missOnSideSwap,
       minGaugeForMove: minG,
     };
@@ -339,6 +399,7 @@ function parseCardBeforeReachSpec(card: Layer2CardInstance): BeforeReachSpec {
       upTo,
       onlyWhenHit,
       onlyAtEdge,
+      onlyWhenInitiating,
       missOnSideSwap,
     };
     BEFORE_REACH_SPEC_CACHE.set(card, spec);
@@ -368,6 +429,7 @@ function parseCardBeforeReachSpec(card: Layer2CardInstance): BeforeReachSpec {
       upTo,
       onlyWhenHit,
       onlyAtEdge,
+      onlyWhenInitiating,
       missOnSideSwap,
     };
     BEFORE_REACH_SPEC_CACHE.set(card, spec);
@@ -447,7 +509,9 @@ export function canCardReachAtDist(
   }
   const rawSpec = parseCardBeforeReachSpec(card);
   const selfAtEdge = player.pos === 0 || player.pos === ARENA_MAX_POS;
-  const spec = rawSpec.onlyAtEdge && !selfAtEdge ? NO_BEFORE_REACH_SPEC : rawSpec;
+  const spec = (rawSpec.onlyAtEdge && !selfAtEdge) || (rawSpec.onlyWhenInitiating && !isInitiating)
+    ? NO_BEFORE_REACH_SPEC
+    : rawSpec;
   let extraBoostAdvance = 0;
   let extraBoostClose = 0;
   let extraBoostRetreat = 0;
@@ -737,7 +801,7 @@ export function canCardReachAtDistWithSetOption(
   isInitiator = true,
   boostRangeMaxBonus?: number,
 ): boolean {
-  if (canCardReachAtDist(card, dist, player, opponent, charDef, boostRangeMaxBonus)) {
+  if (canCardReachAtDist(card, dist, player, opponent, charDef, boostRangeMaxBonus, isInitiator)) {
     return true;
   }
   if (!card || !card.range || card.alwaysMiss) return false;
@@ -755,7 +819,7 @@ export function canCardReachAtDistWithSetOption(
       if (bb && bb.rangeMaxBonus) baseBoostBonus += bb.rangeMaxBonus;
     }
   }
-  return canCardReachAtDist(card, dist, player, opponent, charDef, baseBoostBonus + info.rangeBonus);
+  return canCardReachAtDist(card, dist, player, opponent, charDef, baseBoostBonus + info.rangeBonus, isInitiator);
 }
 
 export interface BoostEffectSummary {
@@ -1054,6 +1118,7 @@ function analyzeHandIntoScratch(
   gaugeCount: number,
   charDef: Record<string, any> | undefined,
   needEscape: boolean,
+  engine?: Layer2EngineInstance,
 ): void {
   const hand = player.hand;
   const n = hand.length;
@@ -1094,7 +1159,7 @@ function analyzeHandIntoScratch(
       }
     }
 
-    if ((c.gaugeCost || 0) <= gaugeCount && !c.alwaysMiss) {
+    if (getEffectiveCardGaugeCost(engine, player, c) <= gaugeCount && !c.alwaysMiss) {
       validCount++;
       if (canCardReachAtDist(c, dist, player, opponent, charDef, boostRangeBonus)) {
         reachable++;
@@ -1201,14 +1266,13 @@ export function extractPostStrikeSideFeatures(
   const life = player.life > 0 ? player.life : 0;
   const maxHand = charDef ? (charDef.maxHandSize || 7) : 7;
   const gauge = player.gauge.length;
-  const exceedCost = charDef
-    ? charDef.exceedCostAdjust
-      ? Math.max(0, charDef.exceedCostAdjust(engine, player, charDef.exceedCost))
-      : charDef.exceedCost
-    : 3;
+  const exceedCost =
+    typeof engine.exceedCostFor === 'function'
+      ? engine.exceedCostFor(player)
+      : (charDef ? (charDef.exceedCost ?? 3) : 3);
   const dist = Math.abs(player.pos - opponent.pos);
 
-  analyzeHandIntoScratch(player, opponent, dist, gauge, charDef, false);
+  analyzeHandIntoScratch(player, opponent, dist, gauge, charDef, false, engine);
   const livePairs = HAND_SCRATCH[0];
   const rangeFit = HAND_SCRATCH[1];
   const oppBand = estimateOppOptimalMax(oppCharDef);
@@ -1299,14 +1363,13 @@ export function extractNeutralLeafSideFeatures(
   const life = player.life > 0 ? player.life : 0;
   const maxHand = charDef ? (charDef.maxHandSize || 7) : 7;
   const gauge = player.gauge.length;
-  const exceedCost = charDef
-    ? charDef.exceedCostAdjust
-      ? Math.max(0, charDef.exceedCostAdjust(engine, player, charDef.exceedCost))
-      : charDef.exceedCost
-    : 3;
+  const exceedCost =
+    typeof engine.exceedCostFor === 'function'
+      ? engine.exceedCostFor(player)
+      : (charDef ? (charDef.exceedCost ?? 3) : 3);
   const dist = Math.abs(player.pos - opponent.pos);
 
-  analyzeHandIntoScratch(player, opponent, dist, gauge, charDef, true);
+  analyzeHandIntoScratch(player, opponent, dist, gauge, charDef, true, engine);
   const livePairs = HAND_SCRATCH[0];
   const rangeFit = HAND_SCRATCH[1];
   const hasEscape = HAND_SCRATCH[2] !== 0;

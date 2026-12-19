@@ -1,0 +1,106 @@
+{
+  "sourcePath": "assets/portraits/raw/subzero.jpg",
+  "status": "approved",
+  "locked": false,
+  "backdrop": {
+    "mode": "black-matte",
+    "removeInteriorPockets": false,
+    "edgeDecontam": true,
+    "protectRects": [
+      {
+        "x": 0.41,
+        "y": 0.88,
+        "w": 0.08,
+        "h": 0.12
+      },
+      {
+        "x": 0.59,
+        "y": 0.89,
+        "w": 0.13,
+        "h": 0.11
+      }
+    ],
+    "seedBgPoints": [
+      [
+        0.05,
+        0.05
+      ],
+      [
+        0.95,
+        0.05
+      ],
+      [
+        0.05,
+        0.95
+      ],
+      [
+        0.95,
+        0.95
+      ],
+      [
+        0.14,
+        0.16
+      ],
+      [
+        0.22,
+        0.3
+      ],
+      [
+        0.22,
+        0.45
+      ],
+      [
+        0.82,
+        0.45
+      ],
+      [
+        0.78,
+        0.25
+      ],
+      [
+        0.74,
+        0.48
+      ],
+      [
+        0.68,
+        0.66
+      ],
+      [
+        0.75,
+        0.65
+      ],
+      [
+        0.66,
+        0.82
+      ]
+    ]
+  },
+  "fullCrop": null,
+  "crop": {
+    "x": 376,
+    "y": 40,
+    "w": 384,
+    "h": 480
+  },
+  "popout": {
+    "enabled": true,
+    "panX": "-1%",
+    "zoomHeight": "114%",
+    "overhangMask": {
+      "maxY": 0.88,
+      "featherPx": 18,
+      "organicFade": true,
+      "edgeFeather": {
+        "leftPx": 10,
+        "rightPx": 10,
+        "topPx": 0
+      },
+      "excludePolys": []
+    },
+    "baseHash": "19f33a55525e00d288c36f312fbfe676498b2571bd6b067ba7ae7222e7655c4a",
+    "overhangHash": "7ca8138ba9472918cdbd6362a54a38ad9d3c2b6fce498ecbb8faa50010575ca7"
+  },
+  "notes": "Mortal Kombat season custom fighter: Grandmaster Kuai Liang (Sub-Zero) in classic cobalt Lin Kuei ninja vest with Kori Blade and crystalline cryomancy spikes",
+  "fullHash": "9e0a225dd82ea760927ddf66cf58680cfaf5297e81e504f792efcacf982dbfb0",
+  "headshotHash": "f4ba3ea1a237aebd8f9e699659cbeb3be5cec91f5fbcf6bf2a68b05923b8707b"
+}

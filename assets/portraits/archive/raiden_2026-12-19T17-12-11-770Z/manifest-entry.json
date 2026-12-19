@@ -1,0 +1,97 @@
+{
+  "sourcePath": "assets/portraits/raw/raiden.jpg",
+  "status": "approved",
+  "locked": false,
+  "backdrop": {
+    "mode": "black-matte",
+    "removeInteriorPockets": true,
+    "edgeDecontam": true,
+    "protectRects": [],
+    "seedBgPoints": [
+      [
+        0.05,
+        0.05
+      ],
+      [
+        0.95,
+        0.05
+      ],
+      [
+        0.05,
+        0.95
+      ],
+      [
+        0.95,
+        0.95
+      ],
+      [
+        0.12,
+        0.25
+      ],
+      [
+        0.9,
+        0.28
+      ],
+      [
+        0.86,
+        0.45
+      ],
+      [
+        0.88,
+        0.62
+      ],
+      [
+        0.76,
+        0.6
+      ],
+      [
+        0.66,
+        0.73
+      ],
+      [
+        0.2,
+        0.5
+      ],
+      [
+        0.8,
+        0.5
+      ],
+      [
+        0.62,
+        0.68
+      ],
+      [
+        0.38,
+        0.66
+      ]
+    ]
+  },
+  "fullCrop": null,
+  "crop": {
+    "x": 324,
+    "y": 34,
+    "w": 376,
+    "h": 470
+  },
+  "popout": {
+    "enabled": true,
+    "panX": "-1%",
+    "zoomHeight": "114%",
+    "overhangMask": {
+      "maxY": 0.88,
+      "featherPx": 18,
+      "organicFade": true,
+      "edgeFeather": {
+        "leftPx": 10,
+        "rightPx": 10,
+        "topPx": 0
+      },
+      "excludePolys": []
+    },
+    "baseHash": "76588be94a4dfcd6b9cd012b0b3e8a74d783b4e2aa10456eef06f7cf0833e286",
+    "overhangHash": "e9c5db8123ec0188b34b22bfe3c2fdb9c26ccfdf3814a9457e964cb5addd5749"
+  },
+  "notes": "Mortal Kombat season custom fighter: Lord Raiden (God of Thunder) in iconic bamboo straw kasa hat, black cowl, glowing cyan eyes, white tunic and cobalt tabard with crackling lightning",
+  "fullHash": "c3389fe816e4d199d69d73909b4a63677507e651885d2dba6c85570b9285e094",
+  "headshotHash": "e2fbee944f98c3c398ed37b2f7071f5db21758b3c68693bc91e1f6a48aa02800"
+}

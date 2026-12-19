@@ -1,0 +1,106 @@
+{
+  "sourcePath": "assets/portraits/raw/liukang.jpg",
+  "status": "approved",
+  "locked": false,
+  "backdrop": {
+    "mode": "black-matte",
+    "removeInteriorPockets": false,
+    "edgeDecontam": true,
+    "protectRects": [
+      {
+        "x": 0.41,
+        "y": 0.085,
+        "w": 0.11,
+        "h": 0.06
+      },
+      {
+        "x": 0.38,
+        "y": 0.12,
+        "w": 0.17,
+        "h": 0.06
+      },
+      {
+        "x": 0.26,
+        "y": 0.95,
+        "w": 0.18,
+        "h": 0.05
+      },
+      {
+        "x": 0.56,
+        "y": 0.95,
+        "w": 0.17,
+        "h": 0.05
+      },
+      {
+        "x": 0.4,
+        "y": 0.86,
+        "w": 0.2,
+        "h": 0.04
+      },
+      {
+        "x": 0.35,
+        "y": 0.77,
+        "w": 0.28,
+        "h": 0.09
+      }
+    ],
+    "seedBgPoints": [
+      [
+        0.05,
+        0.05
+      ],
+      [
+        0.95,
+        0.05
+      ],
+      [
+        0.05,
+        0.95
+      ],
+      [
+        0.95,
+        0.95
+      ],
+      [
+        0.22,
+        0.42
+      ],
+      [
+        0.76,
+        0.22
+      ],
+      [
+        0.76,
+        0.62
+      ]
+    ]
+  },
+  "fullCrop": null,
+  "crop": {
+    "x": 276,
+    "y": 26,
+    "w": 384,
+    "h": 480
+  },
+  "popout": {
+    "enabled": true,
+    "panX": "-1%",
+    "zoomHeight": "114%",
+    "overhangMask": {
+      "maxY": 0.88,
+      "featherPx": 18,
+      "organicFade": true,
+      "edgeFeather": {
+        "leftPx": 10,
+        "rightPx": 10,
+        "topPx": 0
+      },
+      "excludePolys": []
+    },
+    "baseHash": "f128efc37cb037c8419508877d808d46be12279511537caceedb1fdf2a08e098",
+    "overhangHash": "a0aef70ab62d79c9b7ee68f0265de8dc0ea48923a382a2c6b9b382d253d8730a"
+  },
+  "notes": "Mortal Kombat season custom fighter: Liu Kang with crimson-red headband, taped Shaolin fists, black martial arts pants with white trim, and roaring crimson-gold Dragon Fire spirit",
+  "fullHash": "b428c5839c8de2a49ec0ef954c9959839f2914557af2839255b47c000623fa1e",
+  "headshotHash": "0a07a2709a7856671e3c102606f6625f8144d2bc13034a624347bdbe5fbacea7"
+}

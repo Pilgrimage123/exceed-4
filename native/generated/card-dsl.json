@@ -13162,6 +13162,1073 @@
         }
       },
       "normalsPool": "standard"
+    },
+    "goro": {
+      "key": "goro",
+      "name": "Goro",
+      "exceedCost": 3,
+      "isStreetFighter": false,
+      "isMortalKombat": true,
+      "isCustom": true,
+      "innateText": "Innate — Your Normals have +1 ARM. {1} Action: Close 2. Strike.\nFINISH HIM! — Begins with Torso Rip (Fatality) set aside. Unlock it to hand when Exceeded and the opponent is at 7 or less Life.",
+      "exceedText": "Exceeded — When you Exceed, draw 1 card and Close 2. Your Normals have +1 ARM. {1} Action: Close 2. Strike with +1 POW.\nFINISH HIM! — Unlock Torso Rip to hand when the opponent is at 7 or less Life.",
+      "blurb": "Four-armed Prince of the Shokan. Shrugs off pokes with Armored Normals, barges straight into Range 1 with Close 2 + Strike, and finishes rivals with Torso Rip.",
+      "specials": [
+        {
+          "key": "goro_shokan_grab",
+          "name": "Shokan Grab",
+          "type": "special",
+          "owner": "goro",
+          "range": [
+            1,
+            1
+          ],
+          "pow": 5,
+          "spd": 3,
+          "arm": 1,
+          "grd": 4,
+          "text": "Before: Ignore Guard.\nHit: Push 2.",
+          "boostText": "[+] +1 POW, +1 ARM.",
+          "hooks": {
+            "ignoreGuard": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "pow": 1,
+              "arm": 1
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "goro_green_fireball",
+          "name": "Green Fireball",
+          "type": "special",
+          "owner": "goro",
+          "range": [
+            2,
+            6
+          ],
+          "pow": 3,
+          "spd": 4,
+          "arm": 0,
+          "grd": 0,
+          "text": "Before: If the opponent is at Range 4 or more, +1 POW.\nHit: Gain 1 Gauge.",
+          "boostText": "[+] +1 RNG, +1 SPD.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "rangeMaxBonus": 1,
+            "statMods": {
+              "spd": 1
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "goro_punch_walk",
+          "name": "Punch Walk",
+          "type": "special",
+          "owner": "goro",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 4,
+          "spd": 3,
+          "arm": 0,
+          "grd": 0,
+          "text": "Before: Advance 2. Ignore Armor.\nHit: Advance 1.",
+          "boostText": "[+] Before: Close 2. +1 POW.",
+          "hooks": {
+            "ignoreArmor": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "grantsBeforeClose": 2,
+            "statMods": {
+              "pow": 1
+            }
+          },
+          "beforeMove": {
+            "kind": "advance",
+            "amount": 2,
+            "upTo": false
+          }
+        },
+        {
+          "key": "goro_telestomp",
+          "name": "Leaping Stomp",
+          "type": "special",
+          "owner": "goro",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 4,
+          "spd": 2,
+          "arm": 1,
+          "grd": 2,
+          "text": "Before: Place yourself on an empty space adjacent to the opponent.",
+          "boostText": "Place yourself on an empty space adjacent to the opponent.",
+          "hooks": {
+            "beforeInteractiveMove": {
+              "kind": "move_adjacent",
+              "isPlace": true
+            }
+          },
+          "boost": {
+            "force": 0,
+            "continuous": false,
+            "choice": {
+              "kind": "teleport_adjacent"
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "goro_chest_lunge",
+          "name": "Chest Lunge",
+          "type": "special",
+          "owner": "goro",
+          "range": [
+            1,
+            1
+          ],
+          "pow": 4,
+          "spd": 4,
+          "arm": 0,
+          "grd": 0,
+          "text": "Before: Close 2.\nHit: Push 1. Gain Advantage.",
+          "boostText": "Draw 2. Close 1.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": false
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 2,
+            "upTo": false
+          }
+        },
+        {
+          "key": "goro_dragon_fangs",
+          "name": "Dragon Fangs",
+          "type": "ultra",
+          "owner": "goro",
+          "gaugeCost": 2,
+          "range": [
+            1,
+            2
+          ],
+          "pow": 5,
+          "spd": 3,
+          "arm": 1,
+          "grd": 4,
+          "text": "Before: Close 2. Ignore Armor.\nHit: Push 2. Gain Advantage.",
+          "boostText": "[+] +2 POW.",
+          "hooks": {
+            "ignoreArmor": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "pow": 2
+            }
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 2,
+            "upTo": false
+          }
+        },
+        {
+          "key": "goro_shokan_slam",
+          "name": "Shokan Slam",
+          "type": "ultra",
+          "owner": "goro",
+          "gaugeCost": 3,
+          "range": [
+            1,
+            1
+          ],
+          "pow": 7,
+          "spd": 2,
+          "arm": 2,
+          "grd": 5,
+          "text": "Before: Ignore Guard. You cannot be Stunned or moved during this Strike.\nHit: Push 3.",
+          "boostText": "[+] +3 POW. You cannot be Stunned.",
+          "hooks": {
+            "ignoreGuard": true,
+            "stunImmune": true,
+            "movementImmune": true
+          },
+          "boost": {
+            "force": 1,
+            "continuous": true,
+            "statMods": {
+              "pow": 3
+            },
+            "stunImmune": true
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "goro_torso_rip",
+          "name": "Torso Rip",
+          "type": "fatality",
+          "owner": "goro",
+          "copies": 1,
+          "isFatality": true,
+          "fatalityThreshold": 7,
+          "gaugeCost": 2,
+          "range": [
+            1,
+            1
+          ],
+          "pow": 6,
+          "spd": 3,
+          "arm": 1,
+          "grd": 4,
+          "text": "FINISH HIM! (Unlock when Exceeded and opponent is at 7 or less Life. Initiate only.)\nBefore: Close 1. Ignore Guard.\nHit: If this deals damage, you win the game.\nCleanup: Remove this card from the game.",
+          "boostText": "Fatality: Cannot be played as a Boost, spent for Force, or discarded.",
+          "hooks": {
+            "ignoreGuard": true,
+            "winIfDealsDamage": true
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 1,
+            "upTo": false
+          }
+        }
+      ],
+      "persona": {
+        "style": "grappler",
+        "preferredRanges": [
+          1,
+          2
+        ],
+        "aggression": 0.72,
+        "defensiveHabit": 0.5,
+        "signatureKeys": [
+          "goro_shokan_grab",
+          "goro_punch_walk",
+          "goro_telestomp",
+          "goro_dragon_fangs"
+        ]
+      },
+      "preferredExceedReserveGauge": 2,
+      "actionForceCost": 1,
+      "actionStrikePowBonus": 1,
+      "action": {
+        "label": "Close 2. Strike. (1 Force)",
+        "needsDirection": false,
+        "alwaysStrikes": true,
+        "planCloses": 2,
+        "planning": {
+          "base": 0.25,
+          "closes": 2,
+          "alwaysStrikes": true,
+          "wantsOutOfRange": true,
+          "exceededBonus": 0.15,
+          "exceededPowBonus": 1
+        }
+      },
+      "normalsPool": "standard"
+    },
+    "johnnycage": {
+      "key": "johnnycage",
+      "name": "Johnny Cage",
+      "exceedCost": 3,
+      "isStreetFighter": false,
+      "isMortalKombat": true,
+      "isCustom": true,
+      "innateText": "Innate — When you initiate a Strike with a Special or Ultra, you may set it face up for +1 POW. Hit (Face Up): Gain 1 Gauge.\nFINISH HIM! — Begins with Head Uppercut (Fatality) set aside. Unlock it to hand when Exceeded and the opponent is at 6 or less Life.",
+      "exceedText": "Exceeded — When you Exceed, draw 1 card. When you initiate a Strike with a Special or Ultra, you may set it face up for +1 POW and +1 SPD. Hit (Face Up): Gain 1 Gauge and Gain Advantage.\nFINISH HIM! — Unlock Head Uppercut to hand when the opponent is at 6 or less Life.",
+      "blurb": "Hollywood action star and Earthrealm martial artist. Calls his shot with Face-Up Specials to build emerald shadow Gauge, takes Advantage in Exceed, and ends bouts with Head Uppercut.",
+      "specials": [
+        {
+          "key": "johnnycage_shadow_kick",
+          "name": "Shadow Kick",
+          "type": "special",
+          "owner": "johnnycage",
+          "range": [
+            1,
+            1
+          ],
+          "pow": 4,
+          "spd": 4,
+          "arm": 0,
+          "grd": 0,
+          "text": "Before: Close 3.\nHit: Push 1.",
+          "boostText": "[+] Before: Close 2. +1 SPD.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "grantsBeforeClose": 2,
+            "statMods": {
+              "spd": 1
+            }
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 3,
+            "upTo": false
+          }
+        },
+        {
+          "key": "johnnycage_nut_punch",
+          "name": "Nut Punch",
+          "type": "special",
+          "owner": "johnnycage",
+          "range": [
+            1,
+            1
+          ],
+          "pow": 3,
+          "spd": 5,
+          "arm": 0,
+          "grd": 0,
+          "text": "Before: Ignore Guard.\nHit: Gain Advantage.",
+          "boostText": "[+] +1 POW. Ignore Guard.",
+          "hooks": {
+            "ignoreGuard": true
+          },
+          "boost": {
+            "force": 1,
+            "continuous": true,
+            "statMods": {
+              "pow": 1
+            },
+            "ignoreGuard": true
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "johnnycage_forceball",
+          "name": "Forceball",
+          "type": "special",
+          "owner": "johnnycage",
+          "range": [
+            2,
+            5
+          ],
+          "pow": 3,
+          "spd": 4,
+          "arm": 0,
+          "grd": 0,
+          "text": "Before: Retreat 1.\nHit: Gain 1 Gauge.",
+          "boostText": "[+] +0~1 RNG, +1 POW.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "rangeMaxBonus": 1,
+            "statMods": {
+              "pow": 1
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "johnnycage_rising_shadow",
+          "name": "Rising Shadow",
+          "type": "special",
+          "owner": "johnnycage",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 5,
+          "spd": 3,
+          "arm": 0,
+          "grd": 4,
+          "text": "Before: Ignore Armor.\nHit: Push 2.",
+          "boostText": "[+] +1 ARM, +2 GRD.",
+          "hooks": {
+            "ignoreArmor": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "arm": 1,
+              "grd": 2
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "johnnycage_flip_kick",
+          "name": "Flip Kick",
+          "type": "special",
+          "owner": "johnnycage",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 4,
+          "spd": 5,
+          "arm": 0,
+          "grd": 0,
+          "text": "Before: Advance 2 or Retreat 2.\nHit: Push 1.",
+          "boostText": "Move up to 2. Draw 1 card.",
+          "hooks": {
+            "beforeInteractiveMove": {
+              "kind": "advance_or_retreat",
+              "amount": 2
+            }
+          },
+          "boost": {
+            "force": 0,
+            "continuous": false,
+            "choice": {
+              "kind": "self_move_up_to",
+              "max": 2
+            }
+          },
+          "beforeMove": {
+            "kind": "advance",
+            "amount": 2,
+            "upTo": false
+          }
+        },
+        {
+          "key": "johnnycage_shadow_rush",
+          "name": "Shadow Rush",
+          "type": "ultra",
+          "owner": "johnnycage",
+          "gaugeCost": 2,
+          "range": [
+            1,
+            2
+          ],
+          "pow": 5,
+          "spd": 5,
+          "arm": 0,
+          "grd": 0,
+          "text": "Before: Close 2.\nHit: Push 1. Gain Advantage.",
+          "boostText": "Move up to 2, then Strike.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": false,
+            "choice": {
+              "kind": "self_move_up_to",
+              "max": 2
+            },
+            "triggersStrike": true
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 2,
+            "upTo": false
+          }
+        },
+        {
+          "key": "johnnycage_showstopper",
+          "name": "Showstopper",
+          "type": "ultra",
+          "owner": "johnnycage",
+          "gaugeCost": 3,
+          "range": [
+            1,
+            2
+          ],
+          "pow": 7,
+          "spd": 4,
+          "arm": 1,
+          "grd": 5,
+          "text": "Before: Advance 2. Ignore Armor.\nHit: Push 2.",
+          "boostText": "[+] +2 POW, +1 SPD.",
+          "hooks": {
+            "ignoreArmor": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "pow": 2,
+              "spd": 1
+            }
+          },
+          "beforeMove": {
+            "kind": "advance",
+            "amount": 2,
+            "upTo": false
+          }
+        },
+        {
+          "key": "johnnycage_head_uppercut",
+          "name": "Head Uppercut",
+          "type": "fatality",
+          "owner": "johnnycage",
+          "copies": 1,
+          "isFatality": true,
+          "fatalityThreshold": 6,
+          "gaugeCost": 2,
+          "range": [
+            1,
+            1
+          ],
+          "pow": 5,
+          "spd": 5,
+          "arm": 0,
+          "grd": 0,
+          "text": "FINISH HIM! (Unlock when Exceeded and opponent is at 6 or less Life. Initiate only.)\nBefore: Close 1.\nHit: If this deals damage, you win the game.\nCleanup: Remove this card from the game.",
+          "boostText": "Fatality: Cannot be played as a Boost, spent for Force, or discarded.",
+          "hooks": {
+            "winIfDealsDamage": true
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 1,
+            "upTo": false
+          }
+        }
+      ],
+      "persona": {
+        "style": "rushdown",
+        "preferredRanges": [
+          1,
+          3
+        ],
+        "aggression": 0.7,
+        "defensiveHabit": 0.34,
+        "signatureKeys": [
+          "johnnycage_shadow_kick",
+          "johnnycage_nut_punch",
+          "johnnycage_flip_kick",
+          "johnnycage_shadow_rush"
+        ]
+      },
+      "preferredExceedReserveGauge": 2,
+      "normalsPool": "standard"
+    },
+    "sonya": {
+      "key": "sonya",
+      "name": "Sonya Blade",
+      "exceedCost": 3,
+      "isStreetFighter": false,
+      "isMortalKombat": true,
+      "isCustom": true,
+      "innateText": "Innate — When you initiate a Strike at Range 2 or more, +1 SPD.\nFINISH HIM! — Begins with Kiss of Death (Fatality) set aside. Unlock it to hand when Exceeded and the opponent is at 6 or less Life.",
+      "exceedText": "Exceeded — When you Exceed, Retreat 1 and draw 1 card. When you initiate a Strike at Range 2 or more, +1 POW and +1 SPD.\nFINISH HIM! — Unlock Kiss of Death to hand when the opponent is at 6 or less Life.",
+      "blurb": "Earthrealm Special Forces lieutenant. Controls midrange initiative with Range 2+ Precision, fires Energy Rings and acrobatic dives, and finishes targets with Kiss of Death.",
+      "specials": [
+        {
+          "key": "sonya_energy_ring",
+          "name": "Energy Ring",
+          "type": "special",
+          "owner": "sonya",
+          "range": [
+            2,
+            5
+          ],
+          "pow": 3,
+          "spd": 4,
+          "arm": 0,
+          "grd": 0,
+          "text": "Before: Retreat 1.\nHit: Push 1.",
+          "boostText": "[+] +0~1 RNG, +1 SPD.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "rangeMaxBonus": 1,
+            "statMods": {
+              "spd": 1
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "sonya_leg_grab",
+          "name": "Leg Grab",
+          "type": "special",
+          "owner": "sonya",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 4,
+          "spd": 4,
+          "arm": 0,
+          "grd": 0,
+          "text": "Before: Ignore Guard.\nHit: Advance 2.",
+          "boostText": "[+] +1 POW. Ignore Guard.",
+          "hooks": {
+            "ignoreGuard": true
+          },
+          "boost": {
+            "force": 1,
+            "continuous": true,
+            "statMods": {
+              "pow": 1
+            },
+            "ignoreGuard": true
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "sonya_square_wave",
+          "name": "Square Wave Flight",
+          "type": "special",
+          "owner": "sonya",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 3,
+          "spd": 4,
+          "arm": 0,
+          "grd": 0,
+          "text": "Before: Advance 3. If you moved past the opponent, +1 POW.\nHit: Push 1.",
+          "boostText": "Advance 2, then Strike.",
+          "hooks": {
+            "bonusIfSideSwapped": {
+              "pow": 1
+            }
+          },
+          "boost": {
+            "force": 0,
+            "continuous": false,
+            "triggersStrike": true
+          },
+          "beforeMove": {
+            "kind": "advance",
+            "amount": 3,
+            "upTo": false
+          }
+        },
+        {
+          "key": "sonya_arc_kick",
+          "name": "Arc Kick",
+          "type": "special",
+          "owner": "sonya",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 4,
+          "spd": 4,
+          "arm": 0,
+          "grd": 4,
+          "text": "Before: Ignore Armor.\nHit: Push 2.",
+          "boostText": "[+] +1 ARM, +2 GRD.",
+          "hooks": {
+            "ignoreArmor": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "arm": 1,
+              "grd": 2
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "sonya_tactical_roll",
+          "name": "Tactical Roll",
+          "type": "special",
+          "owner": "sonya",
+          "range": [
+            1,
+            3
+          ],
+          "pow": 3,
+          "spd": 4,
+          "arm": 0,
+          "grd": 0,
+          "text": "Before: Retreat 2.\nHit: Gain Advantage.",
+          "boostText": "Move up to 2. Draw 1 card.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": false,
+            "choice": {
+              "kind": "self_move_up_to",
+              "max": 2
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "sonya_ring_barrage",
+          "name": "Ring Barrage",
+          "type": "ultra",
+          "owner": "sonya",
+          "gaugeCost": 2,
+          "range": [
+            2,
+            5
+          ],
+          "pow": 4,
+          "spd": 4,
+          "arm": 0,
+          "grd": 0,
+          "text": "Before: Retreat 1. Ignore Armor.\nHit: Push 2. Gain Advantage.",
+          "boostText": "[+] +2 POW, +1 SPD.",
+          "hooks": {
+            "ignoreArmor": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "pow": 2,
+              "spd": 1
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "sonya_special_forces_assault",
+          "name": "Special Forces Assault",
+          "type": "ultra",
+          "owner": "sonya",
+          "gaugeCost": 3,
+          "range": [
+            1,
+            3
+          ],
+          "pow": 5,
+          "spd": 4,
+          "arm": 1,
+          "grd": 4,
+          "text": "Before: Close 2. Ignore Guard.\nHit: Push 2.",
+          "boostText": "Move up to 2, then Strike.",
+          "hooks": {
+            "ignoreGuard": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": false,
+            "choice": {
+              "kind": "self_move_up_to",
+              "max": 2
+            },
+            "triggersStrike": true
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 2,
+            "upTo": false
+          }
+        },
+        {
+          "key": "sonya_kiss_of_death",
+          "name": "Kiss of Death",
+          "type": "fatality",
+          "owner": "sonya",
+          "copies": 1,
+          "isFatality": true,
+          "fatalityThreshold": 6,
+          "gaugeCost": 2,
+          "range": [
+            1,
+            3
+          ],
+          "pow": 4,
+          "spd": 4,
+          "arm": 0,
+          "grd": 0,
+          "text": "FINISH HIM! (Unlock when Exceeded and opponent is at 6 or less Life. Initiate only.)\nHit: If this deals damage, you win the game.\nCleanup: Remove this card from the game.",
+          "boostText": "Fatality: Cannot be played as a Boost, spent for Force, or discarded.",
+          "hooks": {
+            "winIfDealsDamage": true
+          },
+          "beforeMove": null
+        }
+      ],
+      "persona": {
+        "style": "footsies",
+        "preferredRanges": [
+          2,
+          4
+        ],
+        "aggression": 0.64,
+        "defensiveHabit": 0.42,
+        "signatureKeys": [
+          "sonya_energy_ring",
+          "sonya_square_wave",
+          "sonya_tactical_roll",
+          "sonya_ring_barrage"
+        ]
+      },
+      "preferredExceedReserveGauge": 2,
+      "normalsPool": "standard"
+    },
+    "liukang": {
+      "key": "liukang",
+      "name": "Liu Kang",
+      "exceedCost": 3,
+      "isStreetFighter": false,
+      "isMortalKombat": true,
+      "isCustom": true,
+      "innateText": "Innate — When you initiate a Strike with a Normal Attack, +1 POW.\nFINISH HIM! — Begins with Dragon Transformation (Fatality) set aside. Unlock it to hand when Exceeded and the opponent is at 6 or less Life.",
+      "exceedText": "Exceeded — When you Exceed, Close 2 and draw 1 card. When you initiate a Strike with a Normal Attack, +1 POW and +1 SPD. Hit (Special or Ultra): Gain 1 Life.\nFINISH HIM! — Unlock Dragon Transformation to hand when the opponent is at 6 or less Life.",
+      "blurb": "Shaolin Monk and Chosen Champion of Earthrealm. Punishes foes with empowered Normal Attacks, relentless Flying Dragon & Bicycle Kicks, and Dragon Transformation.",
+      "specials": [
+        {
+          "key": "liukang_flying_dragon_kick",
+          "name": "Flying Dragon Kick",
+          "type": "special",
+          "owner": "liukang",
+          "range": [
+            1,
+            1
+          ],
+          "pow": 4,
+          "spd": 5,
+          "arm": 0,
+          "grd": 0,
+          "text": "Before: Close 3.\nHit: Push 2.",
+          "boostText": "[+] Before: Close 2. +1 POW.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "grantsBeforeClose": 2,
+            "statMods": {
+              "pow": 1
+            }
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 3,
+            "upTo": false
+          }
+        },
+        {
+          "key": "liukang_dragon_fireball",
+          "name": "Dragon Fireball",
+          "type": "special",
+          "owner": "liukang",
+          "range": [
+            2,
+            5
+          ],
+          "pow": 3,
+          "spd": 4,
+          "arm": 0,
+          "grd": 0,
+          "text": "Hit: Gain 1 Gauge.",
+          "boostText": "[+] +0~1 RNG, +1 SPD.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "rangeMaxBonus": 1,
+            "statMods": {
+              "spd": 1
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "liukang_low_fireball",
+          "name": "Low Fireball",
+          "type": "special",
+          "owner": "liukang",
+          "range": [
+            2,
+            4
+          ],
+          "pow": 3,
+          "spd": 4,
+          "arm": 0,
+          "grd": 0,
+          "text": "Before: Retreat 1. Ignore Guard.",
+          "boostText": "[+] +1 POW. Ignore Guard.",
+          "hooks": {
+            "ignoreGuard": true
+          },
+          "boost": {
+            "force": 1,
+            "continuous": true,
+            "statMods": {
+              "pow": 1
+            },
+            "ignoreGuard": true
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "liukang_bicycle_kick",
+          "name": "Bicycle Kick",
+          "type": "special",
+          "owner": "liukang",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 4,
+          "spd": 4,
+          "arm": 0,
+          "grd": 0,
+          "text": "Before: Advance 2.\nHit: Push 2. Gain Advantage.",
+          "boostText": "Advance 2, then Strike.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": false,
+            "triggersStrike": true
+          },
+          "beforeMove": {
+            "kind": "advance",
+            "amount": 2,
+            "upTo": false
+          }
+        },
+        {
+          "key": "liukang_shaolin_stance",
+          "name": "Shaolin Stance",
+          "type": "special",
+          "owner": "liukang",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 4,
+          "spd": 3,
+          "arm": 1,
+          "grd": 4,
+          "text": "Before: Ignore Armor.\nHit: Push 1.",
+          "boostText": "[+] +1 ARM, +2 GRD.",
+          "hooks": {
+            "ignoreArmor": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "arm": 1,
+              "grd": 2
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "liukang_flaming_bicycle",
+          "name": "Flaming Bicycle Kick",
+          "type": "ultra",
+          "owner": "liukang",
+          "gaugeCost": 2,
+          "range": [
+            1,
+            2
+          ],
+          "pow": 5,
+          "spd": 5,
+          "arm": 0,
+          "grd": 0,
+          "text": "Before: Close 3.\nHit: Push 3. Gain Advantage.",
+          "boostText": "Move up to 2. Draw 1 card.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": false,
+            "choice": {
+              "kind": "self_move_up_to",
+              "max": 2
+            }
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 3,
+            "upTo": false
+          }
+        },
+        {
+          "key": "liukang_dragons_wrath",
+          "name": "Dragon's Wrath",
+          "type": "ultra",
+          "owner": "liukang",
+          "gaugeCost": 3,
+          "range": [
+            1,
+            3
+          ],
+          "pow": 7,
+          "spd": 4,
+          "arm": 1,
+          "grd": 4,
+          "text": "Before: Advance 2. Ignore Armor.\nHit: Push 2.",
+          "boostText": "[+] +2 POW, +1 SPD.",
+          "hooks": {
+            "ignoreArmor": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "pow": 2,
+              "spd": 1
+            }
+          },
+          "beforeMove": {
+            "kind": "advance",
+            "amount": 2,
+            "upTo": false
+          }
+        },
+        {
+          "key": "liukang_dragon_fatality",
+          "name": "Dragon Transformation",
+          "type": "fatality",
+          "owner": "liukang",
+          "copies": 1,
+          "isFatality": true,
+          "fatalityThreshold": 6,
+          "gaugeCost": 2,
+          "range": [
+            1,
+            2
+          ],
+          "pow": 5,
+          "spd": 4,
+          "arm": 0,
+          "grd": 0,
+          "text": "FINISH HIM! (Unlock when Exceeded and opponent is at 6 or less Life. Initiate only.)\nBefore: Close 1.\nHit: If this deals damage, you win the game.\nCleanup: Remove this card from the game.",
+          "boostText": "Fatality: Cannot be played as a Boost, spent for Force, or discarded.",
+          "hooks": {
+            "winIfDealsDamage": true
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 1,
+            "upTo": false
+          }
+        }
+      ],
+      "persona": {
+        "style": "rushdown",
+        "preferredRanges": [
+          1,
+          3
+        ],
+        "aggression": 0.72,
+        "defensiveHabit": 0.4,
+        "signatureKeys": [
+          "liukang_flying_dragon_kick",
+          "liukang_bicycle_kick",
+          "liukang_dragon_fireball",
+          "liukang_flaming_bicycle"
+        ]
+      },
+      "preferredExceedReserveGauge": 2,
+      "normalsPool": "standard"
     }
   },
   "parity": {
@@ -13322,6 +14389,18 @@
       "dslParity": "partial"
     },
     "raiden": {
+      "dslParity": "partial"
+    },
+    "goro": {
+      "dslParity": "partial"
+    },
+    "johnnycage": {
+      "dslParity": "partial"
+    },
+    "sonya": {
+      "dslParity": "partial"
+    },
+    "liukang": {
       "dslParity": "partial"
     }
   }

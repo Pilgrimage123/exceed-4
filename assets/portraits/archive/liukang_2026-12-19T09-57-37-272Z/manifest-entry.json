@@ -1,0 +1,82 @@
+{
+  "sourcePath": "assets/portraits/raw/liukang.jpg",
+  "status": "approved",
+  "locked": false,
+  "backdrop": {
+    "mode": "black-matte",
+    "removeInteriorPockets": true,
+    "edgeDecontam": true,
+    "protectRects": [
+      {
+        "x": 0.36,
+        "y": 0.07,
+        "w": 0.24,
+        "h": 0.24
+      },
+      {
+        "x": 0.22,
+        "y": 0.74,
+        "w": 0.5,
+        "h": 0.26
+      }
+    ],
+    "seedBgPoints": [
+      [
+        0.05,
+        0.05
+      ],
+      [
+        0.95,
+        0.05
+      ],
+      [
+        0.05,
+        0.95
+      ],
+      [
+        0.95,
+        0.95
+      ],
+      [
+        0.22,
+        0.42
+      ],
+      [
+        0.76,
+        0.22
+      ],
+      [
+        0.76,
+        0.62
+      ]
+    ]
+  },
+  "fullCrop": null,
+  "crop": {
+    "x": 276,
+    "y": 26,
+    "w": 384,
+    "h": 480
+  },
+  "popout": {
+    "enabled": true,
+    "panX": "-1%",
+    "zoomHeight": "114%",
+    "overhangMask": {
+      "maxY": 0.88,
+      "featherPx": 18,
+      "organicFade": true,
+      "edgeFeather": {
+        "leftPx": 10,
+        "rightPx": 10,
+        "topPx": 0
+      },
+      "excludePolys": []
+    },
+    "baseHash": "2c76e5a59fa9ad40457b374834dde406355c716ffe604edaf71937c4838b462b",
+    "overhangHash": "e2e33f8a1beff8f70c656944436ce37df742fee0ea37beb8fc52e9bb168c9d1a"
+  },
+  "notes": "Mortal Kombat season custom fighter: Liu Kang with crimson-red headband, taped Shaolin fists, black martial arts pants with white trim, and roaring crimson-gold Dragon Fire spirit",
+  "fullHash": "b428c5839c8de2a49ec0ef954c9959839f2914557af2839255b47c000623fa1e",
+  "headshotHash": "0a07a2709a7856671e3c102606f6625f8144d2bc13034a624347bdbe5fbacea7"
+}

@@ -1,0 +1,106 @@
+{
+  "sourcePath": "assets/portraits/raw/scorpion.jpg",
+  "status": "approved",
+  "locked": false,
+  "backdrop": {
+    "mode": "black-matte",
+    "removeInteriorPockets": false,
+    "edgeDecontam": true,
+    "protectRects": [
+      {
+        "x": 0.124,
+        "y": 0.598,
+        "w": 0.064,
+        "h": 0.082
+      },
+      {
+        "x": 0.2,
+        "y": 0.94,
+        "w": 0.14,
+        "h": 0.06
+      },
+      {
+        "x": 0.24,
+        "y": 0.89,
+        "w": 0.1,
+        "h": 0.06
+      },
+      {
+        "x": 0.365,
+        "y": 0.82,
+        "w": 0.22,
+        "h": 0.18
+      },
+      {
+        "x": 0.59,
+        "y": 0.88,
+        "w": 0.065,
+        "h": 0.04
+      },
+      {
+        "x": 0.61,
+        "y": 0.91,
+        "w": 0.07,
+        "h": 0.09
+      }
+    ],
+    "seedBgPoints": [
+      [
+        0.125,
+        0.74
+      ],
+      [
+        0.255,
+        0.65
+      ],
+      [
+        0.22,
+        0.74
+      ],
+      [
+        0.81,
+        0.44
+      ],
+      [
+        0.84,
+        0.36
+      ],
+      [
+        0.86,
+        0.5
+      ],
+      [
+        0.71,
+        0.56
+      ]
+    ]
+  },
+  "fullCrop": null,
+  "crop": {
+    "x": 284,
+    "y": 28,
+    "w": 352,
+    "h": 440
+  },
+  "popout": {
+    "enabled": true,
+    "panX": "-1%",
+    "zoomHeight": "114%",
+    "overhangMask": {
+      "maxY": 0.88,
+      "featherPx": 18,
+      "organicFade": true,
+      "edgeFeather": {
+        "leftPx": 10,
+        "rightPx": 10,
+        "topPx": 0
+      },
+      "excludePolys": []
+    },
+    "baseHash": "248a4a86dba080d55ff06cf87b99e3b09017c8243d8542bf906438f7b0ab8041",
+    "overhangHash": "777d0ee1f5795a55d07e023ffa259fcbf480aacbcf317ee8babff6195557a264"
+  },
+  "fullHash": "c565456b3b865041fab151c4821e1a027e829a79ad430156fb45cc4c2ba4f010",
+  "headshotHash": "b40a285a6848340264d75207c1d7be05b33779218d8f27ce02a6db6b6061c289",
+  "notes": "Mortal Kombat season custom fighter: classic Shirai Ryu ninja wraith with coiled kunai spear-chain and 3D wrap-around hellfire"
+}

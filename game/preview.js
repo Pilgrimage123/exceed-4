@@ -132,6 +132,7 @@ const SimulateStrikePreview = (() => {
     if (!isEX) return card;
     return {
       ...card,
+      _baseCard: card,
       pow: (card.pow || 0) + 1 + (card.exBonusPow || 0),
       spd: (card.spd || 0) + 1,
       arm: (card.arm || 0) + 1,
@@ -261,20 +262,23 @@ const SimulateStrikePreview = (() => {
       ? (card.hooks.liveStatMods(simMe, simOpp, fakeEngine, { initiator, fromWildSwing: !!opts.fromWildSwing, dist: distNow }) || {})
       : {};
 
-    const printedPow = card.pow || 0;
+    const printedPow = (card._baseCard ? card._baseCard.pow : card.pow) || 0;
     const printedSpd = card.spd || 0;
     const printedArm = card.arm || 0;
     const printedGrd = card.guardEqualsHandSize ? simMe.hand.length : (card.grd || 0);
 
     const statTotal = {
-      pow: printedPow,
+      pow: card.pow || 0,
       spd: printedSpd,
       arm: printedArm,
       grd: printedGrd,
     };
+    let positivePowBonus = Math.max(0, (card.pow || 0) - printedPow);
     const addMods = (m) => {
       if (!m) return;
-      statTotal.pow += m.pow || 0;
+      const dp = m.pow || 0;
+      statTotal.pow += dp;
+      if (dp > 0) positivePowBonus += dp;
       statTotal.spd += m.spd || 0;
       statTotal.arm += m.arm || 0;
       statTotal.grd += m.grd || 0;
@@ -299,7 +303,7 @@ const SimulateStrikePreview = (() => {
       : {};
     const fuhaCardMods = (fuhaActive && card.fuha.statMods) ? card.fuha.statMods : {};
     const kunaiMode = opts.kunaiMode || 'none';
-    const kunaiSetMods = (char.hasKunai && !rawCard.alwaysMiss && kunaiMode !== 'none')
+    const kunaiSetMods = (char.hasKunai && !card.alwaysMiss && kunaiMode !== 'none')
       ? {
           pow: (kunaiMode === 'pow' || kunaiMode === 'both') ? 1 : 0,
           spd: (kunaiMode === 'spd' || kunaiMode === 'both') ? 1 : 0,
@@ -334,17 +338,41 @@ const SimulateStrikePreview = (() => {
         if (bo.normalsIgnoreGuard) normalsBoostIgnoreGuard = true;
       }
     }
-    for (const m of [cdm, mods, roleBoostMods, cm, nsm, esm, wsm, rcb, asm, chb, cardChargedMods, fuhaCharBonus, fuhaCardMods, kunaiSetMods, fangPoisonMods, normalsBoostMods, oppCharDebuff]) addMods(m);
+    const fub = (opts.faceUp && initiator && char.faceUpStatBonus && (!char.canGoFaceUp || char.canGoFaceUp(card)))
+      ? (char.faceUpStatBonus(simMe) || {})
+      : {};
+    for (const m of [cdm, mods, roleBoostMods, cm, nsm, esm, wsm, rcb, asm, chb, cardChargedMods, fuhaCharBonus, fuhaCardMods, kunaiSetMods, fangPoisonMods, normalsBoostMods, fub, oppCharDebuff]) addMods(m);
+    if (cancelBonus > 0) positivePowBonus += cancelBonus;
+    if (actionStrikeBonus > 0) positivePowBonus += actionStrikeBonus;
+    if (oppPowDebuff > 0) positivePowBonus += oppPowDebuff;
     statTotal.pow += cancelBonus + actionStrikeBonus + oppPowDebuff;
     statTotal.spd += rangeSpdBonus + gaugeSpdBonus;
 
     if (card.hooks) {
       if (card.hooks.spdBonusIfDefending && !initiator) statTotal.spd += card.hooks.spdBonusIfDefending;
       if (card.hooks.spdBonusIfInitiating && initiator) statTotal.spd += card.hooks.spdBonusIfInitiating;
-      if (card.hooks.powBonusIfInitiating && initiator) statTotal.pow += card.hooks.powBonusIfInitiating;
+      if (card.hooks.powBonusIfInitiating && initiator) {
+        statTotal.pow += card.hooks.powBonusIfInitiating;
+        if (card.hooks.powBonusIfInitiating > 0) positivePowBonus += card.hooks.powBonusIfInitiating;
+      }
       if (card.hooks.armBonusIfDefending && !initiator) statTotal.arm += card.hooks.armBonusIfDefending;
     }
     if (card.hooks && card.hooks.selfArmorZero) statTotal.arm = 0;
+
+    // Akuma's Demon Armageddon (double positive POW bonuses) and Wrath of the Raging Demon
+    // boost (if bonus POW >= threshold, +SPD) — mirrors Engine.applyPowDoublingAndBonusPowSpd.
+    const doublePow = !!(card.hooks && card.hooks.doublePositivePowBonuses) ||
+      (simMe.boostsInPlay || []).some(b => b.card && b.card.boost && b.card.boost.doublePositivePowBonuses);
+    if (doublePow && positivePowBonus > 0) {
+      statTotal.pow += positivePowBonus;
+      positivePowBonus *= 2;
+    }
+    for (const b of (simMe.boostsInPlay || [])) {
+      const spec = b.card && b.card.boost && b.card.boost.spdBonusIfBonusPowAtLeast;
+      if (spec && positivePowBonus >= (spec.threshold || 3)) {
+        statTotal.spd += (spec.spd || 0);
+      }
+    }
 
     const rangeInfo = computeEffectiveRange(simMe, simOpp, card, fakeEngine, initiator, criticalActive, fuhaActive);
     const oppRangeImmune = computeOppVisibleRangeImmunity(simOpp);
@@ -362,7 +390,7 @@ const SimulateStrikePreview = (() => {
       maxRange: rangeInfo.maxRange,
       printedMinRange: rangeInfo.printedMinRange,
       printedMaxRange: rangeInfo.printedMaxRange,
-      ignoreArmor: !!(card.hooks && card.hooks.ignoreArmor) || !!mods.ignoreArmor || !!(criticalActive && card.critical && card.critical.ignoreArmor) || !!(fuhaActive && card.fuha && card.fuha.ignoreArmor),
+      ignoreArmor: !!(card.hooks && card.hooks.ignoreArmor) || !!mods.ignoreArmor || !!fub.ignoreArmor || !!(criticalActive && card.critical && card.critical.ignoreArmor) || !!(fuhaActive && card.fuha && card.fuha.ignoreArmor),
       ignoreGuard: !!(card.hooks && card.hooks.ignoreGuard) || !!mods.ignoreGuard || normalsBoostIgnoreGuard || !!(criticalActive && card.critical && card.critical.ignoreGuard),
       oppVisibleArm: oppMods.arm || 0,
       oppVisibleGrd: oppMods.grd || 0,
@@ -579,6 +607,9 @@ const SimulateStrikePreview = (() => {
     const card = buildEffectiveCard(rawCard, isEX);
     const char = (typeof CHARACTERS !== 'undefined' && CHARACTERS[simMe.characterKey]) || {};
     const oppChar = (typeof CHARACTERS !== 'undefined' && CHARACTERS[simOpp.characterKey]) || {};
+    if (opts.faceUp && isInitiator && char.faceUpStatBonus && (!char.canGoFaceUp || char.canGoFaceUp(card))) {
+      simMe.strikeState.faceUp = true;
+    }
     const initialDist = Math.abs(simMe.pos - simOpp.pos);
 
     const isFatality = !!(card.isFatality || card.type === 'fatality');
@@ -597,8 +628,7 @@ const SimulateStrikePreview = (() => {
     const hasCritEffect = !!(
       card.critical ||
       (char.extraCriticalStatsIfOpponentAtRange1 && initialDist === 1) ||
-      char.grantsMutualCriticalPow ||
-      (oppChar && oppChar.grantsMutualCriticalPow)
+      char.grantsMutualCriticalPow
     );
     const canPreviewCritical = !criticalFree && !!char.isStreetFighter && availableGaugeForCrit >= 1 && hasCritEffect;
     const criticalActive = criticalFree || (!!opts.criticalPaid && !!char.isStreetFighter && availableGaugeForCrit >= 1);

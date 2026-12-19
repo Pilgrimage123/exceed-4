@@ -67,26 +67,31 @@
         blurb: 'Mistryně protiútoků s katanou. Přitahuje soupeře do Dosahu a sílí s prázdnou Rukou.',
         innateText: 'Základní — {1} Akce: Přitažení 2 bez přitažení za sebe. Proveď Úder.',
         exceedText: 'Exceed — {1} Akce: Přitažení 2. Proveď Úder. +1 Síla.',
+        actionLabel: 'Přitažení 2, Úder',
       },
       faust: {
         blurb: 'Nepředvídatelný doktor. Každá akce zahraje náhodné Posílení z vrchu Balíčku a hned udeří.',
         innateText: 'Základní — Akce: Zahraj Posílení z vrchní karty Balíčku (lícem nahoru, nelze použít Zrušení). Proveď Úder.',
         exceedText: 'Exceed — Akce: Odhal vrchní 2 karty Balíčku. Zahraj Posílení z jedné z nich (nelze použít Zrušení). Proveď Úder.',
+        actionLabel: 'Posílení z Balíčku, Úder',
       },
       giovanna: {
         blurb: 'Nápor s duchem větru. Její akce je bezplatný Úder, který při zásahu vždy dobírá.',
         innateText: 'Základní — Akce: Proveď Úder se „Zásah: Dober 1.“',
         exceedText: 'Exceed — Při aktivaci Exceedu můžeš přidat kartu z Ruky do Ukazatele.\n{1} Akce: Proveď Úder s +1 Sílou a „Zásah: Dober 2.“',
+        actionLabel: 'Úder s dobráním',
       },
       ino: {
         blurb: 'Kytaristka spoléhající na setrvačnost. Přiblíží se o dvě pole a udeří v jediné akci.',
         innateText: 'Základní — {1} Akce: Postup 2. Proveď Úder.',
         exceedText: 'Exceed — {1} Akce: Postup 2. Proveď Úder s +1 Sílou.',
+        actionLabel: 'Postup 2, Úder',
       },
       jacko: {
         blurb: 'Loutkářka. Vyvolává služebníky a útočí zpoza nich; její karty sílí podle počtu Posílení ve hře.',
         innateText: 'Základní — {1} Akce: Zahraj Trvalé posílení z Ruky (nelze použít Zrušení). Proveď Úder.',
         exceedText: 'Exceed — Při aktivaci Exceedu dober 3.\n{1} Akce: Zahraj Trvalé posílení z Ruky nebo Ukazatele (nelze použít Zrušení). Proveď Úder.',
+        actionLabel: 'Trvalé posílení, Úder',
       },
       happychaos: {
         blurb: 'Pistolník používající vlastní Balíček jako munici — Zapečetěné karty se pak vracejí najednou.',

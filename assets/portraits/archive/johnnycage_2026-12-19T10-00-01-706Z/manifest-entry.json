@@ -1,0 +1,77 @@
+{
+  "sourcePath": "assets/portraits/raw/johnnycage.jpg",
+  "status": "approved",
+  "locked": false,
+  "backdrop": {
+    "mode": "black-matte",
+    "removeInteriorPockets": false,
+    "edgeDecontam": true,
+    "protectRects": [],
+    "seedBgPoints": [
+      [
+        0.05,
+        0.05
+      ],
+      [
+        0.95,
+        0.05
+      ],
+      [
+        0.05,
+        0.95
+      ],
+      [
+        0.95,
+        0.95
+      ],
+      [
+        0.06,
+        0.5
+      ],
+      [
+        0.94,
+        0.5
+      ],
+      [
+        0.74,
+        0.4
+      ],
+      [
+        0.18,
+        0.42
+      ],
+      [
+        0.42,
+        0.96
+      ]
+    ]
+  },
+  "fullCrop": null,
+  "crop": {
+    "x": 215,
+    "y": 18,
+    "w": 384,
+    "h": 480
+  },
+  "popout": {
+    "enabled": true,
+    "panX": "-1%",
+    "zoomHeight": "114%",
+    "overhangMask": {
+      "maxY": 0.88,
+      "featherPx": 18,
+      "organicFade": true,
+      "edgeFeather": {
+        "leftPx": 10,
+        "rightPx": 10,
+        "topPx": 0
+      },
+      "excludePolys": []
+    },
+    "baseHash": "6c6094ebcaa2a95d4fcee7b73722c673386cf43129b7de3a7f9df983b650b720",
+    "overhangHash": "e7ff2bb8b391c996320bcac357de65292e0554eebeaa9dd2b9ac7e992c951928"
+  },
+  "notes": "Mortal Kombat season custom fighter: Johnny Cage with tilted sunglasses, bare chest (flip-safe), emerald Shadow Kick afterimage duplicate, jade waist sash, and dark fingerless gloves",
+  "fullHash": "cfea03bf20ff63264b501718cde3e7dadfcdc844c4448de1597f84804a94a492",
+  "headshotHash": "46e4241c040dcc26f5a32d433c27780311620eedc5ff78bff23fe4bc7ffe9243"
+}

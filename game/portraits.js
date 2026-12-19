@@ -56,6 +56,10 @@ const FIGHTER_PHOTOS = {
   scorpion: '/assets/portraits/photos/scorpion.jpg',
   subzero: '/assets/portraits/photos/subzero.jpg',
   raiden: '/assets/portraits/photos/raiden.jpg',
+  goro: '/assets/portraits/photos/goro.jpg',
+  johnnycage: '/assets/portraits/photos/johnnycage.jpg',
+  sonya: '/assets/portraits/photos/sonya.jpg',
+  liukang: '/assets/portraits/photos/liukang.jpg',
 };
 
 const FIGHTER_HEADSHOTS = {
@@ -112,6 +116,10 @@ const FIGHTER_HEADSHOTS = {
   scorpion: '/assets/portraits/headshots/scorpion.jpg',
   subzero: '/assets/portraits/headshots/subzero.jpg',
   raiden: '/assets/portraits/headshots/raiden.jpg',
+  goro: '/assets/portraits/headshots/goro.jpg',
+  johnnycage: '/assets/portraits/headshots/johnnycage.jpg',
+  sonya: '/assets/portraits/headshots/sonya.jpg',
+  liukang: '/assets/portraits/headshots/liukang.jpg',
 };
 
 // FIGHTER_POPOUTS: two-layer transparent alpha-WebP cutout sets (base + overhang)
@@ -170,4 +178,8 @@ const FIGHTER_POPOUTS = {
   scorpion: { base: '/assets/portraits/popouts/scorpion_base.webp', overhang: '/assets/portraits/popouts/scorpion_overhang.webp', panX: '-1%', zoomHeight: '114%' },
   subzero: { base: '/assets/portraits/popouts/subzero_base.webp', overhang: '/assets/portraits/popouts/subzero_overhang.webp', panX: '-1%', zoomHeight: '114%' },
   raiden: { base: '/assets/portraits/popouts/raiden_base.webp', overhang: '/assets/portraits/popouts/raiden_overhang.webp', panX: '-1%', zoomHeight: '114%' },
+  goro: { base: '/assets/portraits/popouts/goro_base.webp', overhang: '/assets/portraits/popouts/goro_overhang.webp', panX: '-1%', zoomHeight: '114%' },
+  johnnycage: { base: '/assets/portraits/popouts/johnnycage_base.webp', overhang: '/assets/portraits/popouts/johnnycage_overhang.webp', panX: '-1%', zoomHeight: '114%' },
+  sonya: { base: '/assets/portraits/popouts/sonya_base.webp', overhang: '/assets/portraits/popouts/sonya_overhang.webp', panX: '-1%', zoomHeight: '114%' },
+  liukang: { base: '/assets/portraits/popouts/liukang_base.webp', overhang: '/assets/portraits/popouts/liukang_overhang.webp', panX: '-1%', zoomHeight: '114%' },
 };

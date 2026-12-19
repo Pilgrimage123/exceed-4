@@ -194,8 +194,11 @@ export function evaluateSinglePlayerPotential(
     } else {
       vRes += 0.35;
     }
-  } else if (charDef && charDef.isMortalKombat && player.fatalityState === 'set_aside' && opponent.life <= 10) {
-    vRes += player.exceeded ? 0.65 : 0.25;
+  } else if (charDef && charDef.isMortalKombat && player.fatalityState === 'set_aside') {
+    const fThresh = (player.fatalityCard && player.fatalityCard.fatalityThreshold) || 8;
+    if (opponent.life <= fThresh + 2) {
+      vRes += player.exceeded ? 0.65 : 0.25;
+    }
   }
   if (player.reshuffleUsed && player.deck.length <= 2) {
     vRes -= weights.deckDangerPerMissing * (3 - player.deck.length);

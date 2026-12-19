@@ -4090,7 +4090,7 @@
       "locked": true,
       "backdrop": {
         "mode": "black-matte",
-        "removeInteriorPockets": true,
+        "removeInteriorPockets": false,
         "edgeDecontam": true,
         "protectRects": [
           {
@@ -4100,16 +4100,34 @@
             "h": 0.082
           },
           {
+            "x": 0.2,
+            "y": 0.94,
+            "w": 0.14,
+            "h": 0.06
+          },
+          {
+            "x": 0.24,
+            "y": 0.89,
+            "w": 0.1,
+            "h": 0.06
+          },
+          {
             "x": 0.365,
             "y": 0.82,
             "w": 0.22,
             "h": 0.18
           },
           {
-            "x": 0.615,
-            "y": 0.94,
-            "w": 0.095,
-            "h": 0.06
+            "x": 0.59,
+            "y": 0.88,
+            "w": 0.065,
+            "h": 0.04
+          },
+          {
+            "x": 0.61,
+            "y": 0.91,
+            "w": 0.07,
+            "h": 0.09
           }
         ],
         "seedBgPoints": [
@@ -4141,34 +4159,14 @@
             0.71,
             0.56
           ]
-        ],
-        "unmultGlowRegions": [
-          {
-            "x": 0.53,
-            "y": 0.04,
-            "w": 0.47,
-            "h": 0.85,
-            "hue": "warm",
-            "maxOpaque": 115,
-            "power": 1.15
-          },
-          {
-            "x": 0.16,
-            "y": 0.18,
-            "w": 0.22,
-            "h": 0.36,
-            "hue": "warm",
-            "maxOpaque": 115,
-            "power": 1.15
-          }
         ]
       },
       "fullCrop": null,
       "crop": {
-        "x": 266,
-        "y": 36,
-        "w": 384,
-        "h": 480
+        "x": 284,
+        "y": 28,
+        "w": 352,
+        "h": 440
       },
       "popout": {
         "enabled": true,
@@ -4185,11 +4183,11 @@
           },
           "excludePolys": []
         },
-        "baseHash": "248a4a86dba080d55ff06cf87b99e3b09017c8243d8542bf906438f7b0ab8041",
-        "overhangHash": "777d0ee1f5795a55d07e023ffa259fcbf480aacbcf317ee8babff6195557a264"
+        "baseHash": "dc025d73db8c52f8d669836ec83e31b6b34fc259066d359834fdf86cc04f3462",
+        "overhangHash": "092a70be3bfe4d0c4f7935b705cd242217afd2bcb8f563f25852d4746e120227"
       },
       "fullHash": "c565456b3b865041fab151c4821e1a027e829a79ad430156fb45cc4c2ba4f010",
-      "headshotHash": "b40a285a6848340264d75207c1d7be05b33779218d8f27ce02a6db6b6061c289",
+      "headshotHash": "4f7719233910551a0629e18297c90c9566d4281ce1bcabdd3f0cbaeecfabe58f",
       "notes": "Mortal Kombat season custom fighter: classic Shirai Ryu ninja wraith with coiled kunai spear-chain and 3D wrap-around hellfire"
     },
     "subzero": {
@@ -4198,40 +4196,81 @@
       "locked": true,
       "backdrop": {
         "mode": "black-matte",
-        "removeInteriorPockets": true,
+        "removeInteriorPockets": false,
         "edgeDecontam": true,
-        "protectRects": [],
+        "protectRects": [
+          {
+            "x": 0.41,
+            "y": 0.88,
+            "w": 0.08,
+            "h": 0.12
+          },
+          {
+            "x": 0.59,
+            "y": 0.89,
+            "w": 0.13,
+            "h": 0.11
+          }
+        ],
         "seedBgPoints": [
           [
-            0.06,
-            0.06
+            0.05,
+            0.05
           ],
           [
-            0.94,
-            0.06
+            0.95,
+            0.05
           ],
           [
-            0.06,
-            0.92
+            0.05,
+            0.95
           ],
           [
-            0.94,
-            0.92
+            0.95,
+            0.95
           ],
           [
-            0.12,
-            0.52
+            0.14,
+            0.16
           ],
           [
-            0.88,
-            0.52
+            0.22,
+            0.3
+          ],
+          [
+            0.22,
+            0.45
+          ],
+          [
+            0.82,
+            0.45
+          ],
+          [
+            0.78,
+            0.25
+          ],
+          [
+            0.74,
+            0.48
+          ],
+          [
+            0.68,
+            0.66
+          ],
+          [
+            0.75,
+            0.65
+          ],
+          [
+            0.66,
+            0.82
           ]
         ]
       },
       "fullCrop": null,
       "crop": {
-        "x": 320,
-        "y": 28,
+        "x": 376,
+        "y": 40,
         "w": 384,
         "h": 480
       },
@@ -4250,12 +4289,12 @@
           },
           "excludePolys": []
         },
-        "baseHash": "19f33a55525e00d288c36f312fbfe676498b2571bd6b067ba7ae7222e7655c4a",
-        "overhangHash": "7ca8138ba9472918cdbd6362a54a38ad9d3c2b6fce498ecbb8faa50010575ca7"
+        "baseHash": "85fcfd2a8c6418413ec7e41bc142dbc77f5a8a38a41a9829f798bc08def766ee",
+        "overhangHash": "fcf06a36087eabd4ea0f56c6a186881d2216d52853d363c251bdcfd8c3f2f284"
       },
       "notes": "Mortal Kombat season custom fighter: Grandmaster Kuai Liang (Sub-Zero) in classic cobalt Lin Kuei ninja vest with Kori Blade and crystalline cryomancy spikes",
-      "fullHash": "9e0a225dd82ea760927ddf66cf58680cfaf5297e81e504f792efcacf982dbfb0",
-      "headshotHash": "f4ba3ea1a237aebd8f9e699659cbeb3be5cec91f5fbcf6bf2a68b05923b8707b"
+      "fullHash": "218c2253691714a792b34e815563fd20cf8ebe628717e326aa412c148a6fb37d",
+      "headshotHash": "16660e0f03cf0b1c13eda7d5c71879684d003c6b0b364ec9edf9853733ac18bb"
     },
     "raiden": {
       "sourcePath": "assets/portraits/raw/raiden.jpg",
@@ -4265,97 +4304,72 @@
         "mode": "black-matte",
         "removeInteriorPockets": true,
         "edgeDecontam": true,
-        "protectRects": [
-          {
-            "x": 0.17,
-            "y": 0.68,
-            "w": 0.09,
-            "h": 0.12
-          },
-          {
-            "x": 0.68,
-            "y": 0.54,
-            "w": 0.08,
-            "h": 0.09
-          }
-        ],
+        "protectRects": [],
         "seedBgPoints": [
           [
-            0.06,
-            0.06
+            0.05,
+            0.05
           ],
           [
-            0.94,
-            0.06
+            0.95,
+            0.05
           ],
           [
-            0.21,
-            0.34
+            0.05,
+            0.95
+          ],
+          [
+            0.95,
+            0.95
+          ],
+          [
+            0.12,
+            0.25
           ],
           [
             0.9,
-            0.13
+            0.28
+          ],
+          [
+            0.86,
+            0.45
           ],
           [
             0.88,
+            0.62
+          ],
+          [
+            0.76,
+            0.6
+          ],
+          [
+            0.66,
+            0.73
+          ],
+          [
+            0.2,
             0.5
           ],
           [
-            0.72,
-            0.75
+            0.8,
+            0.5
           ],
           [
-            0.72,
-            0.64
+            0.62,
+            0.68
           ],
           [
-            0.3,
-            0.67
-          ],
-          [
-            0.24,
-            0.88
-          ],
-          [
-            0.84,
-            0.34
-          ],
-          [
-            0.08,
-            0.9
-          ],
-          [
-            0.92,
-            0.92
+            0.38,
+            0.66
           ]
-        ],
-        "unmultGlowRegions": [
-          {
-            "x": 0,
-            "y": 0,
-            "w": 0.38,
-            "h": 0.62,
-            "hue": "cool",
-            "maxOpaque": 128,
-            "power": 1.15
-          },
-          {
-            "x": 0.64,
-            "y": 0,
-            "w": 0.36,
-            "h": 0.86,
-            "hue": "cool",
-            "maxOpaque": 128,
-            "power": 1.15
-          }
         ]
       },
       "fullCrop": null,
       "crop": {
-        "x": 320,
-        "y": 44,
-        "w": 384,
-        "h": 480
+        "x": 324,
+        "y": 34,
+        "w": 376,
+        "h": 470
       },
       "popout": {
         "enabled": true,
@@ -4372,12 +4386,377 @@
           },
           "excludePolys": []
         },
-        "baseHash": "76588be94a4dfcd6b9cd012b0b3e8a74d783b4e2aa10456eef06f7cf0833e286",
-        "overhangHash": "e9c5db8123ec0188b34b22bfe3c2fdb9c26ccfdf3814a9457e964cb5addd5749"
+        "baseHash": "f69950ff9fdfc6220c8ef8adf63efd4041d3c43aaf2e0ff2b66926ecebd1a475",
+        "overhangHash": "290e1ce139800fd81380908aed5ac5950cdcc6fd8d13e18e0262b29f0e1d6dc6"
       },
       "notes": "Mortal Kombat season custom fighter: Lord Raiden (God of Thunder) in iconic bamboo straw kasa hat, black cowl, glowing cyan eyes, white tunic and cobalt tabard with crackling lightning",
-      "fullHash": "c3389fe816e4d199d69d73909b4a63677507e651885d2dba6c85570b9285e094",
-      "headshotHash": "e2fbee944f98c3c398ed37b2f7071f5db21758b3c68693bc91e1f6a48aa02800"
+      "fullHash": "fbfe68b4ca7ae419e074fe73ae9df03915c1ae7d049cfdae494eba8b501f0a06",
+      "headshotHash": "9a4b02ac295c299f93a34e4846dbca5bd87ac5179969eb3d0f6ff770118d6d46"
+    },
+    "goro": {
+      "sourcePath": "assets/portraits/raw/goro.jpg",
+      "status": "approved",
+      "locked": true,
+      "backdrop": {
+        "mode": "black-matte",
+        "removeInteriorPockets": true,
+        "edgeDecontam": true,
+        "protectRects": [],
+        "seedBgPoints": [
+          [
+            0.05,
+            0.05
+          ],
+          [
+            0.95,
+            0.05
+          ],
+          [
+            0.05,
+            0.95
+          ],
+          [
+            0.95,
+            0.95
+          ],
+          [
+            0.25,
+            0.72
+          ],
+          [
+            0.75,
+            0.72
+          ],
+          [
+            0.69,
+            0.87
+          ]
+        ]
+      },
+      "fullCrop": null,
+      "crop": {
+        "x": 340,
+        "y": 24,
+        "w": 392,
+        "h": 490
+      },
+      "popout": {
+        "enabled": true,
+        "panX": "-1%",
+        "zoomHeight": "114%",
+        "overhangMask": {
+          "maxY": 0.88,
+          "featherPx": 18,
+          "organicFade": true,
+          "edgeFeather": {
+            "leftPx": 10,
+            "rightPx": 10,
+            "topPx": 0
+          },
+          "excludePolys": []
+        },
+        "baseHash": "1dca727cbbb2812ec7e3318ac342b73435c7930b6e2b75cd29c1e3adbe249e37",
+        "overhangHash": "23a251a8481678c5fd90033259fe3ecfc7198ee74fe27aa8abbe9275bd8796eb"
+      },
+      "notes": "Mortal Kombat season custom fighter: Prince Goro (four-armed Shokan warrior) with crimson loincloth, MK dragon belt, studded bronze-gold bracers, and emerald energy shards",
+      "fullHash": "c1948cacfa949f641c573149eabf564ef5fdb137e1b1b5e23d216fd826a23bf5",
+      "headshotHash": "da15be50c0b929e90b5836a15ee413dccd0518c496b377464b059559173a2371"
+    },
+    "johnnycage": {
+      "sourcePath": "assets/portraits/raw/johnnycage.jpg",
+      "status": "approved",
+      "locked": true,
+      "backdrop": {
+        "mode": "black-matte",
+        "removeInteriorPockets": false,
+        "edgeDecontam": true,
+        "protectRects": [
+          {
+            "x": 0.17,
+            "y": 0.96,
+            "w": 0.16,
+            "h": 0.04
+          },
+          {
+            "x": 0.65,
+            "y": 0.96,
+            "w": 0.18,
+            "h": 0.04
+          }
+        ],
+        "seedBgPoints": [
+          [
+            0.05,
+            0.05
+          ],
+          [
+            0.95,
+            0.05
+          ],
+          [
+            0.05,
+            0.95
+          ],
+          [
+            0.95,
+            0.95
+          ],
+          [
+            0.06,
+            0.5
+          ],
+          [
+            0.94,
+            0.5
+          ],
+          [
+            0.74,
+            0.4
+          ],
+          [
+            0.18,
+            0.42
+          ],
+          [
+            0.42,
+            0.96
+          ]
+        ]
+      },
+      "fullCrop": null,
+      "crop": {
+        "x": 278,
+        "y": 20,
+        "w": 352,
+        "h": 440
+      },
+      "popout": {
+        "enabled": true,
+        "panX": "-1%",
+        "zoomHeight": "114%",
+        "overhangMask": {
+          "maxY": 0.88,
+          "featherPx": 18,
+          "organicFade": true,
+          "edgeFeather": {
+            "leftPx": 10,
+            "rightPx": 10,
+            "topPx": 0
+          },
+          "excludePolys": []
+        },
+        "baseHash": "e5f8297611a51fb29cf30363abe3b9a64319d728de9fac326b349b148932e9d4",
+        "overhangHash": "399bbbe7233604388878db8d0021c0ad52f7879fe37de4d4edc052ee09e8a2a0"
+      },
+      "notes": "Mortal Kombat season custom fighter: Johnny Cage with tilted sunglasses, bare chest (flip-safe), emerald Shadow Kick afterimage duplicate, jade waist sash, and dark fingerless gloves",
+      "fullHash": "cfea03bf20ff63264b501718cde3e7dadfcdc844c4448de1597f84804a94a492",
+      "headshotHash": "4e8a6b28b3f7e38fe22d29aa45504e0ceddeea2388f1530adfd27564b91df978"
+    },
+    "sonya": {
+      "sourcePath": "assets/portraits/raw/sonya.jpg",
+      "status": "approved",
+      "locked": true,
+      "backdrop": {
+        "mode": "black-matte",
+        "removeInteriorPockets": true,
+        "edgeDecontam": true,
+        "protectRects": [
+          {
+            "x": 0.41,
+            "y": 0.81,
+            "w": 0.12,
+            "h": 0.16
+          }
+        ],
+        "seedBgPoints": [
+          [
+            0.05,
+            0.05
+          ],
+          [
+            0.95,
+            0.05
+          ],
+          [
+            0.05,
+            0.95
+          ],
+          [
+            0.95,
+            0.95
+          ],
+          [
+            0.76,
+            0.34
+          ],
+          [
+            0.24,
+            0.7
+          ]
+        ]
+      },
+      "fullCrop": null,
+      "crop": {
+        "x": 312,
+        "y": 26,
+        "w": 360,
+        "h": 450
+      },
+      "popout": {
+        "enabled": true,
+        "panX": "-1%",
+        "zoomHeight": "114%",
+        "overhangMask": {
+          "maxY": 0.88,
+          "featherPx": 18,
+          "organicFade": true,
+          "edgeFeather": {
+            "leftPx": 10,
+            "rightPx": 10,
+            "topPx": 0
+          },
+          "excludePolys": []
+        },
+        "baseHash": "eae785a70f3483615aab7e508f96d61f234020a66a4f930f6f359c75941e2834",
+        "overhangHash": "77d9ff172fe29a1da0e12c83ed3c6b2c40a389d65e736fe20623aef0c87b82d6"
+      },
+      "notes": "Mortal Kombat season custom fighter: Sonya Blade with emerald headband, golden high ponytail, MK1 green-and-black Special Forces gear, and hot-magenta Energy Ring plasma arc",
+      "fullHash": "1bf6428de6761708c03a1928ff7cd5ab964ddd361f81d23a37e891c1119c3e40",
+      "headshotHash": "b417b7e9ee3f2d08de161be0bd6652c8c2bb8cf9697da0827ff9259466c8ba97"
+    },
+    "liukang": {
+      "sourcePath": "assets/portraits/raw/liukang.jpg",
+      "status": "approved",
+      "locked": true,
+      "backdrop": {
+        "mode": "black-matte",
+        "removeInteriorPockets": false,
+        "edgeDecontam": true,
+        "protectRects": [
+          {
+            "x": 0.41,
+            "y": 0.085,
+            "w": 0.11,
+            "h": 0.06
+          },
+          {
+            "x": 0.38,
+            "y": 0.12,
+            "w": 0.17,
+            "h": 0.06
+          },
+          {
+            "x": 0.285,
+            "y": 0.95,
+            "w": 0.145,
+            "h": 0.05
+          },
+          {
+            "x": 0.57,
+            "y": 0.95,
+            "w": 0.13,
+            "h": 0.05
+          },
+          {
+            "x": 0.385,
+            "y": 0.765,
+            "w": 0.23,
+            "h": 0.055
+          },
+          {
+            "x": 0.37,
+            "y": 0.82,
+            "w": 0.255,
+            "h": 0.06
+          },
+          {
+            "x": 0.34,
+            "y": 0.88,
+            "w": 0.295,
+            "h": 0.03
+          },
+          {
+            "x": 0.32,
+            "y": 0.91,
+            "w": 0.325,
+            "h": 0.02
+          },
+          {
+            "x": 0.31,
+            "y": 0.93,
+            "w": 0.135,
+            "h": 0.02
+          },
+          {
+            "x": 0.545,
+            "y": 0.93,
+            "w": 0.125,
+            "h": 0.02
+          }
+        ],
+        "seedBgPoints": [
+          [
+            0.05,
+            0.05
+          ],
+          [
+            0.95,
+            0.05
+          ],
+          [
+            0.05,
+            0.95
+          ],
+          [
+            0.95,
+            0.95
+          ],
+          [
+            0.22,
+            0.42
+          ],
+          [
+            0.76,
+            0.22
+          ],
+          [
+            0.61,
+            0.56
+          ],
+          [
+            0.76,
+            0.62
+          ]
+        ]
+      },
+      "fullCrop": null,
+      "crop": {
+        "x": 282,
+        "y": 28,
+        "w": 356,
+        "h": 445
+      },
+      "popout": {
+        "enabled": true,
+        "panX": "-1%",
+        "zoomHeight": "114%",
+        "overhangMask": {
+          "maxY": 0.88,
+          "featherPx": 18,
+          "organicFade": true,
+          "edgeFeather": {
+            "leftPx": 10,
+            "rightPx": 10,
+            "topPx": 0
+          },
+          "excludePolys": []
+        },
+        "baseHash": "719b8b5b6352d7d724b90a03783819764ee773764611b1a43777524faf24f481",
+        "overhangHash": "546310dee125f693c74a46498f8e828afe7e3c2d2fe6ef524672934648bd1be2"
+      },
+      "notes": "Mortal Kombat season custom fighter: Liu Kang with crimson-red headband, taped Shaolin fists, black martial arts pants with white trim, and roaring crimson-gold Dragon Fire spirit",
+      "fullHash": "b428c5839c8de2a49ec0ef954c9959839f2914557af2839255b47c000623fa1e",
+      "headshotHash": "4e7244ac5595a5e854828154d4669991fc51aece71fe5b2c953892d4a0338056"
     }
   }
 }

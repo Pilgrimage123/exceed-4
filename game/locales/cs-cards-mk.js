@@ -1,4 +1,4 @@
-// Czech ('cs') Locale Overlay — Mortal Kombat Roster (Scorpion, Sub-Zero & Raiden, 24 cards)
+// Czech ('cs') Locale Overlay — Mortal Kombat Roster (Scorpion, Sub-Zero, Raiden, Goro, Johnny Cage, Sonya Blade & Liu Kang, 56 cards)
 (function () {
   if (typeof I18n === 'undefined') return;
   I18n.registerLocale('cs', {
@@ -18,6 +18,27 @@
         innateText: 'Základní — Akce: Utrať {1}. Umísti se na prázdné pole sousedící se soupeřem. Pokud jsi prošel přes soupeře, dober 1 kartu.\nDOKONČI HO! — Začíná s Fatalitou Electric Decapitation odloženou stranou. Odemkne se do Ruky, když jsi v Exceedu a soupeř má 8 nebo méně životů.',
         exceedText: 'Exceed — Zásah: Můžeš utratit {1} pro Odtlačení 2. Jednou za Úder, pokud soupeř nemůže být Odtlačen o plnou vzdálenost, ztratí 2 životy.\nDOKONČI HO! — Odemkni Electric Decapitation do Ruky, když má soupeř 8 nebo méně životů.',
         actionLabel: 'Umístit vedle soupeře',
+      },
+      goro: {
+        blurb: 'Čtyřruký princ kmene Shokan a neúprosný válečník Outworldu. Odráží údery obrněnými normálními útoky, skáče přímo před soupeře a drtí je Fatalitou Torso Rip.',
+        innateText: 'Základní — Tvé Normální útoky mají +1 Zbroj. Akce {1}: Přibliž se o 2 a proveď Úder.\nDOKONČI HO! — Začíná s Fatalitou Torso Rip odloženou stranou. Odemkne se do Ruky, když jsi v Exceedu a soupeř má 7 nebo méně životů.',
+        exceedText: 'Exceed — Při aktivaci Exceedu dober 1 kartu a Přibliž se o 2. Tvé Normální útoky mají +1 Zbroj. Akce {1}: Přibliž se o 2 a proveď Úder s +1 Síla.\nDOKONČI HO! — Odemkni Torso Rip do Ruky, když má soupeř 7 nebo méně životů.',
+        actionLabel: 'Přiblížení 2, Úder',
+      },
+      johnnycage: {
+        blurb: 'Hollywoodská akční hvězda a bojovník Říše Země. Hlásí své údery lícem nahoru pro nabíjení Ukazatele zeleným stínem, v Exceedu bere Výhodu a zakončuje boj Fatalitou Head Uppercut.',
+        innateText: 'Základní — Když zahájíš Úder Speciálním nebo Ultra útokem, můžeš ho vyložit lícem nahoru za +1 Síla. Zásah (Lícem nahoru): Získej 1 Ukazatel.\nDOKONČI HO! — Začíná s Fatalitou Head Uppercut odloženou stranou. Odemkne se do Ruky, když jsi v Exceedu a soupeř má 6 nebo méně životů.',
+        exceedText: 'Exceed — Při aktivaci Exceedu dober 1 kartu. Když zahájíš Úder Speciálním nebo Ultra útokem, můžeš ho vyložit lícem nahoru za +1 Síla a +1 Rychlost. Zásah (Lícem nahoru): Získej 1 Ukazatel a Výhodu.\nDOKONČI HO! — Odemkni Head Uppercut do Ruky, když má soupeř 6 nebo méně životů.',
+      },
+      sonya: {
+        blurb: 'Poručice Speciálních sil Říše Země. Ovládá střední vzdálenost bonusem na Dosah 2+, pálí Energy Ringy a akrobatické výpady a zakončuje cíle Fatalitou Kiss of Death.',
+        innateText: 'Základní — Když zahájíš Úder na Dosah 2 nebo více, máš +1 Rychlost.\nDOKONČI HO! — Začíná s Fatalitou Kiss of Death odloženou stranou. Odemkne se do Ruky, když jsi v Exceedu a soupeř má 6 nebo méně životů.',
+        exceedText: 'Exceed — Při aktivaci Exceedu proveď Ústup 1 a dober 1 kartu. Když zahájíš Úder na Dosah 2 nebo více, máš +1 Síla a +1 Rychlost.\nDOKONČI HO! — Odemkni Kiss of Death do Ruky, když má soupeř 6 nebo méně životů.',
+      },
+      liukang: {
+        blurb: 'Šaolinský mnich a vyvolený šampion Říše Země. Trestá soupeře posílenými Normálními útoky, neúprosnými kopy Flying Dragon a Bicycle Kick a zakončuje boj Fatalitou Dragon Transformation.',
+        innateText: 'Základní — Když zahájíš Úder Normálním útokem, máš +1 Síla.\nDOKONČI HO! — Začíná s Fatalitou Dragon Transformation odloženou stranou. Odemkne se do Ruky, když jsi v Exceedu a soupeř má 6 nebo méně životů.',
+        exceedText: 'Exceed — Při aktivaci Exceedu proveď Přiblížení 2 a dober 1 kartu. Když zahájíš Úder Normálním útokem, máš +1 Síla a +1 Rychlost. Zásah (Speciální nebo Ultra): Získej 1 život.\nDOKONČI HO! — Odemkni Dragon Transformation do Ruky, když má soupeř 6 nebo méně životů.',
       },
     },
     cards: {
@@ -115,6 +136,134 @@
       },
       raiden_electric_decapitation: {
         text: 'DOKONČI HO! (Odemkne se v Exceedu při ≤ 8 životech soupeře. Jen Útočník.)\nPřed: Přiblížení 1.\nZásah: Pokud tento útok způsobí poškození, vyhráváš hru.\nÚklid: Odstraň tuto kartu ze hry.',
+        boostText: 'Fatalita: Nelze zahrát jako Posílení, utratit za Energii ani odhodit.',
+      },
+      goro_shokan_grab: {
+        text: 'Před: Ignoruje Obranu.\nZásah: Odtlačení 2.',
+        boostText: '[+] +1 Síla, +1 Zbroj.',
+      },
+      goro_green_fireball: {
+        text: 'Před: Pokud je soupeř na dosah 4 nebo více, +1 Síla.\nZásah: Získej 1 Ukazatel.',
+        boostText: '[+] +1 Dosah, +1 Rychlost.',
+      },
+      goro_punch_walk: {
+        text: 'Před: Postup 2. Ignoruje Zbroj.\nZásah: Postup 1.',
+        boostText: '[+] Před: Přiblížení 2. +1 Síla.',
+      },
+      goro_telestomp: {
+        text: 'Před: Umísti se na prázdné pole sousedící se soupeřem.',
+        boostText: 'Umísti se na prázdné pole sousedící se soupeřem.',
+      },
+      goro_chest_lunge: {
+        text: 'Před: Přiblížení 2.\nZásah: Odtlačení 1. Získej Výhodu.',
+        boostText: 'Dober 2. Přiblížení 1.',
+      },
+      goro_dragon_fangs: {
+        text: 'Před: Přiblížení 2. Ignoruje Zbroj.\nZásah: Odtlačení 2. Získej Výhodu.',
+        boostText: '[+] +2 Síla.',
+      },
+      goro_shokan_slam: {
+        text: 'Před: Ignoruje Obranu. Během tohoto Úderu nemůžeš být Omráčen ani posunut.\nZásah: Odtlačení 3.',
+        boostText: '[+] +3 Síla. Nemůžeš být Omráčen.',
+      },
+      goro_torso_rip: {
+        text: 'DOKONČI HO! (Odemkne se v Exceedu při ≤ 7 životech soupeře. Jen Útočník.)\nPřed: Přiblížení 1. Ignoruje Obranu.\nZásah: Pokud tento útok způsobí poškození, vyhráváš hru.\nÚklid: Odstraň tuto kartu ze hry.',
+        boostText: 'Fatalita: Nelze zahrát jako Posílení, utratit za Energii ani odhodit.',
+      },
+      johnnycage_shadow_kick: {
+        text: 'Před: Přiblížení 3.\nZásah: Odtlačení 1.',
+        boostText: '[+] Před: Přiblížení 2. +1 Rychlost.',
+      },
+      johnnycage_nut_punch: {
+        text: 'Před: Ignoruje Obranu.\nZásah: Získej Výhodu.',
+        boostText: '[+] +1 Síla. Ignoruje Obranu.',
+      },
+      johnnycage_forceball: {
+        text: 'Před: Ústup 1.\nZásah: Získej 1 Ukazatel.',
+        boostText: '[+] +0~1 Dosah, +1 Síla.',
+      },
+      johnnycage_rising_shadow: {
+        text: 'Před: Ignoruje Zbroj.\nZásah: Odtlačení 2.',
+        boostText: '[+] +1 Zbroj, +2 Obrana.',
+      },
+      johnnycage_flip_kick: {
+        text: 'Před: Postup 2 nebo Ústup 2.\nZásah: Odtlačení 1.',
+        boostText: 'Pohyb až o 2. Dober 1 kartu.',
+      },
+      johnnycage_shadow_rush: {
+        text: 'Před: Přiblížení 2.\nZásah: Odtlačení 1. Získej Výhodu.',
+        boostText: 'Pohyb až o 2, poté proveď Úder.',
+      },
+      johnnycage_showstopper: {
+        text: 'Před: Postup 2. Ignoruje Zbroj.\nZásah: Odtlačení 2.',
+        boostText: '[+] +2 Síla, +1 Rychlost.',
+      },
+      johnnycage_head_uppercut: {
+        text: 'DOKONČI HO! (Odemkne se v Exceedu při ≤ 6 životech soupeře. Jen Útočník.)\nPřed: Přiblížení 1.\nZásah: Pokud tento útok způsobí poškození, vyhráváš hru.\nÚklid: Odstraň tuto kartu ze hry.',
+        boostText: 'Fatalita: Nelze zahrát jako Posílení, utratit za Energii ani odhodit.',
+      },
+      sonya_energy_ring: {
+        text: 'Před: Ústup 1.\nZásah: Odtlačení 1.',
+        boostText: '[+] +0~1 Dosah, +1 Rychlost.',
+      },
+      sonya_leg_grab: {
+        text: 'Před: Ignoruje Obranu.\nZásah: Postup 2.',
+        boostText: '[+] +1 Síla. Ignoruje Obranu.',
+      },
+      sonya_square_wave: {
+        text: 'Před: Postup 3. Pokud jsi přešel přes soupeře, +1 Síla.\nZásah: Odtlačení 1.',
+        boostText: 'Postup 2, poté proveď Úder.',
+      },
+      sonya_arc_kick: {
+        text: 'Před: Ignoruje Zbroj.\nZásah: Odtlačení 2.',
+        boostText: '[+] +1 Zbroj, +2 Obrana.',
+      },
+      sonya_tactical_roll: {
+        text: 'Před: Ústup 2.\nZásah: Získej Výhodu.',
+        boostText: 'Pohyb až o 2. Dober 1 kartu.',
+      },
+      sonya_ring_barrage: {
+        text: 'Před: Ústup 1. Ignoruje Zbroj.\nZásah: Odtlačení 2. Získej Výhodu.',
+        boostText: '[+] +2 Síla, +1 Rychlost.',
+      },
+      sonya_special_forces_assault: {
+        text: 'Před: Přiblížení 2. Ignoruje Obranu.\nZásah: Odtlačení 2.',
+        boostText: 'Pohyb až o 2, poté proveď Úder.',
+      },
+      sonya_kiss_of_death: {
+        text: 'DOKONČI HO! (Odemkne se v Exceedu při ≤ 6 životech soupeře. Jen Útočník.)\nZásah: Pokud tento útok způsobí poškození, vyhráváš hru.\nÚklid: Odstraň tuto kartu ze hry.',
+        boostText: 'Fatalita: Nelze zahrát jako Posílení, utratit za Energii ani odhodit.',
+      },
+      liukang_flying_dragon_kick: {
+        text: 'Před: Přiblížení 3.\nZásah: Odtlačení 2.',
+        boostText: '[+] Před: Přiblížení 2. +1 Síla.',
+      },
+      liukang_dragon_fireball: {
+        text: 'Zásah: Získej 1 Ukazatel.',
+        boostText: '[+] +0~1 Dosah, +1 Rychlost.',
+      },
+      liukang_low_fireball: {
+        text: 'Před: Ústup 1. Ignoruje Obranu.',
+        boostText: '[+] +1 Síla. Ignoruje Obranu.',
+      },
+      liukang_bicycle_kick: {
+        text: 'Před: Postup 2.\nZásah: Odtlačení 2. Získej Výhodu.',
+        boostText: 'Postup 2, poté proveď Úder.',
+      },
+      liukang_shaolin_stance: {
+        text: 'Před: Ignoruje Zbroj.\nZásah: Odtlačení 1.',
+        boostText: '[+] +1 Zbroj, +2 Obrana.',
+      },
+      liukang_flaming_bicycle: {
+        text: 'Před: Přiblížení 3.\nZásah: Odtlačení 3. Získej Výhodu.',
+        boostText: 'Pohyb až o 2. Dober 1 kartu.',
+      },
+      liukang_dragons_wrath: {
+        text: 'Před: Postup 2. Ignoruje Zbroj.\nZásah: Odtlačení 2.',
+        boostText: '[+] +2 Síla, +1 Rychlost.',
+      },
+      liukang_dragon_fatality: {
+        text: 'DOKONČI HO! (Odemkne se v Exceedu při ≤ 6 životech soupeře. Jen Útočník.)\nPřed: Přiblížení 1.\nZásah: Pokud tento útok způsobí poškození, vyhráváš hru.\nÚklid: Odstraň tuto kartu ze hry.',
         boostText: 'Fatalita: Nelze zahrát jako Posílení, utratit za Energii ani odhodit.',
       },
     },

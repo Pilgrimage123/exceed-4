@@ -219,6 +219,7 @@ const ALLOWED_BOOST_KEYS = new Set([
   'rangeImmuneRanges',
   'blocksOpponentPassThrough',
   'opponentCannotMove',
+  'opponentSetsFirst',
   'triggersStrike',
   'bonusAction',
   'nowClose',
@@ -292,6 +293,8 @@ const CHOICE_ALLOWED_FIELDS = {
   whirlwind_scouter: new Set(['kind']),
   poison_clouds: new Set(['kind', 'minRange', 'maxRange', 'maxCount']),
   eddie_space: new Set(['kind']),
+  life_for_draw: new Set(['kind', 'max', 'lifePerDraw']),
+  gauge_or_move: new Set(['kind', 'amount']),
 };
 
 function validateHookObject(hookObj, label, errors, hasChargeZone) {
@@ -380,8 +383,64 @@ function validateCard(card, label, errors, { hasFuha = true, hasChargeZone = tru
         if (ch.kind === 'teleport_space' && (!Number.isInteger(ch.maxDist) || ch.maxDist < 1)) {
           errors.push(`${label}.boost.choice.teleport_space: maxDist must be integer >= 1`);
         }
+        if (ch.kind === 'life_for_draw' && (!Number.isInteger(ch.max) || ch.max < 1)) {
+          errors.push(`${label}.boost.choice.life_for_draw: max must be integer >= 1`);
+        }
+        if (ch.kind === 'gauge_or_move' && (!Number.isInteger(ch.amount) || ch.amount < 1)) {
+          errors.push(`${label}.boost.choice.gauge_or_move: amount must be integer >= 1`);
+        }
       }
     }
+  }
+}
+
+const GRANDFATHERED_CUSTOM_NON_30 = new Set(['fang']);
+
+function validateCustomFighterDeckRules(entryKey, ch, errors) {
+  if (!ch.isCustom) return;
+
+  const normalsArr = Array.isArray(ch.normals) ? ch.normals : [];
+  if (normalsArr.length > 0) {
+    if (normalsArr.length !== 8) {
+      errors.push(`${entryKey}: custom fighter normals array must contain all 8 Normal types (got ${normalsArr.length})`);
+    }
+    let normalTotal = 0;
+    let countOnes = 0;
+    let countThrees = 0;
+    const seenKeys = new Set();
+    for (const n of normalsArr) {
+      const nk = n?.key ?? 'unknown';
+      if (seenKeys.has(nk)) {
+        errors.push(`${entryKey}: duplicate normal key "${nk}"`);
+      }
+      seenKeys.add(nk);
+      const copies = n?.copies ?? 2;
+      if (!Number.isInteger(copies) || copies < 1 || copies > 3) {
+        errors.push(`${entryKey}: normal "${nk}" must have 1, 2, or 3 copies (no 0-copy cuts or 4x copies; got ${copies})`);
+      }
+      if (copies === 1) countOnes++;
+      if (copies === 3) countThrees++;
+      normalTotal += copies;
+    }
+    if (normalTotal !== 16) {
+      errors.push(`${entryKey}: custom fighter normals must total 16 copies (got ${normalTotal})`);
+    }
+    if (countOnes !== countThrees) {
+      errors.push(`${entryKey}: custom fighter normals must use 2x8 or 3/1 split (got ${countThrees}x3 and ${countOnes}x1)`);
+    }
+  }
+
+  let specialMainTotal = 0;
+  for (const sp of ch.specials ?? []) {
+    if (sp?.isAstral || sp?.isFatality) continue;
+    specialMainTotal += sp?.copies ?? 2;
+  }
+  const normalSum = normalsArr.length > 0
+    ? normalsArr.reduce((acc, n) => acc + (n?.copies ?? 2), 0)
+    : 16;
+  const mainDeckTotal = normalSum + specialMainTotal;
+  if (!GRANDFATHERED_CUSTOM_NON_30.has(entryKey) && mainDeckTotal !== 30) {
+    errors.push(`${entryKey}: custom fighter main deck must total 30 cards (got ${mainDeckTotal}; ${normalSum} normals + ${specialMainTotal} specials/ultras)`);
   }
 }
 
@@ -420,6 +479,7 @@ export function validateCardCatalog(catalog) {
     for (const sp of ch.specials ?? []) {
       validateCard(sp, `${entryKey}:${sp?.key ?? 'unknown'}`, errors, { hasFuha, hasChargeZone });
     }
+    validateCustomFighterDeckRules(entryKey, ch, errors);
   }
 
   return { ok: errors.length === 0, errors };

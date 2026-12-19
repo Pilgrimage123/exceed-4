@@ -1,0 +1,72 @@
+{
+  "sourcePath": "assets/portraits/raw/sonya.jpg",
+  "status": "approved",
+  "locked": false,
+  "backdrop": {
+    "mode": "black-matte",
+    "removeInteriorPockets": true,
+    "edgeDecontam": true,
+    "protectRects": [
+      {
+        "x": 0.41,
+        "y": 0.81,
+        "w": 0.12,
+        "h": 0.16
+      }
+    ],
+    "seedBgPoints": [
+      [
+        0.05,
+        0.05
+      ],
+      [
+        0.95,
+        0.05
+      ],
+      [
+        0.05,
+        0.95
+      ],
+      [
+        0.95,
+        0.95
+      ],
+      [
+        0.76,
+        0.34
+      ],
+      [
+        0.24,
+        0.7
+      ]
+    ]
+  },
+  "fullCrop": null,
+  "crop": {
+    "x": 300,
+    "y": 20,
+    "w": 384,
+    "h": 480
+  },
+  "popout": {
+    "enabled": true,
+    "panX": "-1%",
+    "zoomHeight": "114%",
+    "overhangMask": {
+      "maxY": 0.88,
+      "featherPx": 18,
+      "organicFade": true,
+      "edgeFeather": {
+        "leftPx": 10,
+        "rightPx": 10,
+        "topPx": 0
+      },
+      "excludePolys": []
+    },
+    "baseHash": "62152bb3d6a0ae860d0cdd73c80eeb1d5a1aba7dd516cba230627d77d07e8475",
+    "overhangHash": "cc96f3ef89885e0e5647c962ccbd373d6a451be339195fc51053973fddd5b2e4"
+  },
+  "notes": "Mortal Kombat season custom fighter: Sonya Blade with emerald headband, golden high ponytail, MK1 green-and-black Special Forces gear, and hot-magenta Energy Ring plasma arc",
+  "fullHash": "1bf6428de6761708c03a1928ff7cd5ab964ddd361f81d23a37e891c1119c3e40",
+  "headshotHash": "5fdcd1072c10d4a57da06c5a96867b91721ad16de03d0b3cc5aa3246ac6e8f9d"
+}

@@ -5,6 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import {
+  ACTION_ENERGY_SPEC,
+  analyzeActionEnergy,
   analyzePortraitQuality,
   applyOverhangMask,
   computeAutoHeadshotCrop,
@@ -131,7 +133,8 @@ const PENDING_PORTRAIT_KEYS = new Set<string>();
 test('Portrait Manifest covers all non-pending CHARACTERS with valid Source Art paths and status invariants', () => {
   const { characters, photos, headshots, manifest } = loadPortraitsAndRoster();
   const rosterKeys = Object.keys(characters).filter(k => !PENDING_PORTRAIT_KEYS.has(k));
-  assert.equal(rosterKeys.length, 53, 'Expected 53 non-pending CHARACTERS');
+  assert.ok(rosterKeys.length > 0, 'Expected non-empty CHARACTERS roster');
+  assert.deepEqual(rosterKeys.filter(k => !manifest.fighters?.[k]), [], 'Every non-pending CHARACTER must exist in manifest.fighters');
   assert.equal(manifest.version, 1);
   assert.ok(manifest.fighters && typeof manifest.fighters === 'object');
 
@@ -229,9 +232,10 @@ test('1:1 square portrait pipeline math preserves 480x720 inner band, distortion
 });
 
 test('Pop-out fighters have valid 720x720 alpha WebP base+overhang layers, locked hashes, and clean applyOverhangMask behavior', () => {
-  const { popouts, manifest } = loadPortraitsAndRoster();
+  const { characters, popouts, manifest } = loadPortraitsAndRoster();
+  const rosterKeys = Object.keys(characters).filter(k => !PENDING_PORTRAIT_KEYS.has(k));
   const allFighterKeys = Object.keys(manifest.fighters);
-  assert.equal(allFighterKeys.length, 53, `Expected 53 fighters in manifest (got ${allFighterKeys.length})`);
+  assert.equal(allFighterKeys.length, rosterKeys.length, `Expected manifest count (${allFighterKeys.length}) to match CHARACTERS (${rosterKeys.length})`);
   for (const key of allFighterKeys) {
     assert.equal(manifest.fighters[key]?.popout?.enabled, true, `Expected ${key} pop-out to be enabled in manifest`);
     assert.equal(manifest.fighters[key]?.locked, true, `Expected ${key} to be locked after verification`);
@@ -476,6 +480,51 @@ test('analyzePortraitQuality blocks non-black 1:1 backdrops, severe edge clippin
   assert.ok(inkRes.warnings.some((w: { code: string }) => w.code === 'heavy-comic-ink'));
 });
 
+test('analyzeActionEnergy enforces Over-the-Top Action Energy silhouette, wing breakout, vivid VFX, and rim separation', () => {
+  assert.equal(ACTION_ENERGY_SPEC.hallmarks.length, 5);
+
+  const makeMat = (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4), width: w, height: h });
+  const fill = (
+    buf: { data: Uint8ClampedArray; width: number; height: number },
+    x0: number, y0: number, x1: number, y1: number,
+    r: number, g: number, b: number, a = 255
+  ) => {
+    for (let y = Math.max(0, y0); y < Math.min(buf.height, y1); y++) {
+      for (let x = Math.max(0, x0); x < Math.min(buf.width, x1); x++) {
+        const i = (y * buf.width + x) * 4;
+        buf.data[i] = r; buf.data[i + 1] = g; buf.data[i + 2] = b; buf.data[i + 3] = a;
+      }
+    }
+  };
+
+  // 1. Dynamic 90s-arcade silhouette reaching both outer wings with vivid VFX + electric rim passes cleanly
+  const dynamicMat = makeMat(180, 180);
+  fill(dynamicMat, 55, 22, 125, 165, 195, 145, 115, 255); // core torso/head
+  fill(dynamicMat, 8, 52, 55, 108, 45, 210, 255, 255);   // left foreshortened punch + cyan surge
+  fill(dynamicMat, 125, 42, 172, 95, 255, 130, 35, 255); // right weapon/flame trail
+  const dynRes = analyzeActionEnergy(dynamicMat);
+  assert.equal(dynRes.passed, true);
+  assert.equal(dynRes.errors.length, 0);
+  assert.equal(dynRes.warnings.length, 0);
+  assert.equal(dynRes.checklist.length, 5);
+
+  // 2. Narrow passport-style bust inside center column fails with static-narrow-silhouette + no-wing-breakout
+  const staticMat = makeMat(180, 180);
+  fill(staticMat, 60, 25, 120, 160, 185, 145, 120, 255);
+  const statRes = analyzeActionEnergy(staticMat);
+  assert.equal(statRes.passed, false);
+  assert.ok(statRes.errors.some((e: { code: string }) => e.code === 'static-narrow-silhouette'));
+  assert.ok(statRes.errors.some((e: { code: string }) => e.code === 'no-wing-breakout'));
+
+  // 3. Wide but dark/desaturated silhouette warns on low-kinetic-vfx and weak-rim-separation
+  const dullMat = makeMat(180, 180);
+  fill(dullMat, 10, 40, 170, 150, 58, 56, 55, 255);
+  const dullRes = analyzeActionEnergy(dullMat);
+  assert.equal(dullRes.passed, true);
+  assert.ok(dullRes.warnings.some((w: { code: string }) => w.code === 'low-kinetic-vfx'));
+  assert.ok(dullRes.warnings.some((w: { code: string }) => w.code === 'weak-rim-separation'));
+});
+
 test('PortraitTester preserves Original Cammy as Universal Reference alongside Live 1:1 Cammy and selectable roster fighters', () => {
   const refRawPath = path.join(ROOT, 'assets', 'portraits', 'reference', 'cammy_original.png');
   assert.ok(fs.existsSync(refRawPath), 'Original Cammy raw reference must be preserved at assets/portraits/reference/cammy_original.png');
@@ -514,11 +563,11 @@ test('PortraitTester preserves Original Cammy as Universal Reference alongside L
   assert.equal(ctx.PortraitTester.state.compareKey, 'millia');
 });
 
-test('Fast WebP portrait delivery variants exist for all 53 fighters and reduce transfer size', () => {
-  const { characters } = loadPortraitsAndRoster();
+test('Fast WebP portrait delivery variants exist for all fighters and reduce transfer size', () => {
+  const { characters, manifest } = loadPortraitsAndRoster();
   const fastRoot = path.join(ROOT, 'public', 'assets', 'portraits', 'fast');
   const keys = Object.keys(characters).filter(k => !PENDING_PORTRAIT_KEYS.has(k));
-  assert.equal(keys.length, 53);
+  assert.equal(keys.length, Object.keys(manifest.fighters).length);
 
   let origBytes = 0;
   let fastBytes = 0;
