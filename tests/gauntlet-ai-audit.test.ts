@@ -162,6 +162,54 @@ test('Gauntlet reachability: Pull/Close/Retreat/Advance/gauge-gated/if-hit/side-
   checkReach('millia', 'bad_moon', 0, 3, 2, true, 'Bad Moon reaches at dist 3');
 });
 
+test('Gauntlet Hades offers its printed 1-or-2-space Before choice to the Rules Oracle', () => {
+  const { Engine, CHARACTERS, NORMALS } = loadHeadlessGlobals();
+  const eng = new Engine('ragna', 'ryu', { seed: 1 });
+  const ragna = eng.P('p1');
+  const ryu = eng.P('p2');
+  ragna.pos = 3;
+  ryu.pos = 5;
+  const hades = { ...findCard(CHARACTERS, 'ragna', 'ragna_gauntlet_hades'), uid: 'hades' };
+  const block = { ...NORMALS.find((card: any) => card.key === 'block'), uid: 'block' };
+
+  const strike = eng.resolveStrikeSteps({
+    initiator: 'p1',
+    attackerSel: { card: hades },
+    defenderSel: { card: block },
+  });
+  let step = strike.next();
+  assert.equal(step.value?.type, 'self_move');
+  assert.equal(step.value?.cardKey, 'ragna_gauntlet_hades');
+  // Space 5 (zero-indexed 4) is the one-space advance that preserves Range 1.
+  step = strike.next(4);
+  while (!step.done) step = strike.next(null);
+
+  assert.equal(ragna.pos, 4);
+  assert.ok(ryu.life < 30, 'Hades must connect rather than self-whiff');
+});
+
+test('Tager may spend Gauge for each printed Before pull', () => {
+  const { Engine, CHARACTERS, NORMALS } = loadHeadlessGlobals();
+  const eng = new Engine('tager', 'ryu', { seed: 1 });
+  const tager = eng.P('p1');
+  const ryu = eng.P('p2');
+  tager.pos = 0;
+  ryu.pos = 4;
+  tager.gauge = makeGauge(NORMALS, 6); // 4 to set the Ultra, then 2 for its Before.
+  const buster = { ...findCard(CHARACTERS, 'tager', 'tager_genesic_emerald_tager_buster'), uid: 'buster' };
+  const block = { ...NORMALS.find((card: any) => card.key === 'block'), uid: 'block' };
+
+  const strike = eng.resolveStrikeSteps({ initiator: 'p1', attackerSel: { card: buster }, defenderSel: { card: block } });
+  let step = strike.next();
+  assert.equal(step.value?.type, 'gauge_spend_scaling');
+  assert.equal(step.value?.max, 2);
+  step = strike.next(2);
+  while (!step.done) step = strike.next(null);
+
+  assert.equal(ryu.pos, 2, 'Two Gauge pulls the opponent two Arena Spaces');
+  assert.equal(tager.gauge.length, 0);
+});
+
 test('Gauntlet Boost summaries and estimateQuickBoostValue credit real implemented effects', () => {
   const { Engine, CHARACTERS, NORMALS } = loadHeadlessGlobals();
 

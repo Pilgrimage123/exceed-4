@@ -11,6 +11,12 @@ rules. Put new entries at the top. A one- or two-line bullet per change is
 enough; link to `HANDOFF.md`'s relevant section instead of duplicating
 detailed rationale that already lives there.
 
+## 2026-12-21 — Custom Fighters Audit, MK `Fatality` Polish, `beforeGaugeSpend` Seam & Layer 2/3 AI Updates (`game/*`, `src/ai/*`, `native/*`, `tests/*`, `GLOSSARY.md`)
+
+- **Custom Fighters Audit & Declarative Seams (`game/engine.js`, `game/preview.js`, `game/ui.js`, `game/cards.js`, `scripts/validate-card-schema.mjs`, `tests/custom-fighters-audit.test.ts`):** Added declarative `beforeGaugeSpend` (`gauge_spend_scaling` yield + UI mode) and `selfCannotHitIfSideSwap` Strike hooks with Strike Preview parity, plus cross-layer custom fighter audit coverage.
+- **MK `Fatality` Glossary & UI Localization (`GLOSSARY.md`, `game/render.js`, `game/locales/cs-cards-mk.js`, `game/locales/cs-ui.js`):** Added **Fatality** to `GLOSSARY.md`, rendered localized `fatalitySummaryRowHTML` in fighter inspect/HUD views, and updated Czech MK card/UI strings.
+- **Layer 2/3 AI & Native Protocol (`src/ai/calibration/features.ts`, `src/ai/layer2/*`, `src/ai/layer3/neutral-evaluator.ts`, `native/src/lib.rs`, `tests/gauntlet-ai-audit.test.ts`, `tests/layer2-strike.test.ts`, `tests/native-protocol.test.ts`):** Expanded feature extraction, Layer 2 evaluation/yield policy, and Layer 3 neutral evaluation alongside native protocol and `card-dsl.json` (63 fighters) regeneration.
+
 ## 2026-12-20 — Enemy AI Difficulty-Ladder Fix, Cache State Isolation & UI Worker Error Fallbacks
 
 - **Modern AI Ladder & IS-MCTS Search Fixes (`src/ai/layer3/ismcts.ts`, `src/ai/layer2/strike-resolver.ts`, `src/ai/layer2/types.ts`):**

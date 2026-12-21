@@ -252,8 +252,8 @@ pub struct ForceDiscardContext {
 /// - Last-copy cornerstone Special/Ultra: +1.6
 /// - `lethal_emergency` zeros preservation premiums so survival takes precedence.
 pub fn compute_force_discard_cost(card: &ForceCardTraits, ctx: &ForceDiscardContext) -> f64 {
-    let survival_factor = if ctx.lethal_emergency { 0.0 } else { 1.0 };
-    let mut cost = match card.zone {
+    let survival_factor: f64 = if ctx.lethal_emergency { 0.0 } else { 1.0 };
+    let mut cost: f64 = match card.zone {
         ForceZone::Gauge => 1.0,
         ForceZone::Hand => match card.card_type {
             CardType::Ultra => 1.8,
@@ -405,14 +405,14 @@ pub fn solve_zero_sum_cfr_rnr(
     let normalized_prior = opp_prior
         .filter(|p| p.len() == cols)
         .map(normalize);
-    let mut row_regret = vec![0.0; rows];
-    let mut col_regret = vec![0.0; cols];
-    let mut average = vec![0.0; rows];
-    let mut col_average = vec![0.0; cols];
-    let mut row = vec![0.0; rows];
-    let mut col = vec![0.0; cols];
-    let mut row_values = vec![0.0; rows];
-    let mut col_values = vec![0.0; cols];
+    let mut row_regret = vec![0.0_f64; rows];
+    let mut col_regret = vec![0.0_f64; cols];
+    let mut average = vec![0.0_f64; rows];
+    let mut col_average = vec![0.0_f64; cols];
+    let mut row = vec![0.0_f64; rows];
+    let mut col = vec![0.0_f64; cols];
+    let mut row_values = vec![0.0_f64; rows];
+    let mut col_values = vec![0.0_f64; cols];
     let tau = lambda * 8.0;
     for t in 0..iterations.max(1) {
         fill_regret_strategy(&row_regret, &mut row);

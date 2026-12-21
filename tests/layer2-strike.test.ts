@@ -229,8 +229,11 @@ test('Milestone 2 Evaluator Phi_0(s\'): strict zero-sum antisymmetry, terminal d
   assert.ok(vVegaCorner > vVegaMid, 'Vega should prefer arena edge over mid-stage at equal distance');
 
   // Speed benchmark: 2,000 evaluations should complete well under 40ms (~<20us even in unoptimized JIT, <2us warm)
-  const t0 = performance.now();
   let sink = 0;
+  for (let i = 0; i < 500; i++) {
+    sink += evaluatePostStrikeState(e, 'p1', 'p1', CHARACTERS);
+  }
+  const t0 = performance.now();
   for (let i = 0; i < 2000; i++) {
     sink += evaluatePostStrikeState(e, 'p1', 'p1', CHARACTERS);
   }

@@ -452,7 +452,34 @@ export function getCardBeforeMoveAmount(card: Layer2CardInstance): number {
   return amt;
 }
 
-export function canCardReachAtDist(
+function computeWhirlwindAdjustedMove(
+  playerPos: number,
+  oppPos: number,
+  whirlwindPos: number,
+  amt: number,
+  allowPass: boolean,
+): number {
+  if (amt <= 0) return amt;
+  const step = oppPos > playerPos ? 1 : -1;
+  let p = playerPos;
+  let entered = false;
+  for (let i = 0; i < amt; i++) {
+    const prev = p;
+    let next = p + step;
+    if (next === oppPos) {
+      if (allowPass) next += step;
+      else break;
+    }
+    if (next < 0 || next > ARENA_MAX_POS) break;
+    p = next;
+    if (p === whirlwindPos || (prev < whirlwindPos && whirlwindPos < p) || (p < whirlwindPos && whirlwindPos < prev)) {
+      entered = true;
+    }
+  }
+  return entered ? amt + 1 : amt;
+}
+
+function canCardReachCore(
   card: Layer2CardInstance,
   dist: number,
   player: Layer2EnginePlayer,
@@ -622,11 +649,18 @@ export function canCardReachAtDist(
     return false;
   }
 
+  const hasWhirlwind = !!(charDef && charDef.usesWhirlwind && (player as Record<string, any>).whirlwindPos != null);
+  const wPos = hasWhirlwind ? Number((player as Record<string, any>).whirlwindPos) : -1;
+
   // Exact Before: Close N / Pull N (checks minR > 1 landing, e.g., Platinum Shining Layered Force)
   if ((spec.kind === 'close' || spec.kind === 'pull') && !spec.onlyWhenHit && extraBoostAdvance === 0 && extraBoostRetreat === 0 && !bim && moveAmt > 0) {
+    const hasPos = player && opponent && typeof player.pos === 'number' && typeof opponent.pos === 'number' && Math.abs(player.pos - opponent.pos) === dist;
     const startAmt = spec.upTo ? spec.minAmount : moveAmt;
     for (let a = startAmt; a <= moveAmt; a++) {
-      const postD = Math.max(1, effDist - a);
+      const effA = spec.kind === 'close' && hasWhirlwind && hasPos
+        ? computeWhirlwindAdjustedMove(player.pos, opponent.pos, wPos, a, false)
+        : a;
+      const postD = Math.max(1, effDist - effA);
       if (postD >= minR && postD <= maxR && !checkOppBoostImm(postD)) return true;
     }
     return false;
@@ -640,9 +674,12 @@ export function canCardReachAtDist(
         if (amt < effDist) return { postD: effDist - amt, swapped: false };
         return { postD: Math.min(ARENA_MAX_POS, Math.max(1, amt - effDist + 1)), swapped: true };
       }
+      const effAmt = hasWhirlwind
+        ? computeWhirlwindAdjustedMove(player.pos, opponent.pos, wPos, amt, true)
+        : amt;
       const step = opponent.pos > player.pos ? 1 : -1;
       let p = player.pos;
-      for (let i = 0; i < amt; i++) {
+      for (let i = 0; i < effAmt; i++) {
         let next = p + step;
         if (next === opponent.pos) next += step;
         if (next < 0 || next > ARENA_MAX_POS) break;
@@ -684,6 +721,49 @@ export function canCardReachAtDist(
   }
   const postDist = moveAmt > 0 ? Math.max(1, effCheckDist - moveAmt) : effCheckDist;
   return !checkOppBoostImm(postDist);
+}
+
+export function canCardReachAtDist(
+  card: Layer2CardInstance,
+  dist: number,
+  player: Layer2EnginePlayer,
+  opponent: Layer2EnginePlayer,
+  charDef: Record<string, any> | undefined,
+  boostRangeMaxBonus?: number,
+  isInitiating = false,
+): boolean {
+  if (canCardReachCore(card, dist, player, opponent, charDef, boostRangeMaxBonus, isInitiating)) {
+    return true;
+  }
+  if (!card || !card.range || card.alwaysMiss) return false;
+  const pullAmt = player.exceeded && charDef ? Number(charDef.beforeOptionalForceSpendForPull) || 0 : 0;
+  if (pullAmt > 0 && dist > 1) {
+    if (opponent && Array.isArray(opponent.boostsInPlay)) {
+      for (let i = 0; i < opponent.boostsInPlay.length; i++) {
+        const ob = opponent.boostsInPlay[i] && opponent.boostsInPlay[i].card && opponent.boostsInPlay[i].card.boost;
+        if (ob && ob.movementImmune) return false;
+      }
+    }
+    const availGauge = Array.isArray(player.gauge) ? player.gauge.length : 0;
+    let spareForce = Math.max(0, availGauge - (card.gaugeCost || 0));
+    if (spareForce < 1 && Array.isArray(player.hand)) {
+      for (let i = 0; i < player.hand.length; i++) {
+        const hc = player.hand[i];
+        if (!hc || hc.uid === card.uid || hc.isFatality || hc.type === 'fatality') continue;
+        spareForce += hc.type === 'ultra' ? 2 : 1;
+        if (spareForce >= 1) break;
+      }
+    }
+    if (spareForce >= 1) {
+      const pulledDist = Math.max(1, dist - pullAmt);
+      if (pulledDist !== dist) {
+        const oppStep = opponent.pos > player.pos ? -1 : 1;
+        const pulledOpp = { ...opponent, pos: opponent.pos + oppStep * (dist - pulledDist) };
+        return canCardReachCore(card, pulledDist, player, pulledOpp, charDef, boostRangeMaxBonus, isInitiating);
+      }
+    }
+  }
+  return false;
 }
 
 export interface CancelBehaviorInfo {

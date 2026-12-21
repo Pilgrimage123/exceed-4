@@ -57,7 +57,7 @@ function loadSandbox() {
 }
 
 test('UI ModernWorkerBridge catch handlers log errors and use local fallbacks (no silent prepare/wildswing)', () => {
-  const uiSrc = fs.readFileSync(path.join(gameDir, 'ui.js'), 'utf8');
+  const uiSrc = fs.readFileSync(path.join(gameDir, 'ui.js'), 'utf8').replace(/\r\n/g, '\n');
   assert.equal(
     /\.catch\(\(\)\s*=>\s*\{/.test(uiSrc),
     false,

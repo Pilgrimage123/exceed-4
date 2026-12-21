@@ -7493,21 +7493,11 @@ const RAGNA = [
     boostText: '[+] Now: Draw 2.\nHit: Advantage.',
     hooks: {
       ignoreArmor: true,
-      before(ctx) {
-        // Advancing 2 is what makes the card reach, but it also risks the side swap
-        // that switches its own hit off — so this is a genuine gamble the card text
-        // intends, not an "up to X" formality: advance the full 2 and let the swap
-        // check below decide. `_unhittableThisStrike` is set on the ATTACKER here
-        // (unlike Dive, which sets it to protect itself) — engine.js reads the
-        // defender's copy, and after a side swap this attacker is the one whose
-        // attack must not connect, so the flag goes on the card's own owner and the
-        // engine's `defender.strikeState.unhittable` check sees it when this card
-        // activates as the attack.
-        const before = ctx.attacker.pos < ctx.defender.pos;
-        ctx.engine.advanceSelf(ctx.attacker, ctx.defender, 2, true);
-        const after = ctx.attacker.pos < ctx.defender.pos;
-        if (before !== after) { ctx.sideSwapped = true; ctx.selfCannotHit = true; }
-      },
+      // This is a real choice: at Range 2, Advance 1 connects while Advance 2
+      // crosses past and makes the attack miss.  Keeping it declarative routes both
+      // a human prompt and the Modern Planner through the Rules Oracle.
+      beforeInteractiveMove: { kind: 'advance', min: 1, max: 2 },
+      selfCannotHitIfSideSwap: true,
     },
     boost: { force: 0, continuous: true,
       resolve(ctx) { ctx.engine.draw(ctx.player, 2); },
@@ -7525,10 +7515,14 @@ const RAGNA = [
         ctx.engine.grantAdvantage(ctx.attacker, "Hell's Fang");
       },
     },
-    // DEFERRED: the boost's "You may spend 2 life to draw 1" is a real life-for-cards
-    // choice with no existing yield type (no other card in this codebase pays life).
-    // Workaround: none — the stat half of the boost applies, the optional trade doesn't.
-    boost: { force: 0, continuous: true, statMods: { pow: 1, arm: 2 } },
+    boost: { force: 0, continuous: true, statMods: { pow: 1, arm: 2 },
+      choice: { kind: 'life_for_draw', max: 2, lifePerDraw: 0.5 },
+      resolve(ctx) {
+        // The generic life-for-draw picker expresses amounts in life; this card's
+        // printed exchange is exactly two life for one card.
+        if ((ctx.lifeSpendForDraw || 0) >= 2 && ctx.engine.spendLife(ctx.player, 2, 2, "Hell's Fang") === 2) ctx.engine.draw(ctx.player, 1);
+      },
+    },
   },
   {
     key: 'ragna_inferno_divider', name: 'Inferno Divider', type: 'special', owner: 'ragna', forceCost: 1,
@@ -7567,9 +7561,13 @@ const RAGNA = [
       // the real condition, and it is checked live rather than at deck-build time.
       hit(ctx) { ctx.engine.gainLife(ctx.attacker, 3); },
     },
-    // DEFERRED: the boost's "spend up to 5 life to draw that many" — same missing
-    // life-as-a-cost mechanic as Hell's Fang above. The extra action is real.
-    boost: { force: 1, continuous: false, bonusAction: true },
+    boost: { force: 1, continuous: false, bonusAction: true,
+      choice: { kind: 'life_for_draw', max: 5, lifePerDraw: 1 },
+      resolve(ctx) {
+        const spent = ctx.engine.spendLife(ctx.player, ctx.lifeSpendForDraw || 0, 5, 'Devoured By Darkness');
+        if (spent > 0) ctx.engine.draw(ctx.player, spent);
+      },
+    },
   },
   {
     key: 'ragna_black_onslaught', name: 'Black Onslaught', type: 'ultra', owner: 'ragna', gaugeCost: 4,
@@ -7961,9 +7959,7 @@ const TAGER = [
     range: [1, 1], pow: 10, spd: 6, arm: 0, grd: 0,
     text: 'Before: Spend up to [2] to Pull 1 for each Gauge spent.',
     boostText: 'Close 2, Strike.',
-    // DEFERRED: the optional up-to-[2] Gauge spend for extra Pull. The engine's
-    // optional-spend yields cover Force-for-POW and flat Gauge-for-effect, not
-    // "spend up to N Gauge, scaling an effect". Workaround: none.
+    hooks: { beforeGaugeSpend: { max: 2, effect: 'pull', perGauge: 1 } },
     boost: { force: 0, continuous: false, triggersStrike: true,
       resolve(ctx) { ctx.engine.closeSelf(ctx.player, ctx.opponent, 2); } },
   },
@@ -7972,8 +7968,7 @@ const TAGER = [
     range: [1, 1], pow: 8, spd: 1, arm: 2, grd: 6,
     text: 'Before: Spend up to [2] to Close 1 per Gauge spent.\nHit, Exceed: +4 POW.',
     boostText: '[+] +2 POW, +2 ARM, +2 GRD.',
-    // DEFERRED: the same scaling Gauge spend as Genesic above. The Exceed rider IS
-    // implemented, through the character's attackStatMods hook.
+    hooks: { beforeGaugeSpend: { max: 2, effect: 'close', perGauge: 1 } },
     boost: { force: 1, continuous: true, statMods: { pow: 2, arm: 2, grd: 2 } },
   },
   {
@@ -10013,8 +10008,8 @@ const CHARACTERS = {
 
   scorpion: {
     key: 'scorpion', name: 'Scorpion', exceedCost: 3, isStreetFighter: false, isMortalKombat: true, isCustom: true, normals: NORMALS,
-    innateText: 'Innate — Once per turn, when you Pull the opponent, draw 1 card.\nFINISH HIM! — Begins with Toasty! (Fatality) set aside. Unlock it to hand when Exceeded and the opponent is at 8 or less Life.',
-    exceedText: 'Exceeded — Before: You may spend {1} to Pull 1.\nFINISH HIM! — Unlock Toasty! to hand when the opponent is at 8 or less Life.',
+    innateText: 'Innate — Once per turn, when you Pull the opponent, draw 1 card.',
+    exceedText: 'Exceeded — Before: You may spend {1} to Pull 1.',
     blurb: 'Netherrealm spectre. Yanks foes into lethal range with chains, teleports behind their guard, and finishes weakened rivals with Toasty!.',
     specials: SCORPION,
     persona: { style: 'midrange', preferredRanges: [2, 4], aggression: 0.62, defensiveHabit: 0.38, signatureKeys: ['scorpion_spear', 'scorpion_hellport', 'scorpion_netherrealm_chains'] },
@@ -10032,8 +10027,8 @@ const CHARACTERS = {
 
   subzero: {
     key: 'subzero', name: 'Sub-Zero', exceedCost: 3, isStreetFighter: false, isMortalKombat: true, isCustom: true, normals: NORMALS,
-    innateText: 'Innate — While you have a Continuous Boost in play, the opponent has -1 SPD.\nFINISH HIM! — Begins with Spine Rip (Fatality) set aside. Unlock it to hand when Exceeded and the opponent is at 6 or less Life.',
-    exceedText: 'Exceeded — While you have a Continuous Boost in play, the opponent has -1 SPD and you have +1 ARM. When you play a Continuous Boost, you may Move 1.\nFINISH HIM! — Unlock Spine Rip to hand when the opponent is at 6 or less Life.',
+    innateText: 'Innate — While you have a Continuous Boost in play, the opponent has -1 SPD.',
+    exceedText: 'Exceeded — While you have a Continuous Boost in play, the opponent has -1 SPD and you have +1 ARM. When you play a Continuous Boost, you may Move 1.',
     blurb: 'Lin Kuei Grandmaster Kuai Liang. Chills foes with Continuous Boosts, traps swings with Ice Klone, locks footing with Ground Freeze, and finishes battered rivals with Spine Rip.',
     specials: SUBZERO,
     persona: { style: 'setup', preferredRanges: [1, 3], aggression: 0.56, defensiveHabit: 0.44, signatureKeys: ['subzero_ice_ball', 'subzero_ice_slide', 'subzero_ice_klone', 'subzero_kori_blade'] },
@@ -10049,8 +10044,8 @@ const CHARACTERS = {
 
   raiden: {
     key: 'raiden', name: 'Raiden', exceedCost: 3, isStreetFighter: false, isMortalKombat: true, isCustom: true, normals: RAIDEN_NORMALS,
-    innateText: 'Innate — Action: Spend {1}. Place yourself on an empty space adjacent to the opponent. If you moved past the opponent, draw 1 card.\nFINISH HIM! — Begins with Electric Decapitation (Fatality) set aside. Unlock it to hand when Exceeded and the opponent is at 8 or less Life.',
-    exceedText: 'Exceeded — Hit: You may spend {1} to Push 2. Once per Strike, if the opponent cannot be Pushed the full distance, they lose 2 Life.\nFINISH HIM! — Unlock Electric Decapitation to hand when the opponent is at 8 or less Life.',
+    innateText: 'Innate — Action: Spend {1}. Place yourself on an empty space adjacent to the opponent. If you placed yourself on the opposite side of the opponent, draw 1 card.',
+    exceedText: 'Exceeded — Hit: You may spend {1} to Push 2. Once per Strike, if the opponent cannot be Pushed the full distance, they lose 2 Life.',
     blurb: 'Thunder God and protector of Earthrealm. Teleports beside foes for cross-up pressure, batters them into the corner with crushing Pushes, and delivers Electric Decapitation.',
     specials: RAIDEN,
     persona: { style: 'mixup', preferredRanges: [1, 3], aggression: 0.64, defensiveHabit: 0.36, signatureKeys: ['raiden_electric_fly', 'raiden_sparkport', 'raiden_shock_therapy'] },
@@ -10059,7 +10054,6 @@ const CHARACTERS = {
     actionForceCost(player) { return player.exceeded ? 0 : 1; },
     action: {
       label: 'Place adjacent (1 Force; Cross-up: Draw 1)',
-      buttonLabel: 'Place Adjacent',
       normalOnly: true,
       needsAdjacentSpace: true,
       planning: { base: 0.35, closes: 2, draws: 1, wantsOutOfRange: true },
@@ -10073,7 +10067,7 @@ const CHARACTERS = {
         const beforeSide = player.pos < opponent.pos;
         const moved = engine.placeSelf(player, opponent, dest, "Raiden's Action");
         if (moved && beforeSide !== (player.pos < opponent.pos)) {
-          engine.logMsg(`${player.name} moved past ${opponent.name} — draws 1 card!`, 'draw', player.id);
+          engine.logMsg(`${player.name} placed on the opposite side of ${opponent.name} — draws 1 card!`, 'draw', player.id);
           engine.draw(player, 1);
         }
         return {};
@@ -10126,8 +10120,8 @@ const CHARACTERS = {
 
   goro: {
     key: 'goro', name: 'Goro', exceedCost: 3, isStreetFighter: false, isMortalKombat: true, isCustom: true, normals: GORO_NORMALS,
-    innateText: 'Innate — Your Normals have +1 ARM. {1} Action: Close 2. Strike.\nFINISH HIM! — Begins with Torso Rip (Fatality) set aside. Unlock it to hand when Exceeded and the opponent is at 7 or less Life.',
-    exceedText: 'Exceeded — When you Exceed, draw 1 card and Close 2. Your Normals have +1 ARM. {1} Action: Close 2. Strike with +1 POW.\nFINISH HIM! — Unlock Torso Rip to hand when the opponent is at 7 or less Life.',
+    innateText: 'Innate — Your Normals have +1 ARM. {1} Action: Close 2. Strike.',
+    exceedText: 'Exceeded — When you Exceed, draw 1 card and Close 2. Your Normals have +1 ARM. {1} Action: Close 2. Strike with +1 POW.',
     blurb: 'Four-armed Prince of the Shokan. Shrugs off pokes with Armored Normals, barges straight into Range 1 with Close 2 + Strike, and finishes rivals with Torso Rip.',
     specials: GORO,
     persona: { style: 'grappler', preferredRanges: [1, 2], aggression: 0.72, defensiveHabit: 0.50, signatureKeys: ['goro_shokan_grab', 'goro_punch_walk', 'goro_telestomp', 'goro_dragon_fangs'] },
@@ -10155,8 +10149,8 @@ const CHARACTERS = {
 
   johnnycage: {
     key: 'johnnycage', name: 'Johnny Cage', exceedCost: 3, isStreetFighter: false, isMortalKombat: true, isCustom: true, normals: JOHNNY_NORMALS,
-    innateText: 'Innate — When you initiate a Strike with a Special or Ultra, you may set it face up for +1 POW. Hit (Face Up): Gain 1 Gauge.\nFINISH HIM! — Begins with Head Uppercut (Fatality) set aside. Unlock it to hand when Exceeded and the opponent is at 6 or less Life.',
-    exceedText: 'Exceeded — When you Exceed, draw 1 card. When you initiate a Strike with a Special or Ultra, you may set it face up for +1 POW and +1 SPD. Hit (Face Up): Gain 1 Gauge and Gain Advantage.\nFINISH HIM! — Unlock Head Uppercut to hand when the opponent is at 6 or less Life.',
+    innateText: 'Innate — When you initiate a Strike with a Special or Ultra, you may set it face up for +1 POW. Hit (Face Up): Gain 1 Gauge.',
+    exceedText: 'Exceeded — When you Exceed, draw 1 card. When you initiate a Strike with a Special or Ultra, you may set it face up for +1 POW and +1 SPD. Hit (Face Up): Gain 1 Gauge and Gain Advantage.',
     blurb: 'Hollywood action star and Earthrealm martial artist. Calls his shot with Face-Up Specials to build emerald shadow Gauge, takes Advantage in Exceed, and ends bouts with Head Uppercut.',
     specials: JOHNNY_CAGE,
     persona: { style: 'rushdown', preferredRanges: [1, 3], aggression: 0.70, defensiveHabit: 0.34, signatureKeys: ['johnnycage_shadow_kick', 'johnnycage_nut_punch', 'johnnycage_flip_kick', 'johnnycage_shadow_rush'] },
@@ -10186,8 +10180,8 @@ const CHARACTERS = {
 
   sonya: {
     key: 'sonya', name: 'Sonya Blade', exceedCost: 3, isStreetFighter: false, isMortalKombat: true, isCustom: true, normals: SONYA_NORMALS,
-    innateText: 'Innate — When you initiate a Strike at Range 2 or more, +1 SPD.\nFINISH HIM! — Begins with Kiss of Death (Fatality) set aside. Unlock it to hand when Exceeded and the opponent is at 6 or less Life.',
-    exceedText: 'Exceeded — When you Exceed, Retreat 1 and draw 1 card. When you initiate a Strike at Range 2 or more, +1 POW and +1 SPD.\nFINISH HIM! — Unlock Kiss of Death to hand when the opponent is at 6 or less Life.',
+    innateText: 'Innate — When you initiate a Strike at Range 2 or more, +1 SPD.',
+    exceedText: 'Exceeded — When you Exceed, Retreat 1 and draw 1 card. When you initiate a Strike at Range 2 or more, +1 POW and +1 SPD.',
     blurb: 'Earthrealm Special Forces lieutenant. Controls midrange initiative with Range 2+ Precision, fires Energy Rings and acrobatic dives, and finishes targets with Kiss of Death.',
     specials: SONYA,
     persona: { style: 'footsies', preferredRanges: [2, 4], aggression: 0.64, defensiveHabit: 0.42, signatureKeys: ['sonya_energy_ring', 'sonya_square_wave', 'sonya_tactical_roll', 'sonya_ring_barrage'] },
@@ -10208,8 +10202,8 @@ const CHARACTERS = {
 
   liukang: {
     key: 'liukang', name: 'Liu Kang', exceedCost: 3, isStreetFighter: false, isMortalKombat: true, isCustom: true, normals: LIUKANG_NORMALS,
-    innateText: 'Innate — When you initiate a Strike with a Normal Attack, +1 POW.\nFINISH HIM! — Begins with Dragon Transformation (Fatality) set aside. Unlock it to hand when Exceeded and the opponent is at 6 or less Life.',
-    exceedText: 'Exceeded — When you Exceed, Close 2 and draw 1 card. When you initiate a Strike with a Normal Attack, +1 POW and +1 SPD. Hit (Special or Ultra): Gain 1 Life.\nFINISH HIM! — Unlock Dragon Transformation to hand when the opponent is at 6 or less Life.',
+    innateText: 'Innate — When you initiate a Strike with a Normal Attack, +1 POW.',
+    exceedText: 'Exceeded — When you Exceed, Close 2 and draw 1 card. When you initiate a Strike with a Normal Attack, +1 POW and +1 SPD. Hit (Special or Ultra): Gain 1 Life.',
     blurb: 'Shaolin Monk and Chosen Champion of Earthrealm. Punishes foes with empowered Normal Attacks, relentless Flying Dragon & Bicycle Kicks, and Dragon Transformation.',
     specials: LIUKANG,
     persona: { style: 'rushdown', preferredRanges: [1, 3], aggression: 0.72, defensiveHabit: 0.40, signatureKeys: ['liukang_flying_dragon_kick', 'liukang_bicycle_kick', 'liukang_dragon_fireball', 'liukang_flaming_bicycle'] },

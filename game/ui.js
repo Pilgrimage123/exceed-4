@@ -91,7 +91,7 @@ const INTERACTION_MODES = new Set([
   'kunai_spend_choice', 'life_for_draw_choice', 'may_exceed_choice', 'may_strike_choice', 'move_after_continuous_boost_choice', 'move_direction_choice',
   'move_force_select', 'move_setup', 'mulligan_select',
   'name_choice', 'name_range_choice', 'named_choice_effect',
-  'opp_hand_discard_choice', 'optional_force_spend_pow_choice', 'optional_gauge_spend_choice',
+  'opp_hand_discard_choice', 'optional_force_spend_pow_choice', 'optional_gauge_spend_choice', 'gauge_spend_scaling_choice',
   'optional_kunai_spend_choice', 'optional_retreat_choice', 'overdrive_choice', 'place_eddie_choice', 'place_whirlwind_choice', 'poison_clouds_choice',
   'push_pull_choice', 'raiden_exceed_push_choice', 'range_discard_choice', 'retreat_after_boost_choice',
   'scorpion_exceed_pull_choice', 'self_move_choice', 'set_time_option_choice', 'set_time_option_force_select', 'special_move1', 'strike',
@@ -3438,6 +3438,7 @@ class GameController {
           : req.type === 'sustain_choice' ? 'sustain_choice'
           : req.type === 'sustain_choice_paid' ? 'sustain_choice_paid'
           : req.type === 'optional_gauge_spend' ? 'optional_gauge_spend_choice'
+          : req.type === 'gauge_spend_scaling' ? 'gauge_spend_scaling_choice'
           : req.type === 'optional_retreat' ? 'optional_retreat_choice'
           : req.type === 'optional_force_spend_pow' ? 'optional_force_spend_pow_choice'
           : req.type === 'optional_kunai_spend' ? 'optional_kunai_spend_choice'
@@ -3602,6 +3603,7 @@ class GameController {
   resolveSustainChoice(wantsSustain) { this.driveStrikeGen(this.pendingGen, wantsSustain); }
   resolveSustainChoicePaid(wantsSustain) { this.driveStrikeGen(this.pendingGen, wantsSustain); }
   resolveOptionalGaugeSpend(wantsSpend) { this.driveStrikeGen(this.pendingGen, wantsSpend); }
+  resolveGaugeSpendScaling(amount) { this.driveStrikeGen(this.pendingGen, amount); }
   resolveOptionalRetreat(wantsRetreat) { this.driveStrikeGen(this.pendingGen, wantsRetreat); }
   toggleForcePowCard(uid) {
     const req = this.sel && this.sel.request;

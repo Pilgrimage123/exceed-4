@@ -557,6 +557,31 @@ export function resolveStrikeYield(
       return advBenefit > gaugeCostVal;
     }
 
+    case 'gauge_spend_scaling': {
+      // Declarative Before scaling Gauge spend (e.g., Iron Tager Ultras): spend minimum Gauge to reach target range.
+      const gauge = typeof engine.gaugeCount === 'function' ? engine.gaugeCount(player) : player.gauge.length;
+      const maxSpend = Math.max(0, Math.min(Number(req.max) || 0, gauge));
+      if (maxSpend === 0) return 0;
+      const perGauge = Math.max(1, Number(req.perGauge) || 1);
+      const charDef = charactersMap ? charactersMap[player.characterKey] : undefined;
+      const cardDef = charDef && Array.isArray(charDef.specials)
+        ? charDef.specials.find((c: any) => c && c.key === req.cardKey)
+        : undefined;
+      const cardRange = cardDef && Array.isArray(cardDef.range) ? cardDef.range : null;
+      if (!cardRange) return 0;
+      const curDist = Math.abs(player.pos - opp.pos);
+      if (curDist >= cardRange[0] && curDist <= cardRange[1]) return 0;
+      for (let spend = 1; spend <= maxSpend; spend++) {
+        const moveAmt = spend * perGauge;
+        const postDist =
+          req.effect === 'advance'
+            ? (moveAmt < curDist ? curDist - moveAmt : Math.max(1, 1 + moveAmt - curDist))
+            : Math.max(1, curDist - moveAmt);
+        if (postDist >= cardRange[0] && postDist <= cardRange[1]) return spend;
+      }
+      return 0;
+    }
+
     case 'hadoken_recycle': {
       // Ryu Hadoken After: if hit, return Hadoken to top of deck and move top discard to Gauge.
       const discardCount = req.discardCount != null ? req.discardCount : player.discard.length;
@@ -787,6 +812,11 @@ export function resolveStrikeYield(
       const pulledDist = Math.max(1, curDist - pullAmt);
       const pulledInRange = pulledDist >= minR && pulledDist <= maxR;
       if (currentlyInRange || !pulledInRange) return { uids: [] };
+      const oppImmune = !!(
+        opp.strikeState?.focusActive ||
+        opp.boostsInPlay.some((b) => !!(b.card && b.card.boost && b.card.boost.movementImmune))
+      );
+      if (oppImmune) return { uids: [] };
       const pick = selectCheapestForceUids(engine, player, opp, 1, charactersMap);
       if (pick.totalForce < 1 || pick.uids.length === 0) return { uids: [] };
       const fThresh = (player.fatalityCard && player.fatalityCard.fatalityThreshold) || 8;
@@ -815,7 +845,7 @@ export function resolveStrikeYield(
 
       const atkPos = req.attackerPos != null ? req.attackerPos : player.pos;
       const defPos = req.defenderPos != null ? req.defenderPos : opp.pos;
-      const pushAmt = req.amount || 2;
+      const pushAmt = req.pushAmount ?? req.amount ?? 2;
       const oppImmune = !!req.defenderImmune || !!(
         opp.strikeState?.focusActive ||
         opp.boostsInPlay.some((b) => !!(b.card && b.card.boost && b.card.boost.movementImmune))

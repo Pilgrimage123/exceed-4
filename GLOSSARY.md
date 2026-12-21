@@ -136,6 +136,10 @@ _Avoid_: Super mode, overdrive gauge
 A BlazBlue fighter's single-copy finisher that begins outside the deck and enters hand in place of the end-of-turn draw when the fighter takes the manual Reshuffle action (not an automatic empty-deck reshuffle).
 _Avoid_: Ultimate card, astral finish
 
+**Fatality**:
+A Mortal Kombat fighter's single-copy finisher that starts set aside, enters hand when the fighter is Exceeded and the opponent is at or below its Life threshold (`FINISH HIM!`), and wins the game if it deals damage.
+_Avoid_: Finisher, instant-kill card
+
 **Revert**:
 Flipping an Exceeded fighter back to their Innate side (for example when BlazBlue Overdrive empties or via a fighter's rules).
 _Avoid_: Un-exceed, de-transform

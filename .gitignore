@@ -3,6 +3,7 @@ build/
 dist/
 coverage/
 native/target/
+native/Cargo.lock
 .DS_Store
 *.log
 .env*

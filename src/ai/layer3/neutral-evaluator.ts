@@ -136,6 +136,16 @@ export function getPositioningTextFlags(card: Layer2CardInstance): PositioningTe
 
 const LEAF_SCRATCH = new Float64Array(NEUTRAL_LEAF_FEATURE_DIM * 2);
 
+interface ThreatBand {
+  readonly min: number;
+  readonly max: number;
+  readonly optimalMax: number;
+}
+
+const DEFAULT_THREAT_BAND: ThreatBand = Object.freeze({ min: 1, max: 3, optimalMax: 2 });
+const THREAT_BAND_CACHE = new WeakMap<object, { base?: ThreatBand; fuha?: ThreatBand }>();
+const BEFORE_CLOSE_ADV_RE = /Before:[^\n]*?(?:Close|Advance)\s+(\d+)/i;
+
 /**
  * Estimates opponent's public threat range band [minDist, maxDist] without reading opp.hand!
  * Derived solely from opponent's character definition & public Normal pool.
@@ -143,19 +153,24 @@ const LEAF_SCRATCH = new Float64Array(NEUTRAL_LEAF_FEATURE_DIM * 2);
 export function getPublicOptimalThreatBand(
   opp: Layer2EnginePlayer,
   charactersMap?: Record<string, any>,
-): { min: number; max: number; optimalMax: number } {
+): ThreatBand {
   const charDef = charactersMap ? charactersMap[opp.characterKey] : undefined;
+  if (!charDef) return DEFAULT_THREAT_BAND;
+  const oppHasActiveFuha = !!(
+    charDef.hasFuha &&
+    (opp.exceeded || (Array.isArray(opp.fuhaCards) && opp.fuhaCards.length > 0))
+  );
+  let bucket = THREAT_BAND_CACHE.get(charDef);
+  if (bucket) {
+    const cached = oppHasActiveFuha ? bucket.fuha : bucket.base;
+    if (cached) return cached;
+  }
   let longRangeSpecials = 0;
   let closeSpecials = 0;
   let effectiveThreatSpecials = 0;
   let fuhaExtended = 0;
   let maxReachSeen = 3;
-  const oppHasActiveFuha = !!(
-    charDef &&
-    charDef.hasFuha &&
-    (opp.exceeded || (Array.isArray(opp.fuhaCards) && opp.fuhaCards.length > 0))
-  );
-  if (charDef && Array.isArray(charDef.specials)) {
+  if (Array.isArray(charDef.specials)) {
     for (const s of charDef.specials) {
       if (!s || !s.range || s.alwaysMiss) continue;
       if (s.range[1] >= 4) longRangeSpecials++;
@@ -166,7 +181,7 @@ export function getPublicOptimalThreatBand(
         if (effMax >= 5) fuhaExtended++;
       }
       if (typeof s.text === 'string') {
-        const m = /Before:[^\n]*?(?:Close|Advance)\s+(\d+)/i.exec(s.text);
+        const m = BEFORE_CLOSE_ADV_RE.exec(s.text);
         if (m) effMax = Math.min(6, effMax + parseInt(m[1], 10));
       }
       if (effMax > maxReachSeen) maxReachSeen = effMax;
@@ -175,14 +190,19 @@ export function getPublicOptimalThreatBand(
   }
   const capMax = Math.min(6, Math.max(5, maxReachSeen));
   // Every fighter threatens Range 1-3 via Normals (Grasp/Cross/Assault/Sweep/Spike/Dive)
-  if ((longRangeSpecials >= 3 && longRangeSpecials > closeSpecials) || fuhaExtended >= 2) {
-    return { min: 1, max: capMax, optimalMax: 4 };
+  const result: ThreatBand =
+    (longRangeSpecials >= 3 && longRangeSpecials > closeSpecials) || fuhaExtended >= 2
+      ? { min: 1, max: capMax, optimalMax: 4 }
+      : effectiveThreatSpecials >= 3
+        ? { min: 1, max: capMax, optimalMax: 3 }
+        : { min: 1, max: longRangeSpecials >= 2 ? capMax : 3, optimalMax: 2 };
+  if (!bucket) {
+    bucket = {};
+    THREAT_BAND_CACHE.set(charDef, bucket);
   }
-  if (effectiveThreatSpecials >= 3) {
-    return { min: 1, max: capMax, optimalMax: 3 };
-  }
-  const max = longRangeSpecials >= 2 ? capMax : 3;
-  return { min: 1, max, optimalMax: 2 };
+  if (oppHasActiveFuha) bucket.fuha = result;
+  else bucket.base = result;
+  return result;
 }
 
 function hasCornerEscapeTool(player: Layer2EnginePlayer): boolean {
@@ -246,39 +266,81 @@ export function evaluateSinglePlayerNeutralEquity(
   const phiCards = handVal - deckFatigue;
 
   // 3. EX Pair Preservation Bonus + Range Fit (honoring Eddie, Axl, Nu-13, Jack-O, C. Viper modifiers)
-  const counts = new Map<string, number>();
-  const sampleCard = new Map<string, Layer2CardInstance>();
   let reachable = 0;
   let validAttacks = 0;
-
-  for (let i = 0; i < player.hand.length; i++) {
-    const c = player.hand[i];
-    if (!c) continue;
-    counts.set(c.key, (counts.get(c.key) || 0) + 1);
-    if (!sampleCard.has(c.key)) sampleCard.set(c.key, c);
-    if (!c.alwaysMiss && getEffectiveCardGaugeCost(engine, player, c) <= gauge) {
-      validAttacks++;
-      if (canCardReachAtDist(c, dist, player, opponent, charDef)) reachable++;
-    }
-  }
-
   let phiEx = 0;
-  for (const [key, cnt] of counts.entries()) {
-    if (cnt >= 2) {
-      const card = sampleCard.get(key)!;
-      const highImpact =
-        (card.pow || 0) >= 5 ||
-        card.type !== 'normal' ||
-        key === 'focus' ||
-        key === 'gg_focus' ||
-        key === 'block' ||
-        key === 'gg_block' ||
-        key === 'cross' ||
-        key === 'gg_cross'
-          ? 0.35
-          : 0;
-      const inRange = canCardReachAtDist(card, dist, player, opponent, charDef) ? 0.25 : 0;
-      phiEx += 0.55 + highImpact + inRange;
+  const hand = player.hand;
+  const handLen = hand.length;
+
+  if (handLen <= 30) {
+    let seenMask = 0;
+    for (let i = 0; i < handLen; i++) {
+      const c = hand[i];
+      if (!c) continue;
+      const canAttackHere = !c.alwaysMiss && getEffectiveCardGaugeCost(engine, player, c) <= gauge;
+      let reachesHere = false;
+      if (canAttackHere) {
+        validAttacks++;
+        reachesHere = canCardReachAtDist(c, dist, player, opponent, charDef);
+        if (reachesHere) reachable++;
+      }
+      if ((seenMask & (1 << i)) === 0) {
+        const key = c.key;
+        let cnt = 1;
+        for (let j = i + 1; j < handLen; j++) {
+          const c2 = hand[j];
+          if (c2 && c2.key === key) {
+            cnt++;
+            seenMask |= 1 << j;
+          }
+        }
+        if (cnt >= 2) {
+          const highImpact =
+            (c.pow || 0) >= 5 ||
+            c.type !== 'normal' ||
+            key === 'focus' ||
+            key === 'gg_focus' ||
+            key === 'block' ||
+            key === 'gg_block' ||
+            key === 'cross' ||
+            key === 'gg_cross'
+              ? 0.35
+              : 0;
+          const inRange = (canAttackHere ? reachesHere : canCardReachAtDist(c, dist, player, opponent, charDef)) ? 0.25 : 0;
+          phiEx += 0.55 + highImpact + inRange;
+        }
+      }
+    }
+  } else {
+    const counts = new Map<string, number>();
+    const sampleCard = new Map<string, Layer2CardInstance>();
+    for (let i = 0; i < handLen; i++) {
+      const c = hand[i];
+      if (!c) continue;
+      counts.set(c.key, (counts.get(c.key) || 0) + 1);
+      if (!sampleCard.has(c.key)) sampleCard.set(c.key, c);
+      if (!c.alwaysMiss && getEffectiveCardGaugeCost(engine, player, c) <= gauge) {
+        validAttacks++;
+        if (canCardReachAtDist(c, dist, player, opponent, charDef)) reachable++;
+      }
+    }
+    for (const [key, cnt] of counts.entries()) {
+      if (cnt >= 2) {
+        const card = sampleCard.get(key)!;
+        const highImpact =
+          (card.pow || 0) >= 5 ||
+          card.type !== 'normal' ||
+          key === 'focus' ||
+          key === 'gg_focus' ||
+          key === 'block' ||
+          key === 'gg_block' ||
+          key === 'cross' ||
+          key === 'gg_cross'
+            ? 0.35
+            : 0;
+        const inRange = canCardReachAtDist(card, dist, player, opponent, charDef) ? 0.25 : 0;
+        phiEx += 0.55 + highImpact + inRange;
+      }
     }
   }
   const rangeFit = validAttacks > 0 ? reachable / validAttacks : 0;
@@ -418,6 +480,27 @@ export function evaluateSinglePlayerNeutralEquity(
   if ((player.kunai || 0) > 0) {
     resourceZoneTerm += 0.42 * Math.min(6, player.kunai || 0);
   }
+  if ((player as Record<string, any>).poisoned) {
+    resourceZoneTerm -= opponent.exceeded ? 2.1 : 1.55;
+  }
+  const pClouds = (player as Record<string, any>).poisonClouds as number[] | undefined;
+  if (Array.isArray(pClouds) && pClouds.length > 0) {
+    for (let i = 0; i < pClouds.length; i++) {
+      const sp = pClouds[i];
+      const between = (player.pos < sp && sp < opponent.pos) || (opponent.pos < sp && sp < player.pos);
+      resourceZoneTerm += 0.55 + (between ? 0.45 : Math.abs(sp - opponent.pos) === 1 ? 0.35 : 0);
+    }
+  }
+  if (charDef && charDef.usesWhirlwind && (player as Record<string, any>).whirlwindPos != null) {
+    const wPos = Number((player as Record<string, any>).whirlwindPos);
+    if (wPos === opponent.pos) {
+      resourceZoneTerm += 0.95;
+    } else if ((player.pos < wPos && wPos < opponent.pos) || (opponent.pos < wPos && wPos < player.pos)) {
+      resourceZoneTerm += 0.75;
+    } else if (Math.abs(wPos - player.pos) <= 2 || Math.abs(wPos - opponent.pos) <= 2) {
+      resourceZoneTerm += 0.35;
+    }
+  }
 
   const phiTempo = initTerm + boostTerm + gaugeTerm + exceedTerm + resourceZoneTerm;
 
@@ -544,11 +627,12 @@ export function scoreNeutralActionQuick(
     d: number,
     excludeUids?: string | ReadonlySet<string>,
     extraBoostCard?: Layer2CardInstance | boolean,
-  ): { count: number; maxPow: number; hasEx: boolean } => {
+  ): { count: number; maxPow: number; hasEx: boolean; initBonus: number } => {
     const counts = new Map<string, number>();
     let count = 0;
     let maxPow = 0;
     let hasEx = false;
+    let initBonus = 0;
     const simBoostCard: Layer2CardInstance =
       typeof extraBoostCard === 'object' && extraBoostCard
         ? extraBoostCard
@@ -557,6 +641,7 @@ export function scoreNeutralActionQuick(
       extraBoostCard
         ? { ...player, boostsInPlay: [...player.boostsInPlay, { card: simBoostCard }] }
         : player;
+    const hasAttackStatMods = !!(charDef && typeof charDef.attackStatMods === 'function');
     const isExcluded = (uid: string) =>
       typeof excludeUids === 'string'
         ? uid === excludeUids
@@ -576,8 +661,14 @@ export function scoreNeutralActionQuick(
         const reaches = canCardReachAtDistWithSetOption(ch, d, simPlayer, opp, charDef, availForce, gauge, true);
         if (reaches) {
           count = 1;
-          const chBonusPow = (player.exceeded ? 2 : 1) + (Number((ch.hooks as Record<string, any> | undefined)?.fromChargedCardStatMods?.pow) || 0);
+          const mods = hasAttackStatMods
+            ? (charDef!.attackStatMods(simPlayer, ch, { initiator: true, dist: d }) as Record<string, number> | null | undefined)
+            : null;
+          const chBonusPow = (player.exceeded ? 2 : 1) + (Number((ch.hooks as Record<string, any> | undefined)?.fromChargedCardStatMods?.pow) || 0) + (mods?.pow || 0);
           maxPow = (ch.pow || 0) + chBonusPow;
+          if (mods) {
+            initBonus = 0.22 * (mods.pow || 0) + 0.28 * (mods.spd || 0) + 0.14 * (mods.arm || 0);
+          }
           const partner = player.hand.find((hc) => hc && !isExcluded(hc.uid) && hc.key === ch.key);
           const exGauge = getEffectiveCardGaugeCost(engine, player, ch) + (Number((ch as Record<string, any>).exExtraGaugeCost) || 0);
           if (partner && (ch.type !== 'ultra' || exGauge <= gauge)) {
@@ -586,20 +677,28 @@ export function scoreNeutralActionQuick(
           }
         }
       }
-      return { count, maxPow, hasEx };
+      return { count, maxPow, hasEx, initBonus };
     }
     for (const c of player.hand) {
       if (!c || isExcluded(c.uid) || c.alwaysMiss || getEffectiveCardGaugeCost(engine, player, c) > gauge || !c.range) continue;
       const remForce = availForce - cardForceVal(c);
       if (canCardReachAtDistWithSetOption(c, d, simPlayer, opp, charDef, remForce, gauge, true)) {
         count++;
-        if ((c.pow || 0) > maxPow) maxPow = c.pow || 0;
+        const mods = hasAttackStatMods
+          ? (charDef!.attackStatMods(simPlayer, c, { initiator: true, dist: d }) as Record<string, number> | null | undefined)
+          : null;
+        const effPow = (c.pow || 0) + (mods?.pow || 0);
+        if (effPow > maxPow) maxPow = effPow;
+        if (mods) {
+          const cardInitBonus = 0.22 * (mods.pow || 0) + 0.28 * (mods.spd || 0) + 0.14 * (mods.arm || 0);
+          if (cardInitBonus > initBonus) initBonus = cardInitBonus;
+        }
         const next = (counts.get(c.key) || 0) + 1;
         counts.set(c.key, next);
         if (next >= 2) hasEx = true;
       }
     }
-    return { count, maxPow, hasEx };
+    return { count, maxPow, hasEx, initBonus };
   };
 
   const buildExcludedSet = (baseUid?: string): Set<string> => {
@@ -662,7 +761,7 @@ export function scoreNeutralActionQuick(
       gauge >= 2 &&
       opp.life <= ((player.fatalityCard && player.fatalityCard.fatalityThreshold) || 8);
     if (curReach.count === 0 && !hasLiveFatality) return -2.6;
-    let score = 1.25 + Math.min(1.6, curReach.count * 0.4) + (curReach.hasEx ? 0.9 : 0);
+    let score = 1.25 + Math.min(1.6, curReach.count * 0.4) + (curReach.hasEx ? 0.9 : 0) + curReach.initBonus;
     if (curReach.maxPow >= opp.life) score += 2.8;
     if (hasLiveFatality) score += 3.2;
     if (player.boostsInPlay.length > 0) score += 0.95;
@@ -874,7 +973,7 @@ export function scoreNeutralActionQuick(
     const prefersEdge = !!(charDef && charDef.specialsUltrasStatModsIfAtEdge);
 
     let score = -0.1 - macro.forceCost * 0.4;
-    score += (nextReach.count - curReach.count) * 0.48;
+    score += (nextReach.count - curReach.count) * 0.48 + (nextReach.initBonus - curReach.initBonus) * 0.85;
     if (curReach.count === 0 && nextReach.count > 0) {
       score += 0.95; // Urgent repositioning when currently holding 0 in-range attacks
     }
@@ -922,6 +1021,18 @@ export function scoreNeutralActionQuick(
       }
     }
     score += pullDeltaBonus + closeShortfallDelta + discardScaleDelta;
+    const oppCloudsMove = (opp as Record<string, any>).poisonClouds as number[] | undefined;
+    if (Array.isArray(oppCloudsMove) && oppCloudsMove.length > 0 && !(macro.payload.followUpStrike && nextReach.maxPow >= opp.life)) {
+      const mLo = Math.min(player.pos, macro.targetSpace);
+      const mHi = Math.max(player.pos, macro.targetSpace);
+      for (let i = 0; i < oppCloudsMove.length; i++) {
+        const sp = oppCloudsMove[i];
+        if (sp === macro.targetSpace || (sp > mLo && sp < mHi)) {
+          score -= (player as Record<string, any>).poisoned ? 0.85 : 1.35;
+          break;
+        }
+      }
+    }
 
     // Initiative / threat-range discipline: avoid walking into opp optimal band and passing
     if (macro.payload.followUpStrike) {
@@ -1003,7 +1114,24 @@ export function scoreNeutralActionQuick(
   if (t === 'action') {
     const planning = charDef && charDef.action && charDef.action.planning;
     let score = 0.7 - macro.forceCost * 0.4;
-    if (planning) {
+    if (macro.payload.targetSpace != null && charDef && charDef.action && charDef.action.needsAdjacentSpace) {
+      const ts = macro.payload.targetSpace;
+      const postDist = Math.abs(ts - opp.pos);
+      const excluded = buildExcludedSet();
+      const postReach = liveReach(postDist, excluded);
+      const crossed = (player.pos < opp.pos && ts > opp.pos) || (player.pos > opp.pos && ts < opp.pos);
+      const selfCorner = ts === 0 || ts === 8;
+      score += (postReach.count - curReach.count) * 0.45;
+      if (curReach.count === 0 && postReach.count > 0) score += 0.95;
+      if (crossed) {
+        if (player.reshuffleUsed && player.deck.length <= 2) score -= 0.4;
+        else score += 0.85;
+      }
+      if (selfCorner) score -= 0.75;
+      else if (ts >= 2 && ts <= 6) score += 0.2;
+      if (postDist <= oppBand.optimalMax && dist > oppBand.optimalMax && !crossed) score -= 0.65;
+      if (mustStrikeToKeepExceed) score -= 1.8;
+    } else if (planning) {
       const excluded = buildExcludedSet();
       if (planning.crossesUpToStrike) {
         const steps = macro.payload.steps != null ? macro.payload.steps : (dist === 1 ? 1 : 2);
@@ -1034,7 +1162,11 @@ export function scoreNeutralActionQuick(
         } else {
           score += 0.55 + Math.min(1.0, postReach.count * 0.35);
           if (curReach.count === 0) score += 0.85;
-          if (player.exceeded && planning.exceededPowBonus) score += 0.35;
+          const actPow = Number(planning.exceededPowBonus || (charDef && charDef.actionStrikePowBonus) || 0);
+          if (player.exceeded && actPow > 0) {
+            score += 0.35 * actPow;
+            if (postReach.maxPow + actPow >= opp.life) score += 1.4;
+          }
         }
       } else if (planning.wantsInRange) {
         score += curReach.count > 0 ? 0.8 + (player.exceeded ? 0.35 : 0) : -1.6;

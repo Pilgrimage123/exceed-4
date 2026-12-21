@@ -155,6 +155,9 @@
       'hud.fatality_in_hand_title': 'Fatalita odemčena v Ruce: {name} (2 Ukaz., jen Útočník — klikni pro detail)',
       'hud.fatality_removed_title': 'Fatalita odstraněna ze hry: {name}',
       'hud.fatality_set_aside_title': 'Odložená Fatalita: {name} — odemkne se v Exceedu při ≤{threshold} životech soupeře (klikni pro detail)',
+    'hud.fatality_row_in_hand': '{name} — ODEMČENO v Ruce (2 Ukaz., jen Útočník)',
+    'hud.fatality_row_removed': '{name} — Odstraněno ze hry',
+    'hud.fatality_row_set_aside': '{name} — Odloženo stranou (Odemkne se v Exceedu při ≤{threshold} životech soupeře)',
 
       // Action Bar
       'action.strike': 'Úder',

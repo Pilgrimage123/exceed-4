@@ -982,14 +982,15 @@ const SimulateStrikePreview = (() => {
       if (spec.kind === 'advance') {
         const minSt = spec.min || 0;
         const maxSt = spec.max || 3;
-        const wantsCross = !!(card.hooks.bonusIfSideSwapped || simMe.exceeded || (criticalActive && card.key === 'blanka_rolling_attack'));
+        const avoidsCross = !!card.hooks.selfCannotHitIfSideSwap;
+        const wantsCross = !avoidsCross && !!(card.hooks.bonusIfSideSwapped || simMe.exceeded || (criticalActive && card.key === 'blanka_rolling_attack'));
         let bestSteps = minSt;
         let bestScore = -Infinity;
         for (let st = minSt; st <= maxSt; st++) {
           const cappedAmt = cappedSelfMove(simMe, simOpp, st, false);
           const simRes = Engine.simulateMovementPath(simMe.pos, simOpp.pos, cappedAmt, 'advance', {});
           const d = Math.abs(simRes.endSpace - simOpp.pos);
-          const inBand = d >= minR && d <= maxR;
+          const inBand = d >= minR && d <= maxR && !(avoidsCross && simRes.didCrossUp);
           let sc = (inBand ? 10 : -Math.abs(d - minR)) + (wantsCross && simRes.didCrossUp ? 3 : 0);
           if (sc > bestScore) { bestScore = sc; bestSteps = st; }
         }
@@ -1088,6 +1089,9 @@ const SimulateStrikePreview = (() => {
     }
 
     if (simCtx.sideSwapped) didCrossUp = true;
+    if (card.hooks && card.hooks.selfCannotHitIfSideSwap && didCrossUp) {
+      simCtx.selfCannotHit = true;
+    }
     if (card.hooks && card.hooks.bonusIfSideSwapped && didCrossUp) {
       const bsw = card.hooks.bonusIfSideSwapped;
       if (bsw.pow) powBonus += bsw.pow;

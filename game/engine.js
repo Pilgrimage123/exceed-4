@@ -4521,6 +4521,31 @@ class Engine {
         engine.logMsg(`${attacker.name} advances 2 spaces (Wall Jump).`, 'move', attacker.id);
       }
       if (attCard.hooks && attCard.hooks.before) attCard.hooks.before(ctx);
+      // A small declarative seam for effects such as Tager's Ultras: choose up
+      // to N Gauge during Before, then scale a movement effect by the amount
+      // actually paid.  The value is clamped server-side so UI/AI answers cannot
+      // overspend or claim movement without payment.
+      if (attCard.hooks && attCard.hooks.beforeGaugeSpend) {
+        const spec = attCard.hooks.beforeGaugeSpend;
+        const max = Math.min(spec.max || 0, engine.gaugeCount(attacker));
+        if (max > 0) {
+          const answer = yield {
+            type: 'gauge_spend_scaling', playerId: attacker.id,
+            cardName: attCard.name, cardKey: attCard.key, max,
+            effect: spec.effect, perGauge: spec.perGauge || 1,
+          };
+          const wanted = Math.max(0, Math.min(max, Number(answer) || 0));
+          if (wanted > 0) {
+            const spent = engine.spendGauge(attacker, wanted);
+            attacker.discard.push(...spent);
+            const amount = spent.length * (spec.perGauge || 1);
+            if (spec.effect === 'pull') engine.pullTowardWithoutPassing(defender, attacker, amount);
+            else if (spec.effect === 'close') engine.closeSelf(attacker, defender, amount);
+            else if (spec.effect === 'advance') engine.advanceSelf(attacker, defender, amount, true);
+            engine.logMsg(`${attacker.name} spends ${spent.length} Gauge for ${attCard.name}'s Before effect.`, 'gauge', attacker.id);
+          }
+        }
+      }
       if (attBaseKey === 'rashid_whirlwind_shot') {
         const lo = Math.min(attacker.pos, defender.pos);
         const hi = Math.max(attacker.pos, defender.pos);
@@ -4802,6 +4827,9 @@ class Engine {
             }
           }
         }
+      }
+      if (attCard.hooks && attCard.hooks.selfCannotHitIfSideSwap && ctx.sideSwapped) {
+        ctx.selfCannotHit = true;
       }
       if (attCard.hooks && attCard.hooks.bonusIfSideSwapped && (ctx.sideSwapped || attacker.strikeState.movedPastOpponent)) {
         const bsw = attCard.hooks.bonusIfSideSwapped;

@@ -535,7 +535,13 @@
           "text": "Ignore Armor.\nBefore: Advance 1 or 2. If you Advanced past the opponent, this attack does not hit.",
           "boostText": "[+] Now: Draw 2.\nHit: Advantage.",
           "hooks": {
-            "ignoreArmor": true
+            "ignoreArmor": true,
+            "beforeInteractiveMove": {
+              "kind": "advance",
+              "min": 1,
+              "max": 2
+            },
+            "selfCannotHitIfSideSwap": true
           },
           "boost": {
             "force": 0,
@@ -569,6 +575,11 @@
             "statMods": {
               "pow": 1,
               "arm": 2
+            },
+            "choice": {
+              "kind": "life_for_draw",
+              "max": 2,
+              "lifePerDraw": 0.5
             }
           },
           "beforeMove": {
@@ -660,7 +671,12 @@
           "boost": {
             "force": 1,
             "continuous": false,
-            "bonusAction": true
+            "bonusAction": true,
+            "choice": {
+              "kind": "life_for_draw",
+              "max": 5,
+              "lifePerDraw": 1
+            }
           },
           "beforeMove": null
         },
@@ -1586,6 +1602,13 @@
           "grd": 0,
           "text": "Before: Spend up to [2] to Pull 1 for each Gauge spent.",
           "boostText": "Close 2, Strike.",
+          "hooks": {
+            "beforeGaugeSpend": {
+              "max": 2,
+              "effect": "pull",
+              "perGauge": 1
+            }
+          },
           "boost": {
             "force": 0,
             "continuous": false,
@@ -1609,6 +1632,13 @@
           "grd": 6,
           "text": "Before: Spend up to [2] to Close 1 per Gauge spent.\nHit, Exceed: +4 POW.",
           "boostText": "[+] +2 POW, +2 ARM, +2 GRD.",
+          "hooks": {
+            "beforeGaugeSpend": {
+              "max": 2,
+              "effect": "close",
+              "perGauge": 1
+            }
+          },
           "boost": {
             "force": 1,
             "continuous": true,
@@ -12412,8 +12442,8 @@
       "isStreetFighter": false,
       "isMortalKombat": true,
       "isCustom": true,
-      "innateText": "Innate — Once per turn, when you Pull the opponent, draw 1 card.\nFINISH HIM! — Begins with Toasty! (Fatality) set aside. Unlock it to hand when Exceeded and the opponent is at 8 or less Life.",
-      "exceedText": "Exceeded — Before: You may spend {1} to Pull 1.\nFINISH HIM! — Unlock Toasty! to hand when the opponent is at 8 or less Life.",
+      "innateText": "Innate — Once per turn, when you Pull the opponent, draw 1 card.",
+      "exceedText": "Exceeded — Before: You may spend {1} to Pull 1.",
       "blurb": "Netherrealm spectre. Yanks foes into lethal range with chains, teleports behind their guard, and finishes weakened rivals with Toasty!.",
       "specials": [
         {
@@ -12654,8 +12684,8 @@
       "isStreetFighter": false,
       "isMortalKombat": true,
       "isCustom": true,
-      "innateText": "Innate — While you have a Continuous Boost in play, the opponent has -1 SPD.\nFINISH HIM! — Begins with Spine Rip (Fatality) set aside. Unlock it to hand when Exceeded and the opponent is at 6 or less Life.",
-      "exceedText": "Exceeded — While you have a Continuous Boost in play, the opponent has -1 SPD and you have +1 ARM. When you play a Continuous Boost, you may Move 1.\nFINISH HIM! — Unlock Spine Rip to hand when the opponent is at 6 or less Life.",
+      "innateText": "Innate — While you have a Continuous Boost in play, the opponent has -1 SPD.",
+      "exceedText": "Exceeded — While you have a Continuous Boost in play, the opponent has -1 SPD and you have +1 ARM. When you play a Continuous Boost, you may Move 1.",
       "blurb": "Lin Kuei Grandmaster Kuai Liang. Chills foes with Continuous Boosts, traps swings with Ice Klone, locks footing with Ground Freeze, and finishes battered rivals with Spine Rip.",
       "specials": [
         {
@@ -12908,8 +12938,8 @@
       "isStreetFighter": false,
       "isMortalKombat": true,
       "isCustom": true,
-      "innateText": "Innate — Action: Spend {1}. Place yourself on an empty space adjacent to the opponent. If you moved past the opponent, draw 1 card.\nFINISH HIM! — Begins with Electric Decapitation (Fatality) set aside. Unlock it to hand when Exceeded and the opponent is at 8 or less Life.",
-      "exceedText": "Exceeded — Hit: You may spend {1} to Push 2. Once per Strike, if the opponent cannot be Pushed the full distance, they lose 2 Life.\nFINISH HIM! — Unlock Electric Decapitation to hand when the opponent is at 8 or less Life.",
+      "innateText": "Innate — Action: Spend {1}. Place yourself on an empty space adjacent to the opponent. If you placed yourself on the opposite side of the opponent, draw 1 card.",
+      "exceedText": "Exceeded — Hit: You may spend {1} to Push 2. Once per Strike, if the opponent cannot be Pushed the full distance, they lose 2 Life.",
       "blurb": "Thunder God and protector of Earthrealm. Teleports beside foes for cross-up pressure, batters them into the corner with crushing Pushes, and delivers Electric Decapitation.",
       "specials": [
         {
@@ -13160,7 +13190,6 @@
       "shortPushLifeLoss": 2,
       "action": {
         "label": "Place adjacent (1 Force; Cross-up: Draw 1)",
-        "buttonLabel": "Place Adjacent",
         "normalOnly": true,
         "needsAdjacentSpace": true,
         "planning": {
@@ -13179,8 +13208,8 @@
       "isStreetFighter": false,
       "isMortalKombat": true,
       "isCustom": true,
-      "innateText": "Innate — Your Normals have +1 ARM. {1} Action: Close 2. Strike.\nFINISH HIM! — Begins with Torso Rip (Fatality) set aside. Unlock it to hand when Exceeded and the opponent is at 7 or less Life.",
-      "exceedText": "Exceeded — When you Exceed, draw 1 card and Close 2. Your Normals have +1 ARM. {1} Action: Close 2. Strike with +1 POW.\nFINISH HIM! — Unlock Torso Rip to hand when the opponent is at 7 or less Life.",
+      "innateText": "Innate — Your Normals have +1 ARM. {1} Action: Close 2. Strike.",
+      "exceedText": "Exceeded — When you Exceed, draw 1 card and Close 2. Your Normals have +1 ARM. {1} Action: Close 2. Strike with +1 POW.",
       "blurb": "Four-armed Prince of the Shokan. Shrugs off pokes with Armored Normals, barges straight into Range 1 with Close 2 + Strike, and finishes rivals with Torso Rip.",
       "specials": [
         {
@@ -13459,8 +13488,8 @@
       "isStreetFighter": false,
       "isMortalKombat": true,
       "isCustom": true,
-      "innateText": "Innate — When you initiate a Strike with a Special or Ultra, you may set it face up for +1 POW. Hit (Face Up): Gain 1 Gauge.\nFINISH HIM! — Begins with Head Uppercut (Fatality) set aside. Unlock it to hand when Exceeded and the opponent is at 6 or less Life.",
-      "exceedText": "Exceeded — When you Exceed, draw 1 card. When you initiate a Strike with a Special or Ultra, you may set it face up for +1 POW and +1 SPD. Hit (Face Up): Gain 1 Gauge and Gain Advantage.\nFINISH HIM! — Unlock Head Uppercut to hand when the opponent is at 6 or less Life.",
+      "innateText": "Innate — When you initiate a Strike with a Special or Ultra, you may set it face up for +1 POW. Hit (Face Up): Gain 1 Gauge.",
+      "exceedText": "Exceeded — When you Exceed, draw 1 card. When you initiate a Strike with a Special or Ultra, you may set it face up for +1 POW and +1 SPD. Hit (Face Up): Gain 1 Gauge and Gain Advantage.",
       "blurb": "Hollywood action star and Earthrealm martial artist. Calls his shot with Face-Up Specials to build emerald shadow Gauge, takes Advantage in Exceed, and ends bouts with Head Uppercut.",
       "specials": [
         {
@@ -13729,8 +13758,8 @@
       "isStreetFighter": false,
       "isMortalKombat": true,
       "isCustom": true,
-      "innateText": "Innate — When you initiate a Strike at Range 2 or more, +1 SPD.\nFINISH HIM! — Begins with Kiss of Death (Fatality) set aside. Unlock it to hand when Exceeded and the opponent is at 6 or less Life.",
-      "exceedText": "Exceeded — When you Exceed, Retreat 1 and draw 1 card. When you initiate a Strike at Range 2 or more, +1 POW and +1 SPD.\nFINISH HIM! — Unlock Kiss of Death to hand when the opponent is at 6 or less Life.",
+      "innateText": "Innate — When you initiate a Strike at Range 2 or more, +1 SPD.",
+      "exceedText": "Exceeded — When you Exceed, Retreat 1 and draw 1 card. When you initiate a Strike at Range 2 or more, +1 POW and +1 SPD.",
       "blurb": "Earthrealm Special Forces lieutenant. Controls midrange initiative with Range 2+ Precision, fires Energy Rings and acrobatic dives, and finishes targets with Kiss of Death.",
       "specials": [
         {
@@ -13985,8 +14014,8 @@
       "isStreetFighter": false,
       "isMortalKombat": true,
       "isCustom": true,
-      "innateText": "Innate — When you initiate a Strike with a Normal Attack, +1 POW.\nFINISH HIM! — Begins with Dragon Transformation (Fatality) set aside. Unlock it to hand when Exceeded and the opponent is at 6 or less Life.",
-      "exceedText": "Exceeded — When you Exceed, Close 2 and draw 1 card. When you initiate a Strike with a Normal Attack, +1 POW and +1 SPD. Hit (Special or Ultra): Gain 1 Life.\nFINISH HIM! — Unlock Dragon Transformation to hand when the opponent is at 6 or less Life.",
+      "innateText": "Innate — When you initiate a Strike with a Normal Attack, +1 POW.",
+      "exceedText": "Exceeded — When you Exceed, Close 2 and draw 1 card. When you initiate a Strike with a Normal Attack, +1 POW and +1 SPD. Hit (Special or Ultra): Gain 1 Life.",
       "blurb": "Shaolin Monk and Chosen Champion of Earthrealm. Punishes foes with empowered Normal Attacks, relentless Flying Dragon & Bicycle Kicks, and Dragon Transformation.",
       "specials": [
         {

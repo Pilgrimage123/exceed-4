@@ -86,42 +86,117 @@ export function cardIntrinsicQuality(
   return Math.min(1.15, Math.max(0.12, 0.14 + combat * reachMult));
 }
 
+const HAND_EVAL_SCRATCH = new Float64Array(3);
+
 function countLivePairsAndRangeFit(
   player: Layer2EnginePlayer,
   opponent: Layer2EnginePlayer,
   dist: number,
   gaugeCount: number,
   charDef: Record<string, any> | undefined,
-): { livePairs: number; rangeFit: number; handQuality: number } {
+): void {
   const hand = player.hand;
   const n = hand.length;
-  if (n === 0) return { livePairs: 0, rangeFit: 0, handQuality: 0 };
+  if (n === 0) {
+    HAND_EVAL_SCRATCH[0] = 0;
+    HAND_EVAL_SCRATCH[1] = 0;
+    HAND_EVAL_SCRATCH[2] = 0;
+    return;
+  }
 
-  const keyCounts = new Map<string, number>();
   let reachable = 0;
   let validAttackCount = 0;
   let handQuality = 0;
+  let livePairs = 0;
 
-  for (let i = 0; i < n; i++) {
-    const c = hand[i];
-    if (!c) continue;
-    handQuality += cardIntrinsicQuality(c, dist, player, opponent, gaugeCount, charDef);
-    if ((c.gaugeCost || 0) <= gaugeCount && !c.alwaysMiss) {
-      validAttackCount++;
-      const prev = keyCounts.get(c.key) || 0;
-      keyCounts.set(c.key, prev + 1);
-      if (canCardReachAtDist(c, dist, player, opponent, charDef)) {
-        reachable++;
+  if (n <= 30) {
+    let pairedMask = 0;
+    for (let i = 0; i < n; i++) {
+      const c = hand[i];
+      if (!c) continue;
+      const affordable = (c.gaugeCost || 0) <= gaugeCount;
+      if (c.isFatality || c.type === 'fatality' || c.alwaysMiss) {
+        handQuality += cardIntrinsicQuality(c, dist, player, opponent, gaugeCount, charDef);
+        if (affordable && !c.alwaysMiss) {
+          validAttackCount++;
+          if (canCardReachAtDist(c, dist, player, opponent, charDef)) {
+            reachable++;
+          }
+          if ((pairedMask & (1 << i)) === 0) {
+            const key = c.key;
+            let cnt = 1;
+            for (let j = i + 1; j < n; j++) {
+              const c2 = hand[j];
+              if (c2 && c2.key === key && (c2.gaugeCost || 0) <= gaugeCount && !c2.alwaysMiss) {
+                cnt++;
+                pairedMask |= 1 << j;
+              }
+            }
+            if (cnt >= 2) livePairs += cnt >> 1;
+          }
+        }
+      } else {
+        const combat = 0.055 * (c.pow || 0) + 0.05 * (c.spd || 0) + 0.025 * (c.arm || 0);
+        if (affordable) {
+          const reaches = canCardReachAtDist(c, dist, player, opponent, charDef);
+          const reachMult = reaches ? 1.0 : 0.42;
+          handQuality += Math.min(1.15, Math.max(0.12, 0.14 + combat * reachMult));
+          validAttackCount++;
+          if (reaches) reachable++;
+          if ((pairedMask & (1 << i)) === 0) {
+            const key = c.key;
+            let cnt = 1;
+            for (let j = i + 1; j < n; j++) {
+              const c2 = hand[j];
+              if (c2 && c2.key === key && (c2.gaugeCost || 0) <= gaugeCount && !c2.alwaysMiss) {
+                cnt++;
+                pairedMask |= 1 << j;
+              }
+            }
+            if (cnt >= 2) livePairs += cnt >> 1;
+          }
+        } else {
+          handQuality += Math.min(1.15, Math.max(0.12, 0.14 + combat * 0.22));
+        }
       }
+    }
+  } else {
+    const keyCounts = new Map<string, number>();
+    for (let i = 0; i < n; i++) {
+      const c = hand[i];
+      if (!c) continue;
+      const affordable = (c.gaugeCost || 0) <= gaugeCount;
+      if (c.isFatality || c.type === 'fatality' || c.alwaysMiss) {
+        handQuality += cardIntrinsicQuality(c, dist, player, opponent, gaugeCount, charDef);
+        if (affordable && !c.alwaysMiss) {
+          validAttackCount++;
+          keyCounts.set(c.key, (keyCounts.get(c.key) || 0) + 1);
+          if (canCardReachAtDist(c, dist, player, opponent, charDef)) {
+            reachable++;
+          }
+        }
+      } else {
+        const combat = 0.055 * (c.pow || 0) + 0.05 * (c.spd || 0) + 0.025 * (c.arm || 0);
+        if (affordable) {
+          const reaches = canCardReachAtDist(c, dist, player, opponent, charDef);
+          const reachMult = reaches ? 1.0 : 0.42;
+          handQuality += Math.min(1.15, Math.max(0.12, 0.14 + combat * reachMult));
+          validAttackCount++;
+          keyCounts.set(c.key, (keyCounts.get(c.key) || 0) + 1);
+          if (reaches) reachable++;
+        } else {
+          handQuality += Math.min(1.15, Math.max(0.12, 0.14 + combat * 0.22));
+        }
+      }
+    }
+    for (const cnt of keyCounts.values()) {
+      if (cnt >= 2) livePairs += Math.floor(cnt / 2);
     }
   }
 
-  let livePairs = 0;
-  for (const cnt of keyCounts.values()) {
-    if (cnt >= 2) livePairs += Math.floor(cnt / 2);
-  }
-  const rangeFit = validAttackCount > 0 ? reachable / validAttackCount : 0;
-  return { livePairs, rangeFit, handQuality };
+  HAND_EVAL_SCRATCH[0] = livePairs;
+  HAND_EVAL_SCRATCH[1] = validAttackCount > 0 ? reachable / validAttackCount : 0;
+  HAND_EVAL_SCRATCH[2] = handQuality;
 }
 
 /**
@@ -164,10 +239,10 @@ export function evaluateSinglePlayerPotential(
     rangeFit = unseenSummary.expectedRangeFit;
     livePairs = unseenSummary.expectedExPairs * Math.min(1, player.hand.length / 4);
   } else {
-    const res = countLivePairsAndRangeFit(player, opponent, dist, gauge, charDef);
-    livePairs = res.livePairs;
-    rangeFit = res.rangeFit;
-    handQuality = res.handQuality;
+    countLivePairsAndRangeFit(player, opponent, dist, gauge, charDef);
+    livePairs = HAND_EVAL_SCRATCH[0];
+    rangeFit = HAND_EVAL_SCRATCH[1];
+    handQuality = HAND_EVAL_SCRATCH[2];
   }
 
   let vRes =
@@ -183,6 +258,12 @@ export function evaluateSinglePlayerPotential(
   if (charDef && charDef.hasFuha && Array.isArray(player.fuhaCards) && player.fuhaCards.length > 0) {
     const fc = player.fuhaCards.length;
     vRes += player.exceeded ? 0.38 * fc : (fc === 1 ? 0.72 : fc === 2 ? 1.32 : 1.80);
+  }
+  if (charDef && charDef.hasKunai && (player.kunai || 0) > 0) {
+    vRes += (player.exceeded ? 0.52 : 0.42) * Math.min(6, player.kunai || 0);
+  }
+  if ((player as Record<string, any>).poisoned) {
+    vRes -= opponent.exceeded ? 2.1 : 1.55;
   }
   if (!player.exceeded && exceedCost > 0 && gauge >= exceedCost) {
     vRes += weights.exceedReadyBonus;
@@ -220,7 +301,25 @@ export function evaluateSinglePlayerPotential(
   const edgePinPenalty = effEdgePush > 0
     ? (atCorner ? -0.95 * effEdgePush : nearCorner ? -0.45 * effEdgePush : twoFromCorner ? -0.15 * effEdgePush : 0)
     : 0;
-  const vPos = centerTerm + cornerTerm + edgePinPenalty + weights.wRangeFit * rangeFit;
+  let vPos = centerTerm + cornerTerm + edgePinPenalty + weights.wRangeFit * rangeFit;
+  const pClouds = (player as Record<string, any>).poisonClouds as number[] | undefined;
+  if (Array.isArray(pClouds) && pClouds.length > 0) {
+    for (let i = 0; i < pClouds.length; i++) {
+      const sp = pClouds[i];
+      const between = (player.pos < sp && sp < opponent.pos) || (opponent.pos < sp && sp < player.pos);
+      vPos += 0.55 + (between ? 0.45 : Math.abs(sp - opponent.pos) === 1 ? 0.35 : 0);
+    }
+  }
+  if (charDef && charDef.usesWhirlwind && (player as Record<string, any>).whirlwindPos != null) {
+    const wPos = Number((player as Record<string, any>).whirlwindPos);
+    if (wPos === opponent.pos) {
+      vPos += 0.95;
+    } else if ((player.pos < wPos && wPos < opponent.pos) || (opponent.pos < wPos && wPos < player.pos)) {
+      vPos += 0.75;
+    } else if (Math.abs(wPos - player.pos) <= 2 || Math.abs(wPos - opponent.pos) <= 2) {
+      vPos += 0.35;
+    }
+  }
 
   // 4. Tempo, Initiative, Surviving Continuous Boosts, and Exceeded / Overdrive state
   let vTempo = nextActiveId === player.id ? weights.wAdvantage : 0;

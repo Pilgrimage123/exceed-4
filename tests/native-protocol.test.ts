@@ -18,11 +18,11 @@ test('native protocol has a stable version and canonical state hash', () => {
 
 test('checked-in card-dsl.json is fresh and uses normalized normalsPool references', () => {
   const root = path.resolve(import.meta.dirname, '..');
-  const checkedIn = fs.readFileSync(path.join(root, 'native', 'generated', 'card-dsl.json'), 'utf8');
+  const checkedIn = fs.readFileSync(path.join(root, 'native', 'generated', 'card-dsl.json'), 'utf8').replace(/\r\n/g, '\n');
   const generated = execFileSync(process.execPath, [path.join(root, 'scripts', 'export-card-dsl.mjs'), '--stdout'], {
     encoding: 'utf8',
     maxBuffer: 16 * 1024 * 1024,
-  });
+  }).replace(/\r\n/g, '\n');
   assert.equal(checkedIn, generated, 'native/generated/card-dsl.json is stale; run npm run native:export-roster');
   const parsed = JSON.parse(checkedIn) as {
     normals: Array<{ beforeMove?: unknown }>;

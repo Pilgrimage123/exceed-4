@@ -195,6 +195,9 @@ export interface StrikeYieldRequest {
   readonly thenPush?: number;
   readonly edgePushDamage?: number;
   readonly pullAmount?: number;
+  readonly pushAmount?: number;
+  readonly effect?: string;
+  readonly perGauge?: number;
   readonly isFatality?: boolean;
 }
 

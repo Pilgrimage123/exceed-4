@@ -1360,6 +1360,23 @@ function deckReferenceHTML(charKey) {
   </div>`;
 }
 
+function fatalitySummaryRowHTML(g, player, char) {
+  const fCard = player.fatalityCard
+    || (player.hand || []).find(c => c && (c.isFatality || c.type === 'fatality'))
+    || (player.removedCards || []).find(c => c && (c.isFatality || c.type === 'fatality'))
+    || (char && (char.specials || []).find(c => c && (c.isFatality || c.type === 'fatality')));
+  if (!fCard) return '';
+  const fState = typeof g.engine.fatalityStateOf === 'function' ? g.engine.fatalityStateOf(player) : (player.fatalityState || 'set_aside');
+  const fName = _cardName(fCard, fCard.name);
+  const thr = fCard.fatalityThreshold != null ? fCard.fatalityThreshold : 8;
+  const detail = fState === 'in_hand'
+    ? _t('hud.fatality_row_in_hand', { name: fName }, `${fName} — UNLOCKED in Hand (2G, Initiator only)`)
+    : (fState === 'removed'
+      ? _t('hud.fatality_row_removed', { name: fName }, `${fName} — Removed from the game`)
+      : _t('hud.fatality_row_set_aside', { name: fName, threshold: thr }, `${fName} — Set Aside (Unlocks in Exceed at ≤${thr} opp Life)`));
+  return `<div class="info-row char-ability fatality-ability${fState === 'in_hand' ? ' active-ability' : ''}"><b>💀 ${esc(_t('card.type_fatality', {}, 'Fatality'))}:</b> ${esc(detail)}</div>`;
+}
+
 function infoModalHTML(g) {
   const who = g.infoModal;
   const player = who === 'human' ? g.human() : g.ai();
@@ -1381,8 +1398,9 @@ function infoModalHTML(g) {
         <div class="info-row"><b>Currently:</b> ${player.exceeded ? '<span class="exceeded-badge">EXCEEDED</span>' : 'Normal form'}</div>
 
         <h4>Character Action</h4>
-        <div class="info-row char-ability ${!player.exceeded ? 'active-ability' : ''}"><b>Normal:</b> ${esc(char.innateText)}</div>
-        <div class="info-row char-ability ${player.exceeded ? 'active-ability' : ''}"><b>Exceeded [${char.exceedCost} Gauge]:</b> ${esc(char.exceedText)}</div>
+        <div class="info-row char-ability ${!player.exceeded ? 'active-ability' : ''}"><b>Normal:</b> ${esc(_charField(player.characterKey, 'innateText', char.innateText || ''))}</div>
+        <div class="info-row char-ability ${player.exceeded ? 'active-ability' : ''}"><b>Exceeded [${char.exceedCost} Gauge]:</b> ${esc(_charField(player.characterKey, 'exceedText', char.exceedText || ''))}</div>
+        ${fatalitySummaryRowHTML(g, player, char)}
 
         <h4>Active Boosts (${player.boostsInPlay.length})</h4>
         ${player.boostsInPlay.length ? player.boostsInPlay.map(b => {
@@ -1914,8 +1932,9 @@ function universalInspectorContentHTML(g) {
           <span class="inspector-title">${esc(char.name || p.name)} (${whoLabel})</span>
           <span class="insp-type-badge">${p.exceeded ? 'EXCEEDED' : 'INNATE'}</span>
         </div>
-        <div class="info-row char-ability ${!p.exceeded ? 'active-ability' : ''}"><b>Normal Innate:</b> ${esc(char.innateText || '')}</div>
-        <div class="info-row char-ability ${p.exceeded ? 'active-ability' : ''}"><b>Exceeded [${char.exceedCost || 0} Gauge]:</b> ${esc(char.exceedText || '')}</div>
+        <div class="info-row char-ability ${!p.exceeded ? 'active-ability' : ''}"><b>Normal Innate:</b> ${esc(_charField(p.characterKey, 'innateText', char.innateText || ''))}</div>
+        <div class="info-row char-ability ${p.exceeded ? 'active-ability' : ''}"><b>Exceeded [${char.exceedCost || 0} Gauge]:</b> ${esc(_charField(p.characterKey, 'exceedText', char.exceedText || ''))}</div>
+        ${fatalitySummaryRowHTML(g, p, char)}
       </div>`;
     }
     if (target.kind === 'fatality' && target.card && target.player) {
@@ -2277,7 +2296,7 @@ function promptCardModPreviewHTML(g) {
     if (!req.shortPushTriggered) tags.push('Short Push: −2 Life');
     if (card && card.text) bodyNoteHTML = `<div class="prompt-mod-note">${boldCardKeywords(esc(card.text))}</div>`;
   } else if (
-    (mode === 'optional_gauge_spend_choice' ||
+    (mode === 'optional_gauge_spend_choice' || mode === 'gauge_spend_scaling_choice' ||
      mode === 'optional_retreat_choice' ||
      mode === 'hadoken_recycle_choice' ||
      mode === 'ice_ball_cleanup_boost_choice' ||
@@ -2302,6 +2321,8 @@ function promptCardModPreviewHTML(g) {
       tags.push('Cleanup: Put in play as Boost ([+] +2 POW) vs Gauge');
     } else if (mode === 'optional_gauge_spend_choice' && req) {
       tags.push(`Optional: Spend ${req.amount} Gauge`);
+    } else if (mode === 'gauge_spend_scaling_choice' && req) {
+      tags.push(`Before: Spend up to ${req.max} Gauge`);
     } else if (mode === 'optional_retreat_choice' && req) {
       tags.push(`Optional: Retreat ${req.amount}`);
     } else if (mode === 'place_eddie_choice') {
@@ -2704,6 +2725,13 @@ function stagePromptBarHTML(g) {
         <button type="button" class="cancel-btn" onclick="G.resolveOptionalGaugeSpend(false)">Don't spend</button>
       </div>
     </div>`;
+  } else if (g.mode === 'gauge_spend_scaling_choice') {
+    const req = g.sel.request;
+    const buttons = [];
+    for (let amount = 0; amount <= req.max; amount++) {
+      buttons.push(`<button type="button" class="${amount ? 'big-btn' : 'cancel-btn'}" onclick="G.resolveGaugeSpendScaling(${amount})">Spend ${amount} Gauge</button>`);
+    }
+    content = `<div class="stage-prompt-inline"><span class="stage-prompt-title">${esc(req.cardName)} — spend Gauge for ${esc(req.effect)}?</span><div class="btn-row">${buttons.join('')}</div></div>`;
   } else if (g.mode === 'optional_retreat_choice') {
     const req = g.sel.request;
     content = `<div class="stage-prompt-inline">
