@@ -79,6 +79,12 @@ const SimulateStrikePreview = (() => {
       fuhaCards: (pub.fuhaKeys || []).map((k) => resolveCardByKey(k) || { key: k }),
       canceledThisTurn: isActor ? !!pub.canceledThisTurn : false,
       actionStrikeThisTurn: isActor ? !!pub.actionStrikeThisTurn : false,
+      hadAdvantageThisTurn: isActor ? !!pub.hadAdvantageThisTurn : false,
+      turnState: {
+        canceledThisTurn: isActor ? !!pub.canceledThisTurn : false,
+        actionStrikeThisTurn: isActor ? !!pub.actionStrikeThisTurn : false,
+        hadAdvantageThisTurn: isActor ? !!pub.hadAdvantageThisTurn : false,
+      },
       strikeState: {
         focusActive: false,
         rangeImmune: [],
@@ -390,8 +396,8 @@ const SimulateStrikePreview = (() => {
       maxRange: rangeInfo.maxRange,
       printedMinRange: rangeInfo.printedMinRange,
       printedMaxRange: rangeInfo.printedMaxRange,
-      ignoreArmor: !!(card.hooks && card.hooks.ignoreArmor) || !!mods.ignoreArmor || !!fub.ignoreArmor || !!(criticalActive && card.critical && card.critical.ignoreArmor) || !!(fuhaActive && card.fuha && card.fuha.ignoreArmor),
-      ignoreGuard: !!(card.hooks && card.hooks.ignoreGuard) || !!mods.ignoreGuard || normalsBoostIgnoreGuard || !!(criticalActive && card.critical && card.critical.ignoreGuard),
+      ignoreArmor: !!(card.hooks && card.hooks.ignoreArmor) || !!mods.ignoreArmor || !!fub.ignoreArmor || !!asm.ignoreArmor || !!(criticalActive && card.critical && card.critical.ignoreArmor) || !!(fuhaActive && card.fuha && card.fuha.ignoreArmor),
+      ignoreGuard: !!(card.hooks && card.hooks.ignoreGuard) || !!mods.ignoreGuard || normalsBoostIgnoreGuard || !!asm.ignoreGuard || !!(criticalActive && card.critical && card.critical.ignoreGuard),
       oppVisibleArm: oppMods.arm || 0,
       oppVisibleGrd: oppMods.grd || 0,
       oppStunImmune: !!oppMods.stunImmune,

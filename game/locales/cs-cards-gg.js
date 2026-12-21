@@ -1,4 +1,4 @@
-// Czech ('cs') Locale Overlay — Guilty Gear Strive Roster (20 fighters, 145 cards)
+// Czech ('cs') Locale Overlay — Guilty Gear Strive Roster (21 fighters, 152 cards)
 (function () {
   if (typeof I18n === 'undefined') return;
   I18n.registerLocale('cs', {
@@ -107,6 +107,11 @@
         blurb: 'Těžkotonážní bijec s rakví. Drží devět karet, takže má vždy po ruce správnou variantu Behemoth Typhoonu.',
         innateText: 'Základní — Tvůj maximální limit Ruky je 9.\nDo úvodní Ruky dober 2 karty navíc (před mulliganem).',
         exceedText: 'Exceed — Při aktivaci Exceedu dober 2.\nTvůj maximální limit Ruky je 9.\nTvé Speciální karty mají „Zásah: Dober 2.“',
+      },
+      slayer: {
+        blurb: 'Aristokratický upír a zakladatel Cechu vrahů. Řetězí Zrušitelná posílení GGST, aby rozžhavil bleskurychlé, Zbroj prorážející údery Pilebunker, a v Exceedu vysává omráčené soupeře.',
+        innateText: 'Základní — Když provedeš Úder, pokud jsi tento tah použil Zrušení, máš +1 Rychlost a Ignoruje Zbroj.',
+        exceedText: 'Exceed — Při aktivaci Exceedu Přiblížení 2. Když provedeš Úder, pokud jsi tento tah použil Zrušení, máš +1 Síla, +1 Rychlost a Ignoruje Zbroj. Po: Pokud byl soupeř Omráčen, získej 1 život.',
       },
     },
     cards: {
@@ -729,6 +734,35 @@
       gold_down_with_the_system: {
         text: 'Při ověření: pokud je tato karta EX, získá +4 Sílu a stojí o [2] více.',
         boostText: '[+] +1 Síla, +1 Zbroj.\nIhned: Můžeš vrátit Speciální kartu z odkládacího balíčku do Ruky.',
+      },
+      // Slayer
+      slayer_mappa_hunch: {
+        text: 'Před: Přiblížení 2.\nZásah: Získej Výhodu.',
+        boostText: '[+] Před: Přiblížení 1. +1 Síla.',
+      },
+      slayer_pilebunker: {
+        text: 'Před: Postup 1.\nZásah: Odtlačení 3.',
+        boostText: '[+] +2 Síla.',
+      },
+      slayer_dandy_step: {
+        text: 'Před: Ústup 1.\nZásah: Postup 2. Dober 1.',
+        boostText: 'Pohyb až o 2.',
+      },
+      slayer_bloodsucking_universe: {
+        text: 'Ignoruje Obranu.\nZásah: Získej 2 životy.',
+        boostText: '[+] +1 Zbroj, +2 Obrana. Zásah: Získej 1 život.',
+      },
+      slayer_masters_hammer: {
+        text: 'Před: Přiblížení 1.\nZásah: Odtlačení 1. Soupeř náhodně odhodí 1 kartu.',
+        boostText: '[+] +1 Rychlost, +2 Obrana.',
+      },
+      slayer_super_mappa_hunch: {
+        text: 'Před: Přiblížení 3.\nZásah: Odtlačení 3.',
+        boostText: 'Přiblížení 2. Dober 1.',
+      },
+      slayer_last_horizon: {
+        text: 'Před: Přiblížení 2. Ignoruje Obranu.\nZásah: Odtlačení 3. Získej Výhodu.',
+        boostText: '[+] +2 Síla, +1 Rychlost. Ihned: Proveď Úder.',
       },
     },
   });

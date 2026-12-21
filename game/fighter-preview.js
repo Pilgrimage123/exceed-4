@@ -15,7 +15,7 @@ var FighterPreview = (() => {
     inspectedDeckFilter: null,
   };
 
-  // Canonical Mechanical Complexity ratings for all 57 playable fighters (Section 1 of fighter_rating.md)
+  // Canonical Mechanical Complexity ratings for all 63 playable fighters (Section 1 of fighter_rating.md)
   // Measures rules machinery, extra zones/tokens, non-standard deck rules, and interactive engine prompts.
   const FIGHTER_COMPLEXITY = {
     zato1:      { score: 5.0, stars: '★★★★★', rank: 1,  tier: 'Master',       hook: 'Eddie (eddiePos) — third board token with two space pickers, Eddie-origin range math, and post-Special removal' },
@@ -44,6 +44,12 @@ var FighterPreview = (() => {
     johnnycage: { score: 2.5, stars: '★★½',   rank: 55, tier: 'Moderate',     hook: 'Set-Aside Fatality (FINISH HIM! at ≤6 opp Life in Exceed), optional Face-Up initiation on Specials/Ultras (+1 POW & Hit: +1 Gauge; +1 POW/+1 SPD & Advantage in Exceed), and Flip Kick direction choice' },
     sonya:      { score: 2.0, stars: '★★',    rank: 56, tier: 'Moderate',     hook: 'Set-Aside Fatality (FINISH HIM! at ≤6 opp Life in Exceed), Range 2+ initiator bonus (+1 SPD; +1 POW/+1 SPD in Exceed with Retreat 1 & Draw 1), Square Wave cross-up bonus, and variable-step mobility boosts' },
     liukang:    { score: 2.0, stars: '★★',    rank: 57, tier: 'Moderate',     hook: 'Set-Aside Fatality (FINISH HIM! at ≤6 opp Life in Exceed), Normal-Attack initiator passive (+1 POW; +1 POW/+1 SPD in Exceed with Close 2 & Draw 1), and Exceed Dragon Spirit (+1 Life on Special/Ultra hits)' },
+    rose:       { score: 2.5, stars: '★★½',   rank: 58, tier: 'Moderate',     hook: 'Defensive Soul Barrier (+1 ARM when defending; +1 ARM/+1 GRD & Range 3+ +1 POW in Exceed), Range 4+ Soul Reflect projectile immunity, and sustained Soul Satellite pressure' },
+    slayer:     { score: 2.5, stars: '★★½',   rank: 59, tier: 'Moderate',     hook: 'Cancel-fueled vampiric strikes (+1 SPD & Ignore Armor after Cancel; +1 POW/+1 SPD/Ignore Armor & Exceed Stun lifesteal), Cancelable GGST boosts, and Pilebunker/Last Horizon punishes' },
+    makoto:     { score: 3.0, stars: '★★★',   rank: 60, tier: 'Intermediate', hook: 'Impact Drive high-damage Gauge engine (5+ damage deals +1 Gauge; +1 Life & +1 Gauge in Exceed plus +1 POW Specials/Ultras), dual-choice Overdrive (Close 1 / Draw 1), and Planet Crusher Astral Heat' },
+    baraka:     { score: 2.0, stars: '★★',    rank: 61, tier: 'Moderate',     hook: 'Set-Aside Fatality (FINISH HIM! at ≤7 opp Life in Exceed), Tarkatan Blades armor-piercing initiation (Range 1; Range 1–2 with +1 POW in Exceed), and direct bleed/shredding close specials' },
+    laura:      { score: 2.5, stars: '★★½',   rank: 62, tier: 'Moderate',     hook: 'Advantage-turn initiator bonus (+1 SPD; +1 POW/+1 SPD in Exceed), slow Thunder Clap Pull/Advantage setup, and armor-breaking Sunset Wheel command throws' },
+    birdie:     { score: 2.0, stars: '★★',    rank: 63, tier: 'Moderate',     hook: 'Mid-range Range 2–3 Armor pocket (+1 ARM; +1 POW/+1 ARM in Exceed), forged-chain Pull throws, and stamina-restoring snack boosts' },
     jin:        { score: 3.0, stars: '★★★',   rank: 16, tier: 'Intermediate', hook: 'Set-time 1-Gauge prompt for After: Draw 2, Exceed on-hit forced discard, Overdrive draw loop, and five strike boosts' },
     mbison:     { score: 3.0, stars: '★★★',   rank: 17, tier: 'Intermediate', hook: 'Bespoke multi-card hand-to-Gauge selection mode (1–3 cards) with replacement draws and immediate Exceed Action prompt' },
     testament:  { score: 3.0, stars: '★★★',   rank: 18, tier: 'Intermediate', hook: 'Character-level normalsHitHook prompting for optional Push or Pull 1 on every connecting Normal (+Draw 1 in Exceed)' },
@@ -77,7 +83,7 @@ var FighterPreview = (() => {
     giovanna:   { score: 1.5, stars: '★½',    rank: 46, tier: 'Low',          hook: 'Direct rushdown Action: initiate a Strike with automatic Hit: Draw 1 (+1 POW & Draw 2 in Exceed)' },
   };
 
-  // Canonical Play Difficulty (Náročnost hraní / Pilot Difficulty) ratings for all 57 fighters (Section 2 of fighter_rating.md)
+  // Canonical Play Difficulty (Náročnost hraní / Pilot Difficulty) ratings for all 63 fighters (Section 2 of fighter_rating.md)
   // Measures tactical execution demand, spacing/resource error margins, self-bricking risk, and multi-turn setup pressure.
   const FIGHTER_DIFFICULTY = {
     zato1:      { score: 5.0, stars: '★★★★★', rank: 1,  tier: 'Master',       hook: 'Must choreograph a two-step plant-with-Normals / spend-with-Specials cycle while protecting Zato on two spatial fronts' },
@@ -113,6 +119,12 @@ var FighterPreview = (() => {
     johnnycage: { score: 3.0, stars: '★★★',   rank: 55, tier: 'Intermediate', hook: 'High-swagger rushdown who must weigh revealing Specials face up for +1 POW and Spotlight Gauge acceleration against giving the defender perfect information to counter-pick' },
     sonya:      { score: 3.0, stars: '★★★',   rank: 56, tier: 'Intermediate', hook: 'Disciplined midrange specialist who thrives at Range 2–4 with +1 SPD Precision and retreats, but must respect close-range blind spots while setting up Kiss of Death' },
     liukang:    { score: 2.0, stars: '★★',    rank: 57, tier: 'Low',          hook: 'Accessible Earthrealm champion with straightforward Normal-Attack pressure, reliable gap closers, Exceed Dragon Spirit healing, and clean Range 1–2 Dragon Transformation setups' },
+    rose:       { score: 3.0, stars: '★★★',   rank: 58, tier: 'Intermediate', hook: 'Reactive mystic controller who thrives by absorbing pokes on defense, timing Soul Reflect against ranged threats, and pivoting to Range 3+ Soul Sparks once Exceeded' },
+    slayer:     { score: 3.5, stars: '★★★½',  rank: 59, tier: 'High',         hook: 'Explosive close-range vampire bruiser who must weave Cancelable Boosts to flip slow heavy swings like Pilebunker into fast armor-piercing knockouts without starving Gauge' },
+    makoto:     { score: 2.5, stars: '★★½',   rank: 60, tier: 'Moderate',     hook: 'High-tempo tonfa rusher who chains 5+ damage hits into rapid 4-Gauge Exceed and Overdrive snowballs while managing close-range engagements and cross-up Asteroid Vision angles' },
+    baraka:     { score: 2.5, stars: '★★½',   rank: 61, tier: 'Moderate',     hook: 'Relentless Tarkatan shredder whose Range 1–2 armor-piercing slashes tear through defensive hands, trading defensive Block/Focus copies for direct damage toward Blade Impale' },
+    laura:      { score: 3.0, stars: '★★★',   rank: 62, tier: 'Intermediate', hook: 'Fragile Zero-Armor grappler who must convert Thunder Clap and Bolt Charge hits into Advantage turns to flip Sunset Wheel and Inazuma Spin Hold above opposing Speed checks' },
+    birdie:     { score: 2.5, stars: '★★½',   rank: 63, tier: 'Moderate',     hook: 'Heavyweight chain bully who thrives inside the Range 2–3 sweet spot for free Armor and Pulls, trading slow Speed for durable trades and timely Banana Break healing' },
     balrog:     { score: 3.0, stars: '★★★',   rank: 23, tier: 'Intermediate', hook: 'Telegraphing a face-down Charged card locks in your next Strike; choosing the right punch to commit without getting spaced out or bricking an unpaid Ultra defines his high-low pressure' },
     testament:  { score: 3.0, stars: '★★★',   rank: 24, tier: 'Intermediate', hook: 'Rewards methodical midrange spacing, using every Normal hit’s Push or Pull 1 to nudge foes outside their sweet spot' },
     chunli:     { score: 3.0, stars: '★★★',   rank: 25, tier: 'Intermediate', hook: 'Modest single-hit damage requires weaving post-boost 1-space retreats and Continuous Boost stacks to win by spacing' },
@@ -319,7 +331,11 @@ var FighterPreview = (() => {
       season = 'BlazBlue';
       seasonMechanic = 'Overdrive & Astral Heat';
       seasonKey = 'bb';
-    } else if (!char.isStreetFighter && typeof GG_NORMALS !== 'undefined' && char.normals === GG_NORMALS) {
+    } else if (
+      !char.isStreetFighter &&
+      typeof GG_NORMALS !== 'undefined' &&
+      (char.normals === GG_NORMALS || (Array.isArray(char.normals) && char.normals.some(n => String(n.key || '').startsWith('gg_'))))
+    ) {
       season = 'Guilty Gear Strive';
       seasonMechanic = 'Cancelable Boosts';
       seasonKey = 'gg';

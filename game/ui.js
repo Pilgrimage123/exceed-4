@@ -1343,10 +1343,15 @@ class GameController {
         if (this._cpuRequestGen !== gen || this.engine.gameOver) return;
         this.cpuThinking = false;
         applyMulliganKeys(res && res.payload ? res.payload.cardKeys : []);
-      }).catch(() => {
+      }).catch((err) => {
         if (this._cpuRequestGen !== gen) return;
+        console.error('[ModernWorkerBridge] chooseMulligan failed; using local fallback:', err);
         this.cpuThinking = false;
-        applyMulliganKeys([]);
+        const aiSetAside = chooseMulliganSetAside(aiHand.hand, this.rng, this.randomness, aiHand.characterKey, this.human().characterKey);
+        this.engine.performMulligan(aiHand, aiSetAside);
+        this.mode = 'awaiting_action';
+        this.sel = {};
+        render();
       });
       return;
     }
@@ -1498,11 +1503,13 @@ class GameController {
         this.engine.resolveOverdriveEffect(player, opp, choiceKey, tick.card);
         this.log(`CPU's Overdrive: ${(tick.options.find(o => o.key === choiceKey) || {}).label || choiceKey}.`);
         cont();
-      }).catch(() => {
+      }).catch((err) => {
         if (this._cpuRequestGen !== gen) return;
+        console.error('[ModernWorkerBridge] chooseOverdrive failed; using local fallback:', err);
         this.cpuThinking = false;
-        const choiceKey = tick.options[0] && tick.options[0].key;
+        const choiceKey = chooseOverdriveOption({ options: tick.options, me: player, oppPublic: publicInfoOf(opp), engine: this.engine, rng: this.rng });
         this.engine.resolveOverdriveEffect(player, opp, choiceKey, tick.card);
+        this.log(`CPU's Overdrive: ${(tick.options.find(o => o.key === choiceKey) || {}).label || choiceKey}.`);
         cont();
       });
       return;
@@ -1576,9 +1583,28 @@ class GameController {
         }
         if (discarded.length > 0) this.log(`CPU discards down to ${maxHand} cards: ${discarded.map(c => c.name).join(', ')}.`);
         cb && cb();
-      }).catch(() => {
+      }).catch((err) => {
         if (this._cpuRequestGen !== gen) return;
+        console.error('[ModernWorkerBridge] chooseDiscardToMaxHand failed; using local fallback:', err);
         this.cpuThinking = false;
+        const discarded = [];
+        while (player.hand.length > maxHand) {
+          let worst = player.hand[0];
+          let worstCost = Infinity;
+          for (const c of player.hand) {
+            const cost = typeof computeForceDiscardCost === 'function'
+              ? computeForceDiscardCost(c, { player, zone: 'hand', dist, lethalEmergency: player.life <= 8 })
+              : ((c.pow || 0) + (c.spd || 0) * 0.25);
+            if (cost < worstCost) {
+              worstCost = cost;
+              worst = c;
+            }
+          }
+          const c = this.engine.discardFromHand(player, worst.uid);
+          if (c) discarded.push(c);
+          else break;
+        }
+        if (discarded.length > 0) this.log(`CPU discards down to ${maxHand} cards: ${discarded.map(c => c.name).join(', ')}.`);
         cb && cb();
       });
       return;
@@ -3194,12 +3220,44 @@ class GameController {
       const chosen = res && res.payload ? res.payload.chosenAction : null;
       const dSel = this._resolveModernStrikeSelection(aiPlayer, humanPlayer, chosen, false);
       onDone(dSel);
-    }).catch(() => {
+    }).catch((err) => {
       if (this._cpuRequestGen !== gen) return;
+      console.error('[ModernWorkerBridge] solveStrike (defense) failed; using local fallback:', err);
       this.cpuThinking = false;
-      const dSel = aiPlayer.chargedCard
-        ? this.engine.resolveStrikeCardSelection(aiPlayer, { type: 'charged' })
-        : this.engine.resolveStrikeCardSelection(aiPlayer, { type: 'wildswing' });
+      let dSel;
+      if (aiPlayer.chargedCard) {
+        const match = aiPlayer.hand.find(c => c.key === aiPlayer.chargedCard.key);
+        if (match && aiPlayer.hand.length >= 3 && (aiPlayer.chargedCard.type !== 'ultra' || this.engine.canPayUltra(aiPlayer, aiPlayer.chargedCard))) {
+          dSel = this.engine.resolveStrikeCardSelection(aiPlayer, { type: 'ex_charged', uid2: match.uid });
+        }
+        if (!dSel) dSel = this.engine.resolveStrikeCardSelection(aiPlayer, { type: 'charged' });
+      } else if (aiPlayer.hand.length === 0) {
+        dSel = this.engine.resolveStrikeCardSelection(aiPlayer, { type: 'wildswing' });
+      } else {
+        const oppPublic = publicInfoOf(humanPlayer);
+        const readingPool = activeReadingKey ? aiPlayer.hand.filter(c => c.key === activeReadingKey) : [];
+        const handPool = readingPool.length > 0 ? readingPool : aiPlayer.hand;
+        const { selection } = chooseStrikeSelection({
+          hand: handPool, myPos: aiPlayer.pos, oppPublic, iAmInitiator: false, rng: this.rng,
+          samples: 100, buildExCardFn: (a, b) => this.engine.buildExCard(a, b),
+          myBoostMods: this.engine.activeBoostMods(aiPlayer), randomness: this.randomness,
+          myGaugeCount: this.engine.gaugeCount(aiPlayer), myExceeded: aiPlayer.exceeded,
+          myCharacterKey: aiPlayer.characterKey, myEddiePos: aiPlayer.eddiePos,
+          meFull: aiPlayer, turnNumber: this.engine.turn, oppKnownStrike: oppKnown,
+        });
+        dSel = this.engine.resolveStrikeCardSelection(aiPlayer, selection);
+        if (!dSel && readingPool.length > 0) {
+          dSel = this.engine.resolveStrikeCardSelection(aiPlayer, { type: 'hand', uid: readingPool[0].uid });
+        }
+      }
+      if (!dSel && !this.engine.gameOver) {
+        dSel = this.engine.resolveStrikeCardSelection(aiPlayer, { type: 'wildswing' });
+      }
+      if (dSel) {
+        dSel.criticalPaid = this.aiDecideCritical(aiPlayer, humanPlayer, dSel.card, dSel.fromWildSwing, false);
+        dSel.fuhaSpent = this.aiDecideFuhaSpend(aiPlayer, humanPlayer, dSel.card, dSel.fromWildSwing, false);
+        dSel.kunaiMode = this.aiDecideKunaiSpend(aiPlayer, humanPlayer, dSel.card, dSel.fromWildSwing, false);
+      }
       onDone(dSel);
     });
   }
@@ -3411,7 +3469,7 @@ class GameController {
             infoSet: this.engine.getInformationSet(aiP.id),
             request: req,
           });
-          const answer = wRes && wRes.payload ? wRes.payload.answer : false;
+          const answer = (wRes && wRes.payload && wRes.payload.answer !== undefined) ? wRes.payload.answer : undefined;
           res = gen.next(answer);
           continue;
         }
@@ -3420,12 +3478,29 @@ class GameController {
         ModernWorkerBridge.resolveStrikeYield(this.engine.getInformationSet(aiP.id), req).then((wRes) => {
           if (this._cpuRequestGen !== genId || this.engine.gameOver) return;
           this.cpuThinking = false;
-          const answer = wRes && wRes.payload ? wRes.payload.answer : undefined;
+          const answer = (wRes && wRes.payload && wRes.payload.answer !== undefined) ? wRes.payload.answer : undefined;
           this.driveStrikeGen(gen, answer);
-        }).catch(() => {
+        }).catch((err) => {
           if (this._cpuRequestGen !== genId) return;
+          console.error('[ModernWorkerBridge] resolveStrikeYield failed; using local fallback:', err);
           this.cpuThinking = false;
-          this.driveStrikeGen(gen, false);
+          const fallbackAnswer = req.type === 'self_move'
+            ? this.aiChooseSelfMoveSpace(req, aiP, oppP)
+            : resolveAIStrikeRequest(req, this.rng, this.randomness, {
+                hand: aiP.hand,
+                gauge: aiP.gauge,
+                life: aiP.life,
+                maxLife: aiP.maxLife,
+                myPos: aiP.pos,
+                oppPos: oppP.pos,
+                oppPublic: publicInfoOf(oppP),
+                myBoostMods: this.engine.activeBoostMods(aiP),
+                myExceeded: !!aiP.exceeded,
+                myCharacterKey: aiP.characterKey,
+                myEddiePos: aiP.eddiePos,
+                turnNumber: this.engine.turn,
+              });
+          this.driveStrikeGen(gen, fallbackAnswer);
         });
         return;
       }
@@ -3866,10 +3941,12 @@ class GameController {
         this.cpuThinking = false;
         const chosen = (res && res.payload && res.payload.chosenAction) ? res.payload.chosenAction : { type: 'prepare' };
         this._executeCpuAction(chosen);
-      }).catch(() => {
+      }).catch((err) => {
         if (this._cpuRequestGen !== gen || this.engine.gameOver) return;
+        console.error('[ModernWorkerBridge] planNeutral failed; using local fallback:', err);
         this.cpuThinking = false;
-        this._executeCpuAction({ type: 'prepare' });
+        const fallbackAct = chooseAction({ me: player, mePublicFull: player, oppPublic, canExceed: this.engine.canExceed(player), rng: this.rng, randomness: this.randomness, myBoostMods: this.engine.activeBoostMods(player), turnNumber: this.engine.turn });
+        this._executeCpuAction(fallbackAct || { type: 'prepare' });
       });
       return;
     }
@@ -4629,6 +4706,60 @@ class GameController {
       if (this.autoCoach) this.suggestStrike(true, { background: true, noRender: true });
       render();
     };
+    const runLocalInitStrike = () => {
+      let aSel;
+      if (player.chargedCard) {
+        const match = player.hand.find(c => c.key === player.chargedCard.key);
+        if (match && player.hand.length >= 3 && (player.chargedCard.type !== 'ultra' || this.engine.canPayUltra(player, player.chargedCard))) {
+          aSel = this.engine.resolveStrikeCardSelection(player, { type: 'ex_charged', uid2: match.uid });
+        }
+        if (!aSel) aSel = this.engine.resolveStrikeCardSelection(player, { type: 'charged' });
+      } else if (player.hand.length === 0) {
+        aSel = this.engine.resolveStrikeCardSelection(player, { type: 'wildswing' });
+      } else {
+        const { selection } = chooseStrikeSelection({
+          hand: player.hand, myPos: player.pos, oppPublic, iAmInitiator: true, rng: this.rng,
+          samples: 100, buildExCardFn: (a, b) => this.engine.buildExCard(a, b),
+          myBoostMods: this.engine.activeBoostMods(player), randomness: this.randomness,
+          myGaugeCount: this.engine.gaugeCount(player), myExceeded: player.exceeded,
+          myCharacterKey: player.characterKey, myEddiePos: player.eddiePos,
+          meFull: player, turnNumber: this.engine.turn, activeReadingKey,
+        });
+        aSel = this.engine.resolveStrikeCardSelection(player, selection);
+      }
+      if (!aSel && !this.engine.gameOver) {
+        aSel = this.engine.resolveStrikeCardSelection(player, { type: 'wildswing' });
+      }
+      if (!aSel) { this.mode = 'game_over'; render(); return; }
+      // Season 5 set-time option (see maybeAskSetTimeOption) — the CPU side resolves
+      // inline, so the callback runs synchronously here.
+      this.maybeAskSetTimeOption(player, human, aSel.card, true, () => {});
+      aSel.criticalPaid = this.aiDecideCritical(player, human, aSel.card, aSel.fromWildSwing, true);
+      aSel.fuhaSpent = this.aiDecideFuhaSpend(player, human, aSel.card, aSel.fromWildSwing, true);
+      aSel.kunaiMode = this.aiDecideKunaiSpend(player, human, aSel.card, aSel.fromWildSwing, true);
+      // Sagat's Innate/Exceed: "may place your attack face up for +SPD[/+POW]" —
+      // a real information-for-stats trade, so skip it on a Wild Swing (the
+      // engine treats even the owner as not knowing that card yet — see
+      // maybeAskCritical's hideCardName precedent for the same reasoning).
+      const char = CHARACTERS[player.characterKey];
+      if (canGoFaceUpWith(char, aSel.card) && !aSel.fromWildSwing) {
+        aSel.faceUp = chooseFaceUp({
+          card: aSel.card,
+          rng: this.rng,
+          randomness: this.randomness,
+          myPos: player.pos,
+          oppPublic,
+          myBoostMods: this.engine.activeBoostMods(player),
+          myExceeded: !!player.exceeded,
+          myCharacterKey: player.characterKey,
+          myGaugeCount: this.engine.gaugeCount(player),
+          myLife: player.life,
+          iInitiated: true,
+        });
+        if (aSel.faceUp) this.engine.setFaceUpThisStrike(player, true);
+      }
+      finalizeAiStrike(aSel);
+    };
     if ((player.hand.length > 0 || player.chargedCard) && this._hasModernBridge()) {
       const reqPayload = {
         type: 'solve_strike',
@@ -4659,68 +4790,15 @@ class GameController {
         if (this._cpuRequestGen !== gen || this.engine.gameOver) return;
         this.cpuThinking = false;
         finishInitStrike(res && res.payload ? res.payload.chosenAction : null);
-      }).catch(() => {
+      }).catch((err) => {
         if (this._cpuRequestGen !== gen) return;
+        console.error('[ModernWorkerBridge] solveStrike (initiate) failed; using local fallback:', err);
         this.cpuThinking = false;
-        const aSel = player.chargedCard
-          ? this.engine.resolveStrikeCardSelection(player, { type: 'charged' })
-          : this.engine.resolveStrikeCardSelection(player, { type: 'wildswing' });
-        finalizeAiStrike(aSel);
+        runLocalInitStrike();
       });
       return;
     }
-    let aSel;
-    if (player.chargedCard) {
-      const match = player.hand.find(c => c.key === player.chargedCard.key);
-      if (match && player.hand.length >= 3 && (player.chargedCard.type !== 'ultra' || this.engine.canPayUltra(player, player.chargedCard))) {
-        aSel = this.engine.resolveStrikeCardSelection(player, { type: 'ex_charged', uid2: match.uid });
-      }
-      if (!aSel) aSel = this.engine.resolveStrikeCardSelection(player, { type: 'charged' });
-    } else if (player.hand.length === 0) {
-      aSel = this.engine.resolveStrikeCardSelection(player, { type: 'wildswing' });
-    } else {
-      const { selection } = chooseStrikeSelection({
-        hand: player.hand, myPos: player.pos, oppPublic, iAmInitiator: true, rng: this.rng,
-        samples: 100, buildExCardFn: (a, b) => this.engine.buildExCard(a, b),
-        myBoostMods: this.engine.activeBoostMods(player), randomness: this.randomness,
-        myGaugeCount: this.engine.gaugeCount(player), myExceeded: player.exceeded,
-        myCharacterKey: player.characterKey, myEddiePos: player.eddiePos,
-        meFull: player, turnNumber: this.engine.turn, activeReadingKey,
-      });
-      aSel = this.engine.resolveStrikeCardSelection(player, selection);
-    }
-    if (!aSel && !this.engine.gameOver) {
-      aSel = this.engine.resolveStrikeCardSelection(player, { type: 'wildswing' });
-    }
-    if (!aSel) { this.mode = 'game_over'; render(); return; }
-    // Season 5 set-time option (see maybeAskSetTimeOption) — the CPU side resolves
-    // inline, so the callback runs synchronously here.
-    this.maybeAskSetTimeOption(player, human, aSel.card, true, () => {});
-    aSel.criticalPaid = this.aiDecideCritical(player, human, aSel.card, aSel.fromWildSwing, true);
-    aSel.fuhaSpent = this.aiDecideFuhaSpend(player, human, aSel.card, aSel.fromWildSwing, true);
-    aSel.kunaiMode = this.aiDecideKunaiSpend(player, human, aSel.card, aSel.fromWildSwing, true);
-    // Sagat's Innate/Exceed: "may place your attack face up for +SPD[/+POW]" —
-    // a real information-for-stats trade, so skip it on a Wild Swing (the
-    // engine treats even the owner as not knowing that card yet — see
-    // maybeAskCritical's hideCardName precedent for the same reasoning).
-    const char = CHARACTERS[player.characterKey];
-    if (canGoFaceUpWith(char, aSel.card) && !aSel.fromWildSwing) {
-      aSel.faceUp = chooseFaceUp({
-        card: aSel.card,
-        rng: this.rng,
-        randomness: this.randomness,
-        myPos: player.pos,
-        oppPublic,
-        myBoostMods: this.engine.activeBoostMods(player),
-        myExceeded: !!player.exceeded,
-        myCharacterKey: player.characterKey,
-        myGaugeCount: this.engine.gaugeCount(player),
-        myLife: player.life,
-        iInitiated: true,
-      });
-      if (aSel.faceUp) this.engine.setFaceUpThisStrike(player, true);
-    }
-    finalizeAiStrike(aSel);
+    runLocalInitStrike();
   }
 
   setupDefendConstraints(attacker, defender) {

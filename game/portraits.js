@@ -60,6 +60,12 @@ const FIGHTER_PHOTOS = {
   johnnycage: '/assets/portraits/photos/johnnycage.jpg',
   sonya: '/assets/portraits/photos/sonya.jpg',
   liukang: '/assets/portraits/photos/liukang.jpg',
+  rose: '/assets/portraits/photos/rose.jpg',
+  slayer: '/assets/portraits/photos/slayer.jpg',
+  makoto: '/assets/portraits/photos/makoto.jpg',
+  baraka: '/assets/portraits/photos/baraka.jpg',
+  laura: '/assets/portraits/photos/laura.jpg',
+  birdie: '/assets/portraits/photos/birdie.jpg',
 };
 
 const FIGHTER_HEADSHOTS = {
@@ -120,6 +126,12 @@ const FIGHTER_HEADSHOTS = {
   johnnycage: '/assets/portraits/headshots/johnnycage.jpg',
   sonya: '/assets/portraits/headshots/sonya.jpg',
   liukang: '/assets/portraits/headshots/liukang.jpg',
+  rose: '/assets/portraits/headshots/rose.jpg',
+  slayer: '/assets/portraits/headshots/slayer.jpg',
+  makoto: '/assets/portraits/headshots/makoto.jpg',
+  baraka: '/assets/portraits/headshots/baraka.jpg',
+  laura: '/assets/portraits/headshots/laura.jpg',
+  birdie: '/assets/portraits/headshots/birdie.jpg',
 };
 
 // FIGHTER_POPOUTS: two-layer transparent alpha-WebP cutout sets (base + overhang)
@@ -182,4 +194,10 @@ const FIGHTER_POPOUTS = {
   johnnycage: { base: '/assets/portraits/popouts/johnnycage_base.webp', overhang: '/assets/portraits/popouts/johnnycage_overhang.webp', panX: '-1%', zoomHeight: '114%' },
   sonya: { base: '/assets/portraits/popouts/sonya_base.webp', overhang: '/assets/portraits/popouts/sonya_overhang.webp', panX: '-1%', zoomHeight: '114%' },
   liukang: { base: '/assets/portraits/popouts/liukang_base.webp', overhang: '/assets/portraits/popouts/liukang_overhang.webp', panX: '-1%', zoomHeight: '114%' },
+  rose: { base: '/assets/portraits/popouts/rose_base.webp', overhang: '/assets/portraits/popouts/rose_overhang.webp', panX: '-1%', zoomHeight: '114%' },
+  slayer: { base: '/assets/portraits/popouts/slayer_base.webp', overhang: '/assets/portraits/popouts/slayer_overhang.webp', panX: '-1%', zoomHeight: '114%' },
+  makoto: { base: '/assets/portraits/popouts/makoto_base.webp', overhang: '/assets/portraits/popouts/makoto_overhang.webp', panX: '-1%', zoomHeight: '114%' },
+  baraka: { base: '/assets/portraits/popouts/baraka_base.webp', overhang: '/assets/portraits/popouts/baraka_overhang.webp', panX: '-1%', zoomHeight: '114%' },
+  laura: { base: '/assets/portraits/popouts/laura_base.webp', overhang: '/assets/portraits/popouts/laura_overhang.webp', panX: '-1%', zoomHeight: '114%' },
+  birdie: { base: '/assets/portraits/popouts/birdie_base.webp', overhang: '/assets/portraits/popouts/birdie_overhang.webp', panX: '-1%', zoomHeight: '114%' },
 };

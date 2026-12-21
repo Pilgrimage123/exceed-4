@@ -1,4 +1,4 @@
-// Czech ('cs') Locale Overlay — Mortal Kombat Roster (Scorpion, Sub-Zero, Raiden, Goro, Johnny Cage, Sonya Blade & Liu Kang, 56 cards)
+// Czech ('cs') Locale Overlay — Mortal Kombat Roster (Scorpion, Sub-Zero, Raiden, Goro, Johnny Cage, Sonya Blade, Liu Kang & Baraka, 64 cards)
 (function () {
   if (typeof I18n === 'undefined') return;
   I18n.registerLocale('cs', {
@@ -39,6 +39,11 @@
         blurb: 'Šaolinský mnich a vyvolený šampion Říše Země. Trestá soupeře posílenými Normálními útoky, neúprosnými kopy Flying Dragon a Bicycle Kick a zakončuje boj Fatalitou Dragon Transformation.',
         innateText: 'Základní — Když zahájíš Úder Normálním útokem, máš +1 Síla.\nDOKONČI HO! — Začíná s Fatalitou Dragon Transformation odloženou stranou. Odemkne se do Ruky, když jsi v Exceedu a soupeř má 6 nebo méně životů.',
         exceedText: 'Exceed — Při aktivaci Exceedu proveď Přiblížení 2 a dober 1 kartu. Když zahájíš Úder Normálním útokem, máš +1 Síla a +1 Rychlost. Zásah (Speciální nebo Ultra): Získej 1 život.\nDOKONČI HO! — Odemkni Dragon Transformation do Ruky, když má soupeř 6 nebo méně životů.',
+      },
+      baraka: {
+        blurb: 'Zuřivý tarkatanský válečník s párem výsuvných čepelí v předloktích. Rozřezává obrněné soupeře zblízka, způsobuje krvácení útokem Gutted a zakončuje boj Fatalitou Blade Impale.',
+        innateText: 'Základní — Když zahájíš Úder na Dosahu 1, tvůj útok Ignoruje Zbroj.\nDOKONČI HO! — Začíná s Fatalitou Blade Impale odloženou stranou. Odemkne se do Ruky, když jsi v Exceedu a soupeř má 7 nebo méně životů.',
+        exceedText: 'Exceed — Při aktivaci Exceedu Postup 2 a dober 1 kartu. Když zahájíš Úder na Dosahu 1–2, tvůj útok má +1 Síla a Ignoruje Zbroj.\nDOKONČI HO! — Odemkni Blade Impale do Ruky, když má soupeř 7 nebo méně životů.',
       },
     },
     cards: {
@@ -264,6 +269,39 @@
       },
       liukang_dragon_fatality: {
         text: 'DOKONČI HO! (Odemkne se v Exceedu při ≤ 6 životech soupeře. Jen Útočník.)\nPřed: Přiblížení 1.\nZásah: Pokud tento útok způsobí poškození, vyhráváš hru.\nÚklid: Odstraň tuto kartu ze hry.',
+        boostText: 'Fatalita: Nelze zahrát jako Posílení, utratit za Energii ani odhodit.',
+      },
+      // Baraka
+      baraka_chop_chop: {
+        text: 'Před: Přiblížení 1.\nZásah: Odtlačení 1.',
+        boostText: '[+] +2 Síla.',
+      },
+      baraka_blade_spark: {
+        text: 'Zásah: Odtlačení 1.',
+        boostText: '[+] +0~1 Dosah, +1 Rychlost.',
+      },
+      baraka_blade_charge: {
+        text: 'Před: Přiblížení 2.\nZásah: Odtlačení 2.',
+        boostText: 'Přiblížení 2, poté proveď Úder.',
+      },
+      baraka_blade_spin: {
+        text: 'Zásah: Odtlačení 2. Získej Výhodu.',
+        boostText: '[+] +1 Zbroj, +2 Obrana.',
+      },
+      baraka_gutted: {
+        text: 'Ignoruje Obranu.\nZásah: Soupeř ztratí 1 život.',
+        boostText: '[+] +1 Síla. Ignoruje Obranu.',
+      },
+      baraka_tarkatan_rush: {
+        text: 'Před: Přiblížení 3.\nZásah: Odtlačení 2. Získej Výhodu.',
+        boostText: 'Pohyb až o 2. Dober 1.',
+      },
+      baraka_severed_fury: {
+        text: 'Před: Přiblížení 2. Ignoruje Obranu.\nZásah: Odtlačení 3.',
+        boostText: '[+] +2 Síla, +1 Rychlost.',
+      },
+      baraka_blade_impale: {
+        text: 'DOKONČI HO! (Odemkne se v Exceedu při ≤ 7 životech soupeře. Jen Útočník.)\nPřed: Přiblížení 1. Ignoruje Zbroj.\nZásah: Pokud tento útok způsobí poškození, vyhráváš hru.\nÚklid: Odstraň tuto kartu ze hry.',
         boostText: 'Fatalita: Nelze zahrát jako Posílení, utratit za Energii ani odhodit.',
       },
     },

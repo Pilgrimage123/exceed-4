@@ -114,6 +114,21 @@
         innateText: 'Základní — Tvé Běžné útoky mají +1 Rychlost a −1 Síla.',
         exceedText: 'Exceed — Při Exceedu Postup až o 2. Tvé Běžné útoky mají +1 Rychlost. Tvé útoky mají +1 Síla, pokud jsi tento Úder zahájil.',
       },
+      rose: {
+        blurb: 'Italská věštkyně ovládající Soul Power. Pohlcuje soupeřovy výpady obrannou Zbrojí a Obranou, ruší dalekonosné projektily pomocí Soul Reflect a v Exceedu přechází do smrtící kontroly na Dosahu 3+.',
+        innateText: 'Základní — Když se bráníš v Úderu, máš +1 Zbroj.',
+        exceedText: 'Exceed — Při aktivaci Exceedu dober 1 kartu. Když se bráníš v Úderu, máš +1 Zbroj a +1 Obrana. Na Dosahu 3 nebo více mají tvé útoky +1 Síla.',
+      },
+      laura: {
+        blurb: 'Brazilská zápasnice stylu Matsuda Jiu-Jitsu. Kryje nástup za pomalými projektily Thunder Clap, mění získanou Výhodu v drtivé série s +1 Rychlostí/+1 Sílou a láme Zbroj chvatem Sunset Wheel.',
+        innateText: 'Základní — Když zahájíš Úder v tahu získaném z Výhody, má tvůj útok +1 Rychlost.',
+        exceedText: 'Exceed — Při aktivaci Exceedu Přiblížení 2 a dober 1. Když zahájíš Úder v tahu získaném z Výhody, má tvůj útok +1 Síla a +1 Rychlost.',
+      },
+      birdie: {
+        blurb: 'Britský punkový těžkotonážník s ocelovým řetězem. Ovládá střední Dosah 2–3 s bonusovou Zbrojí, přitahuje soupeře do těžkých chvatů a doplňuje životy svačinou.',
+        innateText: 'Základní — Na Dosahu 2 nebo 3 mají tvé útoky +1 Zbroj.',
+        exceedText: 'Exceed — Při aktivaci Exceedu Přitáhni až o 2 a získej 2 životy. Na Dosahu 2 nebo 3 mají tvé útoky +1 Síla a +1 Zbroj.',
+      },
     },
     cards: {
       // Ryu
@@ -836,6 +851,108 @@
       kimberly_bushin_scramble: {
         text: 'Před: Postup 3.\nZásah: Odtlačení nebo Přitažení 2. Pokud jsi během tohoto Úderu prošel přes soupeře, +2 Síla.',
         boostText: 'Postup až o 3, poté proveď Úder.',
+      },
+      // Rose
+      rose_soul_spark: {
+        text: 'Zásah: Odtlačení 1.',
+        criticalText: 'Kritický: +2 Rychlost.',
+        boostText: '[+] +0~1 Dosah, +1 Síla.',
+      },
+      rose_soul_spiral: {
+        text: 'Před: Přiblížení 2.\nZásah: Odtlačení 2.',
+        criticalText: 'Kritický: Ignoruje Obranu.',
+        boostText: 'Přiblížení 2. Dober 1.',
+      },
+      rose_soul_reflect: {
+        text: 'Útoky na Dosahu 4+ tě nezasáhnou.\nZásah: Získej 1 Ukazatel.',
+        criticalText: 'Kritický: +2 Síla.',
+        boostText: '[+] Útoky na Dosahu 4+ tě nezasáhnou. +1 Zbroj.',
+      },
+      rose_soul_throw: {
+        text: 'Ignoruje Zbroj.\nZásah: Odtlačení 2. Získej Výhodu.',
+        criticalText: 'Kritický: +1 Síla, +2 Obrana.',
+        boostText: '[+] +1 Síla. Ignoruje Zbroj.',
+      },
+      rose_soul_piede: {
+        text: 'Před: Ústup 1.\nZásah: Dober 1.',
+        criticalText: 'Kritický: +1 Síla, +1 Rychlost.',
+        boostText: 'Pohyb až o 2, poté proveď Úder.',
+      },
+      rose_aura_soul_spark: {
+        text: 'Ignoruje Zbroj.\nZásah: Odtlačení 3.',
+        boostText: '[+] +2 Síla, +1 Obrana.',
+      },
+      rose_soul_satellite: {
+        text: 'Před: Přiblížení 1.\nZásah: Získej Výhodu. Dober 1.',
+        boostText: '[+] +1 Síla, +1 Rychlost, +1 Zbroj. Udrž: Pokud jsi nebyl Omráčen.',
+      },
+      // Laura
+      laura_bolt_charge: {
+        text: 'Před: Přiblížení 2.\nZásah: Získej Výhodu.',
+        criticalText: 'Kritický: +2 Síla.',
+        boostText: '[+] +1 Rychlost. Před: Postup 1.',
+      },
+      laura_thunder_clap: {
+        text: 'Zásah: Přitažení 1. Získej Výhodu.',
+        criticalText: 'Kritický: +1 Síla, +2 Rychlost.',
+        boostText: '[+] +0~1 Dosah. Zásah: Získej Výhodu.',
+      },
+      laura_sunset_wheel: {
+        text: 'Ignoruje Zbroj.\nZásah: Odtlačení 1. Získej Výhodu.',
+        criticalText: 'Kritický: +2 Síla.',
+        boostText: 'Přiblížení 2. Dober 1.',
+      },
+      laura_split_river: {
+        text: 'Před: Postup 2.\nZásah: Odtlačení 1.',
+        criticalText: 'Kritický: Ignoruje Obranu.',
+        boostText: 'Pohyb až o 2, poté proveď Úder.',
+      },
+      laura_linear_movement: {
+        text: 'Před: Přiblížení 1.\nPo: Ústup 1.',
+        criticalText: 'Kritický: +1 Síla, +1 Rychlost.',
+        boostText: 'Dober 1. Postup 2 nebo Ústup 2.',
+      },
+      laura_inazuma_spin_hold: {
+        text: 'Před: Přiblížení 2.\nIgnoruje Zbroj.\nZásah: Získej Výhodu.',
+        boostText: '[+] +1 Síla, +1 Rychlost. Ignoruje Zbroj.',
+      },
+      laura_shock_stance: {
+        text: 'Před: Přiblížení 2.\nZásah: Přitažení 2. Dober 1.',
+        boostText: '[+] +1 Síla, +1 Rychlost, +1 Obrana. Udrž: Pokud jsi nebyl Omráčen.',
+      },
+      // Birdie
+      birdie_hanging_chain: {
+        text: 'Zásah: Přitažení 2.',
+        criticalText: 'Kritický: +2 Síla.',
+        boostText: '[+] +0~1 Dosah, +1 Zbroj.',
+      },
+      birdie_bull_head: {
+        text: 'Před: Přiblížení 2.\nZásah: Odtlačení 1.',
+        criticalText: 'Kritický: Ignoruje Zbroj.',
+        boostText: '[+] +1 Zbroj, +2 Obrana.',
+      },
+      birdie_bull_horn: {
+        text: 'Před: Postup 2.\nZásah: Odtlačení 2.',
+        criticalText: 'Kritický: +2 Rychlost.',
+        boostText: 'Přiblížení 2. Dober 1.',
+      },
+      birdie_bull_revenger: {
+        text: 'Ignoruje Zbroj.\nZásah: Přitažení 1. Získej 1 život.',
+        criticalText: 'Kritický: +1 Síla, +2 Obrana.',
+        boostText: 'Přitažení 2. Dober 1.',
+      },
+      birdie_banana_break: {
+        text: 'Zásah: Získej 1 Ukazatel. Odtlačení 1.',
+        criticalText: 'Kritický: +1 Síla, +2 Rychlost.',
+        boostText: 'Získej 2 životy. Dober 1.',
+      },
+      birdie_killing_head: {
+        text: 'Ignoruje Zbroj.\nZásah: Přitažení 2.',
+        boostText: '[+] +2 Síla, +1 Zbroj.',
+      },
+      birdie_skip_to_my_chain: {
+        text: 'Zásah: Přitažení 2. Získej 2 životy.',
+        boostText: '[+] +1 Síla, +1 Rychlost, +1 Zbroj. Udrž: Pokud jsi nebyl Omráčen.',
       },
     },
   });

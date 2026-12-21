@@ -746,6 +746,20 @@ export function getCancelBehaviorInfo(
       // ignore
     }
   }
+  if (powBonus === 0 && typeof charDef.attackStatMods === 'function') {
+    try {
+      const dummyCanceled: Record<string, any> = {
+        ...dummyPlayer,
+        canceledThisTurn: true,
+        turnState: { canceledThisTurn: true },
+      };
+      const mods = charDef.attackStatMods(dummyCanceled, { type: 'special', pow: 4, spd: 4 }, { initiator: true, dist: 1 }) || {};
+      const effPow = (Number(mods.pow) || 0) + (Number(mods.spd) || 0) * 0.75 + (mods.ignoreArmor ? 0.5 : 0);
+      if (effPow > 0) powBonus = effPow;
+    } catch {
+      // ignore
+    }
+  }
 
   const out: CancelBehaviorInfo = { hasMove, moveAmount, draws, powBonus };
   if (charKey) _cancelBehaviorCache.set(cacheKey, out);

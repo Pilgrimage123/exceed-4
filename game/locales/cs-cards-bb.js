@@ -1,4 +1,4 @@
-// Czech ('cs') Locale Overlay — BlazBlue Roster (9 fighters, 72 cards)
+// Czech ('cs') Locale Overlay — BlazBlue Roster (10 fighters, 80 cards)
 (function () {
   if (typeof I18n === 'undefined') return;
   I18n.registerLocale('cs', {
@@ -57,6 +57,12 @@
         innateText: 'Základní — Úklid: Můžeš odhalit vrchní kartu Balíčku. Pokud má Trvalé posílení, zahraj ho a Udrž ho; jinak ji odhoď.',
         exceedText: 'Exceed — Úklid: Můžeš odhalit vrchní kartu Balíčku. Pokud má Trvalé posílení, zahraj ho; jinak ji odhoď. V obou případech můžeš Udržet jedno ze svých Trvalých posílení.',
         overdriveText: 'Pokud má odhozená karta Trvalé posílení, zahraj toto Posílení.',
+      },
+      makoto: {
+        blurb: 'Nespoutaná veverčí bojovnice s těžkými mosaznými tonfami. Z každého tvrdého zásahu za 5+ poškození nabíjí 4-Ukazatelový Exceed a lavinu Přetížení vrcholící Astrálním úderem Planet Crusher.',
+        innateText: 'Základní — Po: Pokud tvůj útok způsobil 5 nebo více poškození, získej 1 Ukazatel.',
+        exceedText: 'Exceed — Při aktivaci Exceedu Přiblížení 2 a dober 1 kartu. Tvé Speciální a Ultra karty mají +1 Síla. Po: Pokud tvůj útok způsobil 5 nebo více poškození, získej 1 život a 1 Ukazatel.',
+        overdriveText: 'Vyber: Přiblížení 1 nebo Dober 1.',
       },
     },
     cards: {
@@ -364,6 +370,39 @@
       plat_shining_layered_force: {
         text: 'Před: Odtlačení nebo Přitažení 2.\nZásah: Odtlačení 8.',
         boostText: 'Dober 2. Zapečeť tuto kartu a proveď další akci.',
+      },
+      // Makoto Nanaya
+      makoto_comet_cannon: {
+        text: 'Po: Přiblížení 2.',
+        boostText: '[+] +1 Rychlost, +0~1 Dosah.',
+      },
+      makoto_asteroid_vision: {
+        text: 'Před: Postup 2. Pokud jsi přešel přes soupeře, +1 Síla.',
+        boostText: 'Postup 2, poté proveď Úder.',
+      },
+      makoto_lightning_arrow: {
+        text: 'Před: Přiblížení 2.\nZásah: Odtlačení 2. Získej Výhodu.',
+        boostText: '[+] Před: Přiblížení 2. +1 Síla.',
+      },
+      makoto_lunatic_upper: {
+        text: 'Ignoruje Zbroj.\nZásah: Odtlačení 2.',
+        boostText: '[+] +1 Zbroj, +2 Obrana.',
+      },
+      makoto_mars_chopper: {
+        text: 'Před: Přiblížení 1. Ignoruje Obranu.',
+        boostText: '[+] +2 Síla.',
+      },
+      makoto_big_bang_smash: {
+        text: 'Před: Přiblížení 2.\nZásah: Odtlačení 3. Získej Výhodu.',
+        boostText: 'Přiblížení 2. Dober 1.',
+      },
+      makoto_particle_flare: {
+        text: 'Před: Přiblížení 2. Ignoruje Zbroj.\nZásah: Odtlačení 3.',
+        boostText: 'Pohyb až o 2, poté proveď Úder.',
+      },
+      makoto_planet_crusher: {
+        text: 'Před: Přiblížení 2. Ignoruje Zbroj a Ignoruje Obranu.\nZásah: Odtlačení 4.',
+        boostText: 'Přiblížení 3. Dober 2. Zapečeť tuto kartu a proveď další akci.',
       },
     },
   });

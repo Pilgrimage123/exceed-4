@@ -157,11 +157,21 @@ function computeInfoSetKey(
     act.reshuffleUsed ? 1 : 0,
     opp.reshuffleUsed ? 1 : 0,
     act.advantage ? 1 : 0,
+    act.turnState?.hadAdvantageThisTurn ? 1 : 0,
+    act.turnState?.canceledThisTurn ? 1 : 0,
     act.extraActionsRemaining || 0,
     act.chargedCard ? act.chargedCard.key : '',
     opp.chargedCard ? 1 : 0,
     Array.isArray(act.fuhaCards) ? act.fuhaCards.length : 0,
     Array.isArray(opp.fuhaCards) ? opp.fuhaCards.length : 0,
+    act.kunai || 0,
+    opp.kunai || 0,
+    Array.isArray(act.poisonClouds) ? act.poisonClouds.length : 0,
+    Array.isArray(opp.poisonClouds) ? opp.poisonClouds.length : 0,
+    Array.isArray(act.sealedCards) ? act.sealedCards.length : 0,
+    Array.isArray(opp.sealedCards) ? opp.sealedCards.length : 0,
+    Array.isArray(act.overdrive) ? act.overdrive.length : 0,
+    Array.isArray(opp.overdrive) ? opp.overdrive.length : 0,
     actBoosts,
     oppBoosts,
     handSig,
@@ -217,6 +227,18 @@ function buildStrikeMemoKey(
     opp.chargedCard ? 1 : 0,
     Array.isArray(me.fuhaCards) ? me.fuhaCards.length : 0,
     Array.isArray(opp.fuhaCards) ? opp.fuhaCards.length : 0,
+    me.kunai || 0,
+    opp.kunai || 0,
+    me.turnState?.hadAdvantageThisTurn ? 1 : 0,
+    opp.turnState?.hadAdvantageThisTurn ? 1 : 0,
+    me.turnState?.canceledThisTurn ? 1 : 0,
+    opp.turnState?.canceledThisTurn ? 1 : 0,
+    Array.isArray(me.poisonClouds) ? me.poisonClouds.length : 0,
+    Array.isArray(opp.poisonClouds) ? opp.poisonClouds.length : 0,
+    Array.isArray(me.sealedCards) ? me.sealedCards.length : 0,
+    Array.isArray(opp.sealedCards) ? opp.sealedCards.length : 0,
+    Array.isArray(me.overdrive) ? me.overdrive.length : 0,
+    Array.isArray(opp.overdrive) ? opp.overdrive.length : 0,
     myBoosts,
     oppBoosts,
     myHand,
@@ -430,8 +452,12 @@ function pickFastRolloutStrikeSelection(
     let score = inRange
       ? 1.8 + 0.35 * (c.pow || 0) + 0.32 * (c.spd || 0) + 0.2 * (c.arm || 0) + 0.12 * (c.grd || 0)
       : -0.6 + 0.15 * (c.arm || 0) + 0.1 * (c.grd || 0);
+    if (c.alwaysMiss && !isInitiator) {
+      // Defensive Block/Guard cards are viable only when holding solid ARM/GRD.
+      score = Math.max(score, -0.15 + 0.22 * (c.arm || 0) + 0.18 * (c.grd || 0));
+    }
     if (c.type === 'ultra' && inRange) score += 0.9;
-    score += (rng() - 0.5) * 0.4;
+    if (inRange && (c.pow || 0) >= opp.life) score += 2.0;
     if (score > bestScore) {
       bestScore = score;
       bestChoice = copies.length >= 2 && inRange && score > 3.6
@@ -591,15 +617,21 @@ function executeSampledStrikeInSearch(
   const rootAct = eq.actions[rootIdx] || eq.chosenAction;
 
   const rootIsInitiator = initiatorId === rootActorId;
-  const oppSel = pickFastRolloutStrikeSelection(
-    simEngine,
-    oppPlayer,
-    rootPlayer,
-    !rootIsInitiator,
-    !rootIsInitiator && freeCritical,
-    globals.CHARACTERS,
-    rng,
-  );
+  let oppSel: Record<string, any> | null;
+  if (rootIsInitiator && !oppPlayer.chargedCard && eq.opponentActions.length > 0) {
+    const oppAct = sampleLegalDefenderAction(eq, oppPlayer, rng);
+    oppSel = materializeConcreteStrikeSelection(simEngine, oppPlayer, rootPlayer, oppAct, false, false);
+  } else {
+    oppSel = pickFastRolloutStrikeSelection(
+      simEngine,
+      oppPlayer,
+      rootPlayer,
+      !rootIsInitiator,
+      !rootIsInitiator && freeCritical,
+      globals.CHARACTERS,
+      rng,
+    );
+  }
   if (!oppSel || simEngine.gameOver) return false;
 
   const rootSel = materializeConcreteStrikeSelection(
@@ -919,8 +951,7 @@ export function planNeutralTurn(
         bestIdx = i;
       }
     }
-    // Keep selectPuct referenced for parity check when all edges visited
-    if (node.totalVisits > legal.length * 2 && bestIdx < 0) {
+    if (bestIdx < 0) {
       bestIdx = selectPuct(puctEdges, cPuct) ?? 0;
     }
 
@@ -952,7 +983,7 @@ export function planNeutralTurn(
     };
 
     if (chosen.payload.type === 'strike') {
-      if (depth > strikeSampleDepth) {
+      if (depth > 0 || depth > strikeSampleDepth) {
         if (depth <= 1) {
           const eq = solveStrikeCached(simEngine, actingId, false);
           val = evaluateNormalizedUtility(eq.gameValue, 14.0);
@@ -967,13 +998,15 @@ export function planNeutralTurn(
           }
         }
       } else {
+        // Anchor root Strike evaluation on Layer 2's exact minimax value while blending in one
+        // equilibrium-sampled continuation to prevent noisy rollouts from overpowering the solver.
         const eq = solveStrikeCached(simEngine, actingId, false);
+        const vEq = evaluateNormalizedUtility(eq.gameValue, 14.0);
         const continued = executeSampledStrikeInSearch(simEngine, rootActorId, actingId, eq, false, globals, rng);
-        if (!continued || simEngine.gameOver || simEngine.winner) {
-          val = evalLeafState(simEngine);
-        } else {
-          val = descendOrRollout(depth + 1);
-        }
+        const vCont = !continued || simEngine.gameOver || simEngine.winner
+          ? evalLeafState(simEngine)
+          : descendOrRollout(depth + 1);
+        val = 0.75 * vEq + 0.25 * vCont;
       }
     } else {
       const bound = bindPayloadToDeterminization(simEngine, actingId, chosen.payload);
@@ -984,7 +1017,7 @@ export function planNeutralTurn(
       } else if (step.gameOver || simEngine.gameOver || simEngine.winner) {
         val = evalLeafState(simEngine);
       } else if (step.needsStrike) {
-        if (depth > strikeSampleDepth) {
+        if (depth > 0 || depth > strikeSampleDepth) {
           if (depth <= 1) {
             const eq = solveStrikeCached(simEngine, actingId, !!step.freeCritical);
             val = evaluateNormalizedUtility(eq.gameValue, 14.0);
@@ -994,6 +1027,7 @@ export function planNeutralTurn(
           }
         } else {
           const eq = solveStrikeCached(simEngine, actingId, !!step.freeCritical);
+          const vEq = evaluateNormalizedUtility(eq.gameValue, 14.0);
           const continued = executeSampledStrikeInSearch(
             simEngine,
             rootActorId,
@@ -1003,11 +1037,10 @@ export function planNeutralTurn(
             globals,
             rng,
           );
-          if (!continued || simEngine.gameOver || simEngine.winner) {
-            val = evalLeafState(simEngine);
-          } else {
-            val = descendOrRollout(depth + 1);
-          }
+          const vCont = !continued || simEngine.gameOver || simEngine.winner
+            ? evalLeafState(simEngine)
+            : descendOrRollout(depth + 1);
+          val = 0.75 * vEq + 0.25 * vCont;
         }
       } else {
         val = descendOrRollout(depth + 1);
@@ -1109,16 +1142,22 @@ export function planNeutralTurn(
   }
 
   // Deterministic root selection: Student/Warrior pick argmax over persona-tilted Q-values;
-  // Champion picks highest-visit (tie-break qValue) without persona bias or artificial noise.
+  // Champion picks highest Q-value among well-explored edges (preventing prior-driven suboptimal picks
+  // while filtering out noisy 1-visit flukes).
   if (personaWeight > 0) {
     rootActions.sort((a, b) => {
       if (Math.abs(b.qValue - a.qValue) > 1e-6) return b.qValue - a.qValue;
       return b.visits - a.visits;
     });
   } else {
+    const maxVisits = rootActions.reduce((m, r) => (r.visits > m ? r.visits : m), 0);
+    const minStableVisits = Math.max(2, Math.floor(maxVisits * 0.3));
     rootActions.sort((a, b) => {
-      if (b.visits !== a.visits) return b.visits - a.visits;
-      return b.qValue - a.qValue;
+      const aStable = a.visits >= minStableVisits ? 1 : 0;
+      const bStable = b.visits >= minStableVisits ? 1 : 0;
+      if (bStable !== aStable) return bStable - aStable;
+      if (Math.abs(b.qValue - a.qValue) > 1e-6) return b.qValue - a.qValue;
+      return b.visits - a.visits;
     });
   }
 

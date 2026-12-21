@@ -631,9 +631,9 @@ test('Custom fighter differentiation, Fighter Select ordering (Set/Difficulty/Co
       customKeys,
       bIsCustom: bStats.isCustom,
       modalHasCustomBadge: modalHTML.includes('fp-portrait-custom-badge') && modalHTML.includes('CUSTOM'),
-      setHtmlAllHasSF21: setHtmlAll.includes('Street Fighter (21)'),
-      setHtmlAllHasGG20: setHtmlAll.includes('Guilty Gear Strive (20)'),
-      setHtmlAllHasBB9: setHtmlAll.includes('BlazBlue (9)'),
+      setHtmlAllHasSF24: setHtmlAll.includes('Street Fighter (24)'),
+      setHtmlAllHasGG21: setHtmlAll.includes('Guilty Gear Strive (21)'),
+      setHtmlAllHasBB10: setHtmlAll.includes('BlazBlue (10)'),
       setHtmlAllHasCustomCard: setHtmlAll.includes('fighter-card-custom-badge'),
       hideFlag,
       setHtmlHiddenHasSF12: setHtmlHidden.includes('Street Fighter (12)'),
@@ -646,12 +646,12 @@ test('Custom fighter differentiation, Fighter Select ordering (Set/Difficulty/Co
     };
   })()`);
 
-  assert.deepEqual(JSON.parse(JSON.stringify(res.customKeys)), ['balrog', 'blanka', 'dhalsim', 'ehonda', 'fang', 'goro', 'ibuki', 'johnnycage', 'juri', 'kimberly', 'liukang', 'raiden', 'rashid', 'scorpion', 'sonya', 'subzero']);
+  assert.deepEqual(JSON.parse(JSON.stringify(res.customKeys)), ['balrog', 'baraka', 'birdie', 'blanka', 'dhalsim', 'ehonda', 'fang', 'goro', 'ibuki', 'johnnycage', 'juri', 'kimberly', 'laura', 'liukang', 'makoto', 'raiden', 'rashid', 'rose', 'scorpion', 'slayer', 'sonya', 'subzero']);
   assert.equal(res.bIsCustom, true);
   assert.equal(res.modalHasCustomBadge, true);
-  assert.equal(res.setHtmlAllHasSF21, true);
-  assert.equal(res.setHtmlAllHasGG20, true);
-  assert.equal(res.setHtmlAllHasBB9, true);
+  assert.equal(res.setHtmlAllHasSF24, true);
+  assert.equal(res.setHtmlAllHasGG21, true);
+  assert.equal(res.setHtmlAllHasBB10, true);
   assert.equal(res.setHtmlAllHasCustomCard, true);
   assert.equal(res.hideFlag, true);
   assert.equal(res.setHtmlHiddenHasSF12, true);

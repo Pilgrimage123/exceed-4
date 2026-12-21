@@ -3759,6 +3759,7 @@ function paint() {
         johnnycage: '🕶️',
         sonya: '💋',
         liukang: '🐉',
+        baraka: '⚔️',
       };
       const fatalityIcon = (winnerPlayer && FATALITY_ICONS[winnerPlayer.characterKey]) || '🔥';
       app.innerHTML = `<div class="center-screen fatality-victory-screen">

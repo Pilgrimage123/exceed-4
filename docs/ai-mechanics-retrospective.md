@@ -2,7 +2,7 @@
 
 > **Historical Note ([ADR-0014](./adr/0014-modern-js-ts-planner-on-headless-rules-oracle.md)):** Empirical post-mortem of legacy **Classic JS** (`game/ai.js`) mechanics disconnects. `game/ai.js` is now frozen as a benchmark baseline; active AI development follows the JS/TS **Modern Planner** in [cpu-ai-core-architectural-analysis.md](./cpu-ai-core-architectural-analysis.md).  
 > **Companion References:** [`docs/ggst-ai-findings-and-suggestions.md`](./ggst-ai-findings-and-suggestions.md) · [`docs/cards-and-rules-external-audit.md`](./cards-and-rules-external-audit.md)  
-> **Scope:** Engineering experience, root-cause diagnostics, mathematical models, and real-world failure modes solved while upgrading the Exceed CPU AI across Season 5 (*BlazBlue*), Season 2 (*Street Fighter*), and Season 7 (*Guilty Gear -Strive-*).
+> **Scope:** Engineering experience, root-cause diagnostics, mathematical models, and real-world failure modes solved while upgrading the Exceed CPU AI across Season 5 (*BlazBlue*), Season 2 (*Street Fighter*), and Season 7 (*Guilty Gear -Strive-*). Sections 1–5 document the legacy Classic JS engine (`game/ai.js`); Section 6 documents the **Modern Planner** (`src/ai/`) and `game/ui.js` worker bridge (`2026-12-20`).
 
 ---
 
@@ -154,3 +154,57 @@ Following the read-only architectural diagnosis (`docs/cpu-ai-core-architectural
    - **What failed before:** Relying purely on `:hover` for fighter descriptions left mobile touchscreen players with zero archetype or piloting cues, and long Innate actions clipped awkwardly on narrow buttons.
    - **What worked:** Providing permanently visible subtitle badges (`Low Diff • Street Fighter`), a 2-column mobile grid on `<= 520px`, 2-line clamped action button labels, and responsive modal header controls.
 
+---
+
+## 6. Modern AI Difficulty-Ladder Inversion, Cache Isolation & Worker Fallback Retrospective (2026-12-20)
+
+> **Scope:** Active **Modern Planner** (`src/ai/layer2/*`, `src/ai/layer3/ismcts.ts`), worker bridge (`game/ui.js`), and regression coverage (`tests/ai-error-and-ladder-fixes.test.ts`) across the **63-fighter** roster.
+
+### 6.1 Benchmark Outcome (`npx tsx scripts/benchmark-ai.mjs --mode=ladder`)
+
+| Matchup / Metric | Before Fix | After Fix |
+| :--- | :--- | :--- |
+| **Champion vs Warrior** | `2/8 (25.0%)` | **`7/8 (87.5%)`** |
+| **Warrior vs Student** | `7/8 (87.5%)` | **`5/8 (62.5%)`** |
+| **Champion vs Student** | `5/8 (62.5%)` | **`8/8 (100.0%)`** |
+| **Illegal Fallbacks** | `0` | **`0`** |
+| **Strict Monotonicity** | `NO` | **`YES`** |
+
+### 6.2 Core Root-Cause Lessons
+
+1. **Deeper Noisy Search Can Strictly *Lose* to Shallower Minimax Equilibrium:**
+   - **What failed:** At `depth <= strikeSampleDepth` (`Champion: 2`, `Warrior: 1`, `Student: 0`), `src/ai/layer3/ismcts.ts` discarded Layer 2's exact zero-sum equilibrium (`eq.gameValue`) and ran a single noisy rollout using `pickFastRolloutStrikeSelection` (which also injected `(rng() - 0.5) * 0.4` jitter). Shallower tiers returned cleaner `eq.gameValue` estimates, so **Champion lost `2–6` (`25.0%`) to Warrior**.
+   - **Fix & rule going forward:** Never overwrite an exact minimax/CFR value with a single sampled continuation without variance control. Anchor root/follow-up Strike evaluations at `0.75 * vEq + 0.25 * vCont`, return `eq.gameValue` directly at `depth > 0`, sample defender responses from the equilibrium (`sampleLegalDefenderAction`) rather than a greedy picker, and keep rollout strike scoring free of artificial jitter (with a defensive `Block` floor and `+2.0` lethal bonus).
+2. **Root Edge Selection Asymmetry & Heuristic Prior Traps at Low Rollout Counts:**
+   - **What failed:** `Warrior`/`Student` (`personaWeight > 0`) selected `argmax(qValue)`, while `Champion` (`personaWeight === 0`) selected `argmax(visits)`. Under the ladder benchmark's `rollouts=60` budget, `P_prior` dominated visit allocation and forced Champion onto suboptimal edges even when an alternative explored edge had strictly higher `qValue` (and an unreachable `if (node.totalVisits > legal.length * 2 && bestIdx < 0)` dead branch obscured fallback logic).
+   - **Fix & rule going forward:** Pick the highest `qValue` among adequately visited root edges (`visits >= Math.max(2, Math.floor(maxVisits * 0.3))`) to avoid both prior-driven traps and lucky 1-visit outliers. Keep fallback guards reachable (`if (bestIdx < 0)`).
+3. **Every New Fighter Resource or Turn Flag Must Enter *All Three* AI State Keys:**
+   - **What failed:** Custom fighters added `turnState.hadAdvantageThisTurn` (Laura), `turnState.canceledThisTurn` (Slayer), `kunai` (Chipp/Ibuki), `poisonClouds` (F.A.N.G.), `sealedCards` (Happy Chaos), and `overdrive` (BlazBlue) — none of which were keyed in `computeInfoSetKey`, `buildStrikeMemoKey`, or `buildCombatPrefix`. That silently caused `StrikeTranspositionCache` collisions and merged tactically distinct IS-MCTS nodes.
+   - **Fix & rule going forward:** Whenever adding a player or turn combat field to `game/engine.js`, update `Layer2EnginePlayer` (`src/ai/layer2/types.ts`), `buildCombatPrefix` (`src/ai/layer2/strike-resolver.ts`), `computeInfoSetKey`, and `buildStrikeMemoKey` (`src/ai/layer3/ismcts.ts`) in the same change.
+4. **Silent `.catch(() => { ... })` Handlers Turn Worker Failures Into Rule Violations & Throwaway Turns:**
+   - **What failed:** All **7** `ModernWorkerBridge` `.catch` handlers in `game/ui.js` (`chooseMulligan`, `chooseOverdrive`, `chooseDiscardToMaxHand`, `solveStrike` defense/initiate, `resolveStrikeYield`, `planNeutral`) swallowed errors silently and fell back to destructive defaults: skipping max-hand discard (breaking the hand-limit rule), skipping mulligan, blindly picking `options[0]` for Overdrive, returning `false` for *any* strike yield (including `self_move`/selection prompts), forcing `wildswing` on Strike initiate/defense, and passing with `prepare` on neutral turns. Sync `resolve_strike_yield` also coerced missing `payload` to `false`.
+   - **Fix & rule going forward:** Never write empty `.catch(() => { ... })` around async/worker AI calls. Always `console.error('[ModernWorkerBridge] ... failed; using local fallback:', err)` and delegate to the real local fallback (`chooseAction`, `chooseStrikeSelection`, `resolveAIStrikeRequest`, `chooseMulliganSetAside`, `chooseOverdriveOption`, MRV discard loop). Check `answer !== undefined` on sync worker payloads, and hoist local fallback closures (`runLocalInitStrike`) *above* async branches so they never depend on TDZ timing.
+
+### 6.3 Diagnostics, Tooling & Test Pitfalls Encountered
+
+- **Importing `scripts/benchmark-ai.mjs` directly fails:** It uses top-level `await` (`ERR_REQUIRE_ASYNC_MODULE` under `npx tsx -e`) and does not export `createSandbox`. For ad-hoc diagnostics, construct a VM sandbox loading `compileModernAiBundle()` from `./scripts/build-game.mjs`.
+- **Headless `Engine` initialization:** `Engine` has no `.setupMatch(...)` helper in tests — access fighters with `e.P('p1')` / `e.P('p2')` and deal opening hands with `e.draw(e.P('p1'), 5); e.draw(e.P('p2'), 5);`.
+- **Live browser selectors (`playwright-cli`):** Action buttons include leading emoji and multiline labels (e.g., `"🃏\n Prepare\n Draw a card"`), so avoid `^` start anchors on button text regexes.
+- **Benchmark resource contention:** Running `benchmark-ai.mjs` with default workers can starve the container; pass `--workers=2` for parallel runs, avoid running it alongside timing-sensitive tests (`tests/layer2-strike.test.ts`), and never run `pkill -f "benchmark-ai.mjs"` (it matches its own shell command).
+
+### 6.4 Honest Open Debt (Next AI Milestones)
+
+- **Small ladder sample (`n = 8` per pair):** `--mode=ladder` runs only 8 games per tier pairing at reduced rollouts (`60/24/10`), leaving high variance on single-pair win rates. Increase sample count or pair with `--mode=promotion` (Champion vs frozen Classic JS baseline) after future search/value changes.
+- **Untrained calibration weights:** `ModernWorkerBridge.ping()` currently reports `calibrationReady: false, calibrationGames: 0` (expected bootstrap schema per `tests/calibration.test.ts`). On-policy Texel recalibration has not yet been run across the 63-fighter roster.
+- **Mixed-Nash Wild Swing rate:** Under finite-sample CFR+ (`sampleCount: 28, maxIterations: 120`, `strikeSharpening: 1.0`), `Champion` can still mix `wild_swing` at 28–40% even when a hand card has strictly higher EV (e.g., `T1 sweep -0.64 vs ws -0.77`, `T23 dive -8.57 vs ws -9.20`). Audit `sampleCount`, iteration budget, and `strikeSharpening` calibration.
+- **Minor `game/ui.js` cleanups:**
+  - `aiFinishNonStrike` (`game/ui.js:4640`) invokes `this.aiDiscardToSeven()` without passing the `this.engine.beginTurn(this.humanId)` continuation callback — low risk while the worker is fast, but passing `cb` removes any async race.
+  - The local discard loop inside `aiDiscardToSeven`'s `.catch` duplicates lines `1586–1603`; extract a shared local closure (matching `runLocalInitStrike`) next time `game/ui.js` is edited.
+- **Missing `HANDOFF.md`:** Referenced at the top of `CHANGELOG.md`, not present at repo root.
+
+### 6.5 Checklist for the Next AI or Custom-Fighter Change
+
+1. Added any player/turn state field in `game/engine.js`? Update `Layer2EnginePlayer`, `buildCombatPrefix`, `computeInfoSetKey`, and `buildStrikeMemoKey` in the same PR.
+2. Added any `ModernWorkerBridge` call in `game/ui.js`? Log the error via `console.error(...)`, fall back to the real local AI helper, check `!== undefined` on sync responses, and hoist fallback closures above async branches.
+3. Changed search/rollout/selection logic in `src/ai/layer3/ismcts.ts` or `src/ai/layer2/`? Verify **both** unit tests (`tests/ai-error-and-ladder-fixes.test.ts`, `tests/layer2-strike.test.ts`, `tests/layer3-ismcts.test.ts`) **and** `npx tsx scripts/benchmark-ai.mjs --mode=ladder` for `Strict Monotonicity: YES` and `0` illegal fallbacks.
+4. Changed `game/*.js` or `src/ai/*`? Run `npm run native:export-roster && npm run build:game && node scripts/validate-card-schema.mjs` before testing or inspecting the live app.

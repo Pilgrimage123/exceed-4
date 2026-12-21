@@ -5467,6 +5467,11 @@
             "continuous": true,
             "statMods": {
               "pow": 1
+            },
+            "choice": {
+              "kind": "life_for_draw",
+              "max": 5,
+              "lifePerDraw": 1
             }
           },
           "beforeMove": null
@@ -5490,8 +5495,11 @@
           "boost": {
             "force": 1,
             "continuous": false,
-            "toGaugeInstead": true,
-            "bonusAction": true
+            "bonusAction": true,
+            "choice": {
+              "kind": "gauge_or_move",
+              "amount": 1
+            }
           },
           "beforeMove": {
             "kind": "close",
@@ -5524,7 +5532,8 @@
             "force": 0,
             "continuous": true,
             "triggersStrike": true,
-            "toGaugeAfterStrike": true
+            "toGaugeAfterStrike": true,
+            "opponentSetsFirst": true
           },
           "beforeMove": {
             "kind": "close",
@@ -14229,6 +14238,1554 @@
       },
       "preferredExceedReserveGauge": 2,
       "normalsPool": "standard"
+    },
+    "rose": {
+      "key": "rose",
+      "name": "Rose",
+      "exceedCost": 3,
+      "isStreetFighter": true,
+      "isCustom": true,
+      "innateText": "Innate — When you defend in a Strike, +1 ARM.",
+      "exceedText": "Exceeded — When you Exceed, draw 1 card. When you defend in a Strike, +1 ARM and +1 GRD. While at Range 3 or more, your attacks have +1 POW.",
+      "blurb": "Italian Soul Power mystic. Absorbs enemy offense with defensive Armor and Guard, negates long-range fireballs with Soul Reflect, and turns Exceed into lethal Range 3+ Soul Spark control.",
+      "specials": [
+        {
+          "key": "rose_soul_spark",
+          "name": "Soul Spark",
+          "type": "special",
+          "owner": "rose",
+          "range": [
+            2,
+            5
+          ],
+          "pow": 3,
+          "spd": 4,
+          "arm": 0,
+          "grd": 0,
+          "text": "Hit: Push 1.",
+          "criticalText": "+2 SPD.",
+          "boostText": "[+] +0~1 RNG, +1 POW.",
+          "hooks": {},
+          "critical": {
+            "statMods": {
+              "spd": 2
+            }
+          },
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "rangeMaxBonus": 1,
+            "statMods": {
+              "pow": 1
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "rose_soul_spiral",
+          "name": "Soul Spiral",
+          "type": "special",
+          "owner": "rose",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 4,
+          "spd": 4,
+          "arm": 0,
+          "grd": 2,
+          "text": "Before: Close 2.\nHit: Push 2.",
+          "criticalText": "Ignore Guard.",
+          "boostText": "Close 2. Draw 1.",
+          "hooks": {},
+          "critical": {
+            "ignoreGuard": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": false
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 2,
+            "upTo": false
+          }
+        },
+        {
+          "key": "rose_soul_reflect",
+          "name": "Soul Reflect",
+          "type": "special",
+          "owner": "rose",
+          "range": [
+            1,
+            3
+          ],
+          "pow": 3,
+          "spd": 3,
+          "arm": 1,
+          "grd": 3,
+          "text": "Attacks at Range 4+ do not hit you.\nHit: Gain 1 Gauge.",
+          "criticalText": "+2 POW.",
+          "boostText": "[+] Attacks at Range 4+ do not hit you. +1 ARM.",
+          "hooks": {
+            "rangeImmuneRanges": [
+              4,
+              5,
+              6,
+              7,
+              8
+            ]
+          },
+          "critical": {
+            "statMods": {
+              "pow": 2
+            }
+          },
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "rangeImmuneRanges": [
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "statMods": {
+              "arm": 1
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "rose_soul_throw",
+          "name": "Soul Throw",
+          "type": "special",
+          "owner": "rose",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 3,
+          "spd": 4,
+          "arm": 0,
+          "grd": 0,
+          "text": "Ignore Armor.\nHit: Push 2. Gain Advantage.",
+          "criticalText": "+1 POW, +2 GRD.",
+          "boostText": "[+] +1 POW. Ignore Armor.",
+          "hooks": {
+            "ignoreArmor": true
+          },
+          "critical": {
+            "statMods": {
+              "pow": 1,
+              "grd": 2
+            }
+          },
+          "boost": {
+            "force": 1,
+            "continuous": true,
+            "statMods": {
+              "pow": 1
+            },
+            "ignoreArmor": true
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "rose_soul_piede",
+          "name": "Soul Piede",
+          "type": "special",
+          "owner": "rose",
+          "range": [
+            1,
+            3
+          ],
+          "pow": 3,
+          "spd": 4,
+          "arm": 0,
+          "grd": 2,
+          "text": "Before: Retreat 1.\nHit: Draw 1.",
+          "criticalText": "+1 POW, +1 SPD.",
+          "boostText": "Move up to 2, then Strike.",
+          "hooks": {},
+          "critical": {
+            "statMods": {
+              "pow": 1,
+              "spd": 1
+            }
+          },
+          "boost": {
+            "force": 0,
+            "continuous": false,
+            "choice": {
+              "kind": "self_move_up_to",
+              "max": 2
+            },
+            "triggersStrike": true
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "rose_aura_soul_spark",
+          "name": "Aura Soul Spark",
+          "type": "ultra",
+          "owner": "rose",
+          "gaugeCost": 2,
+          "range": [
+            2,
+            6
+          ],
+          "pow": 4,
+          "spd": 4,
+          "arm": 0,
+          "grd": 2,
+          "text": "Ignore Armor.\nHit: Push 3.",
+          "boostText": "[+] +2 POW, +1 GRD.",
+          "hooks": {
+            "ignoreArmor": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "pow": 2,
+              "grd": 1
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "rose_soul_satellite",
+          "name": "Soul Satellite",
+          "type": "ultra",
+          "owner": "rose",
+          "gaugeCost": 3,
+          "range": [
+            1,
+            3
+          ],
+          "pow": 5,
+          "spd": 4,
+          "arm": 0,
+          "grd": 4,
+          "text": "Before: Close 1.\nHit: Gain Advantage. Draw 1.",
+          "boostText": "[+] +1 POW, +1 SPD, +1 ARM. Sustain: If you were not Stunned.",
+          "hooks": {},
+          "boost": {
+            "force": 1,
+            "continuous": true,
+            "statMods": {
+              "pow": 1,
+              "spd": 1,
+              "arm": 1
+            },
+            "sustainIfNotStunned": true
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 1,
+            "upTo": false
+          }
+        }
+      ],
+      "persona": {
+        "style": "zoner",
+        "preferredRanges": [
+          2,
+          5
+        ],
+        "aggression": 0.48,
+        "defensiveHabit": 0.62,
+        "signatureKeys": [
+          "rose_soul_spark",
+          "rose_soul_reflect",
+          "rose_soul_spiral",
+          "rose_aura_soul_spark"
+        ]
+      },
+      "preferredExceedReserveGauge": 2,
+      "normalsPool": "standard"
+    },
+    "slayer": {
+      "key": "slayer",
+      "name": "Slayer",
+      "exceedCost": 3,
+      "isStreetFighter": false,
+      "isCustom": true,
+      "innateText": "Innate — When you Strike, if you Canceled this turn, +1 SPD and Ignore Armor.",
+      "exceedText": "Exceeded — When you Exceed, Close 2. When you Strike, if you Canceled this turn, +1 POW, +1 SPD, and Ignore Armor. After: If the opponent was Stunned, gain 1 Life.",
+      "blurb": "Aristocratic vampire founder of the Assassin’s Guild. Chains Cancelable GGST boosts to ignite blisteringly fast armor-piercing Pilebunkers and feasts on stunned foes in Exceed.",
+      "specials": [
+        {
+          "key": "slayer_mappa_hunch",
+          "name": "Mappa Hunch",
+          "type": "special",
+          "owner": "slayer",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 3,
+          "spd": 4,
+          "arm": 0,
+          "grd": 2,
+          "text": "Before: Close 2.\nHit: Gain Advantage.",
+          "boostText": "[+] Before: Close 1. +1 POW.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "cancelable": true,
+            "grantsBeforeClose": 1,
+            "statMods": {
+              "pow": 1
+            }
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 2,
+            "upTo": false
+          }
+        },
+        {
+          "key": "slayer_pilebunker",
+          "name": "Pilebunker",
+          "type": "special",
+          "owner": "slayer",
+          "range": [
+            1,
+            1
+          ],
+          "pow": 6,
+          "spd": 2,
+          "arm": 1,
+          "grd": 2,
+          "text": "Before: Advance 1.\nHit: Push 3.",
+          "boostText": "[+] +2 POW.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "cancelable": true,
+            "statMods": {
+              "pow": 2
+            }
+          },
+          "beforeMove": {
+            "kind": "advance",
+            "amount": 1,
+            "upTo": false
+          }
+        },
+        {
+          "key": "slayer_dandy_step",
+          "name": "Dandy Step",
+          "type": "special",
+          "owner": "slayer",
+          "range": [
+            1,
+            3
+          ],
+          "pow": 3,
+          "spd": 5,
+          "arm": 0,
+          "grd": 0,
+          "text": "Before: Retreat 1.\nHit: Advance 2. Draw 1.",
+          "boostText": "Move up to 2.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": false,
+            "cancelable": true,
+            "choice": {
+              "kind": "self_move_up_to",
+              "max": 2
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "slayer_bloodsucking_universe",
+          "name": "Bloodsucking Universe",
+          "type": "special",
+          "owner": "slayer",
+          "range": [
+            1,
+            1
+          ],
+          "pow": 2,
+          "spd": 4,
+          "arm": 0,
+          "grd": 0,
+          "text": "Ignore Guard.\nHit: Gain 2 Life.",
+          "boostText": "[+] +1 ARM, +2 GRD. Hit: Gain 1 Life.",
+          "hooks": {
+            "ignoreGuard": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "cancelable": true,
+            "statMods": {
+              "arm": 1,
+              "grd": 2
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "slayer_masters_hammer",
+          "name": "Master's Hammer",
+          "type": "special",
+          "owner": "slayer",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 4,
+          "spd": 3,
+          "arm": 0,
+          "grd": 3,
+          "text": "Before: Close 1.\nHit: Push 1. Opponent discards 1 card at random.",
+          "boostText": "[+] +1 SPD, +2 GRD.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "cancelable": true,
+            "statMods": {
+              "spd": 1,
+              "grd": 2
+            }
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 1,
+            "upTo": false
+          }
+        },
+        {
+          "key": "slayer_super_mappa_hunch",
+          "name": "Super Mappa Hunch",
+          "type": "ultra",
+          "owner": "slayer",
+          "gaugeCost": 2,
+          "range": [
+            1,
+            2
+          ],
+          "pow": 5,
+          "spd": 5,
+          "arm": 0,
+          "grd": 3,
+          "text": "Before: Close 3.\nHit: Push 3.",
+          "boostText": "Close 2. Draw 1.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": false,
+            "cancelable": true
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 3,
+            "upTo": false
+          }
+        },
+        {
+          "key": "slayer_last_horizon",
+          "name": "Last Horizon",
+          "type": "ultra",
+          "owner": "slayer",
+          "gaugeCost": 3,
+          "range": [
+            1,
+            2
+          ],
+          "pow": 6,
+          "spd": 4,
+          "arm": 0,
+          "grd": 4,
+          "text": "Before: Close 2. Ignore Guard.\nHit: Push 3. Gain Advantage.",
+          "boostText": "[+] +2 POW, +1 SPD. Now: Strike.",
+          "hooks": {
+            "ignoreGuard": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "pow": 2,
+              "spd": 1
+            },
+            "triggersStrike": true
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 2,
+            "upTo": false
+          }
+        }
+      ],
+      "persona": {
+        "style": "rushdown",
+        "preferredRanges": [
+          1,
+          2
+        ],
+        "aggression": 0.78,
+        "defensiveHabit": 0.36,
+        "signatureKeys": [
+          "slayer_pilebunker",
+          "slayer_mappa_hunch",
+          "slayer_dandy_step",
+          "slayer_last_horizon"
+        ]
+      },
+      "preferredExceedReserveGauge": 2,
+      "normalsPool": "standard"
+    },
+    "makoto": {
+      "key": "makoto",
+      "name": "Makoto Nanaya",
+      "exceedCost": 4,
+      "isStreetFighter": false,
+      "isCustom": true,
+      "innateText": "Innate — After: If your attack dealt 5 or more damage, gain 1 Gauge.",
+      "exceedText": "Exceeded — When you Exceed, Close 2 and draw 1 card. Your Specials and Ultras have +1 POW. After: If your attack dealt 5 or more damage, gain 1 Life and 1 Gauge.",
+      "blurb": "Exuberant beastkin squirrel brawler armed with heavy brass tonfas. Fuels 4-Gauge Exceed and Overdrive snowballs from heavy 5+ damage impacts, culminating in Planet Crusher.",
+      "specials": [
+        {
+          "key": "makoto_comet_cannon",
+          "name": "Comet Cannon",
+          "type": "special",
+          "owner": "makoto",
+          "range": [
+            2,
+            4
+          ],
+          "pow": 3,
+          "spd": 4,
+          "arm": 0,
+          "grd": 0,
+          "text": "After: Close 2.",
+          "boostText": "[+] +1 SPD, +0~1 RNG.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "spd": 1
+            },
+            "rangeMaxBonus": 1
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "makoto_asteroid_vision",
+          "name": "Asteroid Vision",
+          "type": "special",
+          "owner": "makoto",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 3,
+          "spd": 5,
+          "arm": 0,
+          "grd": 0,
+          "text": "Before: Advance 2. If you moved past the opponent, +1 POW.",
+          "boostText": "Advance 2, then Strike.",
+          "hooks": {
+            "bonusIfSideSwapped": {
+              "pow": 1
+            }
+          },
+          "boost": {
+            "force": 0,
+            "continuous": false,
+            "triggersStrike": true
+          },
+          "beforeMove": {
+            "kind": "advance",
+            "amount": 2,
+            "upTo": false
+          }
+        },
+        {
+          "key": "makoto_lightning_arrow",
+          "name": "Lightning Arrow",
+          "type": "special",
+          "owner": "makoto",
+          "range": [
+            1,
+            1
+          ],
+          "pow": 4,
+          "spd": 4,
+          "arm": 0,
+          "grd": 3,
+          "text": "Before: Close 2.\nHit: Push 2. Gain Advantage.",
+          "boostText": "[+] Before: Close 2. +1 POW.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "grantsBeforeClose": 2,
+            "statMods": {
+              "pow": 1
+            }
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 2,
+            "upTo": false
+          }
+        },
+        {
+          "key": "makoto_lunatic_upper",
+          "name": "Lunatic Upper",
+          "type": "special",
+          "owner": "makoto",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 4,
+          "spd": 3,
+          "arm": 1,
+          "grd": 3,
+          "text": "Ignore Armor.\nHit: Push 2.",
+          "boostText": "[+] +1 ARM, +2 GRD.",
+          "hooks": {
+            "ignoreArmor": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "arm": 1,
+              "grd": 2
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "makoto_mars_chopper",
+          "name": "Mars Chopper",
+          "type": "special",
+          "owner": "makoto",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 4,
+          "spd": 4,
+          "arm": 0,
+          "grd": 2,
+          "text": "Before: Close 1. Ignore Guard.",
+          "boostText": "[+] +2 POW.",
+          "hooks": {
+            "ignoreGuard": true
+          },
+          "boost": {
+            "force": 1,
+            "continuous": true,
+            "statMods": {
+              "pow": 2
+            }
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 1,
+            "upTo": false
+          }
+        },
+        {
+          "key": "makoto_big_bang_smash",
+          "name": "Big Bang Smash",
+          "type": "ultra",
+          "owner": "makoto",
+          "gaugeCost": 2,
+          "range": [
+            1,
+            1
+          ],
+          "pow": 6,
+          "spd": 3,
+          "arm": 0,
+          "grd": 3,
+          "text": "Before: Close 2.\nHit: Push 3. Gain Advantage.",
+          "boostText": "Close 2. Draw 1.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": false
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 2,
+            "upTo": false
+          }
+        },
+        {
+          "key": "makoto_particle_flare",
+          "name": "Particle Flare",
+          "type": "ultra",
+          "owner": "makoto",
+          "gaugeCost": 3,
+          "range": [
+            1,
+            3
+          ],
+          "pow": 6,
+          "spd": 5,
+          "arm": 0,
+          "grd": 3,
+          "text": "Before: Close 2. Ignore Armor.\nHit: Push 3.",
+          "boostText": "Move up to 2, then Strike.",
+          "hooks": {
+            "ignoreArmor": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": false,
+            "choice": {
+              "kind": "self_move_up_to",
+              "max": 2
+            },
+            "triggersStrike": true
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 2,
+            "upTo": false
+          }
+        },
+        {
+          "key": "makoto_planet_crusher",
+          "name": "Planet Crusher",
+          "type": "ultra",
+          "owner": "makoto",
+          "gaugeCost": 4,
+          "isAstral": true,
+          "copies": 1,
+          "range": [
+            1,
+            2
+          ],
+          "pow": 10,
+          "spd": 5,
+          "arm": 2,
+          "grd": 4,
+          "text": "Before: Close 2. Ignore Armor and Ignore Guard.\nHit: Push 4.",
+          "boostText": "Close 3. Draw 2. Seal this card and take another action.",
+          "hooks": {
+            "ignoreArmor": true,
+            "ignoreGuard": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": false,
+            "bonusAction": true,
+            "sealAfterUse": true
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 2,
+            "upTo": false
+          }
+        }
+      ],
+      "persona": {
+        "style": "rushdown",
+        "preferredRanges": [
+          1,
+          2
+        ],
+        "aggression": 0.8,
+        "defensiveHabit": 0.34,
+        "signatureKeys": [
+          "makoto_lightning_arrow",
+          "makoto_asteroid_vision",
+          "makoto_big_bang_smash",
+          "makoto_particle_flare"
+        ]
+      },
+      "preferredExceedReserveGauge": 2,
+      "overdrive": {
+        "text": "Choose: Close 1 or Draw 1."
+      },
+      "normalsPool": "standard"
+    },
+    "baraka": {
+      "key": "baraka",
+      "name": "Baraka",
+      "exceedCost": 3,
+      "isStreetFighter": false,
+      "isMortalKombat": true,
+      "isCustom": true,
+      "innateText": "Innate — When you initiate a Strike at Range 1, your attack has Ignore Armor.\nFINISH HIM! — Begins with Blade Impale (Fatality) set aside. Unlock it to hand when Exceeded and the opponent is at 7 or less Life.",
+      "exceedText": "Exceeded — When you Exceed, Advance 2 and draw 1 card. When you initiate a Strike at Range 1–2, your attack has +1 POW and Ignore Armor.\nFINISH HIM! — Unlock Blade Impale to hand when the opponent is at 7 or less Life.",
+      "blurb": "Ferocious Tarkatan warlord wielding twin retractable forearm blades. Shreds armored defenses at close range, inflicts direct bleed with Gutted, and finishes rivals with Blade Impale.",
+      "specials": [
+        {
+          "key": "baraka_chop_chop",
+          "name": "Chop Chop",
+          "type": "special",
+          "owner": "baraka",
+          "range": [
+            1,
+            1
+          ],
+          "pow": 5,
+          "spd": 4,
+          "arm": 0,
+          "grd": 2,
+          "text": "Before: Close 1.\nHit: Push 1.",
+          "boostText": "[+] +2 POW.",
+          "hooks": {},
+          "boost": {
+            "force": 1,
+            "continuous": true,
+            "statMods": {
+              "pow": 2
+            }
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 1,
+            "upTo": false
+          }
+        },
+        {
+          "key": "baraka_blade_spark",
+          "name": "Blade Spark",
+          "type": "special",
+          "owner": "baraka",
+          "range": [
+            2,
+            5
+          ],
+          "pow": 3,
+          "spd": 4,
+          "arm": 0,
+          "grd": 0,
+          "text": "Hit: Push 1.",
+          "boostText": "[+] +0~1 RNG, +1 SPD.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "rangeMaxBonus": 1,
+            "statMods": {
+              "spd": 1
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "baraka_blade_charge",
+          "name": "Blade Charge",
+          "type": "special",
+          "owner": "baraka",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 4,
+          "spd": 5,
+          "arm": 0,
+          "grd": 0,
+          "text": "Before: Close 2.\nHit: Push 2.",
+          "boostText": "Close 2, then Strike.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": false,
+            "triggersStrike": true
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 2,
+            "upTo": false
+          }
+        },
+        {
+          "key": "baraka_blade_spin",
+          "name": "Blade Spin",
+          "type": "special",
+          "owner": "baraka",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 4,
+          "spd": 3,
+          "arm": 1,
+          "grd": 4,
+          "text": "Hit: Push 2. Gain Advantage.",
+          "boostText": "[+] +1 ARM, +2 GRD.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "arm": 1,
+              "grd": 2
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "baraka_gutted",
+          "name": "Gutted",
+          "type": "special",
+          "owner": "baraka",
+          "range": [
+            1,
+            1
+          ],
+          "pow": 4,
+          "spd": 4,
+          "arm": 0,
+          "grd": 0,
+          "text": "Ignore Guard.\nHit: Opponent loses 1 Life.",
+          "boostText": "[+] +1 POW. Ignore Guard.",
+          "hooks": {
+            "ignoreGuard": true
+          },
+          "boost": {
+            "force": 1,
+            "continuous": true,
+            "statMods": {
+              "pow": 1
+            },
+            "ignoreGuard": true
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "baraka_tarkatan_rush",
+          "name": "Tarkatan Rush",
+          "type": "ultra",
+          "owner": "baraka",
+          "gaugeCost": 2,
+          "range": [
+            1,
+            2
+          ],
+          "pow": 5,
+          "spd": 5,
+          "arm": 0,
+          "grd": 2,
+          "text": "Before: Close 3.\nHit: Push 2. Gain Advantage.",
+          "boostText": "Move up to 2. Draw 1.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": false,
+            "choice": {
+              "kind": "self_move_up_to",
+              "max": 2
+            }
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 3,
+            "upTo": false
+          }
+        },
+        {
+          "key": "baraka_severed_fury",
+          "name": "Severed Fury",
+          "type": "ultra",
+          "owner": "baraka",
+          "gaugeCost": 3,
+          "range": [
+            1,
+            2
+          ],
+          "pow": 7,
+          "spd": 4,
+          "arm": 1,
+          "grd": 3,
+          "text": "Before: Close 2. Ignore Guard.\nHit: Push 3.",
+          "boostText": "[+] +2 POW, +1 SPD.",
+          "hooks": {
+            "ignoreGuard": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "pow": 2,
+              "spd": 1
+            }
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 2,
+            "upTo": false
+          }
+        },
+        {
+          "key": "baraka_blade_impale",
+          "name": "Blade Impale",
+          "type": "fatality",
+          "owner": "baraka",
+          "copies": 1,
+          "isFatality": true,
+          "fatalityThreshold": 7,
+          "gaugeCost": 2,
+          "range": [
+            1,
+            2
+          ],
+          "pow": 5,
+          "spd": 4,
+          "arm": 0,
+          "grd": 0,
+          "text": "FINISH HIM! (Unlock when Exceeded and opponent is at 7 or less Life. Initiate only.)\nBefore: Close 1. Ignore Armor.\nHit: If this deals damage, you win the game.\nCleanup: Remove this card from the game.",
+          "boostText": "Fatality: Cannot be played as a Boost, spent for Force, or discarded.",
+          "hooks": {
+            "ignoreArmor": true,
+            "winIfDealsDamage": true
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 1,
+            "upTo": false
+          }
+        }
+      ],
+      "persona": {
+        "style": "rushdown",
+        "preferredRanges": [
+          1,
+          2
+        ],
+        "aggression": 0.82,
+        "defensiveHabit": 0.3,
+        "signatureKeys": [
+          "baraka_chop_chop",
+          "baraka_blade_charge",
+          "baraka_gutted",
+          "baraka_tarkatan_rush"
+        ]
+      },
+      "preferredExceedReserveGauge": 2,
+      "normalsPool": "standard"
+    },
+    "laura": {
+      "key": "laura",
+      "name": "Laura",
+      "exceedCost": 3,
+      "isStreetFighter": true,
+      "isCustom": true,
+      "innateText": "Innate — When you initiate a Strike on a turn gained from Advantage, your attack has +1 SPD.",
+      "exceedText": "Exceeded — When you Exceed, Close 2 and draw 1 card. When you initiate a Strike on a turn gained from Advantage, your attack has +1 POW and +1 SPD.",
+      "blurb": "Brazilian Matsuda Jiu-Jitsu grappler. Closes behind crackling Thunder Claps, chains Advantage turns into suffocating +1 SPD/+1 POW command-grab vortexes, and breaks armor with Sunset Wheel.",
+      "specials": [
+        {
+          "key": "laura_bolt_charge",
+          "name": "Bolt Charge",
+          "type": "special",
+          "owner": "laura",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 4,
+          "spd": 5,
+          "arm": 0,
+          "grd": 2,
+          "text": "Before: Close 2.\nHit: Gain Advantage.",
+          "criticalText": "+2 POW.",
+          "boostText": "[+] +1 SPD. Before: Advance 1.",
+          "hooks": {},
+          "critical": {
+            "statMods": {
+              "pow": 2
+            }
+          },
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "spd": 1
+            },
+            "grantsBeforeAdvance": 1
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 2,
+            "upTo": false
+          }
+        },
+        {
+          "key": "laura_thunder_clap",
+          "name": "Thunder Clap",
+          "type": "special",
+          "owner": "laura",
+          "range": [
+            2,
+            4
+          ],
+          "pow": 3,
+          "spd": 3,
+          "arm": 0,
+          "grd": 2,
+          "text": "Hit: Pull 1. Gain Advantage.",
+          "criticalText": "+1 POW, +2 SPD.",
+          "boostText": "[+] +0~1 RNG. Hit: Gain Advantage.",
+          "hooks": {},
+          "critical": {
+            "statMods": {
+              "pow": 1,
+              "spd": 2
+            }
+          },
+          "boost": {
+            "force": 1,
+            "continuous": true,
+            "rangeMaxBonus": 1
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "laura_sunset_wheel",
+          "name": "Sunset Wheel",
+          "type": "special",
+          "owner": "laura",
+          "range": [
+            1,
+            1
+          ],
+          "pow": 4,
+          "spd": 4,
+          "arm": 0,
+          "grd": 2,
+          "text": "Ignore Armor.\nHit: Push 1. Gain Advantage.",
+          "criticalText": "+2 POW.",
+          "boostText": "Close 2. Draw 1.",
+          "hooks": {
+            "ignoreArmor": true
+          },
+          "critical": {
+            "statMods": {
+              "pow": 2
+            }
+          },
+          "boost": {
+            "force": 0,
+            "continuous": false
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "laura_split_river",
+          "name": "Split River",
+          "type": "special",
+          "owner": "laura",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 3,
+          "spd": 4,
+          "arm": 0,
+          "grd": 2,
+          "text": "Before: Advance 2.\nHit: Push 1.",
+          "criticalText": "Ignore Guard.",
+          "boostText": "Move up to 2, then Strike.",
+          "hooks": {},
+          "critical": {
+            "ignoreGuard": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": false,
+            "choice": {
+              "kind": "self_move_up_to",
+              "max": 2
+            },
+            "triggersStrike": true
+          },
+          "beforeMove": {
+            "kind": "advance",
+            "amount": 2,
+            "upTo": false
+          }
+        },
+        {
+          "key": "laura_linear_movement",
+          "name": "Linear Movement",
+          "type": "special",
+          "owner": "laura",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 3,
+          "spd": 5,
+          "arm": 0,
+          "grd": 0,
+          "text": "Before: Close 1.\nAfter: Retreat 1.",
+          "criticalText": "+1 POW, +1 SPD.",
+          "boostText": "Draw 1. Advance 2 or Retreat 2.",
+          "hooks": {},
+          "critical": {
+            "statMods": {
+              "pow": 1,
+              "spd": 1
+            }
+          },
+          "boost": {
+            "force": 0,
+            "continuous": false,
+            "choice": {
+              "kind": "direction",
+              "amount": 2
+            }
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 1,
+            "upTo": false
+          }
+        },
+        {
+          "key": "laura_inazuma_spin_hold",
+          "name": "Inazuma Spin Hold",
+          "type": "ultra",
+          "owner": "laura",
+          "gaugeCost": 2,
+          "range": [
+            1,
+            2
+          ],
+          "pow": 6,
+          "spd": 5,
+          "arm": 0,
+          "grd": 2,
+          "text": "Before: Close 2.\nIgnore Armor.\nHit: Gain Advantage.",
+          "boostText": "[+] +1 POW, +1 SPD. Ignore Armor.",
+          "hooks": {
+            "ignoreArmor": true
+          },
+          "boost": {
+            "force": 1,
+            "continuous": true,
+            "statMods": {
+              "pow": 1,
+              "spd": 1
+            },
+            "ignoreArmor": true
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 2,
+            "upTo": false
+          }
+        },
+        {
+          "key": "laura_shock_stance",
+          "name": "Shock Stance",
+          "type": "ultra",
+          "owner": "laura",
+          "gaugeCost": 3,
+          "range": [
+            1,
+            3
+          ],
+          "pow": 6,
+          "spd": 4,
+          "arm": 1,
+          "grd": 3,
+          "text": "Before: Close 2.\nHit: Pull 2. Draw 1.",
+          "boostText": "[+] +1 POW, +1 SPD, +1 GRD. Sustain: If you were not Stunned.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "pow": 1,
+              "spd": 1,
+              "grd": 1
+            },
+            "sustainIfNotStunned": true
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 2,
+            "upTo": false
+          }
+        }
+      ],
+      "persona": {
+        "style": "rushdown",
+        "preferredRanges": [
+          1,
+          2
+        ],
+        "aggression": 0.79,
+        "defensiveHabit": 0.34,
+        "signatureKeys": [
+          "laura_bolt_charge",
+          "laura_sunset_wheel",
+          "laura_thunder_clap",
+          "laura_inazuma_spin_hold"
+        ]
+      },
+      "preferredExceedReserveGauge": 2,
+      "normalsPool": "standard"
+    },
+    "birdie": {
+      "key": "birdie",
+      "name": "Birdie",
+      "exceedCost": 3,
+      "isStreetFighter": true,
+      "isCustom": true,
+      "innateText": "Innate — While at Range 2 or 3, your attacks have +1 ARM.",
+      "exceedText": "Exceeded — When you Exceed, Pull up to 2 and gain 2 Life. While at Range 2 or 3, your attacks have +1 POW and +1 ARM.",
+      "blurb": "British punk heavyweight wielding heavy forged steel chains. Controls the Range 2–3 pocket with bonus Armor, drags rivals into armor-breaking throws, and sustains life with punk snacks.",
+      "specials": [
+        {
+          "key": "birdie_hanging_chain",
+          "name": "Hanging Chain",
+          "type": "special",
+          "owner": "birdie",
+          "range": [
+            2,
+            3
+          ],
+          "pow": 3,
+          "spd": 4,
+          "arm": 0,
+          "grd": 2,
+          "text": "Hit: Pull 2.",
+          "criticalText": "+2 POW.",
+          "boostText": "[+] +0~1 RNG, +1 ARM.",
+          "hooks": {},
+          "critical": {
+            "statMods": {
+              "pow": 2
+            }
+          },
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "rangeMaxBonus": 1,
+            "statMods": {
+              "arm": 1
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "birdie_bull_head",
+          "name": "Bull Head",
+          "type": "special",
+          "owner": "birdie",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 5,
+          "spd": 3,
+          "arm": 1,
+          "grd": 3,
+          "text": "Before: Close 2.\nHit: Push 1.",
+          "criticalText": "Ignore Armor.",
+          "boostText": "[+] +1 ARM, +2 GRD.",
+          "hooks": {},
+          "critical": {
+            "ignoreArmor": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "arm": 1,
+              "grd": 2
+            }
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 2,
+            "upTo": false
+          }
+        },
+        {
+          "key": "birdie_bull_horn",
+          "name": "Bull Horn",
+          "type": "special",
+          "owner": "birdie",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 4,
+          "spd": 3,
+          "arm": 1,
+          "grd": 2,
+          "text": "Before: Advance 2.\nHit: Push 2.",
+          "criticalText": "+2 SPD.",
+          "boostText": "Close 2. Draw 1.",
+          "hooks": {},
+          "critical": {
+            "statMods": {
+              "spd": 2
+            }
+          },
+          "boost": {
+            "force": 0,
+            "continuous": false
+          },
+          "beforeMove": {
+            "kind": "advance",
+            "amount": 2,
+            "upTo": false
+          }
+        },
+        {
+          "key": "birdie_bull_revenger",
+          "name": "Bull Revenger",
+          "type": "special",
+          "owner": "birdie",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 5,
+          "spd": 2,
+          "arm": 0,
+          "grd": 1,
+          "text": "Ignore Armor.\nHit: Pull 1. Gain 1 Life.",
+          "criticalText": "+1 POW, +2 GRD.",
+          "boostText": "Pull 2. Draw 1.",
+          "hooks": {
+            "ignoreArmor": true
+          },
+          "critical": {
+            "statMods": {
+              "pow": 1,
+              "grd": 2
+            }
+          },
+          "boost": {
+            "force": 0,
+            "continuous": false
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "birdie_banana_break",
+          "name": "Banana Break",
+          "type": "special",
+          "owner": "birdie",
+          "range": [
+            2,
+            4
+          ],
+          "pow": 2,
+          "spd": 3,
+          "arm": 0,
+          "grd": 2,
+          "text": "Hit: Gain 1 Gauge. Push 1.",
+          "criticalText": "+1 POW, +2 SPD.",
+          "boostText": "Gain 2 Life. Draw 1.",
+          "hooks": {},
+          "critical": {
+            "statMods": {
+              "pow": 1,
+              "spd": 2
+            }
+          },
+          "boost": {
+            "force": 1,
+            "continuous": false
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "birdie_killing_head",
+          "name": "Killing Head",
+          "type": "ultra",
+          "owner": "birdie",
+          "gaugeCost": 2,
+          "range": [
+            1,
+            3
+          ],
+          "pow": 6,
+          "spd": 3,
+          "arm": 1,
+          "grd": 3,
+          "text": "Ignore Armor.\nHit: Pull 2.",
+          "boostText": "[+] +2 POW, +1 ARM.",
+          "hooks": {
+            "ignoreArmor": true
+          },
+          "boost": {
+            "force": 1,
+            "continuous": true,
+            "statMods": {
+              "pow": 2,
+              "arm": 1
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "birdie_skip_to_my_chain",
+          "name": "Skip to My Chain",
+          "type": "ultra",
+          "owner": "birdie",
+          "gaugeCost": 3,
+          "range": [
+            1,
+            3
+          ],
+          "pow": 7,
+          "spd": 4,
+          "arm": 1,
+          "grd": 4,
+          "text": "Hit: Pull 2. Gain 2 Life.",
+          "boostText": "[+] +1 POW, +1 SPD, +1 ARM. Sustain: If you were not Stunned.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "pow": 1,
+              "spd": 1,
+              "arm": 1
+            },
+            "sustainIfNotStunned": true
+          },
+          "beforeMove": null
+        }
+      ],
+      "persona": {
+        "style": "grappler",
+        "preferredRanges": [
+          2,
+          3
+        ],
+        "aggression": 0.64,
+        "defensiveHabit": 0.56,
+        "signatureKeys": [
+          "birdie_hanging_chain",
+          "birdie_bull_head",
+          "birdie_bull_revenger",
+          "birdie_killing_head"
+        ]
+      },
+      "preferredExceedReserveGauge": 2,
+      "normalsPool": "standard"
     }
   },
   "parity": {
@@ -14401,6 +15958,24 @@
       "dslParity": "partial"
     },
     "liukang": {
+      "dslParity": "partial"
+    },
+    "rose": {
+      "dslParity": "partial"
+    },
+    "slayer": {
+      "dslParity": "partial"
+    },
+    "makoto": {
+      "dslParity": "partial"
+    },
+    "baraka": {
+      "dslParity": "partial"
+    },
+    "laura": {
+      "dslParity": "partial"
+    },
+    "birdie": {
       "dslParity": "partial"
     }
   }

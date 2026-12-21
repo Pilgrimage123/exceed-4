@@ -2436,6 +2436,23 @@ const GORO_NORMALS     = makeCustomNormals(['focus', 'grasp'],   ['cross', 'dive
 const JOHNNY_NORMALS   = makeCustomNormals(['cross', 'sweep'],   ['block', 'focus']);
 const SONYA_NORMALS    = makeCustomNormals(['assault', 'spike'], ['block', 'sweep']);
 const LIUKANG_NORMALS  = makeCustomNormals(['dive', 'sweep'],    ['block', 'focus']);
+const ROSE_NORMALS     = makeCustomNormals(['focus', 'cross'],   ['dive', 'grasp']);
+const MAKOTO_NORMALS   = makeCustomNormals(['grasp', 'dive'],    ['block', 'spike']);
+const BARAKA_NORMALS   = makeCustomNormals(['spike', 'assault'], ['block', 'focus']);
+const LAURA_NORMALS    = makeCustomNormals(['grasp', 'assault'], ['block', 'spike']);
+const BIRDIE_NORMALS   = makeCustomNormals(['grasp', 'sweep'],   ['cross', 'dive']);
+
+function makeCustomGGNormals(threeKeys, oneKeys) {
+  const threes = new Set(threeKeys);
+  const ones = new Set(oneKeys);
+  return GG_NORMALS.map(c => {
+    if (threes.has(c.key)) return { ...c, copies: 3 };
+    if (ones.has(c.key)) return { ...c, copies: 1 };
+    return c;
+  });
+}
+
+const SLAYER_NORMALS   = makeCustomGGNormals(['gg_focus', 'gg_sweep'], ['gg_cross', 'gg_dive']);
 
 const IBUKI = [
   {
@@ -4340,6 +4357,901 @@ const LIUKANG = [
     text: 'FINISH HIM! (Unlock when Exceeded and opponent is at 6 or less Life. Initiate only.)\nBefore: Close 1.\nHit: If this deals damage, you win the game.\nCleanup: Remove this card from the game.',
     boostText: 'Fatality: Cannot be played as a Boost, spent for Force, or discarded.',
     hooks: {
+      before(ctx) {
+        ctx.engine.closeSelf(ctx.attacker, ctx.defender, 1);
+      },
+      winIfDealsDamage: true,
+    },
+  },
+];
+
+// === ROSE (owner: 'rose') — Custom Street Fighter Season Fighter ===
+// Italian fortune teller and wielder of Soul Power.
+// Thrives on reactive defense (+1 ARM/+1 GRD when defending; +1 ARM/+2 GRD & Range 3+ +1 POW
+// in Exceed), Range 4+ Soul Reflect projectile negation, and sustained Soul Satellite orbs.
+const ROSE = [
+  {
+    key: 'rose_soul_spark', name: 'Soul Spark', type: 'special', owner: 'rose',
+    range: [2, 5], pow: 3, spd: 4, arm: 0, grd: 0,
+    text: 'Hit: Push 1.',
+    criticalText: '+2 SPD.',
+    boostText: '[+] +0~1 RNG, +1 POW.',
+    hooks: {
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 1);
+      },
+    },
+    critical: { statMods: { spd: 2 } },
+    boost: {
+      force: 0, continuous: true, rangeMaxBonus: 1, statMods: { pow: 1 },
+    },
+  },
+  {
+    key: 'rose_soul_spiral', name: 'Soul Spiral', type: 'special', owner: 'rose',
+    range: [1, 2], pow: 4, spd: 4, arm: 0, grd: 2,
+    text: 'Before: Close 2.\nHit: Push 2.',
+    criticalText: 'Ignore Guard.',
+    boostText: 'Close 2. Draw 1.',
+    hooks: {
+      before(ctx) {
+        ctx.engine.closeSelf(ctx.attacker, ctx.defender, 2);
+      },
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 2);
+      },
+    },
+    critical: { ignoreGuard: true },
+    boost: {
+      force: 0, continuous: false,
+      resolve(ctx) {
+        ctx.engine.closeSelf(ctx.player, ctx.opponent, 2);
+        ctx.engine.draw(ctx.player, 1);
+      },
+    },
+  },
+  {
+    key: 'rose_soul_reflect', name: 'Soul Reflect', type: 'special', owner: 'rose',
+    range: [1, 3], pow: 3, spd: 3, arm: 1, grd: 3,
+    text: 'Attacks at Range 4+ do not hit you.\nHit: Gain 1 Gauge.',
+    criticalText: '+2 POW.',
+    boostText: '[+] Attacks at Range 4+ do not hit you. +1 ARM.',
+    hooks: {
+      rangeImmuneRanges: [4, 5, 6, 7, 8],
+      hit(ctx) {
+        ctx.engine.addTopDeckToGauge(ctx.attacker, 'Soul Reflect');
+      },
+    },
+    critical: { statMods: { pow: 2 } },
+    boost: {
+      force: 0, continuous: true, rangeImmuneRanges: [4, 5, 6, 7, 8], statMods: { arm: 1 },
+    },
+  },
+  {
+    key: 'rose_soul_throw', name: 'Soul Throw', type: 'special', owner: 'rose',
+    range: [1, 2], pow: 3, spd: 4, arm: 0, grd: 0,
+    text: 'Ignore Armor.\nHit: Push 2. Gain Advantage.',
+    criticalText: '+1 POW, +2 GRD.',
+    boostText: '[+] +1 POW. Ignore Armor.',
+    hooks: {
+      ignoreArmor: true,
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 2);
+        ctx.engine.grantAdvantage(ctx.attacker, 'Soul Throw');
+      },
+    },
+    critical: { statMods: { pow: 1, grd: 2 } },
+    boost: {
+      force: 1, continuous: true, statMods: { pow: 1 }, ignoreArmor: true,
+    },
+  },
+  {
+    key: 'rose_soul_piede', name: 'Soul Piede', type: 'special', owner: 'rose',
+    range: [1, 3], pow: 3, spd: 4, arm: 0, grd: 2,
+    text: 'Before: Retreat 1.\nHit: Draw 1.',
+    criticalText: '+1 POW, +1 SPD.',
+    boostText: 'Move up to 2, then Strike.',
+    hooks: {
+      before(ctx) {
+        ctx.engine.retreatSelf(ctx.attacker, ctx.defender, 1);
+      },
+      hit(ctx) {
+        ctx.engine.draw(ctx.attacker, 1);
+      },
+    },
+    critical: { statMods: { pow: 1, spd: 1 } },
+    boost: {
+      force: 0, continuous: false,
+      choice: { kind: 'self_move_up_to', max: 2 },
+      triggersStrike: true,
+      resolve(ctx) {
+        const steps = (ctx.advanceSteps != null) ? Math.max(0, Math.min(2, ctx.advanceSteps | 0)) : 2;
+        const dir = ctx.moveDirection || 'advance';
+        if (steps > 0) {
+          if (dir === 'advance') ctx.engine.advanceSelf(ctx.player, ctx.opponent, steps, true);
+          else ctx.engine.retreatSelf(ctx.player, ctx.opponent, steps);
+        }
+      },
+    },
+  },
+  {
+    key: 'rose_aura_soul_spark', name: 'Aura Soul Spark', type: 'ultra', owner: 'rose', gaugeCost: 2,
+    range: [2, 6], pow: 4, spd: 4, arm: 0, grd: 2,
+    text: 'Ignore Armor.\nHit: Push 3.',
+    boostText: '[+] +2 POW, +1 GRD.',
+    hooks: {
+      ignoreArmor: true,
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 3);
+      },
+    },
+    boost: {
+      force: 0, continuous: true, statMods: { pow: 2, grd: 1 },
+    },
+  },
+  {
+    key: 'rose_soul_satellite', name: 'Soul Satellite', type: 'ultra', owner: 'rose', gaugeCost: 3,
+    range: [1, 3], pow: 5, spd: 4, arm: 0, grd: 4,
+    text: 'Before: Close 1.\nHit: Gain Advantage. Draw 1.',
+    boostText: '[+] +1 POW, +1 SPD, +1 ARM. Sustain: If you were not Stunned.',
+    hooks: {
+      before(ctx) {
+        ctx.engine.closeSelf(ctx.attacker, ctx.defender, 1);
+      },
+      hit(ctx) {
+        ctx.engine.grantAdvantage(ctx.attacker, 'Soul Satellite');
+        ctx.engine.draw(ctx.attacker, 1);
+      },
+    },
+    boost: {
+      force: 1, continuous: true, statMods: { pow: 1, spd: 1, arm: 1 }, sustainIfNotStunned: true,
+    },
+  },
+];
+
+// === LAURA MATSUDA (owner: 'laura') — Custom Street Fighter Season Fighter ===
+// Athletic Brazilian Matsuda Jiu-Jitsu grappler. Closes behind slow Thunder Clap fireballs,
+// forces Advantage-fueled mixup vortexes (+1 SPD on Advantage turns; +1 POW/+1 SPD in Exceed),
+// and challenges armored blockers with Sunset Wheel and Inazuma Spin Hold.
+const LAURA = [
+  {
+    key: 'laura_bolt_charge', name: 'Bolt Charge', type: 'special', owner: 'laura',
+    range: [1, 2], pow: 4, spd: 5, arm: 0, grd: 2,
+    text: 'Before: Close 2.\nHit: Gain Advantage.',
+    criticalText: '+2 POW.',
+    boostText: '[+] +1 SPD. Before: Advance 1.',
+    hooks: {
+      before(ctx) {
+        ctx.engine.closeSelf(ctx.attacker, ctx.defender, 2);
+      },
+      hit(ctx) {
+        ctx.engine.grantAdvantage(ctx.attacker, 'Bolt Charge');
+      },
+    },
+    critical: { statMods: { pow: 2 } },
+    boost: {
+      force: 0, continuous: true, statMods: { spd: 1 }, grantsBeforeAdvance: 1,
+    },
+  },
+  {
+    key: 'laura_thunder_clap', name: 'Thunder Clap', type: 'special', owner: 'laura',
+    range: [2, 4], pow: 3, spd: 3, arm: 0, grd: 2,
+    text: 'Hit: Pull 1. Gain Advantage.',
+    criticalText: '+1 POW, +2 SPD.',
+    boostText: '[+] +0~1 RNG. Hit: Gain Advantage.',
+    hooks: {
+      hit(ctx) {
+        ctx.engine.pullTowardWithoutPassing(ctx.defender, ctx.attacker, 1);
+        ctx.engine.grantAdvantage(ctx.attacker, 'Thunder Clap');
+      },
+    },
+    critical: { statMods: { pow: 1, spd: 2 } },
+    boost: {
+      force: 1, continuous: true, rangeMaxBonus: 1,
+      onHit(ctx) {
+        ctx.engine.grantAdvantage(ctx.player, 'Thunder Clap boost');
+      },
+    },
+  },
+  {
+    key: 'laura_sunset_wheel', name: 'Sunset Wheel', type: 'special', owner: 'laura',
+    range: [1, 1], pow: 4, spd: 4, arm: 0, grd: 2,
+    text: 'Ignore Armor.\nHit: Push 1. Gain Advantage.',
+    criticalText: '+2 POW.',
+    boostText: 'Close 2. Draw 1.',
+    hooks: {
+      ignoreArmor: true,
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 1);
+        ctx.engine.grantAdvantage(ctx.attacker, 'Sunset Wheel');
+      },
+    },
+    critical: { statMods: { pow: 2 } },
+    boost: {
+      force: 0, continuous: false,
+      resolve(ctx) {
+        ctx.engine.closeSelf(ctx.player, ctx.opponent, 2);
+        ctx.engine.draw(ctx.player, 1);
+      },
+    },
+  },
+  {
+    key: 'laura_split_river', name: 'Split River', type: 'special', owner: 'laura',
+    range: [1, 2], pow: 3, spd: 4, arm: 0, grd: 2,
+    text: 'Before: Advance 2.\nHit: Push 1.',
+    criticalText: 'Ignore Guard.',
+    boostText: 'Move up to 2, then Strike.',
+    hooks: {
+      before(ctx) {
+        ctx.engine.advanceSelf(ctx.attacker, ctx.defender, 2, true);
+      },
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 1);
+      },
+    },
+    critical: { ignoreGuard: true },
+    boost: {
+      force: 0, continuous: false,
+      choice: { kind: 'self_move_up_to', max: 2 },
+      triggersStrike: true,
+      resolve(ctx) {
+        const steps = (ctx.advanceSteps != null) ? Math.max(0, Math.min(2, ctx.advanceSteps | 0)) : 2;
+        const dir = ctx.moveDirection || 'advance';
+        if (steps > 0) {
+          if (dir === 'advance') ctx.engine.advanceSelf(ctx.player, ctx.opponent, steps, true);
+          else ctx.engine.retreatSelf(ctx.player, ctx.opponent, steps);
+        }
+      },
+    },
+  },
+  {
+    key: 'laura_linear_movement', name: 'Linear Movement', type: 'special', owner: 'laura',
+    range: [1, 2], pow: 3, spd: 5, arm: 0, grd: 0,
+    text: 'Before: Close 1.\nAfter: Retreat 1.',
+    criticalText: '+1 POW, +1 SPD.',
+    boostText: 'Draw 1. Advance 2 or Retreat 2.',
+    hooks: {
+      before(ctx) {
+        ctx.engine.closeSelf(ctx.attacker, ctx.defender, 1);
+      },
+      after(ctx) {
+        ctx.engine.retreatSelf(ctx.attacker, ctx.defender, 1);
+      },
+    },
+    critical: { statMods: { pow: 1, spd: 1 } },
+    boost: {
+      force: 0, continuous: false,
+      choice: { kind: 'direction', amount: 2 },
+      resolve(ctx) {
+        ctx.engine.draw(ctx.player, 1);
+        const dir = ctx.moveDirection || 'advance';
+        if (dir === 'advance') ctx.engine.advanceSelf(ctx.player, ctx.opponent, 2, true);
+        else ctx.engine.retreatSelf(ctx.player, ctx.opponent, 2);
+      },
+    },
+  },
+  {
+    key: 'laura_inazuma_spin_hold', name: 'Inazuma Spin Hold', type: 'ultra', owner: 'laura', gaugeCost: 2,
+    range: [1, 2], pow: 6, spd: 5, arm: 0, grd: 2,
+    text: 'Before: Close 2.\nIgnore Armor.\nHit: Gain Advantage.',
+    boostText: '[+] +1 POW, +1 SPD. Ignore Armor.',
+    hooks: {
+      ignoreArmor: true,
+      before(ctx) {
+        ctx.engine.closeSelf(ctx.attacker, ctx.defender, 2);
+      },
+      hit(ctx) {
+        ctx.engine.grantAdvantage(ctx.attacker, 'Inazuma Spin Hold');
+      },
+    },
+    boost: {
+      force: 1, continuous: true, statMods: { pow: 1, spd: 1 }, ignoreArmor: true,
+    },
+  },
+  {
+    key: 'laura_shock_stance', name: 'Shock Stance', type: 'ultra', owner: 'laura', gaugeCost: 3,
+    range: [1, 3], pow: 6, spd: 4, arm: 1, grd: 3,
+    text: 'Before: Close 2.\nHit: Pull 2. Draw 1.',
+    boostText: '[+] +1 POW, +1 SPD, +1 GRD. Sustain: If you were not Stunned.',
+    hooks: {
+      before(ctx) {
+        ctx.engine.closeSelf(ctx.attacker, ctx.defender, 2);
+      },
+      hit(ctx) {
+        ctx.engine.pullTowardWithoutPassing(ctx.defender, ctx.attacker, 2);
+        ctx.engine.draw(ctx.attacker, 1);
+      },
+    },
+    boost: {
+      force: 0, continuous: true, statMods: { pow: 1, spd: 1, grd: 1 }, sustainIfNotStunned: true,
+    },
+  },
+];
+
+// === BIRDIE (owner: 'birdie') — Custom Street Fighter Season Fighter ===
+// Massive British punk heavyweight wielding forged iron chains. Owns the Range 2–3 sweet spot
+// (+1 ARM at Range 2–3; +1 POW/+1 ARM in Exceed), yanks foes off-balance with Pull chains,
+// and refuels stamina with punk snacks.
+const BIRDIE = [
+  {
+    key: 'birdie_hanging_chain', name: 'Hanging Chain', type: 'special', owner: 'birdie',
+    range: [2, 3], pow: 3, spd: 4, arm: 0, grd: 2,
+    text: 'Hit: Pull 2.',
+    criticalText: '+2 POW.',
+    boostText: '[+] +0~1 RNG, +1 ARM.',
+    hooks: {
+      hit(ctx) {
+        ctx.engine.pullTowardWithoutPassing(ctx.defender, ctx.attacker, 2);
+      },
+    },
+    critical: { statMods: { pow: 2 } },
+    boost: {
+      force: 0, continuous: true, rangeMaxBonus: 1, statMods: { arm: 1 },
+    },
+  },
+  {
+    key: 'birdie_bull_head', name: 'Bull Head', type: 'special', owner: 'birdie',
+    range: [1, 2], pow: 5, spd: 3, arm: 1, grd: 3,
+    text: 'Before: Close 2.\nHit: Push 1.',
+    criticalText: 'Ignore Armor.',
+    boostText: '[+] +1 ARM, +2 GRD.',
+    hooks: {
+      before(ctx) {
+        ctx.engine.closeSelf(ctx.attacker, ctx.defender, 2);
+      },
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 1);
+      },
+    },
+    critical: { ignoreArmor: true },
+    boost: {
+      force: 0, continuous: true, statMods: { arm: 1, grd: 2 },
+    },
+  },
+  {
+    key: 'birdie_bull_horn', name: 'Bull Horn', type: 'special', owner: 'birdie',
+    range: [1, 2], pow: 4, spd: 3, arm: 1, grd: 2,
+    text: 'Before: Advance 2.\nHit: Push 2.',
+    criticalText: '+2 SPD.',
+    boostText: 'Close 2. Draw 1.',
+    hooks: {
+      before(ctx) {
+        ctx.engine.advanceSelf(ctx.attacker, ctx.defender, 2, true);
+      },
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 2);
+      },
+    },
+    critical: { statMods: { spd: 2 } },
+    boost: {
+      force: 0, continuous: false,
+      resolve(ctx) {
+        ctx.engine.closeSelf(ctx.player, ctx.opponent, 2);
+        ctx.engine.draw(ctx.player, 1);
+      },
+    },
+  },
+  {
+    key: 'birdie_bull_revenger', name: 'Bull Revenger', type: 'special', owner: 'birdie',
+    range: [1, 2], pow: 5, spd: 2, arm: 0, grd: 1,
+    text: 'Ignore Armor.\nHit: Pull 1. Gain 1 Life.',
+    criticalText: '+1 POW, +2 GRD.',
+    boostText: 'Pull 2. Draw 1.',
+    hooks: {
+      ignoreArmor: true,
+      hit(ctx) {
+        ctx.engine.pullTowardWithoutPassing(ctx.defender, ctx.attacker, 1);
+        ctx.engine.gainLife(ctx.attacker, 1, 'Bull Revenger');
+      },
+    },
+    critical: { statMods: { pow: 1, grd: 2 } },
+    boost: {
+      force: 0, continuous: false,
+      resolve(ctx) {
+        ctx.engine.pullTowardWithoutPassing(ctx.opponent, ctx.player, 2);
+        ctx.engine.draw(ctx.player, 1);
+      },
+    },
+  },
+  {
+    key: 'birdie_banana_break', name: 'Banana Break', type: 'special', owner: 'birdie',
+    range: [2, 4], pow: 2, spd: 3, arm: 0, grd: 2,
+    text: 'Hit: Gain 1 Gauge. Push 1.',
+    criticalText: '+1 POW, +2 SPD.',
+    boostText: 'Gain 2 Life. Draw 1.',
+    hooks: {
+      hit(ctx) {
+        ctx.engine.addTopDeckToGauge(ctx.attacker, 'Banana Break');
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 1);
+      },
+    },
+    critical: { statMods: { pow: 1, spd: 2 } },
+    boost: {
+      force: 1, continuous: false,
+      resolve(ctx) {
+        ctx.engine.gainLife(ctx.player, 2, 'Banana Break');
+        ctx.engine.draw(ctx.player, 1);
+      },
+    },
+  },
+  {
+    key: 'birdie_killing_head', name: 'Killing Head', type: 'ultra', owner: 'birdie', gaugeCost: 2,
+    range: [1, 3], pow: 6, spd: 3, arm: 1, grd: 3,
+    text: 'Ignore Armor.\nHit: Pull 2.',
+    boostText: '[+] +2 POW, +1 ARM.',
+    hooks: {
+      ignoreArmor: true,
+      hit(ctx) {
+        ctx.engine.pullTowardWithoutPassing(ctx.defender, ctx.attacker, 2);
+      },
+    },
+    boost: {
+      force: 1, continuous: true, statMods: { pow: 2, arm: 1 },
+    },
+  },
+  {
+    key: 'birdie_skip_to_my_chain', name: 'Skip to My Chain', type: 'ultra', owner: 'birdie', gaugeCost: 3,
+    range: [1, 3], pow: 7, spd: 4, arm: 1, grd: 4,
+    text: 'Hit: Pull 2. Gain 2 Life.',
+    boostText: '[+] +1 POW, +1 SPD, +1 ARM. Sustain: If you were not Stunned.',
+    hooks: {
+      hit(ctx) {
+        ctx.engine.pullTowardWithoutPassing(ctx.defender, ctx.attacker, 2);
+        ctx.engine.gainLife(ctx.attacker, 2, 'Skip to My Chain');
+      },
+    },
+    boost: {
+      force: 0, continuous: true, statMods: { pow: 1, spd: 1, arm: 1 }, sustainIfNotStunned: true,
+    },
+  },
+];
+
+// === SLAYER (owner: 'slayer') — Custom Guilty Gear Strive Season Fighter ===
+// Immortal gentleman vampire and founder of the Assassin's Guild.
+// Rewards Cancel-boost chains with +1 SPD and Ignore Armor (+1 POW & Stun lifesteal in Exceed),
+// turning heavy Pilebunker and Last Horizon swings into blistering armor-piercing punishes.
+const SLAYER = [
+  {
+    key: 'slayer_mappa_hunch', name: 'Mappa Hunch', type: 'special', owner: 'slayer',
+    range: [1, 2], pow: 3, spd: 4, arm: 0, grd: 2,
+    text: 'Before: Close 2.\nHit: Gain Advantage.',
+    boostText: '[+] Before: Close 1. +1 POW.',
+    hooks: {
+      before(ctx) {
+        ctx.engine.closeSelf(ctx.attacker, ctx.defender, 2);
+      },
+      hit(ctx) {
+        ctx.engine.grantAdvantage(ctx.attacker, 'Mappa Hunch');
+      },
+    },
+    boost: {
+      force: 0, continuous: true, cancelable: true, grantsBeforeClose: 1, statMods: { pow: 1 },
+    },
+  },
+  {
+    key: 'slayer_pilebunker', name: 'Pilebunker', type: 'special', owner: 'slayer',
+    range: [1, 1], pow: 6, spd: 2, arm: 1, grd: 2,
+    text: 'Before: Advance 1.\nHit: Push 3.',
+    boostText: '[+] +2 POW.',
+    hooks: {
+      before(ctx) {
+        ctx.engine.advanceSelf(ctx.attacker, ctx.defender, 1, true);
+      },
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 3);
+      },
+    },
+    boost: {
+      force: 0, continuous: true, cancelable: true, statMods: { pow: 2 },
+    },
+  },
+  {
+    key: 'slayer_dandy_step', name: 'Dandy Step', type: 'special', owner: 'slayer',
+    range: [1, 3], pow: 3, spd: 5, arm: 0, grd: 0,
+    text: 'Before: Retreat 1.\nHit: Advance 2. Draw 1.',
+    boostText: 'Move up to 2.',
+    hooks: {
+      before(ctx) {
+        ctx.engine.retreatSelf(ctx.attacker, ctx.defender, 1);
+      },
+      hit(ctx) {
+        ctx.engine.advanceSelf(ctx.attacker, ctx.defender, 2, true);
+        ctx.engine.draw(ctx.attacker, 1);
+      },
+    },
+    boost: {
+      force: 0, continuous: false, cancelable: true,
+      choice: { kind: 'self_move_up_to', max: 2 },
+      resolve(ctx) {
+        const steps = (ctx.advanceSteps != null) ? Math.max(0, Math.min(2, ctx.advanceSteps | 0)) : 2;
+        const dir = ctx.moveDirection || 'advance';
+        if (steps > 0) {
+          if (dir === 'advance') ctx.engine.advanceSelf(ctx.player, ctx.opponent, steps, true);
+          else ctx.engine.retreatSelf(ctx.player, ctx.opponent, steps);
+        }
+      },
+    },
+  },
+  {
+    key: 'slayer_bloodsucking_universe', name: 'Bloodsucking Universe', type: 'special', owner: 'slayer',
+    range: [1, 1], pow: 2, spd: 4, arm: 0, grd: 0,
+    text: 'Ignore Guard.\nHit: Gain 2 Life.',
+    boostText: '[+] +1 ARM, +2 GRD. Hit: Gain 1 Life.',
+    hooks: {
+      ignoreGuard: true,
+      hit(ctx) {
+        ctx.engine.gainLife(ctx.attacker, 2, 'Bloodsucking Universe');
+      },
+    },
+    boost: {
+      force: 0, continuous: true, cancelable: true, statMods: { arm: 1, grd: 2 },
+      onHit(ctx) {
+        ctx.engine.gainLife(ctx.attacker, 1, 'Bloodsucking Universe');
+      },
+    },
+  },
+  {
+    key: 'slayer_masters_hammer', name: "Master's Hammer", type: 'special', owner: 'slayer',
+    range: [1, 2], pow: 4, spd: 3, arm: 0, grd: 3,
+    text: 'Before: Close 1.\nHit: Push 1. Opponent discards 1 card at random.',
+    boostText: '[+] +1 SPD, +2 GRD.',
+    hooks: {
+      before(ctx) {
+        ctx.engine.closeSelf(ctx.attacker, ctx.defender, 1);
+      },
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 1);
+        ctx.engine.randomDiscardFromHand(ctx.defender, 1);
+      },
+    },
+    boost: {
+      force: 0, continuous: true, cancelable: true, statMods: { spd: 1, grd: 2 },
+    },
+  },
+  {
+    key: 'slayer_super_mappa_hunch', name: 'Super Mappa Hunch', type: 'ultra', owner: 'slayer', gaugeCost: 2,
+    range: [1, 2], pow: 5, spd: 5, arm: 0, grd: 3,
+    text: 'Before: Close 3.\nHit: Push 3.',
+    boostText: 'Close 2. Draw 1.',
+    hooks: {
+      before(ctx) {
+        ctx.engine.closeSelf(ctx.attacker, ctx.defender, 3);
+      },
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 3);
+      },
+    },
+    boost: {
+      force: 0, continuous: false, cancelable: true,
+      resolve(ctx) {
+        ctx.engine.closeSelf(ctx.player, ctx.opponent, 2);
+        ctx.engine.draw(ctx.player, 1);
+      },
+    },
+  },
+  {
+    key: 'slayer_last_horizon', name: 'Last Horizon', type: 'ultra', owner: 'slayer', gaugeCost: 3,
+    range: [1, 2], pow: 6, spd: 4, arm: 0, grd: 4,
+    text: 'Before: Close 2. Ignore Guard.\nHit: Push 3. Gain Advantage.',
+    boostText: '[+] +2 POW, +1 SPD. Now: Strike.',
+    hooks: {
+      ignoreGuard: true,
+      before(ctx) {
+        ctx.engine.closeSelf(ctx.attacker, ctx.defender, 2);
+      },
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 3);
+        ctx.engine.grantAdvantage(ctx.attacker, 'Last Horizon');
+      },
+    },
+    boost: {
+      force: 0, continuous: true, statMods: { pow: 2, spd: 1 }, triggersStrike: true,
+    },
+  },
+];
+
+// === MAKOTO NANAYA (owner: 'makoto') — Custom BlazBlue Season Fighter ===
+// High-energy beastkin squirrel brawler armed with heavy brass tonfas.
+// Converts heavy 4+ damage Strikes into rapid Gauge acceleration (+1 Life & +1 Gauge in Exceed
+// alongside +1 POW Specials/Ultras), dual-choice Overdrive, and Planet Crusher Astral Heat.
+const MAKOTO = [
+  {
+    key: 'makoto_comet_cannon', name: 'Comet Cannon', type: 'special', owner: 'makoto',
+    range: [2, 4], pow: 3, spd: 4, arm: 0, grd: 0,
+    text: 'After: Close 2.',
+    boostText: '[+] +1 SPD, +0~1 RNG.',
+    hooks: {
+      after(ctx) {
+        ctx.engine.closeSelf(ctx.attacker, ctx.defender, 2);
+      },
+    },
+    boost: {
+      force: 0, continuous: true, statMods: { spd: 1 }, rangeMaxBonus: 1,
+    },
+  },
+  {
+    key: 'makoto_asteroid_vision', name: 'Asteroid Vision', type: 'special', owner: 'makoto',
+    range: [1, 2], pow: 3, spd: 5, arm: 0, grd: 0,
+    text: 'Before: Advance 2. If you moved past the opponent, +1 POW.',
+    boostText: 'Advance 2, then Strike.',
+    hooks: {
+      bonusIfSideSwapped: { pow: 1 },
+      before(ctx) {
+        const beforeSide = ctx.attacker.pos < ctx.defender.pos;
+        ctx.engine.advanceSelf(ctx.attacker, ctx.defender, 2, true);
+        if (beforeSide !== (ctx.attacker.pos < ctx.defender.pos)) ctx.sideSwapped = true;
+      },
+    },
+    boost: {
+      force: 0, continuous: false, triggersStrike: true,
+      resolve(ctx) {
+        ctx.engine.advanceSelf(ctx.player, ctx.opponent, 2, true);
+      },
+    },
+  },
+  {
+    key: 'makoto_lightning_arrow', name: 'Lightning Arrow', type: 'special', owner: 'makoto',
+    range: [1, 1], pow: 4, spd: 4, arm: 0, grd: 3,
+    text: 'Before: Close 2.\nHit: Push 2. Gain Advantage.',
+    boostText: '[+] Before: Close 2. +1 POW.',
+    hooks: {
+      before(ctx) {
+        ctx.engine.closeSelf(ctx.attacker, ctx.defender, 2);
+      },
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 2);
+        ctx.engine.grantAdvantage(ctx.attacker, 'Lightning Arrow');
+      },
+    },
+    boost: {
+      force: 0, continuous: true, grantsBeforeClose: 2, statMods: { pow: 1 },
+    },
+  },
+  {
+    key: 'makoto_lunatic_upper', name: 'Lunatic Upper', type: 'special', owner: 'makoto',
+    range: [1, 2], pow: 4, spd: 3, arm: 1, grd: 3,
+    text: 'Ignore Armor.\nHit: Push 2.',
+    boostText: '[+] +1 ARM, +2 GRD.',
+    hooks: {
+      ignoreArmor: true,
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 2);
+      },
+    },
+    boost: {
+      force: 0, continuous: true, statMods: { arm: 1, grd: 2 },
+    },
+  },
+  {
+    key: 'makoto_mars_chopper', name: 'Mars Chopper', type: 'special', owner: 'makoto',
+    range: [1, 2], pow: 4, spd: 4, arm: 0, grd: 2,
+    text: 'Before: Close 1. Ignore Guard.',
+    boostText: '[+] +2 POW.',
+    hooks: {
+      ignoreGuard: true,
+      before(ctx) {
+        ctx.engine.closeSelf(ctx.attacker, ctx.defender, 1);
+      },
+    },
+    boost: {
+      force: 1, continuous: true, statMods: { pow: 2 },
+    },
+  },
+  {
+    key: 'makoto_big_bang_smash', name: 'Big Bang Smash', type: 'ultra', owner: 'makoto', gaugeCost: 2,
+    range: [1, 1], pow: 6, spd: 3, arm: 0, grd: 3,
+    text: 'Before: Close 2.\nHit: Push 3. Gain Advantage.',
+    boostText: 'Close 2. Draw 1.',
+    hooks: {
+      before(ctx) {
+        ctx.engine.closeSelf(ctx.attacker, ctx.defender, 2);
+      },
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 3);
+        ctx.engine.grantAdvantage(ctx.attacker, 'Big Bang Smash');
+      },
+    },
+    boost: {
+      force: 0, continuous: false,
+      resolve(ctx) {
+        ctx.engine.closeSelf(ctx.player, ctx.opponent, 2);
+        ctx.engine.draw(ctx.player, 1);
+      },
+    },
+  },
+  {
+    key: 'makoto_particle_flare', name: 'Particle Flare', type: 'ultra', owner: 'makoto', gaugeCost: 3,
+    range: [1, 3], pow: 6, spd: 5, arm: 0, grd: 3,
+    text: 'Before: Close 2. Ignore Armor.\nHit: Push 3.',
+    boostText: 'Move up to 2, then Strike.',
+    hooks: {
+      ignoreArmor: true,
+      before(ctx) {
+        ctx.engine.closeSelf(ctx.attacker, ctx.defender, 2);
+      },
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 3);
+      },
+    },
+    boost: {
+      force: 0, continuous: false,
+      choice: { kind: 'self_move_up_to', max: 2 },
+      triggersStrike: true,
+      resolve(ctx) {
+        const steps = (ctx.advanceSteps != null) ? Math.max(0, Math.min(2, ctx.advanceSteps | 0)) : 2;
+        const dir = ctx.moveDirection || 'advance';
+        if (steps > 0) {
+          if (dir === 'advance') ctx.engine.advanceSelf(ctx.player, ctx.opponent, steps, true);
+          else ctx.engine.retreatSelf(ctx.player, ctx.opponent, steps);
+        }
+      },
+    },
+  },
+  {
+    key: 'makoto_planet_crusher', name: 'Planet Crusher', type: 'ultra', owner: 'makoto', gaugeCost: 4,
+    isAstral: true, copies: 1,
+    range: [1, 2], pow: 10, spd: 5, arm: 2, grd: 4,
+    text: 'Before: Close 2. Ignore Armor and Ignore Guard.\nHit: Push 4.',
+    boostText: 'Close 3. Draw 2. Seal this card and take another action.',
+    hooks: {
+      ignoreArmor: true,
+      ignoreGuard: true,
+      before(ctx) {
+        ctx.engine.closeSelf(ctx.attacker, ctx.defender, 2);
+      },
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 4);
+      },
+    },
+    boost: {
+      force: 0, continuous: false, bonusAction: true, sealAfterUse: true,
+      resolve(ctx) {
+        ctx.engine.closeSelf(ctx.player, ctx.opponent, 3);
+        ctx.engine.draw(ctx.player, 2);
+      },
+    },
+  },
+];
+
+// === BARAKA (owner: 'baraka') — Custom Mortal Kombat Season Fighter ===
+// Ferocious Tarkatan mutant warlord armed with twin retractable forearm blades.
+// Shreds defensive guards with Range 1 armor-piercing initiation (Range 1–2 with +1 POW in Exceed),
+// bleeding slashes, and finishes weakened prey with Blade Impale.
+const BARAKA = [
+  {
+    key: 'baraka_chop_chop', name: 'Chop Chop', type: 'special', owner: 'baraka',
+    range: [1, 1], pow: 5, spd: 4, arm: 0, grd: 2,
+    text: 'Before: Close 1.\nHit: Push 1.',
+    boostText: '[+] +2 POW.',
+    hooks: {
+      before(ctx) {
+        ctx.engine.closeSelf(ctx.attacker, ctx.defender, 1);
+      },
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 1);
+      },
+    },
+    boost: {
+      force: 1, continuous: true, statMods: { pow: 2 },
+    },
+  },
+  {
+    key: 'baraka_blade_spark', name: 'Blade Spark', type: 'special', owner: 'baraka',
+    range: [2, 5], pow: 3, spd: 4, arm: 0, grd: 0,
+    text: 'Hit: Push 1.',
+    boostText: '[+] +0~1 RNG, +1 SPD.',
+    hooks: {
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 1);
+      },
+    },
+    boost: {
+      force: 0, continuous: true, rangeMaxBonus: 1, statMods: { spd: 1 },
+    },
+  },
+  {
+    key: 'baraka_blade_charge', name: 'Blade Charge', type: 'special', owner: 'baraka',
+    range: [1, 2], pow: 4, spd: 5, arm: 0, grd: 0,
+    text: 'Before: Close 2.\nHit: Push 2.',
+    boostText: 'Close 2, then Strike.',
+    hooks: {
+      before(ctx) {
+        ctx.engine.closeSelf(ctx.attacker, ctx.defender, 2);
+      },
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 2);
+      },
+    },
+    boost: {
+      force: 0, continuous: false, triggersStrike: true,
+      resolve(ctx) {
+        ctx.engine.closeSelf(ctx.player, ctx.opponent, 2);
+      },
+    },
+  },
+  {
+    key: 'baraka_blade_spin', name: 'Blade Spin', type: 'special', owner: 'baraka',
+    range: [1, 2], pow: 4, spd: 3, arm: 1, grd: 4,
+    text: 'Hit: Push 2. Gain Advantage.',
+    boostText: '[+] +1 ARM, +2 GRD.',
+    hooks: {
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 2);
+        ctx.engine.grantAdvantage(ctx.attacker, 'Blade Spin');
+      },
+    },
+    boost: {
+      force: 0, continuous: true, statMods: { arm: 1, grd: 2 },
+    },
+  },
+  {
+    key: 'baraka_gutted', name: 'Gutted', type: 'special', owner: 'baraka',
+    range: [1, 1], pow: 4, spd: 4, arm: 0, grd: 0,
+    text: 'Ignore Guard.\nHit: Opponent loses 1 Life.',
+    boostText: '[+] +1 POW. Ignore Guard.',
+    hooks: {
+      ignoreGuard: true,
+      hit(ctx) {
+        ctx.engine.loseLife(ctx.defender, 1, 'Gutted');
+      },
+    },
+    boost: {
+      force: 1, continuous: true, statMods: { pow: 1 }, ignoreGuard: true,
+    },
+  },
+  {
+    key: 'baraka_tarkatan_rush', name: 'Tarkatan Rush', type: 'ultra', owner: 'baraka', gaugeCost: 2,
+    range: [1, 2], pow: 5, spd: 5, arm: 0, grd: 2,
+    text: 'Before: Close 3.\nHit: Push 2. Gain Advantage.',
+    boostText: 'Move up to 2. Draw 1.',
+    hooks: {
+      before(ctx) {
+        ctx.engine.closeSelf(ctx.attacker, ctx.defender, 3);
+      },
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 2);
+        ctx.engine.grantAdvantage(ctx.attacker, 'Tarkatan Rush');
+      },
+    },
+    boost: {
+      force: 0, continuous: false,
+      choice: { kind: 'self_move_up_to', max: 2 },
+      resolve(ctx) {
+        const steps = (ctx.advanceSteps != null) ? Math.max(0, Math.min(2, ctx.advanceSteps | 0)) : 2;
+        const dir = ctx.moveDirection || 'advance';
+        if (steps > 0) {
+          if (dir === 'advance') ctx.engine.advanceSelf(ctx.player, ctx.opponent, steps, true);
+          else ctx.engine.retreatSelf(ctx.player, ctx.opponent, steps);
+        }
+        ctx.engine.draw(ctx.player, 1);
+      },
+    },
+  },
+  {
+    key: 'baraka_severed_fury', name: 'Severed Fury', type: 'ultra', owner: 'baraka', gaugeCost: 3,
+    range: [1, 2], pow: 7, spd: 4, arm: 1, grd: 3,
+    text: 'Before: Close 2. Ignore Guard.\nHit: Push 3.',
+    boostText: '[+] +2 POW, +1 SPD.',
+    hooks: {
+      ignoreGuard: true,
+      before(ctx) {
+        ctx.engine.closeSelf(ctx.attacker, ctx.defender, 2);
+      },
+      hit(ctx) {
+        ctx.engine.pushAway(ctx.defender, ctx.attacker, 3);
+      },
+    },
+    boost: {
+      force: 0, continuous: true, statMods: { pow: 2, spd: 1 },
+    },
+  },
+  {
+    key: 'baraka_blade_impale', name: 'Blade Impale', type: 'fatality', owner: 'baraka',
+    copies: 1, isFatality: true, fatalityThreshold: 7, gaugeCost: 2,
+    range: [1, 2], pow: 5, spd: 4, arm: 0, grd: 0,
+    text: 'FINISH HIM! (Unlock when Exceeded and opponent is at 7 or less Life. Initiate only.)\nBefore: Close 1. Ignore Armor.\nHit: If this deals damage, you win the game.\nCleanup: Remove this card from the game.',
+    boostText: 'Fatality: Cannot be played as a Boost, spent for Force, or discarded.',
+    hooks: {
+      ignoreArmor: true,
       before(ctx) {
         ctx.engine.closeSelf(ctx.attacker, ctx.defender, 1);
       },
@@ -9322,6 +10234,167 @@ const CHARACTERS = {
       if (card && (card.type === 'special' || card.type === 'ultra')) {
         ctx.engine.gainLife(attacker, 1, 'Dragon Spirit');
       }
+    },
+  },
+
+  rose: {
+    key: 'rose', name: 'Rose', exceedCost: 3, isStreetFighter: true, isCustom: true, normals: ROSE_NORMALS,
+    innateText: 'Innate — When you defend in a Strike, +1 ARM.',
+    exceedText: 'Exceeded — When you Exceed, draw 1 card. When you defend in a Strike, +1 ARM and +1 GRD. While at Range 3 or more, your attacks have +1 POW.',
+    blurb: 'Italian Soul Power mystic. Absorbs enemy offense with defensive Armor and Guard, negates long-range fireballs with Soul Reflect, and turns Exceed into lethal Range 3+ Soul Spark control.',
+    specials: ROSE,
+    persona: { style: 'zoner', preferredRanges: [2, 5], aggression: 0.48, defensiveHabit: 0.62, signatureKeys: ['rose_soul_spark', 'rose_soul_reflect', 'rose_soul_spiral', 'rose_aura_soul_spark'] },
+    preferredExceedReserveGauge: 2,
+    attackStatMods(player, card, info = {}) {
+      if (card && card.alwaysMiss) return {};
+      const mods = {};
+      if (info && info.initiator === false) {
+        mods.arm = 1;
+        if (player && player.exceeded) mods.grd = 1;
+      }
+      if (player && player.exceeded && info && info.dist != null && info.dist >= 3) {
+        mods.pow = 1;
+      }
+      return mods;
+    },
+    onExceed(engine, player) {
+      engine.draw(player, 1);
+      return {};
+    },
+  },
+
+  slayer: {
+    key: 'slayer', name: 'Slayer', exceedCost: 3, isStreetFighter: false, isCustom: true, normals: SLAYER_NORMALS,
+    innateText: 'Innate — When you Strike, if you Canceled this turn, +1 SPD and Ignore Armor.',
+    exceedText: 'Exceeded — When you Exceed, Close 2. When you Strike, if you Canceled this turn, +1 POW, +1 SPD, and Ignore Armor. After: If the opponent was Stunned, gain 1 Life.',
+    blurb: 'Aristocratic vampire founder of the Assassin’s Guild. Chains Cancelable GGST boosts to ignite blisteringly fast armor-piercing Pilebunkers and feasts on stunned foes in Exceed.',
+    specials: SLAYER,
+    persona: { style: 'rushdown', preferredRanges: [1, 2], aggression: 0.78, defensiveHabit: 0.36, signatureKeys: ['slayer_pilebunker', 'slayer_mappa_hunch', 'slayer_dandy_step', 'slayer_last_horizon'] },
+    preferredExceedReserveGauge: 2,
+    attackStatMods(player, card) {
+      if (card && card.alwaysMiss) return {};
+      const canceled = !!(player && ((player.turnState && player.turnState.canceledThisTurn) || player.canceledThisTurn));
+      if (!canceled) return {};
+      return player.exceeded
+        ? { pow: 1, spd: 1, ignoreArmor: true }
+        : { spd: 1, ignoreArmor: true };
+    },
+    onExceed(engine, player, opponent) {
+      engine.closeSelf(player, opponent, 2);
+      return {};
+    },
+    *onAfterStrike(engine, player, opponent, info) {
+      if (player && player.exceeded && info && info.opponentStunned) {
+        engine.gainLife(player, 1, 'Vampiric Feast');
+      }
+    },
+  },
+
+  makoto: {
+    key: 'makoto', name: 'Makoto Nanaya', exceedCost: 4, isStreetFighter: false, isCustom: true, normals: MAKOTO_NORMALS,
+    innateText: 'Innate — After: If your attack dealt 5 or more damage, gain 1 Gauge.',
+    exceedText: 'Exceeded — When you Exceed, Close 2 and draw 1 card. Your Specials and Ultras have +1 POW. After: If your attack dealt 5 or more damage, gain 1 Life and 1 Gauge.',
+    blurb: 'Exuberant beastkin squirrel brawler armed with heavy brass tonfas. Fuels 4-Gauge Exceed and Overdrive snowballs from heavy 5+ damage impacts, culminating in Planet Crusher.',
+    specials: MAKOTO,
+    persona: { style: 'rushdown', preferredRanges: [1, 2], aggression: 0.80, defensiveHabit: 0.34, signatureKeys: ['makoto_lightning_arrow', 'makoto_asteroid_vision', 'makoto_big_bang_smash', 'makoto_particle_flare'] },
+    preferredExceedReserveGauge: 2,
+    overdrive: {
+      text: 'Choose: Close 1 or Draw 1.',
+      options() {
+        return [
+          { key: 'close', label: 'Close 1', prefer: 'close' },
+          { key: 'draw', label: 'Draw 1', prefer: 'draw' },
+        ];
+      },
+      resolve(engine, player, opponent, choiceKey) {
+        if (choiceKey === 'close') engine.closeSelf(player, opponent, 1);
+        else engine.draw(player, 1);
+      },
+    },
+    attackStatMods(player, card) {
+      if (!player || !player.exceeded || !card || card.alwaysMiss) return {};
+      if (card.type === 'special' || card.type === 'ultra') return { pow: 1 };
+      return {};
+    },
+    onExceed(engine, player, opponent) {
+      engine.closeSelf(player, opponent, 2);
+      engine.draw(player, 1);
+      return {};
+    },
+    *onAfterStrike(engine, player, opponent, info) {
+      if (!info || (info.dealtDamage || 0) < 5) return;
+      if (player.exceeded) {
+        engine.gainLife(player, 1, 'Impact Drive');
+      }
+      engine.addTopDeckToGauge(player, 'Impact Drive');
+    },
+  },
+
+  baraka: {
+    key: 'baraka', name: 'Baraka', exceedCost: 3, isStreetFighter: false, isMortalKombat: true, isCustom: true, normals: BARAKA_NORMALS,
+    innateText: 'Innate — When you initiate a Strike at Range 1, your attack has Ignore Armor.\nFINISH HIM! — Begins with Blade Impale (Fatality) set aside. Unlock it to hand when Exceeded and the opponent is at 7 or less Life.',
+    exceedText: 'Exceeded — When you Exceed, Advance 2 and draw 1 card. When you initiate a Strike at Range 1–2, your attack has +1 POW and Ignore Armor.\nFINISH HIM! — Unlock Blade Impale to hand when the opponent is at 7 or less Life.',
+    blurb: 'Ferocious Tarkatan warlord wielding twin retractable forearm blades. Shreds armored defenses at close range, inflicts direct bleed with Gutted, and finishes rivals with Blade Impale.',
+    specials: BARAKA,
+    persona: { style: 'rushdown', preferredRanges: [1, 2], aggression: 0.82, defensiveHabit: 0.30, signatureKeys: ['baraka_chop_chop', 'baraka_blade_charge', 'baraka_gutted', 'baraka_tarkatan_rush'] },
+    preferredExceedReserveGauge: 2,
+    attackStatMods(player, card, info = {}) {
+      if (card && card.alwaysMiss) return {};
+      if (info && info.initiator && info.dist != null) {
+        if (player && player.exceeded && info.dist <= 2) {
+          return { pow: 1, ignoreArmor: true };
+        }
+        if (!(player && player.exceeded) && info.dist === 1) {
+          return { ignoreArmor: true };
+        }
+      }
+      return {};
+    },
+    onExceed(engine, player, opponent) {
+      engine.advanceSelf(player, opponent, 2, true);
+      engine.draw(player, 1);
+      return {};
+    },
+  },
+
+  laura: {
+    key: 'laura', name: 'Laura', exceedCost: 3, isStreetFighter: true, isCustom: true, normals: LAURA_NORMALS,
+    innateText: 'Innate — When you initiate a Strike on a turn gained from Advantage, your attack has +1 SPD.',
+    exceedText: 'Exceeded — When you Exceed, Close 2 and draw 1 card. When you initiate a Strike on a turn gained from Advantage, your attack has +1 POW and +1 SPD.',
+    blurb: 'Brazilian Matsuda Jiu-Jitsu grappler. Closes behind crackling Thunder Claps, chains Advantage turns into suffocating +1 SPD/+1 POW command-grab vortexes, and breaks armor with Sunset Wheel.',
+    specials: LAURA,
+    persona: { style: 'rushdown', preferredRanges: [1, 2], aggression: 0.79, defensiveHabit: 0.34, signatureKeys: ['laura_bolt_charge', 'laura_sunset_wheel', 'laura_thunder_clap', 'laura_inazuma_spin_hold'] },
+    preferredExceedReserveGauge: 2,
+    attackStatMods(player, card, info = {}) {
+      if (card && card.alwaysMiss) return {};
+      const onAdvTurn = !!(player && ((player.turnState && player.turnState.hadAdvantageThisTurn) || player.hadAdvantageThisTurn || player.advantage));
+      if (!onAdvTurn || !(info && info.initiator)) return {};
+      return player.exceeded ? { pow: 1, spd: 1 } : { spd: 1 };
+    },
+    onExceed(engine, player, opponent) {
+      engine.closeSelf(player, opponent, 2);
+      engine.draw(player, 1);
+      return {};
+    },
+  },
+
+  birdie: {
+    key: 'birdie', name: 'Birdie', exceedCost: 3, isStreetFighter: true, isCustom: true, normals: BIRDIE_NORMALS,
+    innateText: 'Innate — While at Range 2 or 3, your attacks have +1 ARM.',
+    exceedText: 'Exceeded — When you Exceed, Pull up to 2 and gain 2 Life. While at Range 2 or 3, your attacks have +1 POW and +1 ARM.',
+    blurb: 'British punk heavyweight wielding heavy forged steel chains. Controls the Range 2–3 pocket with bonus Armor, drags rivals into armor-breaking throws, and sustains life with punk snacks.',
+    specials: BIRDIE,
+    persona: { style: 'grappler', preferredRanges: [2, 3], aggression: 0.64, defensiveHabit: 0.56, signatureKeys: ['birdie_hanging_chain', 'birdie_bull_head', 'birdie_bull_revenger', 'birdie_killing_head'] },
+    preferredExceedReserveGauge: 2,
+    attackStatMods(player, card, info = {}) {
+      if (card && card.alwaysMiss) return {};
+      if (!info || info.dist == null || info.dist < 2 || info.dist > 3) return {};
+      return player && player.exceeded ? { pow: 1, arm: 1 } : { arm: 1 };
+    },
+    onExceed(engine, player, opponent) {
+      engine.pullTowardWithoutPassing(opponent, player, 2);
+      engine.gainLife(player, 2, 'Punk Refresh');
+      return {};
     },
   },
 }

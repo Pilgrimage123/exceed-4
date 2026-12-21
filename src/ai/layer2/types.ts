@@ -245,6 +245,7 @@ export interface Layer2EnginePlayer {
   eddiePos: number | null;
   whirlwindPos?: number | null;
   kunai?: number;
+  poisonClouds?: number[];
   chargedCard?: Layer2CardInstance | null;
   fuhaCards?: Layer2CardInstance[];
   fatalityCard?: Layer2CardInstance | null;
@@ -256,6 +257,7 @@ export interface Layer2EnginePlayer {
     strikeThisTurn?: boolean;
     canceledThisTurn?: boolean;
     actionStrikeThisTurn?: boolean;
+    hadAdvantageThisTurn?: boolean;
   };
   strikeState: {
     setOptionRangeBonus?: number;

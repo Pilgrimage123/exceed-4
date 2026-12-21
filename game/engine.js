@@ -92,6 +92,7 @@ function makeStrikeState() {
     kunaiSpentThisStrike: 0,
     beforeKunaiPowBonus: 0,
     beforeKunaiRangeMaxBonus: 0,
+    dealtDamageThisStrike: 0,
     dealtDamageToPoisonedThisStrike: false,
     shortPushTriggeredThisStrike: false,
   };
@@ -120,6 +121,7 @@ function resetStrikeState(player) {
   s.tailwindPowBonus = 0;
   s.altairPowBonus = 0;
   s.altairIgnoreGuard = false;
+  s.dealtDamageThisStrike = 0;
   s.dealtDamageToPoisonedThisStrike = false;
   s.shortPushTriggeredThisStrike = false;
 }
@@ -130,6 +132,7 @@ function makeTurnState() {
     firstCancelThisTurn: true,
     strikeThisTurn: false,
     actionStrikeThisTurn: false,
+    hadAdvantageThisTurn: false,
     exceedAtEndOfTurn: false,
     fangRetreatUsedThisTurn: false,
     scorpionPullDrawUsedThisTurn: false,
@@ -2740,6 +2743,7 @@ class Engine {
     player.turnState.canceledThisTurn = false; // Sol Badguy: fresh "this turn" starts now
     player.turnState.strikeThisTurn = false; // Reset for Leo's Exceed "Revert when you end a turn without Striking"
     player.turnState.actionStrikeThisTurn = false; // Reset for Baiken/I-No Exceed POW bonus
+    player.turnState.hadAdvantageThisTurn = false; // Reset for Laura's Advantage-turn passive
     player.turnState.fangRetreatUsedThisTurn = false; // Reset for F.A.N.G Normal passive once-per-turn Retreat 1
     player.turnState.scorpionPullDrawUsedThisTurn = false; // Reset for Scorpion Normal passive once-per-turn Pull Draw 1
   }
@@ -4115,8 +4119,8 @@ class Engine {
         grd: statTotal.grd,
         // `fub` is the face-up bonus (Sagat's Innate; Happy Chaos's Steady Aim also
         // grants Ignore Armor there, so this reads a boolean out of it as well as stats).
-        ignoreArmor: !!(card.hooks && card.hooks.ignoreArmor) || mods.ignoreArmor || !!fub.ignoreArmor || !!(criticalPaid && card.critical && card.critical.ignoreArmor) || !!(fuhaCardActive && card.fuha.ignoreArmor),
-        ignoreGuard: !!(card.hooks && card.hooks.ignoreGuard) || mods.ignoreGuard || normalsBoostIgnoreGuard || !!(criticalPaid && card.critical && card.critical.ignoreGuard),
+        ignoreArmor: !!(card.hooks && card.hooks.ignoreArmor) || mods.ignoreArmor || !!fub.ignoreArmor || !!asm.ignoreArmor || !!(criticalPaid && card.critical && card.critical.ignoreArmor) || !!(fuhaCardActive && card.fuha.ignoreArmor),
+        ignoreGuard: !!(card.hooks && card.hooks.ignoreGuard) || mods.ignoreGuard || normalsBoostIgnoreGuard || !!asm.ignoreGuard || !!(criticalPaid && card.critical && card.critical.ignoreGuard),
       };
     };
     let aStats = liveStats(A, D, aCard, !!gp[A.id], attackerSel.fromWildSwing, attackerSel);
@@ -5122,8 +5126,11 @@ class Engine {
         const effGrd = (ctx.ignoreGuardThisHit || attStats.ignoreGuard) ? 0 : baseDef.grd;
         const dealt = Math.max(0, effPow - effArm);
         defender.life = Math.max(0, defender.life - dealt);
-        if (dealt > 0 && defender.poisoned && attacker.strikeState) {
-          attacker.strikeState.dealtDamageToPoisonedThisStrike = true;
+        if (dealt > 0 && attacker.strikeState) {
+          attacker.strikeState.dealtDamageThisStrike = (attacker.strikeState.dealtDamageThisStrike || 0) + dealt;
+          if (defender.poisoned) {
+            attacker.strikeState.dealtDamageToPoisonedThisStrike = true;
+          }
         }
         // "If you were hit" (Noel's Astral, four of Hakumen's cards): readable during
         // the SECOND activation of a Strike, since the slower card resolves after this
@@ -5641,6 +5648,7 @@ class Engine {
           opponentStunned: stunnedPlayerId === D.id,
           wasStunned: stunnedPlayerId === A.id,
           wasHit: wasHit(A),
+          dealtDamage: (A.strikeState && A.strikeState.dealtDamageThisStrike) || 0,
           dealtDamageToPoisoned: !!(A.strikeState && A.strikeState.dealtDamageToPoisonedThisStrike),
         });
       }
@@ -5649,6 +5657,7 @@ class Engine {
           opponentStunned: stunnedPlayerId === A.id,
           wasStunned: stunnedPlayerId === D.id,
           wasHit: wasHit(D),
+          dealtDamage: (D.strikeState && D.strikeState.dealtDamageThisStrike) || 0,
           dealtDamageToPoisoned: !!(D.strikeState && D.strikeState.dealtDamageToPoisonedThisStrike),
         });
       }
@@ -5878,6 +5887,7 @@ class Engine {
       base.knownDeckBottom = Array.isArray(p.knownDeckBottom) ? p.knownDeckBottom.slice() : [];
       base.canceledThisTurn = !!(p.turnState ? p.turnState.canceledThisTurn : p.canceledThisTurn);
       base.actionStrikeThisTurn = !!(p.turnState ? p.turnState.actionStrikeThisTurn : p.actionStrikeThisTurn);
+      base.hadAdvantageThisTurn = !!(p.turnState ? p.turnState.hadAdvantageThisTurn : p.hadAdvantageThisTurn);
       const countsMap = new Map();
       if (Array.isArray(p.deck)) {
         for (const c of p.deck) {
@@ -6001,6 +6011,7 @@ class Engine {
         tailwindPowBonus: ss.tailwindPowBonus || 0,
         altairPowBonus: ss.altairPowBonus || 0,
         altairIgnoreGuard: !!ss.altairIgnoreGuard,
+        dealtDamageThisStrike: ss.dealtDamageThisStrike || 0,
         dealtDamageToPoisonedThisStrike: !!ss.dealtDamageToPoisonedThisStrike,
         shortPushTriggeredThisStrike: !!ss.shortPushTriggeredThisStrike,
       },
@@ -6009,6 +6020,7 @@ class Engine {
         firstCancelThisTurn: ts.firstCancelThisTurn,
         strikeThisTurn: ts.strikeThisTurn,
         actionStrikeThisTurn: ts.actionStrikeThisTurn,
+        hadAdvantageThisTurn: !!ts.hadAdvantageThisTurn,
         exceedAtEndOfTurn: ts.exceedAtEndOfTurn,
         fangRetreatUsedThisTurn: !!ts.fangRetreatUsedThisTurn,
         scorpionPullDrawUsedThisTurn: !!ts.scorpionPullDrawUsedThisTurn,
@@ -6195,6 +6207,7 @@ class Engine {
       if (isActorSide) {
         p.turnState.canceledThisTurn = !!snap.canceledThisTurn;
         p.turnState.actionStrikeThisTurn = !!snap.actionStrikeThisTurn;
+        p.turnState.hadAdvantageThisTurn = !!snap.hadAdvantageThisTurn;
       }
       p.gauge = (snap.gaugeKeys || []).map(k => Engine.createCardInstance(snap.characterKey, k, () => e.nextUid()));
       p.discard = (snap.discardKeys || []).map(k => Engine.createCardInstance(snap.characterKey, k, () => e.nextUid()));
@@ -6656,6 +6669,7 @@ class Engine {
 
     if (player.advantage) {
       player.advantage = false;
+      if (player.turnState) player.turnState.hadAdvantageThisTurn = true;
       this.checkStartOfTurnExpiry(player);
       return { nextActive: playerId, sameTurnContinue: true, gameOver: this.gameOver, winner: this.winner };
     }
@@ -8071,6 +8085,7 @@ class Engine {
       e.tickEndOfTurnPoison(player);
       if (player.advantage) {
         player.advantage = false;
+        if (player.turnState) player.turnState.hadAdvantageThisTurn = true;
         e.checkStartOfTurnExpiry(player);
         return { nextActive: pid, sameTurnContinue: true };
       }

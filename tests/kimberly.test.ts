@@ -664,7 +664,7 @@ test('Custom 3/1 Normal splits & MK 2x8: exact copy counts across buildDeck, Fig
     matrixPips: Record<string, number>;
   }>>(`
     (() => {
-      const keys = ['ehonda', 'dhalsim', 'fang', 'kimberly', 'blanka', 'balrog', 'juri', 'ibuki', 'rashid', 'raiden', 'goro', 'johnnycage', 'sonya', 'liukang', 'scorpion', 'subzero'];
+      const keys = ['ehonda', 'dhalsim', 'fang', 'kimberly', 'blanka', 'balrog', 'juri', 'ibuki', 'rashid', 'raiden', 'goro', 'johnnycage', 'sonya', 'liukang', 'scorpion', 'subzero', 'rose', 'slayer', 'makoto', 'baraka', 'laura', 'birdie'];
       const out = {};
       for (const k of keys) {
         const e = new Engine(k, 'ryu', () => 0.5);
@@ -696,34 +696,43 @@ test('Custom 3/1 Normal splits & MK 2x8: exact copy counts across buildDeck, Fig
     })()
   `);
 
-  const expected: Record<string, { three: string[]; one: string[] }> = {
-    ehonda:   { three: ['focus', 'grasp'],   one: ['cross', 'dive'] },
-    dhalsim:  { three: ['spike', 'sweep'],   one: ['assault', 'grasp'] },
-    fang:     { three: ['cross', 'spike'],   one: ['focus', 'assault'] },
-    kimberly: { three: ['assault', 'dive'],  one: ['block', 'focus'] },
-    blanka:   { three: ['dive', 'cross'],    one: ['block', 'spike'] },
-    balrog:   { three: ['assault', 'focus'], one: ['sweep', 'dive'] },
-    juri:     { three: ['assault', 'sweep'], one: ['block', 'focus'] },
-    ibuki:    { three: ['cross', 'dive'],    one: ['block', 'focus'] },
-    rashid:   { three: ['assault', 'cross'], one: ['block', 'focus'] },
-    raiden:   { three: ['assault', 'grasp'], one: ['block', 'focus'] },
-    goro:       { three: ['focus', 'grasp'],   one: ['cross', 'dive'] },
-    johnnycage: { three: ['cross', 'sweep'],   one: ['block', 'focus'] },
-    sonya:      { three: ['assault', 'spike'], one: ['block', 'sweep'] },
-    liukang:    { three: ['dive', 'sweep'],    one: ['block', 'focus'] },
-    scorpion:   { three: [],                   one: [] },
-    subzero:    { three: [],                   one: [] },
+  const expected: Record<string, { three: string[]; one: string[]; gg?: boolean; hasAstral?: boolean }> = {
+    ehonda:     { three: ['focus', 'grasp'],         one: ['cross', 'dive'] },
+    dhalsim:    { three: ['spike', 'sweep'],         one: ['assault', 'grasp'] },
+    fang:       { three: ['cross', 'spike'],         one: ['focus', 'assault'] },
+    kimberly:   { three: ['assault', 'dive'],        one: ['block', 'focus'] },
+    blanka:     { three: ['dive', 'cross'],          one: ['block', 'spike'] },
+    balrog:     { three: ['assault', 'focus'],       one: ['sweep', 'dive'] },
+    juri:       { three: ['assault', 'sweep'],       one: ['block', 'focus'] },
+    ibuki:      { three: ['cross', 'dive'],          one: ['block', 'focus'] },
+    rashid:     { three: ['assault', 'cross'],       one: ['block', 'focus'] },
+    raiden:     { three: ['assault', 'grasp'],       one: ['block', 'focus'] },
+    goro:       { three: ['focus', 'grasp'],         one: ['cross', 'dive'] },
+    johnnycage: { three: ['cross', 'sweep'],         one: ['block', 'focus'] },
+    sonya:      { three: ['assault', 'spike'],       one: ['block', 'sweep'] },
+    liukang:    { three: ['dive', 'sweep'],          one: ['block', 'focus'] },
+    scorpion:   { three: [],                         one: [] },
+    subzero:    { three: [],                         one: [] },
+    rose:       { three: ['focus', 'cross'],         one: ['dive', 'grasp'] },
+    slayer:     { three: ['gg_focus', 'gg_sweep'],   one: ['gg_cross', 'gg_dive'], gg: true },
+    makoto:     { three: ['grasp', 'dive'],          one: ['block', 'spike'], hasAstral: true },
+    baraka:     { three: ['spike', 'assault'],       one: ['block', 'focus'] },
+    laura:      { three: ['grasp', 'assault'],       one: ['block', 'spike'] },
+    birdie:     { three: ['grasp', 'sweep'],         one: ['cross', 'dive'] },
   };
-  const allNormalKeys = ['grasp', 'cross', 'assault', 'dive', 'spike', 'sweep', 'focus', 'block'];
+  const stdNormalKeys = ['grasp', 'cross', 'assault', 'dive', 'spike', 'sweep', 'focus', 'block'];
+  const ggNormalKeys  = ['gg_grasp', 'gg_cross', 'gg_slash', 'gg_dive', 'gg_dust', 'gg_sweep', 'gg_focus', 'gg_block'];
 
   for (const [fighter, spec] of Object.entries(expected)) {
     const got = res[fighter];
     const wantTotal = fighter === 'fang' ? 34 : 30;
+    const wantFpTotal = spec.hasAstral ? 31 : wantTotal;
     assert.equal(got.total, wantTotal, `${fighter} total deck`);
     assert.equal(got.normals, 16, `${fighter} total normals`);
-    assert.equal(got.fpTotal, wantTotal, `${fighter} FighterPreview total`);
+    assert.equal(got.fpTotal, wantFpTotal, `${fighter} FighterPreview total`);
     assert.equal(got.fpNormals, 16, `${fighter} FighterPreview normals`);
     assert.equal(got.matrixMax, 16, `${fighter} Normal Matrix totalMax`);
+    const allNormalKeys = spec.gg ? ggNormalKeys : stdNormalKeys;
     for (const nk of allNormalKeys) {
       const want = spec.three.includes(nk) ? 3 : (spec.one.includes(nk) ? 1 : 2);
       assert.equal(got.counts[nk], want, `${fighter} ${nk} deck copies`);
