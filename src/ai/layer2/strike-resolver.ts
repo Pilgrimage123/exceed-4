@@ -158,6 +158,16 @@ function poisonCloudsSignature(player: Layer2EnginePlayer): string {
   return [...player.poisonClouds].sort((a, b) => a - b).join(',');
 }
 
+function continuousInDiscardSignature(player: Layer2EnginePlayer): string {
+  const keys: string[] = [];
+  if (Array.isArray(player.discard)) {
+    for (const c of player.discard) {
+      if (c && c.boost && c.boost.continuous) keys.push(c.key);
+    }
+  }
+  return keys.length > 0 ? keys.sort().join(',') : '-';
+}
+
 function buildCombatPrefix(
   engine: Layer2EngineInstance,
   actorId: 'p1' | 'p2',
@@ -165,6 +175,10 @@ function buildCombatPrefix(
 ): string {
   const me = engine.P(actorId);
   const opp = engine.P(engine.other(actorId));
+  const meTs = (me.turnState || {}) as Record<string, any>;
+  const oppTs = (opp.turnState || {}) as Record<string, any>;
+  const meSs = (me.strikeState || {}) as Record<string, any>;
+  const oppSs = (opp.strikeState || {}) as Record<string, any>;
   return [
     initiatorId === actorId ? 'I' : 'D',
     me.characterKey,
@@ -185,20 +199,36 @@ function buildCombatPrefix(
     opp.gauge.length,
     me.hand.length,
     opp.hand.length,
+    me.deck.length,
+    opp.deck.length,
     me.reshuffleUsed ? 1 : 0,
     opp.reshuffleUsed ? 1 : 0,
+    me.knownDeckTop.length > 0 ? me.knownDeckTop.join(',') : '-',
+    opp.knownDeckTop.length > 0 ? opp.knownDeckTop.join(',') : '-',
     me.chargedCard ? me.chargedCard.key : '-',
     opp.chargedCard ? 1 : 0,
     me.fuhaCards ? me.fuhaCards.length : 0,
     opp.fuhaCards ? opp.fuhaCards.length : 0,
     me.kunai || 0,
     opp.kunai || 0,
-    me.turnState?.hadAdvantageThisTurn ? 1 : 0,
-    opp.turnState?.hadAdvantageThisTurn ? 1 : 0,
-    me.turnState?.canceledThisTurn ? 1 : 0,
-    opp.turnState?.canceledThisTurn ? 1 : 0,
-    me.turnState?.actionStrikeThisTurn ? 1 : 0,
-    opp.turnState?.actionStrikeThisTurn ? 1 : 0,
+    meTs.hadAdvantageThisTurn ? 1 : 0,
+    oppTs.hadAdvantageThisTurn ? 1 : 0,
+    meTs.canceledThisTurn ? 1 : 0,
+    oppTs.canceledThisTurn ? 1 : 0,
+    meTs.actionStrikeThisTurn ? 1 : 0,
+    oppTs.actionStrikeThisTurn ? 1 : 0,
+    meTs.firstCancelThisTurn === false ? 0 : 1,
+    oppTs.firstCancelThisTurn === false ? 0 : 1,
+    meTs.fangRetreatUsedThisTurn ? 1 : 0,
+    oppTs.fangRetreatUsedThisTurn ? 1 : 0,
+    meTs.scorpionPullDrawUsedThisTurn ? 1 : 0,
+    oppTs.scorpionPullDrawUsedThisTurn ? 1 : 0,
+    meSs.focusActive ? 1 : 0,
+    oppSs.focusActive ? 1 : 0,
+    (me as Record<string, any>)._deusSummoned ? 1 : 0,
+    (opp as Record<string, any>)._deusSummoned ? 1 : 0,
+    continuousInDiscardSignature(me),
+    continuousInDiscardSignature(opp),
     me.poisoned ? 1 : 0,
     opp.poisoned ? 1 : 0,
     poisonCloudsSignature(me),
@@ -273,12 +303,19 @@ export function enumerateActorStrikeActions(
     card: Layer2CardInstance,
     cardsCommitted: 0 | 1 | 2,
     fromChargedCard = false,
+    secondCard?: Layer2CardInstance,
   ) => {
+    const costCard =
+      kind === 'ex' && typeof (engine as Record<string, any>).buildExCard === 'function'
+        ? ((engine as Record<string, any>).buildExCard(card, secondCard || card) as Layer2CardInstance)
+        : (kind === 'ex' ? ({ ...card, isEX: true, _baseCard: card } as Layer2CardInstance) : card);
+    const hasCustomEngineCost =
+      kind === 'ex' && typeof (engine as Record<string, any>).buildExCard === 'function' && typeof engine.effectiveUltraGaugeCost === 'function';
     const exExtra =
-      kind === 'ex' && !(charDef && typeof charDef.gaugeCostsFree === 'function' && charDef.gaugeCostsFree(player))
+      !hasCustomEngineCost && kind === 'ex' && !(charDef && typeof charDef.gaugeCostsFree === 'function' && charDef.gaugeCostsFree(player))
         ? (Number(card.exExtraGaugeCost) || 0)
         : 0;
-    const baseGauge = getEffectiveCardGaugeCost(engine, player, card) + exExtra;
+    const baseGauge = getEffectiveCardGaugeCost(engine, player, costCard) + exExtra;
     if (!fromChargedCard && baseGauge > gaugeCount) return;
     if (!fromChargedCard && !engine.isValidStrikeCard(player, card, { isInitiator })) return;
 
@@ -396,7 +433,7 @@ export function enumerateActorStrikeActions(
         ? engine.canPayStrikeCard(player, ch, { isEX: true, secondCard: matchingHand[0] })
         : ((ch.gaugeCost || 0) + (ch.exExtraGaugeCost || 0) <= gaugeCount);
       if (canPayEx) {
-        emitVariants('ex', ch, 1, true);
+        emitVariants('ex', ch, 1, true, matchingHand[0]);
       }
     }
     return actions;
@@ -408,7 +445,7 @@ export function enumerateActorStrikeActions(
     emitVariants('single', sample, 1);
     const allowEx = copies.length >= 2 && (!restrictToReading || player.hand.length >= 3);
     if (allowEx) {
-      emitVariants('ex', sample, 2);
+      emitVariants('ex', sample, 2, false, copies[1]);
     }
   }
 
@@ -524,10 +561,23 @@ function enumerateOpponentCandidates(
   if (opts.oppKnownFaceUpKey && pool.hasKey(opts.oppKnownFaceUpKey)) {
     const desc = pool.getByKey(opts.oppKnownFaceUpKey);
     const kind = opts.oppKnownFaceUpEx ? 'ex' : 'single';
+    const probeFaceUp = (globals.Engine as unknown as {
+      createCardInstance: (charKey: string, cardKey: string, uidFn?: () => string) => Layer2CardInstance;
+    }).createCardInstance(opp.characterKey, desc.key);
+    const oppFreeEmpty = !!(
+      (probeFaceUp as Record<string, any>).freeIfEmptyHand &&
+      (kind === 'ex' ? opp.hand.length <= 2 : opp.hand.length <= 1)
+    );
+    const faceUpGauge = oppFreeEmpty
+      ? 0
+      : getEffectiveCardGaugeCost(engine, opp, probeFaceUp) +
+        (kind === 'ex' && !(oppChar && typeof oppChar.gaugeCostsFree === 'function' && oppChar.gaugeCostsFree(opp))
+          ? (Number(probeFaceUp.exExtraGaugeCost) || 0)
+          : 0);
     const act = makeAction({
       kind,
       cardKey: desc.key,
-      gaugeCost: desc.gaugeCost,
+      gaugeCost: faceUpGauge,
       cardsCommitted: kind === 'ex' ? 2 : 1,
       spendCrit: false,
       faceUp: true,
@@ -599,7 +649,12 @@ function enumerateOpponentCandidates(
     const probeCard = (globals.Engine as unknown as {
       createCardInstance: (charKey: string, cardKey: string, uidFn?: () => string) => Layer2CardInstance;
     }).createCardInstance(opp.characterKey, desc.key);
-    const effGaugeCost = getEffectiveCardGaugeCost(engine, opp, probeCard);
+    const rawEffGaugeCost = getEffectiveCardGaugeCost(engine, opp, probeCard);
+    const oppIsFreeEmptySingle = !!(
+      (probeCard as Record<string, any>).freeIfEmptyHand &&
+      (oppHasCharged ? opp.hand.length <= 0 : opp.hand.length <= 1)
+    );
+    const effGaugeCost = oppIsFreeEmptySingle ? 0 : rawEffGaugeCost;
     if (!oppHasCharged && effGaugeCost > gaugeCount) continue;
     if (!engine.isValidStrikeCard(opp, probeCard, { isInitiator: oppIsInitiator })) continue;
     const oppStrikeForceCost =
@@ -617,11 +672,12 @@ function enumerateOpponentCandidates(
     const famIdx = registerFamily(desc.key, breakdown.probAtLeastOne);
     const freeCrit =
       typeof engine.hasFreeCriticalBoost === 'function' && !!engine.hasFreeCriticalBoost(opp, probeCard);
-    const hasCrit =
+    const hasMechCrit = cardHasMechanicalCritical(probeCard, oppChar, distNow, false);
+    const hasPaidCrit =
       !freeCrit &&
       canPayCrit &&
       gaugeCount >= effGaugeCost + 1 &&
-      cardHasMechanicalCritical(probeCard, oppChar, distNow, false);
+      hasMechCrit;
     const canFaceUp = !!(oppIsInitiator && oppChar && typeof oppChar.canGoFaceUp === 'function' && oppChar.canGoFaceUp(probeCard));
     const setOptOffer = engine.setTimeOptionFor(opp, probeCard, oppIsInitiator);
     let hasSetOpt = false;
@@ -638,7 +694,7 @@ function enumerateOpponentCandidates(
       }
     }
 
-    const critFlags = hasCrit ? [false, true] : [false];
+    const critFlags = freeCrit && hasMechCrit ? [true] : (hasPaidCrit ? [false, true] : [false]);
     const faceUpFlags = canFaceUp ? [false, true] : [false];
     const setOptFlags = hasSetOpt ? [false, true] : [false];
     const oppFuhaOptions: number[] = [0];
@@ -656,10 +712,17 @@ function enumerateOpponentCandidates(
         ? (opp.exceeded ? ['none', 'both'] : ['none', 'pow', 'spd'])
         : ['none'];
 
-    const exGaugeNeeded = effGaugeCost + (Number((probeCard as Record<string, any>).exExtraGaugeCost) || 0);
+    const oppIsFreeEmptyEx = !!(
+      (probeCard as Record<string, any>).freeIfEmptyHand &&
+      (oppHasCharged ? opp.hand.length <= 1 : opp.hand.length <= 2)
+    );
+    const exExtraOpp = !(oppChar && typeof oppChar.gaugeCostsFree === 'function' && oppChar.gaugeCostsFree(opp))
+      ? (Number((probeCard as Record<string, any>).exExtraGaugeCost) || 0)
+      : 0;
+    const exGaugeNeeded = oppIsFreeEmptyEx ? 0 : rawEffGaugeCost + exExtraOpp;
 
     for (const spendCrit of critFlags) {
-      const cCost = spendCrit ? 1 : 0;
+      const cCost = spendCrit && !freeCrit ? 1 : 0;
       for (const faceUp of faceUpFlags) {
         for (const spendSetTimeOption of setOptFlags) {
           const oCost = spendSetTimeOption ? setOptGauge : 0;
@@ -997,6 +1060,25 @@ function evaluateConcreteCell(
  * Computes exact legal Wild Swing top-of-deck probability distribution for the actor's
  * own known deck (respecting knownDeckTop, empty-deck reshuffle, and invalid/unaffordable flips).
  */
+function canAffordStrikeForceCost(
+  engine: Layer2EngineInstance,
+  player: Layer2EnginePlayer,
+  card: Layer2CardInstance,
+): boolean {
+  const fCost =
+    typeof (engine as Record<string, any>).effectiveStrikeForceCost === 'function'
+      ? Number((engine as Record<string, any>).effectiveStrikeForceCost(player, card)) || 0
+      : Number((card as Record<string, any>).forceCost) || 0;
+  if (fCost <= 0) return true;
+  if (typeof (engine as Record<string, any>).canPayForce === 'function') {
+    return !!(engine as Record<string, any>).canPayForce(player, fCost);
+  }
+  let avail = 0;
+  for (const c of player.hand) avail += engine.forceValueOfCard(c);
+  for (const c of player.gauge) avail += engine.forceValueOfCard(c);
+  return avail >= fCost;
+}
+
 function computeActorWildSwingDist(
   engine: Layer2EngineInstance,
   actorId: 'p1' | 'p2',
@@ -1018,7 +1100,12 @@ function computeActorWildSwingDist(
   if (player.deck.length > 0 && player.knownDeckTop.length > 0) {
     const topKey = player.knownDeckTop[player.knownDeckTop.length - 1];
     const topCard = player.deck.find((c) => c.key === topKey);
-    if (topCard && engine.isValidStrikeCard(player, topCard) && getEffectiveCardGaugeCost(engine, player, topCard) <= gaugeCount) {
+    if (
+      topCard &&
+      engine.isValidStrikeCard(player, topCard) &&
+      getEffectiveCardGaugeCost(engine, player, topCard) <= gaugeCount &&
+      canAffordStrikeForceCost(engine, player, topCard)
+    ) {
       return { dist: new Map([[topKey, 1.0]]), expectedInvalidFlips: 0, fromKnownDeckTop: true };
     }
   }
@@ -1027,7 +1114,11 @@ function computeActorWildSwingDist(
   let legalTotal = 0;
   let invalidTotal = 0;
   for (const c of sourceCards) {
-    if (engine.isValidStrikeCard(player, c) && getEffectiveCardGaugeCost(engine, player, c) <= gaugeCount) {
+    if (
+      engine.isValidStrikeCard(player, c) &&
+      getEffectiveCardGaugeCost(engine, player, c) <= gaugeCount &&
+      canAffordStrikeForceCost(engine, player, c)
+    ) {
       legalCounts.set(c.key, (legalCounts.get(c.key) || 0) + 1);
       legalTotal++;
     } else {
@@ -1071,7 +1162,12 @@ function computeOppWildSwingDistFromBelief(
     if (pTop <= 1e-9) continue;
     const probe = createCard(opp.characterKey, desc.key);
     const effCost = getEffectiveCardGaugeCost(engine, opp, probe);
-    if (desc.isFatality || effCost > gaugeCount || !engine.isValidStrikeCard(opp, probe, { isInitiator: oppIsInitiator })) {
+    if (
+      desc.isFatality ||
+      effCost > gaugeCount ||
+      !canAffordStrikeForceCost(engine, opp, probe) ||
+      !engine.isValidStrikeCard(opp, probe, { isInitiator: oppIsInitiator })
+    ) {
       invalidSum += pTop;
       continue;
     }
@@ -1579,7 +1675,10 @@ export function solveStrike(
       }
       const probe = createOppCard(oppP.characterKey, desc.key);
       const effCost = getEffectiveCardGaugeCost(baseEngine, oppP, probe);
-      const legal = effCost <= oppGauge && baseEngine.isValidStrikeCard(oppP, probe, { isInitiator: !actorInitiates });
+      const legal =
+        effCost <= oppGauge &&
+        canAffordStrikeForceCost(baseEngine, oppP, probe) &&
+        baseEngine.isValidStrikeCard(oppP, probe, { isInitiator: !actorInitiates });
       oppWsEligibleByKey.set(desc.key, legal);
     }
     const wsPayoffsByTopKey = new Map<string, number[]>();

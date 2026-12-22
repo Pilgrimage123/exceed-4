@@ -167,11 +167,15 @@ function toCardDescriptorWithoutIndex(
       const bgs = hooksAny && hooksAny.beforeGaugeSpend;
       if (bgs && Number(bgs.max) > 0) {
         const eff = String(bgs.effect || 'pull').toLowerCase();
+        const maxSpend = Math.max(1, Number(bgs.max));
+        const perGauge = Math.max(1, Number(bgs.perGauge) || 1);
         return {
           kind: (eff === 'advance' ? 'advance' : 'close') as 'advance' | 'close',
-          amount: Math.max(1, Number(bgs.max)) * Math.max(1, Number(bgs.perGauge) || 1),
+          amount: maxSpend * perGauge,
           upTo: true,
           minGaugeExtra: 1,
+          perGaugeSpendMax: maxSpend,
+          perGaugeAmount: perGauge,
         };
       }
       const bim = hooksAny && hooksAny.beforeInteractiveMove;
@@ -200,6 +204,19 @@ function toCardDescriptorWithoutIndex(
       }
       return parseBeforeMoveSpec(raw.text);
     })(),
+    ...(() => {
+      if (typeof raw.text !== 'string') return {};
+      const m = /Before:\s*([^\n]+)/i.exec(raw.text);
+      if (!m) return {};
+      const clause = m[1];
+      if (!/^(?!\s*You\s+may\b)\s*Advance\s+as\s+far\s+as\s+possible/i.test(clause)) return {};
+      const tc = clause.match(/then\s+Close\s+(\d+)/i);
+      const thenClose = tc ? parseInt(tc[1], 10) : 0;
+      return {
+        beforeMoveAsFar: true,
+        ...(thenClose > 0 ? { beforeMoveThenClose: thenClose } : {}),
+      };
+    })(),
     criticalBeforeMove: (() => {
       const critText = (raw as Record<string, any>).criticalText;
       const critObj = (raw as Record<string, any>).critical;
@@ -219,22 +236,62 @@ function toCardDescriptorWithoutIndex(
       (raw.hooks && typeof (raw.hooks as Record<string, any>).before === 'function' && /placeEddie/.test(String((raw.hooks as Record<string, any>).before))) ||
       (typeof raw.text === 'string' && /place\s+Eddie\s+in\s+your\s+space/i.test(raw.text))
     ),
+    noHitWithoutContinuousBoost: !!(raw as Record<string, any>).noHitWithoutContinuousBoost,
     ...(() => {
       const fn = (raw.hooks as Record<string, any> | undefined)?.dynamicRangeMaxBonus;
       if (typeof fn !== 'function') return {};
+      const out: {
+        dynamicRangeMaxPerBoost?: number;
+        dynamicRangeMaxIfAnyBoost?: number;
+        dynamicRangeMaxIfExceeded?: number;
+      } = {};
       try {
-        const b1 = Number(fn({ boostsInPlay: [{}] }, {}, null, true)) || 0;
-        const b2 = Number(fn({ boostsInPlay: [{}, {}] }, {}, null, true)) || 0;
-        if (b2 > b1 && b1 > 0) return { dynamicRangeMaxPerBoost: b2 - b1 };
-        if (b1 > 0 && b2 === b1) return { dynamicRangeMaxIfAnyBoost: b1 };
+        const b0 = Number(fn({ exceeded: false, boostsInPlay: [] }, {}, null, true)) || 0;
+        const b1 = Number(fn({ exceeded: false, boostsInPlay: [{}] }, {}, null, true)) || 0;
+        const b2 = Number(fn({ exceeded: false, boostsInPlay: [{}, {}] }, {}, null, true)) || 0;
+        const be = Number(fn({ exceeded: true, boostsInPlay: [] }, {}, null, true)) || 0;
+        if (b2 > b1 && b1 > 0) out.dynamicRangeMaxPerBoost = b2 - b1;
+        else if (b1 > 0 && b2 === b1) out.dynamicRangeMaxIfAnyBoost = b1;
+        if (be > b0) out.dynamicRangeMaxIfExceeded = be - b0;
       } catch {
         // ignore hooks that need full engine context
       }
-      return {};
+      return out;
     })(),
     boostCancelable,
     boostGaugeBattery,
     boostIsDefensiveTrap,
+    hasAdvantageOnHit: (() => {
+      const txt = typeof raw.text === 'string' ? raw.text : '';
+      return /\bAdvantage\b/i.test(txt);
+    })(),
+    hasIgnoreGuardOrArmor: (() => {
+      const rawAny = raw as Record<string, any>;
+      const txt = typeof raw.text === 'string' ? raw.text : '';
+      return !!(
+        rawAny.ignoreGuard ||
+        rawAny.ignoreArmor ||
+        rawAny.stunImmune ||
+        /Ignore\s+(?:Guard|Armor)|cannot\s+be\s+Stunned/i.test(txt)
+      );
+    })(),
+    hasSetupOrStatusEffect: (() => {
+      const rawAny = raw as Record<string, any>;
+      const txt = typeof raw.text === 'string' ? raw.text : '';
+      const hooksAny = raw.hooks as Record<string, any> | undefined;
+      return !!(
+        rawAny.fuha ||
+        hooksAny?.beforeOptionalKunaiSpend ||
+        hooksAny?.selfBoostAndSustainAfterHit ||
+        /Poison|Cloud|Eddie|Whirlwind|Kunai|Fuha|Draw\s+\d|return\s+this\s+card\s+to\s+(?:the\s+top|your\s+hand)|discards?\s+\d|Move\s+opponent|Push\s+\d|Pull\s+\d|Add\s+this\s+to\s+your\s+Gauge|Boost\s+this/i.test(
+          txt,
+        )
+      );
+    })(),
+    isRangeShiftedNormal: (() => {
+      if (type !== 'normal' || !raw.range) return false;
+      return raw.range[1] >= 4 || raw.range[0] >= 3;
+    })(),
   };
 }
 
@@ -261,11 +318,31 @@ export function buildCardPoolFromRawData(
 
   const charAny = charDef as Record<string, any>;
   let exceedAttackRangeBonus = 0;
+  let exceedAttackRangeBonusPerBoost = 0;
   if (typeof charAny.attackRangeBonus === 'function') {
     try {
-      exceedAttackRangeBonus = Number(charAny.attackRangeBonus({ exceeded: true }, { type: 'special' })) || 0;
+      const b0 = Number(charAny.attackRangeBonus({ exceeded: true, boostsInPlay: [] }, { type: 'special' })) || 0;
+      const b1 = Number(charAny.attackRangeBonus({ exceeded: true, boostsInPlay: [{}] }, { type: 'special' })) || 0;
+      exceedAttackRangeBonus = b0;
+      if (b1 > b0) exceedAttackRangeBonusPerBoost = b1 - b0;
     } catch {
       exceedAttackRangeBonus = 0;
+    }
+  }
+  let normalsRangeMinBonus = 0;
+  if (typeof charAny.normalsRangeMinBonus === 'function') {
+    try {
+      normalsRangeMinBonus = Number(charAny.normalsRangeMinBonus({ exceeded: false, boostsInPlay: [] })) || 0;
+    } catch {
+      normalsRangeMinBonus = 0;
+    }
+  }
+  let normalsRangeBonus = 0;
+  if (typeof charAny.normalsRangeBonus === 'function') {
+    try {
+      normalsRangeBonus = Number(charAny.normalsRangeBonus({ exceeded: false, boostsInPlay: [] })) || 0;
+    } catch {
+      normalsRangeBonus = 0;
     }
   }
   let exceedInitiatingBeforeAdvance = 0;
@@ -291,20 +368,31 @@ export function buildCardPoolFromRawData(
     }
   }
 
+  const hasNormalsRangeMod =
+    typeof charAny.normalsRangeBonus === 'function' ||
+    typeof charAny.normalsRangeMinBonus === 'function' ||
+    Array.isArray(charDef.normals);
+
   return new CardPool({
     characterKey: charDef.key,
     characterName: charDef.name,
     cards,
     specialsRangeFromEddie: !!charDef.specialsRangeFromEddie,
+    usesWhirlwind: !!charAny.usesWhirlwind,
     usesOverdrive: !!charDef.overdrive,
     usesCritical: !!charDef.isStreetFighter,
     wildSwingDeckPurge: !!charDef.wildSwingDeckPurge,
     gaugeCostsFreeWhenExceeded: typeof charAny.gaugeCostsFree === 'function',
     sideSwapRangeInclude: !!charAny.sideSwapRangeInclude,
     exceedAttackRangeBonus,
+    exceedAttackRangeBonusPerBoost,
     exceedInitiatingBeforeAdvance,
     beforeOptionalForceSpendForPull: Number(charAny.beforeOptionalForceSpendForPull) || 0,
+    freeCriticalMinRange: Number(charAny.freeCriticalMinRange) || 0,
+    normalsRangeMinBonus,
+    normalsRangeBonus,
     exceedCost: charDef.exceedCost ?? 3,
+    hasNormalsRangeMod,
   });
 }
 
@@ -537,9 +625,13 @@ export function buildOpponentBeliefForTier(
       ourPos: infoSet.actor.pos,
       oppPos: infoSet.opponent.pos,
       oppEddiePos: (infoSet.opponent as Record<string, any>).eddiePos ?? null,
+      oppWhirlwindPos: (infoSet.opponent as Record<string, any>).whirlwindPos ?? null,
+      oppBoostCount: infoSet.opponent.boostKeys ? infoSet.opponent.boostKeys.length : 0,
       oppBoostMods,
       ...(oppInvalidStrikeKeys.size > 0 ? { oppInvalidStrikeKeys } : {}),
       oppFuhaCount: (infoSet.opponent.fuhaKeys || []).length,
+      oppKunai: Number((infoSet.opponent as Record<string, any>).kunai) || 0,
+      oppHandCount: infoSet.opponent.handCount,
     };
 
     const revObsSeq =

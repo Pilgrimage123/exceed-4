@@ -550,7 +550,7 @@
       },
       blanka_electric_thunder: {
         text: 'Kdykoli tě soupeř zasáhne na Dosah 1 během tohoto Úderu, ztratí 2 životy.\nZásah: Můžeš Odtlačit 1.',
-        boostText: '[+] +2 Síla, +2 Obrana. Kdykoli tě soupeř zasáhne na Dosah 1 během tohoto Úderu, získej 1 kartu do Ukazatele a dober 1.',
+        boostText: '[+] +2 Síla, +2 Obrana. Kdykoli tě soupeř zasáhne na Dosah 1 během tohoto Úderu, přidej vrchní kartu Balíčku do Ukazatele a dober 1.',
         criticalText: 'Kritický: +0~1 Dosah a +2 Obrana.',
       },
       blanka_vertical_roll: {
@@ -864,7 +864,7 @@
         boostText: 'Přiblížení 2. Dober 1.',
       },
       rose_soul_reflect: {
-        text: 'Útoky na Dosahu 4+ tě nezasáhnou.\nZásah: Získej 1 Ukazatel.',
+        text: 'Útoky na Dosahu 4+ tě nezasáhnou.\nZásah: Přidej vrchní kartu Balíčku do Ukazatele.',
         criticalText: 'Kritický: +2 Síla.',
         boostText: '[+] Útoky na Dosahu 4+ tě nezasáhnou. +1 Zbroj.',
       },
@@ -942,7 +942,7 @@
         boostText: 'Přitažení 2. Dober 1.',
       },
       birdie_banana_break: {
-        text: 'Zásah: Získej 1 Ukazatel. Odtlačení 1.',
+        text: 'Zásah: Přidej vrchní kartu Balíčku do Ukazatele. Odtlačení 1.',
         criticalText: 'Kritický: +1 Síla, +2 Rychlost.',
         boostText: 'Získej 2 životy. Dober 1.',
       },

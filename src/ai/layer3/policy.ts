@@ -159,6 +159,7 @@ export function createModernAiPolicy(
     cancel: boolean;
     cancelMoveDirection?: 'advance' | 'retreat' | 'stay';
   } | null = null;
+  let pendingCancelMoveDirection: 'advance' | 'retreat' | 'stay' | null = null;
 
   // One-shot follow-up Strike decision after Continuous Boost (e.g., C. Viper) chosen by Layer 3 IS-MCTS
   let pendingFollowupStrikeDecision: {
@@ -271,6 +272,7 @@ export function createModernAiPolicy(
     chooseAction(engine: Layer2EngineInstance, player: Layer2EnginePlayer, _opp: Layer2EnginePlayer) {
       syncTurnCache(engine);
       pendingCancelDecision = null;
+      pendingCancelMoveDirection = null;
       pendingFollowupStrikeDecision = null;
       pendingMovePassThroughStrike = null;
       pendingBoostChoice = null;
@@ -300,10 +302,10 @@ export function createModernAiPolicy(
             wantsStrike: act.followUpStrike,
           };
         }
-        if (act.cancel) {
+        if (typeof act.cancel === 'boolean') {
           pendingCancelDecision = {
             cardKey: card.key,
-            cancel: true,
+            cancel: act.cancel,
             cancelMoveDirection: act.cancelMoveDirection || 'stay',
           };
         }
@@ -319,6 +321,14 @@ export function createModernAiPolicy(
           type: 'boost',
           uid: card.uid,
           cardKey: card.key,
+          ...(Array.isArray(act.forceUids) ? { forceUids: [...act.forceUids] } : {}),
+          ...(Array.isArray(act.forceCardKeys) ? { forceCardKeys: [...act.forceCardKeys] } : {}),
+          ...(actAny.boostChoice && typeof actAny.boostChoice === 'object' ? { boostChoice: { ...actAny.boostChoice } } : {}),
+          ...(typeof act.followUpStrike === 'boolean' ? { followUpStrike: act.followUpStrike } : {}),
+          ...(typeof act.retreatAfterBoost === 'boolean' ? { retreatAfterBoost: act.retreatAfterBoost } : {}),
+          ...(actAny.moveAfterContinuousBoost ? { moveAfterContinuousBoost: actAny.moveAfterContinuousBoost } : {}),
+          ...(typeof act.cancel === 'boolean' ? { cancel: act.cancel } : {}),
+          ...(act.cancel && act.cancelMoveDirection ? { cancelMoveDirection: act.cancelMoveDirection } : {}),
           cancelPlan: act.cancel ? { followUp: null } : null,
         };
       }
@@ -336,6 +346,8 @@ export function createModernAiPolicy(
           targetSpace: act.targetSpace,
           direction: act.direction,
           steps: act.steps,
+          ...(Array.isArray(act.forceUids) ? { forceUids: [...act.forceUids] } : {}),
+          ...(Array.isArray(act.forceCardKeys) ? { forceCardKeys: [...act.forceCardKeys] } : {}),
           followUpStrike: actAny.followUpStrike,
         };
       }
@@ -365,6 +377,7 @@ export function createModernAiPolicy(
           type: 'changecards',
           n: act.count || uids.length || 1,
           uids,
+          ...(typeof act.followUpStrike === 'boolean' ? { followUpStrike: act.followUpStrike } : {}),
         };
       }
 
@@ -380,14 +393,41 @@ export function createModernAiPolicy(
       }
 
       if (act.type === 'action') {
+        if (typeof act.followUpStrike === 'boolean') {
+          pendingFollowupStrikeDecision = {
+            playerId: player.id,
+            wantsStrike: act.followUpStrike,
+          };
+        }
         return {
           type: 'action',
           ...(act.direction ? { direction: act.direction } : {}),
           ...(act.steps != null ? { steps: act.steps } : {}),
           ...(act.targetSpace != null ? { targetSpace: act.targetSpace } : {}),
+          ...(Array.isArray(act.forceUids) ? { forceUids: [...act.forceUids] } : {}),
+          ...(Array.isArray(act.forceCardKeys) ? { forceCardKeys: [...act.forceCardKeys] } : {}),
           ...(act.handToGaugeKeys ? { handToGaugeKeys: act.handToGaugeKeys } : {}),
           ...(act.chargeCardKey ? { chargeCardKey: act.chargeCardKey } : {}),
           ...(act.fuhaCardKey ? { fuhaCardKey: act.fuhaCardKey } : {}),
+          ...(typeof act.followUpStrike === 'boolean' ? { followUpStrike: act.followUpStrike } : {}),
+        };
+      }
+
+      if (act.type === 'exceed') {
+        if (typeof act.followUpStrike === 'boolean') {
+          pendingFollowupStrikeDecision = {
+            playerId: player.id,
+            wantsStrike: act.followUpStrike,
+          };
+        }
+        return {
+          type: 'exceed',
+          ...(typeof act.followUpStrike === 'boolean' ? { followUpStrike: act.followUpStrike } : {}),
+          ...(typeof act.followUpAction === 'boolean' ? { followUpAction: act.followUpAction } : {}),
+          ...(act.handToGaugeUid !== undefined ? { handToGaugeUid: act.handToGaugeUid } : {}),
+          ...(act.handToGaugeKey !== undefined ? { handToGaugeKey: act.handToGaugeKey } : {}),
+          ...(Array.isArray(act.handToGaugeKeys) ? { handToGaugeKeys: [...act.handToGaugeKeys] } : {}),
+          ...(act.chargeCardKey !== undefined ? { chargeCardKey: act.chargeCardKey } : {}),
         };
       }
 
@@ -421,6 +461,11 @@ export function createModernAiPolicy(
     },
 
     wantsExceedFollowupStrike(engine: Layer2EngineInstance, player: Layer2EnginePlayer, opp: Layer2EnginePlayer): boolean {
+      if (pendingFollowupStrikeDecision && pendingFollowupStrikeDecision.playerId === player.id) {
+        const wants = pendingFollowupStrikeDecision.wantsStrike;
+        pendingFollowupStrikeDecision = null;
+        return wants;
+      }
       if (!hasInRangeFollowup(engine, player, opp)) return false;
       return quickStrikeDelta(engine, player, opp, true) > -2.5;
     },
@@ -652,6 +697,7 @@ export function createModernAiPolicy(
     ): boolean {
       if (pendingCancelDecision && boostCard && pendingCancelDecision.cardKey === boostCard.key) {
         const dec = pendingCancelDecision.cancel;
+        pendingCancelMoveDirection = dec ? (pendingCancelDecision.cancelMoveDirection || 'stay') : null;
         pendingCancelDecision = null;
         return dec;
       }
@@ -671,6 +717,11 @@ export function createModernAiPolicy(
       opp: Layer2EnginePlayer,
       moveAmount: number,
     ): 'advance' | 'retreat' | 'stay' {
+      if (pendingCancelMoveDirection) {
+        const dir = pendingCancelMoveDirection;
+        pendingCancelMoveDirection = null;
+        return dir;
+      }
       if (pendingCancelDecision && pendingCancelDecision.cancelMoveDirection) {
         return pendingCancelDecision.cancelMoveDirection;
       }

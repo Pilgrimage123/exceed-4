@@ -2895,6 +2895,16 @@ function resolveAIStrikeRequest(request, rng, randomness = 0, ctx = null) {
       const spaces = Array.isArray(request.spaces) ? request.spaces : [];
       return spaces.length ? spaces[Math.floor(rng() * spaces.length)] : (request.defaultSpace ?? null);
     }
+    if (request.type === 'gauge_spend_scaling') {
+      return Math.floor(rng() * ((request.max || 0) + 1));
+    }
+    if (request.type === 'wind_enhanced_choice' || request.type === 'altair_consume_whirlwind') {
+      return rng() < 0.5;
+    }
+    if (request.type === 'place_whirlwind') {
+      const valid = Array.isArray(request.validSpaces) ? request.validSpaces : [];
+      return valid.length ? valid[Math.floor(rng() * valid.length)] : 0;
+    }
     return null;
   }
   if (request.type === 'grasp_move') {
@@ -2954,10 +2964,66 @@ function resolveAIStrikeRequest(request, rng, randomness = 0, ctx = null) {
   }
   if (request.type === 'place_whirlwind') {
     const valid = Array.isArray(request.validSpaces) ? request.validSpaces : [];
-    return valid.length > 0 ? valid[0] : 0;
+    if (valid.length === 0) return 0;
+    if (ctx && ctx.myPos != null && request.opponentPos != null) {
+      const preferred = request.opponentPos >= ctx.myPos ? ctx.myPos + 1 : ctx.myPos - 1;
+      if (valid.includes(preferred)) return preferred;
+    }
+    return valid[Math.floor(valid.length / 2)];
   }
   if (request.type === 'altair_consume_whirlwind') {
     return true;
+  }
+  if (request.type === 'gauge_spend_scaling') {
+    const gaugeCount = ctx && ctx.gaugeCount != null ? ctx.gaugeCount : (ctx && ctx.gauge ? ctx.gauge.length : 0);
+    const maxSpend = Math.max(0, Math.min(Number(request.max) || 0, gaugeCount));
+    if (maxSpend <= 0) return 0;
+    const oppPublic = ctx && ctx.oppPublic ? ctx.oppPublic : null;
+    if (request.effect === 'pull') {
+      const oppMoveImm = !!(oppPublic && Array.isArray(oppPublic.boostKeys) && oppPublic.boostKeys.some(k => {
+        const c = _cardByKeyMap.get(k);
+        return !!(c && c.boost && c.boost.movementImmune);
+      }));
+      if (oppMoveImm) return 0;
+    } else if (request.effect === 'close' || request.effect === 'advance') {
+      const selfLocked = !!(oppPublic && Array.isArray(oppPublic.boostKeys) && oppPublic.boostKeys.some(k => {
+        const c = _cardByKeyMap.get(k);
+        return !!(c && c.boost && c.boost.opponentCannotMove);
+      }));
+      if (selfLocked) return 0;
+    }
+    const cardDef = request.cardKey ? _cardByKeyMap.get(request.cardKey) : null;
+    const cardRange = cardDef && Array.isArray(cardDef.range) ? cardDef.range : null;
+    if (!cardRange) return 0;
+    const rangeMaxBonus = (ctx && ctx.boostMods && ctx.boostMods.rangeMaxBonus) || 0;
+    const minR = cardRange[0];
+    const maxR = cardRange[1] + rangeMaxBonus;
+    const curDist = (ctx && ctx.dist != null) ? ctx.dist : (ctx && ctx.myPos != null && ctx.oppPos != null ? Math.abs(ctx.myPos - ctx.oppPos) : 3);
+    const perGauge = Math.max(1, Number(request.perGauge) || 1);
+    const powPerGauge = Math.max(0, Number(request.powPerGauge) || 0);
+    const oppLife = (ctx && ctx.oppLife != null) ? ctx.oppLife : (oppPublic && oppPublic.life != null ? oppPublic.life : 30);
+    if (curDist >= minR && curDist <= maxR) {
+      if (powPerGauge > 0 && cardDef && (cardDef.pow || 0) < oppLife) {
+        for (let s = 1; s <= maxSpend; s++) {
+          const moveAmt = s * perGauge;
+          const postDist = request.effect === 'advance'
+            ? (moveAmt < curDist ? curDist - moveAmt : Math.max(1, 1 + moveAmt - curDist))
+            : Math.max(1, curDist - moveAmt);
+          if (postDist >= minR && postDist <= maxR && (cardDef.pow || 0) + s * powPerGauge >= oppLife) {
+            return s;
+          }
+        }
+      }
+      return 0;
+    }
+    for (let s = 1; s <= maxSpend; s++) {
+      const moveAmt = s * perGauge;
+      const postDist = request.effect === 'advance'
+        ? (moveAmt < curDist ? curDist - moveAmt : Math.max(1, 1 + moveAmt - curDist))
+        : Math.max(1, curDist - moveAmt);
+      if (postDist >= minR && postDist <= maxR) return s;
+    }
+    return 0;
   }
   if (request.type === 'block_force') {
     if (request.ignoreArmor) return 0;
@@ -3093,6 +3159,7 @@ function resolveAIStrikeRequest(request, rng, randomness = 0, ctx = null) {
     return 0;
   }
   if (request.type === 'scorpion_exceed_pull_choice') {
+    if (request.defenderImmune) return { uids: [] };
     const pullAmt = request.pullAmount || 1;
     const curDist = request.dist != null ? request.dist : (ctx && ctx.dist != null ? ctx.dist : 3);
     const cr = Array.isArray(request.cardRange) ? request.cardRange : null;
@@ -3246,22 +3313,70 @@ function resolveAIStrikeRequest(request, rng, randomness = 0, ctx = null) {
     }
     if (byKey.discard_boost_bonus) return 'discard_boost_bonus';
     if (byKey.advantage) return 'advantage';
+    if (byKey.fang_poison_force) {
+      const oppPoisoned = !!(ctx && ctx.oppPublic && ctx.oppPublic.poisoned);
+      const handLen = (ctx && ctx.hand ? ctx.hand.length : 0);
+      return (!oppPoisoned && handLen >= 2) ? 'fang_poison_force' : (request.allowDecline ? null : 'fang_poison_force');
+    }
+    if (byKey.detonate_poison) {
+      const oppLife = (ctx && ctx.oppLife != null) ? ctx.oppLife : 30;
+      const myLife = (ctx && ctx.myLife != null) ? ctx.myLife : 30;
+      const myExc = !!(ctx && ctx.myExceeded);
+      if (oppLife <= 6 || myLife <= 8 || !myExc) return 'detonate_poison';
+      return request.allowDecline ? null : 'detonate_poison';
+    }
+    if (byKey.seal) {
+      const hasUltra = !!(ctx && Array.isArray(ctx.hand) && ctx.hand.some(c => c && c.type === 'ultra'));
+      if (!hasUltra && request.allowDecline) return null;
+      return 'seal';
+    }
+    if (byKey.move_1 || byKey.move_2) {
+      const wwPos = ctx && ctx.player ? ctx.player.whirlwindPos : null;
+      const oppPos = ctx && ctx.oppPos != null ? ctx.oppPos : null;
+      if (wwPos != null && oppPos != null && byKey.move_2 && Math.abs(oppPos - wwPos) >= 2) {
+        return 'move_2';
+      }
+      return byKey.move_1 ? 'move_1' : 'move_2';
+    }
+    if (request.options.every(o => typeof o.key === 'string' && o.key.startsWith('poison_space_'))) {
+      const oppPos = ctx && ctx.oppPos != null ? ctx.oppPos : 4;
+      let bestK = request.options[0].key;
+      let bestD = Infinity;
+      for (const o of request.options) {
+        const sp = Number(o.key.slice('poison_space_'.length));
+        const d = Math.abs(sp - oppPos);
+        if (d < bestD) { bestD = d; bestK = o.key; }
+      }
+      return bestK;
+    }
     if (byKey.draw && (!ctx || !ctx.hand || ctx.hand.length <= 3)) return 'draw';
-    if ((byKey.advance || byKey.retreat) && ctx && ctx.hand && ctx.dist != null) {
-      const stepAmt = /\b2\b/.test(request.promptText || '') ? 2 : 1;
+    if ((byKey.advance || byKey.retreat || byKey.close) && ctx && ctx.hand && ctx.dist != null) {
+      const parseSteps = (opt) => {
+        const m = opt ? /(\d+)/.exec(`${opt.label || ''} ${opt.key || ''}`) : null;
+        if (m) return Math.max(1, parseInt(m[1], 10));
+        return /\b2\b/.test(request.promptText || '') ? 2 : 1;
+      };
       const stayScore = graspPositionScore(ctx, ctx.dist);
-      const advDist = Math.max(1, ctx.dist - stepAmt);
-      const retDist = Math.min(BOARD_SIZE - 1, ctx.dist + stepAmt);
+      const advSteps = byKey.advance ? parseSteps(byKey.advance) : 1;
+      const retSteps = byKey.retreat ? parseSteps(byKey.retreat) : 1;
+      const clsSteps = byKey.close ? parseSteps(byKey.close) : 1;
+      const advDist = Math.max(1, ctx.dist - advSteps);
+      const retDist = Math.min(BOARD_SIZE - 1, ctx.dist + retSteps);
+      const clsDist = Math.max(1, ctx.dist - clsSteps);
       const advScore = byKey.advance ? graspPositionScore(ctx, advDist) : -Infinity;
       const retScore = byKey.retreat ? graspPositionScore(ctx, retDist) : -Infinity;
-      if (byKey.draw && ctx.hand.length < 7 && Math.max(advScore, retScore) <= stayScore + 0.12) {
+      const clsScore = byKey.close ? graspPositionScore(ctx, clsDist) : -Infinity;
+      const bestMoveScore = Math.max(advScore, retScore, clsScore);
+      if (byKey.draw && ctx.hand.length < 7 && bestMoveScore <= stayScore + 0.12) {
         return 'draw';
       }
-      if (advScore >= retScore && (advScore > stayScore || !request.allowDecline)) return 'advance';
-      if (retScore > advScore && (retScore > stayScore || !request.allowDecline)) return 'retreat';
+      if (clsScore >= advScore && clsScore >= retScore && (clsScore > stayScore || !request.allowDecline) && byKey.close) return 'close';
+      if (advScore >= retScore && (advScore > stayScore || !request.allowDecline) && byKey.advance) return 'advance';
+      if (retScore > advScore && (retScore > stayScore || !request.allowDecline) && byKey.retreat) return 'retreat';
       if (request.allowDecline) return null;
     }
     if (byKey.draw) return 'draw';
+    if (byKey.close) return 'close';
     if (byKey.advance) return 'advance';
     if (byKey.retreat) return 'retreat';
     return request.options[0] ? request.options[0].key : null;
@@ -9660,14 +9775,64 @@ function adviseCurrentDecision({ mode, meFull, oppPublic, engine = null, sel = n
 
     if (req.type === 'scorpion_exceed_pull_choice') {
       const doPull = !!(ans === true || (ans && Array.isArray(ans.uids) && ans.uids.length > 0));
+      const pay = doPull ? coachExplainForcePayment(meFull, 1, null, { dist, mb, lethalEmergency }) : null;
+      const canPay = !!(doPull && pay && pay.affordable && pay.uids && pay.uids.length > 0);
       return pack({
         contextLabel: 'Mid-Strike: Scorpion Exceed Pull',
-        headline: doPull ? `Spend 1 Force to Pull ${req.pullAmount || 1}` : 'Skip Exceed Pull (Keep Hand)',
-        exactPlay: doPull ? 'Select 1 Force card and Confirm Pull' : 'Skip Pull',
-        why: doPull
+        headline: canPay ? `Spend 1 Force to Pull ${req.pullAmount || 1}` : 'Skip Exceed Pull (Keep Hand)',
+        exactPlay: canPay ? `Select ${pay.exactText || '1 Force card'} and Confirm Pull` : 'Skip Pull',
+        why: canPay
           ? `Pulling brings ${req.cardName || 'your attack'} cleanly into range.`
           : 'Your attack is already in range or pulling does not convert a miss into a hit.',
-        exec: { kind: 'mid_scorpion_pull', doPull },
+        exec: { kind: 'mid_scorpion_exceed_pull', uids: canPay ? [...pay.uids] : [] },
+      });
+    }
+
+    if (req.type === 'gauge_spend_scaling') {
+      const amt = Math.max(0, Number(ans) || 0);
+      const powNote = (amt > 0 && req.powPerGauge) ? ` (+${amt * req.powPerGauge} POW)` : '';
+      return pack({
+        contextLabel: `Mid-Strike: ${req.cardName || 'Gauge Spend'}`,
+        headline: amt > 0 ? `Spend ${amt} Gauge (${req.effect || 'move'}${powNote})` : 'Spend 0 Gauge (Keep)',
+        exactPlay: `Choose Spend ${amt} Gauge`,
+        why: amt > 0
+          ? `Spending ${amt} Gauge brings ${req.cardName || 'your attack'} into effective range${powNote}.`
+          : 'Saving Gauge preserves your Exceed/Ultra resources.',
+        exec: { kind: 'mid_gauge_spend_scaling', amount: amt },
+      });
+    }
+
+    if (req.type === 'wind_enhanced_choice') {
+      const wants = !!ans;
+      const payoff = req.hasCritical ? 'activate Critical for free' : '+1 POW';
+      return pack({
+        contextLabel: 'On-Reveal: Wind-Enhanced',
+        headline: wants ? `Consume Whirlwind (${payoff})` : 'Keep Whirlwind',
+        exactPlay: wants ? 'Click Remove Whirlwind' : 'Click Keep Whirlwind',
+        why: wants ? `Removing Whirlwind grants ${payoff}.` : 'Preserving Whirlwind keeps positioning/Tailwind pressure active.',
+        exec: { kind: 'mid_wind_enhanced', wants },
+      });
+    }
+
+    if (req.type === 'place_whirlwind') {
+      const sp = Number.isInteger(ans) ? ans : (Array.isArray(req.validSpaces) ? req.validSpaces[0] : 0);
+      return pack({
+        contextLabel: `Before: ${req.cardName || 'Whirlwind'}`,
+        headline: `Place Whirlwind on Space ${sp + 1}`,
+        exactPlay: `Click Space ${sp + 1}`,
+        why: 'Places Whirlwind along the lane where you can immediately surf Tailwind or trigger Wind-Enhanced effects.',
+        exec: { kind: 'mid_place_whirlwind', space: sp },
+      });
+    }
+
+    if (req.type === 'altair_consume_whirlwind') {
+      const wants = !!ans;
+      return pack({
+        contextLabel: 'Before: Altair',
+        headline: wants ? 'Consume Whirlwind (+2 POW, Ignore Guard)' : 'Keep Whirlwind',
+        exactPlay: wants ? 'Click Remove Whirlwind' : 'Click Keep Whirlwind',
+        why: wants ? 'Consuming Whirlwind gives +2 POW and Ignore Guard on Altair.' : 'Preserving Whirlwind keeps positioning active.',
+        exec: { kind: 'mid_altair_consume_whirlwind', wants },
       });
     }
 

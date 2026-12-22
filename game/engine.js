@@ -1120,7 +1120,7 @@ class Engine {
         const probe = Engine.simulateMovementPath(player.pos, opponent.pos, st, 'advance', {
           blocksPassThrough: this.opponentBlocksPassThrough(opponent),
         });
-        if (probe.path.includes(player.whirlwindPos)) effSt = st + 1;
+        if (this.pathEntersOrCrosses(probe.path, player.whirlwindPos)) effSt = st + 1;
       }
       const res = effSt === 0
         ? { endSpace: player.pos }
@@ -2701,8 +2701,11 @@ class Engine {
       if (adj != null) return Math.max(0, adj + exDelta);
     }
     if (card.freeIfEmptyHand) {
-      const inHand = player.hand && player.hand.some(c => c === card || (card.uid != null && c.uid === card.uid));
-      const rem = (player.hand ? player.hand.length : 0) - (inHand ? (card.isEX ? 2 : 1) : 0);
+      const baseRef = card._baseCard || card;
+      const inHand = player.hand && player.hand.some(c => c === card || c === baseRef || (baseRef.uid != null && c.uid === baseRef.uid));
+      const inCharged = !!(player.chargedCard && (player.chargedCard === baseRef || (baseRef.uid != null && player.chargedCard.uid === baseRef.uid)));
+      const subtract = card.isEX ? ((inHand ? 1 : 0) + (inCharged ? 0 : (inHand ? 1 : 0))) : (inHand ? 1 : 0);
+      const rem = (player.hand ? player.hand.length : 0) - subtract;
       if (rem <= 0) return 0;
     }
     return (card.gaugeCost || 0) + exDelta;
@@ -4735,6 +4738,12 @@ class Engine {
         attStats.grd = refreshed.grd;
         attStats.ignoreArmor = refreshed.ignoreArmor;
         attStats.ignoreGuard = refreshed.ignoreGuard;
+        if (engine.lastStrikeInfo && engine.lastStrikeInfo.sides && engine.lastStrikeInfo.sides[attacker.id]) {
+          engine.lastStrikeInfo.sides[attacker.id].live = {
+            pow: attStats.pow, spd: attStats.spd, arm: attStats.arm, grd: attStats.grd,
+            ignoreArmor: !!attStats.ignoreArmor, ignoreGuard: !!attStats.ignoreGuard,
+          };
+        }
       }
       // A small declarative seam for effects such as Tager's Ultras: choose up
       // to N Gauge during Before, then scale a movement effect by the amount
@@ -5104,6 +5113,12 @@ class Engine {
             if (newM.ignoreArmor && !oldM.ignoreArmor) st.ignoreArmor = true;
             if (newM.ignoreGuard && !oldM.ignoreGuard) st.ignoreGuard = true;
             p.strikeState.revealDist = postDist;
+            if (engine.lastStrikeInfo && engine.lastStrikeInfo.sides && engine.lastStrikeInfo.sides[p.id]) {
+              engine.lastStrikeInfo.sides[p.id].live = {
+                pow: st.pow, spd: st.spd, arm: st.arm, grd: st.grd,
+                ignoreArmor: !!st.ignoreArmor, ignoreGuard: !!st.ignoreGuard,
+              };
+            }
           }
         }
       }
@@ -5147,6 +5162,7 @@ class Engine {
 
       if (inRange) {
         ctx.hadBoostInPlayAtHitStart = attacker.boostsInPlay.length > 0;
+        const oppOnWhirlwindAtHitStart = !!(attChar.usesWhirlwind && attacker.whirlwindPos != null && defender.pos === attacker.whirlwindPos);
         if (attCard.hooks && attCard.hooks.interactiveHit === 'grasp_move' && (!attCard.hooks.interactiveHitOnlyIfSideSwapped || ctx.sideSwapped)) {
           // Generalized: Grasp is min:1/max:2/either-direction (the original card),
           // but this same yield/UI machinery is reused as-is for any card needing an
@@ -5327,7 +5343,7 @@ class Engine {
             }
           }
         }
-        if (attChar.usesWhirlwind && attacker.whirlwindPos != null && defender.pos === attacker.whirlwindPos) {
+        if (attChar.usesWhirlwind && (oppOnWhirlwindAtHitStart || (attacker.whirlwindPos != null && defender.pos === attacker.whirlwindPos))) {
           ctx.powBonus += 1;
         }
         if (attacker.strikeState && attacker.strikeState.tailwindPowBonus) {
@@ -6896,17 +6912,19 @@ class Engine {
       for (let s = 1; s <= maxAdv; s++) {
         const sim = this.simulateAdvance(player.pos, opp.pos, s, player);
         if (sim.pos === player.pos || sim.pos === opp.pos) continue;
-        if (sim.force <= 0 || sim.force > totalForce) continue;
-        if (!this.canPayForce(player, sim.force)) continue;
+        const tw = this.paidMoveCostWithTailwind(player, opp, 'advance', s);
+        const effForce = tw.force;
+        if (effForce <= 0 || effForce > totalForce) continue;
+        if (!this.canPayForce(player, effForce)) continue;
         const crossed = (player.pos < opp.pos && sim.pos > opp.pos) || (player.pos > opp.pos && sim.pos < opp.pos);
         const existing = byTarget.get(sim.pos);
-        if (!existing || sim.force < existing.forceCost) {
+        if (!existing || effForce < existing.forceCost) {
           byTarget.set(sim.pos, {
             type: 'move',
             targetSpace: sim.pos,
             direction: 'advance',
             steps: s,
-            forceCost: sim.force,
+            forceCost: effForce,
             crossedOpponent: crossed,
           });
         }
@@ -6915,7 +6933,9 @@ class Engine {
       const retDir = player.pos <= opp.pos ? -1 : 1;
       for (let s = 1; s <= maxRet; s++) {
         const targetPos = this.clampPos(player.pos + retDir * s);
-        const force = Math.abs(targetPos - player.pos);
+        const rawForce = Math.abs(targetPos - player.pos);
+        const tw = this.paidMoveCostWithTailwind(player, opp, 'retreat', s);
+        const force = rawForce > 0 ? tw.force : 0;
         if (targetPos === player.pos || targetPos === opp.pos) continue;
         if (force <= 0 || force > totalForce) continue;
         if (!this.canPayForce(player, force)) continue;
@@ -7216,9 +7236,12 @@ class Engine {
       this.startRound();
       this.draw(player, 1);
       if (this.usesWhirlwind(player) && !this.gameOver) {
+        const defaultWd = player.whirlwindPos != null && player.whirlwindPos !== opp.pos && Math.abs(player.whirlwindPos - player.pos) <= 2
+          ? (player.exceeded ? 'move_2' : 'move_1')
+          : 'place_ahead';
         const wd = action.windDraft != null
           ? action.windDraft
-          : (typeof opts.chooseWindDraft === 'function' ? opts.chooseWindDraft(this, player, opp) : 'place_ahead');
+          : (typeof opts.chooseWindDraft === 'function' ? opts.chooseWindDraft(this, player, opp) : defaultWd);
         this.applyWindDraft(player, opp, wd);
       }
       this.recordObservation(player, {
@@ -7256,7 +7279,7 @@ class Engine {
           const found = player.hand.find(c => c.key === action.handToGaugeKey);
           if (found) pickUid = found.uid;
         }
-        if (!pickUid && action.handToGaugeUid !== null && typeof opts.chooseExceedHandToGaugeUid === 'function') {
+        if (!pickUid && action.handToGaugeUid !== null && action.handToGaugeKey !== null && typeof opts.chooseExceedHandToGaugeUid === 'function') {
           pickUid = opts.chooseExceedHandToGaugeUid(this, player, opp);
         }
         if (pickUid) {
@@ -7297,8 +7320,9 @@ class Engine {
           const wantsCharge = typeof action.followUpAction === 'boolean' ? action.followUpAction : true;
           if (wantsCharge && !player.chargedCard) {
             let pickUid = action.chargeUid || null;
-            if (!pickUid && action.chargeKey) {
-              const found = player.hand.find(c => c.key === action.chargeKey);
+            const cKey = action.chargeCardKey || action.chargeKey || null;
+            if (!pickUid && cKey) {
+              const found = player.hand.find(c => c.key === cKey);
               if (found) pickUid = found.uid;
             }
             if (!pickUid && typeof opts.chooseChargeCardUid === 'function') {
@@ -8551,24 +8575,50 @@ class Engine {
       else e.pendingRangeDiscard = null;
     };
 
-    const runHandToGaugeAction = (pid) => {
+    const runHandToGaugeAction = (pid, plannedKeys = null) => {
       const player = e.P(pid);
       const opp = e.P(e.other(pid));
       const max = CHARACTERS[player.characterKey].action.maxHandToGauge(player);
-      const n = policies[pid].chooseHandToGaugeCount(e, player, opp, max);
-      if (!n || n <= 0) return finishNonStrikeTurn(pid);
+      let uids = null;
+      if (Array.isArray(plannedKeys) && plannedKeys.length > 0) {
+        const used = new Set();
+        uids = [];
+        for (const k of plannedKeys) {
+          if (uids.length >= max) break;
+          const match = player.hand.find(c => c.key === k && !used.has(c.uid));
+          if (match) { used.add(match.uid); uids.push(match.uid); }
+        }
+        if (uids.length === 0) uids = null;
+      }
+      if (!uids) {
+        const n = policies[pid].chooseHandToGaugeCount(e, player, opp, max);
+        if (!n || n <= 0) return finishNonStrikeTurn(pid);
+        uids = policies[pid].chooseHandToGaugeUids(e, player, opp, n);
+      }
+      if (!uids || uids.length === 0) return finishNonStrikeTurn(pid);
       e.startRound();
-      const uids = policies[pid].chooseHandToGaugeUids(e, player, opp, n);
       let moved = 0;
       for (const uid of uids) {
         const idx = player.hand.findIndex(c => c.uid === uid);
         if (idx === -1) continue;
         const [card] = player.hand.splice(idx, 1);
         player.gauge.push(card);
+        e.consumeKnownHandKey(player, card.key);
         moved++;
       }
       if (moved > 0) e.draw(player, moved);
       return finishNonStrikeTurn(pid);
+    };
+
+    const resolveHeadlessForceUids = (pid, need, action, excludeUids = null, payOpts = {}) => {
+      if (need <= 0) return [];
+      const player = e.P(pid);
+      const opp = e.P(e.other(pid));
+      if (action && (Array.isArray(action.forceUids) || Array.isArray(action.forceCardKeys))) {
+        const resolved = e._resolveForceUidsForNeutral(player, need, action, excludeUids, payOpts);
+        if (resolved) return resolved;
+      }
+      return policies[pid].chooseForcePayment(e, player, opp, need, excludeUids, payOpts);
     };
 
     let turnsExecuted = 0;
@@ -8629,22 +8679,35 @@ class Engine {
             const dir = opp.pos >= player.pos ? 1 : -1;
             e.applyExceedWhirlwind(player, opp, { kind: 'place', space: e.clampPos(player.pos + dir) });
           }
-          if (res.mayHandToGauge) {
-            const pickUid = policy.chooseExceedHandToGaugeUid(e, player, opp);
+          if (res.mayHandToGauge && player.hand.length > 0) {
+            let pickUid = action.handToGaugeUid || null;
+            if (!pickUid && action.handToGaugeKey) {
+              const found = player.hand.find(c => c.key === action.handToGaugeKey);
+              if (found) pickUid = found.uid;
+            }
+            if (!pickUid && action.handToGaugeUid !== null && action.handToGaugeKey !== null) {
+              pickUid = policy.chooseExceedHandToGaugeUid(e, player, opp);
+            }
             const idx = pickUid ? player.hand.findIndex(c => c.uid === pickUid) : -1;
             if (idx !== -1) {
               const [card] = player.hand.splice(idx, 1);
               player.gauge.push(card);
+              e.consumeKnownHandKey(player, card.key);
             }
           }
-          if (res.mayStrike && policy.wantsExceedFollowupStrike(e, player, opp)) {
-            const sRes = executeStrike(pid);
-            if (!e.gameOver && !e.winner && sRes) {
-              e.beginTurn(sRes.nextActive);
-              e.checkStartOfTurnExpiry(e.P(sRes.nextActive));
-              runOverdriveTick(sRes.nextActive);
+          if (res.mayStrike) {
+            const wantsStrike = typeof action.followUpStrike === 'boolean'
+              ? action.followUpStrike
+              : !!policy.wantsExceedFollowupStrike(e, player, opp);
+            if (wantsStrike) {
+              const sRes = executeStrike(pid);
+              if (!e.gameOver && !e.winner && sRes) {
+                e.beginTurn(sRes.nextActive);
+                e.checkStartOfTurnExpiry(e.P(sRes.nextActive));
+                runOverdriveTick(sRes.nextActive);
+              }
+              break;
             }
-            break;
           }
           if (res.mayDiscardToFuha > 0 && player.discard.length > 0) {
             const fUids = typeof policy.chooseExceedDiscardToFuhaUids === 'function'
@@ -8655,14 +8718,19 @@ class Engine {
           if (res.mayAction) {
             const exChar = CHARACTERS[player.characterKey];
             if (exChar && exChar.action && exChar.action.needsHandToChargeChoice) {
-              if (!player.chargedCard && player.hand.length > 0) {
-                const cUid = typeof policy.chooseChargeCardUid === 'function'
-                  ? policy.chooseChargeCardUid(e, player, opp)
-                  : e.chooseDefaultChargeCard(player, opp);
+              const wantsCharge = typeof action.followUpAction === 'boolean' ? action.followUpAction : true;
+              if (wantsCharge && !player.chargedCard && player.hand.length > 0) {
+                const cKey = action.chargeCardKey || action.chargeKey || null;
+                const byKey = cKey ? player.hand.find(c => c.key === cKey) : null;
+                const cUid = byKey
+                  ? byKey.uid
+                  : (typeof policy.chooseChargeCardUid === 'function'
+                    ? policy.chooseChargeCardUid(e, player, opp)
+                    : e.chooseDefaultChargeCard(player, opp));
                 if (cUid) e.setCardAsCharge(player, cUid);
               }
-            } else if (player.hand.length >= 2) {
-              runHandToGaugeAction(pid);
+            } else if ((typeof action.followUpAction === 'boolean' ? action.followUpAction : true) && player.hand.length >= 1) {
+              runHandToGaugeAction(pid, Array.isArray(action.handToGaugeKeys) ? action.handToGaugeKeys : null);
               break;
             }
           }
@@ -8697,7 +8765,7 @@ class Engine {
           }
           actionCounts[pid].action++;
           if (char.action.needsHandToGaugeChoice) {
-            runHandToGaugeAction(pid);
+            runHandToGaugeAction(pid, Array.isArray(action.handToGaugeKeys) ? action.handToGaugeKeys : null);
             break;
           }
           if (char.action.needsHandToChargeChoice) {
@@ -8744,7 +8812,7 @@ class Engine {
           }
           const actionCost = e.actionForceCostFor(player);
           if (actionCost > 0) {
-            const uids = policy.chooseForcePayment(e, player, opp, actionCost, null, { afterEndTurnDraw: true });
+            const uids = resolveHeadlessForceUids(pid, actionCost, action, null, { afterEndTurnDraw: true });
             if (!uids) {
               illegalFallbacks++;
               finishNonStrikeTurn(pid);
@@ -8757,7 +8825,14 @@ class Engine {
           }
           const arg = action.targetSpace != null ? action.targetSpace : (action.steps != null ? action.steps : action.direction);
           const res = char.action.resolve(e, player, opp, arg) || {};
-          if (res.triggersStrike || (res.mayStrike && policy.wantsExceedFollowupStrike(e, player, opp))) {
+          const wantsActionStrike = res.triggersStrike || (
+            res.mayStrike && (
+              typeof action.followUpStrike === 'boolean'
+                ? action.followUpStrike
+                : !!policy.wantsExceedFollowupStrike(e, player, opp)
+            )
+          );
+          if (wantsActionStrike) {
             if (res.triggersStrike) player.turnState.actionStrikeThisTurn = true;
             const sRes = executeStrike(pid);
             if (!e.gameOver && !e.winner && sRes) {
@@ -8790,7 +8865,10 @@ class Engine {
             uids = policy.chooseChangeCardsUids(e, player, opp, targetN);
           }
           const res = e.performChangeCards(player, uids);
-          if (res.spentFromGauge > 0 && char && char.mayStrikeAfterChangeCards && char.mayStrikeAfterChangeCards(player) && policy.wantsChangeCardsFollowupStrike(e, player, opp)) {
+          const wantsCcStrike = typeof action.followUpStrike === 'boolean'
+            ? action.followUpStrike
+            : !!policy.wantsChangeCardsFollowupStrike(e, player, opp);
+          if (res.spentFromGauge > 0 && char && char.mayStrikeAfterChangeCards && char.mayStrikeAfterChangeCards(player) && wantsCcStrike) {
             const sRes = executeStrike(pid);
             if (!e.gameOver && !e.winner && sRes) {
               e.beginTurn(sRes.nextActive);
@@ -8817,7 +8895,7 @@ class Engine {
             const steps = Math.abs(ts - player.pos) - (crossed ? 1 : 0);
             const tw = e.paidMoveCostWithTailwind(player, opp, dir, steps);
             const force = tw.force;
-            const uids = steps > 0 ? policy.chooseForcePayment(e, player, opp, force, null, { afterEndTurnDraw: true }) : null;
+            const uids = steps > 0 ? resolveHeadlessForceUids(pid, force, action, null, { afterEndTurnDraw: true }) : null;
             if (uids && steps > 0) {
               e.startRound();
               e.payForceFromHandOrGauge(player, uids, 'move');
@@ -8890,7 +8968,7 @@ class Engine {
             ? [card.uid, action.cancelPlan.secondBoostUid]
             : card.uid;
           const endsTurnWithDraw = !(card.boost && (card.boost.bonusAction || card.boost.triggersStrike)) && !action.cancelPlan;
-          const uids = need > 0 ? policy.chooseForcePayment(e, player, opp, need, excludeBoostUids, { afterEndTurnDraw: endsTurnWithDraw }) : [];
+          const uids = need > 0 ? resolveHeadlessForceUids(pid, need, action, excludeBoostUids, { afterEndTurnDraw: endsTurnWithDraw }) : [];
           if (uids) {
             const choiceKind = card.boost && card.boost.choice && card.boost.choice.kind;
             if (choiceKind === 'deck_look') {
@@ -8921,8 +8999,9 @@ class Engine {
               const bRes = result.boostResult;
               if (bRes && bRes.ok) {
                 handlePendingRangeDiscard();
+                const wantsDeckLookFollowupStrike = !!(bRes.mayTriggerStrike && policy.wantsBoostFollowupStrike(e, player, opp));
                 if (CHARACTERS[player.characterKey].mayRetreatAfterBoost) {
-                  const willStrike = !!(bRes.triggersStrike || (bRes.mayTriggerStrike && policy.wantsBoostFollowupStrike(e, player, opp)));
+                  const willStrike = !!(bRes.triggersStrike || wantsDeckLookFollowupStrike);
                   if (policy.shouldRetreatAfterBoost(e, player, opp, willStrike)) e.retreatSelf(player, opp, 1);
                 }
                 if (bRes.triggersStrike) {
@@ -8935,7 +9014,7 @@ class Engine {
                   break;
                 }
                 if (bRes.bonusAction) { chainedSameTurn = true; continue; }
-                if (bRes.mayTriggerStrike && policy.wantsBoostFollowupStrike(e, player, opp)) {
+                if (wantsDeckLookFollowupStrike) {
                   if (bRes.freeCriticalOnFollowupStrike) pendingFreeCritical[pid] = true;
                   const sRes = executeStrike(pid);
                   if (!e.gameOver && !e.winner && sRes) {
@@ -8975,9 +9054,26 @@ class Engine {
             }
             actionCounts[pid].boost++;
             handlePendingRangeDiscard();
+            const wantsBoostFollowupStrike = !!(res.mayTriggerStrike && (
+              typeof action.followUpStrike === 'boolean'
+                ? action.followUpStrike
+                : !!policy.wantsBoostFollowupStrike(e, player, opp)
+            ));
             if (CHARACTERS[player.characterKey].mayRetreatAfterBoost) {
-              const willStrike = !!(res.triggersStrike || (res.mayTriggerStrike && policy.wantsBoostFollowupStrike(e, player, opp)));
-              if (policy.shouldRetreatAfterBoost(e, player, opp, willStrike)) e.retreatSelf(player, opp, 1);
+              const willStrike = !!(res.triggersStrike || wantsBoostFollowupStrike);
+              const wantsRetreat = typeof action.retreatAfterBoost === 'boolean'
+                ? action.retreatAfterBoost
+                : policy.shouldRetreatAfterBoost(e, player, opp, willStrike);
+              if (wantsRetreat) e.retreatSelf(player, opp, 1);
+            }
+            if (CHARACTERS[player.characterKey].mayMove1AfterContinuousBoost && player.exceeded && res.card && res.card.boost && res.card.boost.continuous) {
+              const moveChoice = typeof action.moveAfterContinuousBoost === 'string'
+                ? action.moveAfterContinuousBoost
+                : (typeof policy.chooseMoveAfterContinuousBoost === 'function'
+                  ? policy.chooseMoveAfterContinuousBoost(e, player, opp, !!res.triggersStrike)
+                  : null);
+              if (moveChoice === 'advance') e.advanceSelf(player, opp, 1, true);
+              else if (moveChoice === 'retreat') e.retreatSelf(player, opp, 1);
             }
             if (res.triggersStrike) {
               const sRes = executeStrike(pid);
@@ -8992,7 +9088,7 @@ class Engine {
               chainedSameTurn = true;
               continue;
             }
-            if (res.mayTriggerStrike && policy.wantsBoostFollowupStrike(e, player, opp)) {
+            if (wantsBoostFollowupStrike) {
               if (res.freeCriticalOnFollowupStrike) pendingFreeCritical[pid] = true;
               const sRes = executeStrike(pid);
               if (!e.gameOver && !e.winner && sRes) {
@@ -9002,14 +9098,20 @@ class Engine {
               }
               break;
             }
-            if (card.boost && card.boost.cancelable && e.gaugeCount(player) >= 1 && policy.shouldCancel(e, player, opp, card, action.cancelPlan || null)) {
+            const canCancelBoost = !!(card.boost && card.boost.cancelable && !res.cannotCancel && e.gaugeCount(player) >= 1);
+            const wantsCancelBoost = canCancelBoost && (
+              typeof action.cancel === 'boolean'
+                ? action.cancel
+                : !!policy.shouldCancel(e, player, opp, card, action.cancelPlan || null)
+            );
+            if (wantsCancelBoost) {
               actionCounts[pid].cancel++;
               const spent = e.spendGauge(player, 1);
               player.discard.push(...spent);
               player.turnState.canceledThisTurn = true;
               const hookResult = e.triggerOnCancelHooks(player, opp);
               if (hookResult && hookResult.needsMovementChoice) {
-                const dir = policy.chooseCancelMoveDirection(e, player, opp, hookResult.moveAmount);
+                const dir = action.cancelMoveDirection || policy.chooseCancelMoveDirection(e, player, opp, hookResult.moveAmount);
                 if (dir === 'advance') e.advanceSelf(player, opp, hookResult.moveAmount, true);
                 else if (dir === 'retreat') e.retreatSelf(player, opp, hookResult.moveAmount);
               }
@@ -9040,9 +9142,11 @@ class Engine {
           e.startRound();
           e.draw(player, 1);
           if (e.usesWhirlwind(player) && !e.gameOver) {
-            const wd = player.whirlwindPos != null && player.whirlwindPos !== opp.pos && Math.abs(player.whirlwindPos - player.pos) <= 2
-              ? (player.exceeded ? 'move_2' : 'move_1')
-              : 'place_ahead';
+            const wd = action.windDraft != null
+              ? action.windDraft
+              : (player.whirlwindPos != null && player.whirlwindPos !== opp.pos && Math.abs(player.whirlwindPos - player.pos) <= 2
+                ? (player.exceeded ? 'move_2' : 'move_1')
+                : 'place_ahead');
             e.applyWindDraft(player, opp, wd);
           }
           e.recordObservation(player, {

@@ -640,10 +640,40 @@ class GameController {
         }
         return true;
 
+      case 'mid_kunai':
+        this.resolveOptionalKunaiSpend(exec.amount || 0);
+        return true;
+
+      case 'mid_gauge_spend_scaling':
+        this.resolveGaugeSpendScaling(exec.amount || 0);
+        return true;
+
+      case 'mid_wind_enhanced':
+        this.resolveWindEnhanced(!!exec.wants);
+        return true;
+
+      case 'mid_place_whirlwind':
+        this.resolvePlaceWhirlwind(exec.space != null ? exec.space : null);
+        return true;
+
+      case 'mid_altair_consume_whirlwind':
+        this.resolveAltairConsumeWhirlwind(!!exec.wants);
+        return true;
+
+      case 'mid_scorpion_pull':
       case 'mid_scorpion_exceed_pull':
         if (Array.isArray(exec.uids) && exec.uids.length > 0) {
           this.sel = { ...(this.sel || {}), chosen: [...exec.uids] };
           this.confirmScorpionExceedPull();
+        } else if (exec.doPull) {
+          const p = this.human();
+          const autoUids = this.engine.pickExactForceCards(p, 1);
+          if (autoUids && autoUids.length > 0) {
+            this.sel = { ...(this.sel || {}), chosen: [...autoUids] };
+            this.confirmScorpionExceedPull();
+          } else {
+            this.skipScorpionExceedPull();
+          }
         } else {
           this.skipScorpionExceedPull();
         }
@@ -1263,9 +1293,9 @@ class GameController {
       sel.faceUp = true;
       this.engine.setFaceUpThisStrike(player, true);
     }
-    const freeCrit = !!(this.pendingFreeCritical || this.engine.hasFreeCriticalBoost(player, sel.card));
+    const freeCrit = !!((isInitiator && this.pendingFreeCritical) || this.engine.hasFreeCriticalBoost(player, sel.card));
     if (freeCrit) {
-      this.pendingFreeCritical = false;
+      if (isInitiator && this.pendingFreeCritical) this.pendingFreeCritical = false;
       sel.criticalPaid = true;
     } else if (chosen && chosen.spendCrit && this.engine.canPayCritical(player)) {
       const spent = this.engine.spendGauge(player, 1);
@@ -3415,8 +3445,8 @@ class GameController {
   }
 
   aiDecideCritical(aiPlayer, opponent, card, fromWildSwing, iInitiated = true) {
-    if (this.pendingFreeCritical || this.engine.hasFreeCriticalBoost(aiPlayer, card)) {
-      this.pendingFreeCritical = false;
+    if ((iInitiated && this.pendingFreeCritical) || this.engine.hasFreeCriticalBoost(aiPlayer, card)) {
+      if (iInitiated && this.pendingFreeCritical) this.pendingFreeCritical = false;
       return true;
     }
     if (!this.engine.canPayCritical(aiPlayer)) return false;
@@ -3515,18 +3545,36 @@ class GameController {
           if (this._cpuRequestGen !== genId) return;
           console.error('[ModernWorkerBridge] resolveStrikeYield failed; using local fallback:', err);
           this.cpuThinking = false;
+          const oppPublicFallback = publicInfoOf(oppP, this.engine);
           const fallbackAnswer = req.type === 'self_move'
             ? this.aiChooseSelfMoveSpace(req, aiP, oppP)
             : resolveAIStrikeRequest(req, this.rng, this.randomness, {
+                player: aiP,
                 hand: aiP.hand,
                 gauge: aiP.gauge,
+                dist: this.engine.range(aiP, oppP),
                 life: aiP.life,
                 maxLife: aiP.maxLife,
                 myPos: aiP.pos,
                 oppPos: oppP.pos,
-                oppPublic: publicInfoOf(oppP),
-                myBoostMods: this.engine.activeBoostMods(aiP),
+                boostMods: this.engine.activeBoostMods(aiP),
+                characterKey: aiP.characterKey,
                 myExceeded: !!aiP.exceeded,
+                exceedCost: (CHARACTERS[aiP.characterKey] && CHARACTERS[aiP.characterKey].exceedCost) || 2,
+                gaugeCount: this.engine.gaugeCount(aiP),
+                myLife: aiP.life,
+                oppLife: oppP.life,
+                lethalEmergency: aiP.life <= 6 || oppP.life <= 6,
+                cardPow: (this.engine._resolvingCards && this.engine._resolvingCards[aiP.id] && this.engine._resolvingCards[aiP.id].pow) || null,
+                oppPublic: oppPublicFallback,
+                oppBoostMods: boostModsFromKeys(oppPublicFallback.boostKeys),
+                oppHandSample: sampleOpponentHand(oppPublicFallback, this.rng),
+                boostsInPlay: aiP.boostsInPlay,
+                deckCount: aiP.deck.length,
+                reshuffleUsed: !!aiP.reshuffleUsed,
+                handCount: aiP.hand.length,
+                maxHandSize: this.engine.getMaxHandSize(aiP.characterKey),
+                myBoostMods: this.engine.activeBoostMods(aiP),
                 myCharacterKey: aiP.characterKey,
                 myEddiePos: aiP.eddiePos,
                 turnNumber: this.engine.turn,
@@ -4076,6 +4124,7 @@ class GameController {
         if (idx !== -1) {
           const [card] = player.hand.splice(idx, 1);
           player.gauge.push(card);
+          this.engine.consumeKnownHandKey(player, card.key);
           this.log(`CPU adds ${card.name} to Gauge (Exceeded ${CHARACTERS[player.characterKey].name}).`, 'gauge', player.id);
         }
       }
@@ -4112,13 +4161,15 @@ class GameController {
       if (res.mayAction && action.followUpAction !== false) {
         const char = CHARACTERS[player.characterKey];
         if (char && char.action && char.action.needsHandToChargeChoice && !player.chargedCard && player.hand.length > 0) {
+          const cKey = action.chargeCardKey || action.chargeKey || null;
+          const cUid = action.chargeUid || (cKey && (player.hand.find(c => c.key === cKey) || {}).uid) || null;
           this.emitActionCallout(player.id, 'exceed', 'EXCEED!', charName);
-          this.aiRunHandToChargeAction(player);
+          this.aiRunHandToChargeAction(player, cUid);
           return;
         }
-        if (char && char.action && char.action.needsHandToGaugeChoice && player.hand.length >= 2) {
+        if (char && char.action && char.action.needsHandToGaugeChoice && player.hand.length >= 1) {
           this.emitActionCallout(player.id, 'exceed', 'EXCEED!', charName);
-          this.aiRunHandToGaugeAction(player);
+          this.aiRunHandToGaugeAction(player, Array.isArray(action.handToGaugeKeys) ? action.handToGaugeKeys : null);
           return;
         }
       }
@@ -4301,11 +4352,14 @@ class GameController {
         if (dir) {
           const crossed = (player.pos < opp.pos && targetSpace > opp.pos) || (player.pos > opp.pos && targetSpace < opp.pos);
           const steps = Math.abs(targetSpace - player.pos) - (crossed ? 1 : 0);
-          const force = dir === 'advance' ? this.engine.simulateAdvance(player.pos, opp.pos, steps, player).force : steps;
+          player._tailwindUsedThisAction = false;
+          const tw = this.engine.paidMoveCostWithTailwind(player, opp, dir, steps);
+          const force = tw.force;
           const uids = this._resolveActionForceUids(player, action, force, null, { afterEndTurnDraw: true });
           if (uids && steps > 0) {
             this.engine.startRound();
             this.engine.payForceFromHandOrGauge(player, uids, "CPU's Move");
+            if (tw.tailwind) player._tailwindUsedThisAction = true;
             if (dir === 'advance') this.engine.advanceSelfPaid(player, opp, steps);
             else this.engine.retreatSelfPaid(player, opp, steps);
             this.log(`CPU moves (${dir}).`, 'move', this.aiId, { amount: steps });
@@ -4658,8 +4712,13 @@ class GameController {
         // downside identified (same shallow-heuristic level as this file's other
         // yes/no defaults), so the AI always takes it, before any follow-up Strike
         // per her own printed clarification.
+        const wantsBoostFollowupStrike = !!(res.mayTriggerStrike && (
+          typeof action.followUpStrike === 'boolean'
+            ? action.followUpStrike
+            : this.aiWantsFollowupStrike(player, opp)
+        ));
         if (CHARACTERS[player.characterKey].mayRetreatAfterBoost) {
-          const willStrike = !!(res.triggersStrike || (res.mayTriggerStrike && (typeof action.followUpStrike === 'boolean' ? action.followUpStrike : this.aiWantsFollowupStrike(player, opp))));
+          const willStrike = !!(res.triggersStrike || wantsBoostFollowupStrike);
           const wantsRetreat = typeof action.retreatAfterBoost === 'boolean'
             ? action.retreatAfterBoost
             : shouldRetreatAfterBoost({ player, oppPublic, willStrike, myBoostMods: this.engine.activeBoostMods(player) });
@@ -4690,18 +4749,13 @@ class GameController {
             this.emitActionCallout(player.id, 'boost', 'BOOST!', card.name.toUpperCase());
             return;
           }
-          const wantsBoostFollowupStrike = res.mayTriggerStrike && (
-            typeof action.followUpStrike === 'boolean'
-              ? action.followUpStrike
-              : this.aiWantsFollowupStrike(player, opp)
-          );
           if (wantsBoostFollowupStrike) {
             if (res.freeCriticalOnFollowupStrike) this.pendingFreeCritical = true;
             this.emitActionCallout(player.id, 'boost', 'BOOST!', card.name.toUpperCase());
             this.aiInitiateStrike();
             return;
           }
-          const wantsCancel = card.boost.cancelable && this.engine.gaugeCount(player) >= 1 && (
+          const wantsCancel = card.boost.cancelable && !res.cannotCancel && this.engine.gaugeCount(player) >= 1 && (
             typeof action.cancel === 'boolean'
               ? action.cancel
               : this.aiShouldCancel(player, card, action.cancelPlan || null)
@@ -4847,8 +4901,9 @@ class GameController {
     }
     const bRes = result.boostResult;
     if (bRes && bRes.ok) {
+      const wantsDeckLookFollowupStrike = !!(bRes.mayTriggerStrike && this.aiWantsFollowupStrike(player, opp));
       if (CHARACTERS[player.characterKey].mayRetreatAfterBoost) {
-        const willStrike = !!(bRes.triggersStrike || (bRes.mayTriggerStrike && this.aiWantsFollowupStrike(player, opp)));
+        const willStrike = !!(bRes.triggersStrike || wantsDeckLookFollowupStrike);
         if (shouldRetreatAfterBoost({ player, oppPublic, willStrike, myBoostMods: this.engine.activeBoostMods(player) })) {
           this.engine.retreatSelf(player, opp, 1);
           this.log('CPU retreats 1 (Innate).', 'move', this.aiId, { amount: 1 });
@@ -4864,7 +4919,7 @@ class GameController {
       const continuation = () => {
         if (bRes.triggersStrike) { this.aiInitiateStrike(); return; }
         if (bRes.bonusAction) { this.scheduleAITurn(400); render(); return; }
-        if (bRes.mayTriggerStrike && this.aiWantsFollowupStrike(player, opp)) {
+        if (wantsDeckLookFollowupStrike) {
           if (bRes.freeCriticalOnFollowupStrike) this.pendingFreeCritical = true;
           this.aiInitiateStrike();
           return;

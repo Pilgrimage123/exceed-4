@@ -758,6 +758,7 @@ function extractBalanceMatchTelemetry(res, ctx) {
           seats[attId].dhalsim.freeCriticals++;
           cs.critFree++;
           pendingCritBySeat[attId] = null;
+          seats[attId].dhalsim._lastFreeCritTurn = ev.turn || -1;
         }
       }
     }
@@ -867,7 +868,10 @@ function extractBalanceMatchTelemetry(res, ctx) {
 
     if (text.includes('FREE Critical') || text.includes('free Critical')) {
       const seat = resolveSeat(pid, text);
-      if (seat) seats[seat].dhalsim.freeCriticals++;
+      if (seat && seats[seat].dhalsim._lastFreeCritTurn !== (ev.turn || -1)) {
+        seats[seat].dhalsim.freeCriticals++;
+        seats[seat].dhalsim._lastFreeCritTurn = ev.turn || -1;
+      }
     }
 
     if (text.includes('Yoga Blast') && text.includes('moved') && pid) {
@@ -1200,14 +1204,15 @@ export async function runBalanceBenchmarkParallel(opts = {}) {
     }
 
     const decisive = wins + losses;
-    const [ciLow, ciHigh] = wilsonInterval(wins, total);
+    const points = wins + 0.5 * draws;
+    const [ciLow, ciHigh] = wilsonInterval(points, total);
     summaries[f] = {
       fighter: f,
       totalGames: total,
       wins,
       losses,
       draws,
-      winRate: total ? wins / total : 0,
+      winRate: total ? points / total : 0,
       decisiveWinRate: decisive ? wins / decisive : 0.5,
       wilsonCi95: [ciLow, ciHigh],
       p1WinRate: p1Games ? p1Wins / p1Games : 0,
@@ -1236,10 +1241,10 @@ export async function runBalanceBenchmarkParallel(opts = {}) {
 
 export async function runGauntletRoundRobinParallel(opts = {}) {
   const fighters = opts.fighters && opts.fighters.length ? opts.fighters : BALANCE_GAUNTLET;
-  const runs = opts.runs || 1;
+  const runs = opts.runs || 3;
   const baseSeed = opts.seed || 40000;
   const maxTurns = opts.maxTurns || 100;
-  const rollouts = opts.rollouts || 32;
+  const rollouts = opts.rollouts || 64;
   const rootStrikeSamples = opts.rootStrikeSamples || 24;
   const rootStrikeIterations = opts.rootStrikeIterations || 80;
 
@@ -1251,8 +1256,10 @@ export async function runGauntletRoundRobinParallel(opts = {}) {
       const fA = fighters[i];
       const fB = fighters[j];
       for (let r = 0; r < runs; r++) {
+        // Use identical paired seed across seat swap [fA, fB] and [fB, fA] to reduce shuffle variance
+        seedCounter++;
+        const pairSeed = seedCounter;
         for (const [p1, p2] of [[fA, fB], [fB, fA]]) {
-          seedCounter++;
           tasks.push({
             p1,
             p2,
@@ -1260,7 +1267,7 @@ export async function runGauntletRoundRobinParallel(opts = {}) {
             targetSeat: 'p1',
             opponent: p2,
             isH2H: true,
-            seed: seedCounter,
+            seed: pairSeed,
             maxTurns,
             rollouts,
             rootStrikeSamples,
@@ -1282,8 +1289,10 @@ export async function runGauntletRoundRobinParallel(opts = {}) {
       draws: 0,
       p1Games: 0,
       p1Wins: 0,
+      p1Draws: 0,
       p2Games: 0,
       p2Wins: 0,
+      p2Draws: 0,
       turnSum: 0,
       lifeDiffSum: 0,
       illegalFallbacks: 0,
@@ -1309,9 +1318,11 @@ export async function runGauntletRoundRobinParallel(opts = {}) {
       if (seat === 'p1') {
         s.p1Games++;
         if (won) s.p1Wins++;
+        else if (!lost) s.p1Draws++;
       } else {
         s.p2Games++;
         if (won) s.p2Wins++;
+        else if (!lost) s.p2Draws++;
       }
 
       s.turnSum += r.turns || 0;
@@ -1334,19 +1345,36 @@ export async function runGauntletRoundRobinParallel(opts = {}) {
   }
 
   const summaries = {};
+  let totalP1Wins = 0;
+  let totalP2Wins = 0;
+  for (const r of results) {
+    if (r.winner === 'p1') totalP1Wins++;
+    else if (r.winner === 'p2') totalP2Wins++;
+  }
+  const seatTotal = results.length || 1;
+  const totalDrawsCount = results.length - totalP1Wins - totalP2Wins;
+  const seatBalance = {
+    p1Wins: totalP1Wins,
+    p2Wins: totalP2Wins,
+    draws: totalDrawsCount,
+    p1WinRate: (totalP1Wins + 0.5 * totalDrawsCount) / seatTotal,
+    p2WinRate: (totalP2Wins + 0.5 * totalDrawsCount) / seatTotal,
+  };
   for (const f of fighters) {
     const s = acc[f];
     const total = s.totalGames;
     const decisive = s.wins + s.losses;
-    const [ciLow, ciHigh] = wilsonInterval(s.wins, total);
+    const points = s.wins + 0.5 * s.draws;
+    const [ciLow, ciHigh] = wilsonInterval(points, total);
     const byOpponent = {};
     for (const [opp, m] of Object.entries(s.byOpponent)) {
+      const mPts = m.wins + 0.5 * m.draws;
       byOpponent[opp] = {
         wins: m.wins,
         losses: m.losses,
         draws: m.draws,
         total: m.total,
-        winRate: m.total ? m.wins / m.total : 0,
+        winRate: m.total ? mPts / m.total : 0,
         avgLifeDiff: m.total ? Number((m.lifeDiffSum / m.total).toFixed(2)) : 0,
       };
     }
@@ -1356,11 +1384,11 @@ export async function runGauntletRoundRobinParallel(opts = {}) {
       wins: s.wins,
       losses: s.losses,
       draws: s.draws,
-      winRate: total ? s.wins / total : 0,
+      winRate: total ? points / total : 0,
       decisiveWinRate: decisive ? s.wins / decisive : 0.5,
       wilsonCi95: [ciLow, ciHigh],
-      p1WinRate: s.p1Games ? s.p1Wins / s.p1Games : 0,
-      p2WinRate: s.p2Games ? s.p2Wins / s.p2Games : 0,
+      p1WinRate: s.p1Games ? (s.p1Wins + 0.5 * s.p1Draws) / s.p1Games : 0,
+      p2WinRate: s.p2Games ? (s.p2Wins + 0.5 * s.p2Draws) / s.p2Games : 0,
       meanTurns: total ? Number((s.turnSum / total).toFixed(1)) : 0,
       avgLifeDiff: total ? Number((s.lifeDiffSum / total).toFixed(2)) : 0,
       reasons: s.reasons,
@@ -1405,6 +1433,7 @@ export async function runGauntletRoundRobinParallel(opts = {}) {
     fighters,
     runsPerPair: runs,
     rollouts,
+    seatBalance,
     summaries,
     gate: {
       outOfBand,
@@ -1425,11 +1454,11 @@ if (isMainThread && process.argv[1] && path.resolve(process.argv[1]) === path.re
   const mode = modeArg ? modeArg.split('=')[1] : 'classic';
   const isQuick = process.argv.includes('--quick');
   const rolloutsArg = process.argv.find((a) => a.startsWith('--rollouts='));
-  const rollouts = rolloutsArg ? parseInt(rolloutsArg.split('=')[1], 10) : (mode === 'balance' ? 64 : (mode === 'gauntlet-rr' ? 32 : (isQuick ? 48 : 80)));
+  const rollouts = rolloutsArg ? parseInt(rolloutsArg.split('=')[1], 10) : (mode === 'balance' || mode === 'gauntlet-rr' ? 64 : (isQuick ? 48 : 80));
   const workersArg = process.argv.find((a) => a.startsWith('--workers='));
   const workers = workersArg ? parseInt(workersArg.split('=')[1], 10) : os.cpus().length;
   const runsArg = process.argv.find((a) => a.startsWith('--runs='));
-  const runs = runsArg ? parseInt(runsArg.split('=')[1], 10) : (mode === 'balance' ? 5 : 1);
+  const runs = runsArg ? parseInt(runsArg.split('=')[1], 10) : (mode === 'balance' ? 5 : (mode === 'gauntlet-rr' ? 3 : 1));
   const seedArg = process.argv.find((a) => a.startsWith('--seed='));
   const seed = seedArg ? parseInt(seedArg.split('=')[1], 10) : undefined;
   const fightersArg = process.argv.find((a) => a.startsWith('--fighters='));
@@ -1498,7 +1527,8 @@ if (isMainThread && process.argv[1] && path.resolve(process.argv[1]) === path.re
         const fBWins = games.filter((g) => g.winner && g.winner !== g.targetSeat && g.winner !== 'draw').length;
         const draws = games.length - fAWins - fBWins;
         const lifeDiff = games.reduce((acc, g) => acc + (g.targetSeat === 'p1' ? (g.p1Life - g.p2Life) : (g.p2Life - g.p1Life)), 0) / (games.length || 1);
-        console.log(`\n=== HEAD-TO-HEAD (${fA} vs ${fB}): ${fAWins}-${fBWins}-${draws} (${((fAWins / (games.length || 1)) * 100).toFixed(1)}% ${fA}, avgLifeDiff=${lifeDiff.toFixed(2)}) ===`);
+        const fAPoints = fAWins + 0.5 * draws;
+        console.log(`\n=== HEAD-TO-HEAD (${fA} vs ${fB}): ${fAWins}-${fBWins}-${draws} (${((fAPoints / (games.length || 1)) * 100).toFixed(1)}% ${fA}, avgLifeDiff=${lifeDiff.toFixed(2)}) ===`);
       }
     }
     if (outPath) {
@@ -1526,6 +1556,9 @@ if (isMainThread && process.argv[1] && path.resolve(process.argv[1]) === path.re
     );
     console.log(
       `- Out-of-Band (<40% or >60%): ${rep.gate.outOfBand.length ? rep.gate.outOfBand.join(', ') : 'none'}`,
+    );
+    console.log(
+      `- Seat Balance: P1 ${rep.seatBalance.p1Wins}W (${(rep.seatBalance.p1WinRate * 100).toFixed(1)}%) vs P2 ${rep.seatBalance.p2Wins}W (${(rep.seatBalance.p2WinRate * 100).toFixed(1)}%), Draws ${rep.seatBalance.draws}`,
     );
     console.log(
       `- Illegal Fallbacks: ${rep.gate.totalIllegalFallbacks}, Draws: ${rep.gate.totalDraws}/${rep.totalGames} (${(rep.gate.drawRate * 100).toFixed(1)}%)`,

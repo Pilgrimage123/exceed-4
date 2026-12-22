@@ -14,6 +14,7 @@ import {
   getEffectiveCardGaugeCost,
   hasAstralInKit,
   isPullScalingAdvanceAsFarCard,
+  probeOnExceedMeta,
 } from '../calibration/features.ts';
 import {
   NEUTRAL_LEAF_FEATURE_DIM,
@@ -147,10 +148,58 @@ export interface PublicThreatProfile extends ThreatBand {
   readonly normalThreatByRange: readonly number[];
   readonly maxPowByRange: readonly number[];
   readonly affordableUltraByRange: readonly boolean[];
+  readonly lethalFatalityByRange: readonly boolean[];
+  readonly affordableAstralByRange: readonly boolean[];
   readonly deadzoneByRange: readonly boolean[];
+  readonly fatalityThreshold: number;
+  readonly hasLiveFatality: boolean;
+  readonly hasLiveAstral: boolean;
+}
+
+interface KitCardEntry {
+  readonly card: any;
+  readonly key: string;
+  readonly isNormal: boolean;
+  readonly isUltra: boolean;
+  readonly isAstral: boolean;
+  readonly isFatality: boolean;
+  readonly copies: number;
+  readonly baseBeforeCloseAdv: number;
+}
+
+interface ActionPlanningMeta {
+  readonly closes: number;
+  readonly crossesUpToStrike: boolean;
+  readonly alwaysStrikes: boolean;
+  readonly wantsInRange: boolean;
+  readonly wantsOutOfRange: boolean;
+  readonly chargesCard: boolean;
+  readonly storesFuha: boolean;
+  readonly gauges: number;
+  readonly draws: number;
+  readonly exceededPowBonus: number;
+}
+
+interface CharKitMeta {
+  readonly allKitCards: readonly KitCardEntry[];
+  readonly keyToIdx: ReadonlyMap<string, number>;
+  readonly fatalityThreshold: number;
+  readonly hasAstral: boolean;
+  readonly hasGaugeCostsFree: boolean;
+  readonly freeCriticalMinRange: number;
+  readonly beforeOptionalForceSpendForPull: number;
+  readonly hasRangeConditionalStatBonus: boolean;
+  readonly hasExtraCritAtRange1: boolean;
+  readonly hasOverdrive: boolean;
+  readonly exceedIsPenalty: boolean;
+  readonly onExceedMayStrike: boolean;
+  readonly onExceedDraws: number;
+  readonly onExceedCloses: number;
+  readonly actionPlanning: ActionPlanningMeta | null;
 }
 
 const DEFAULT_THREAT_BAND: ThreatBand = Object.freeze({ min: 1, max: 3, optimalMax: 2 });
+const FALSE_RANGE_FLAGS = Object.freeze([false, false, false, false, false, false, false, false, false]);
 const DEFAULT_THREAT_PROFILE: PublicThreatProfile = Object.freeze({
   min: 1,
   max: 3,
@@ -158,52 +207,223 @@ const DEFAULT_THREAT_PROFILE: PublicThreatProfile = Object.freeze({
   threatCountByRange: Object.freeze([0, 0, 0, 0, 0, 0, 0, 0, 0]),
   normalThreatByRange: Object.freeze([0, 2, 2, 2, 0, 0, 0, 0, 0]),
   maxPowByRange: Object.freeze([0, 5, 6, 6, 5, 0, 0, 0, 0]),
-  affordableUltraByRange: Object.freeze([false, false, false, false, false, false, false, false, false]),
+  affordableUltraByRange: FALSE_RANGE_FLAGS,
+  lethalFatalityByRange: FALSE_RANGE_FLAGS,
+  affordableAstralByRange: FALSE_RANGE_FLAGS,
   deadzoneByRange: Object.freeze([true, false, false, false, true, true, true, true, true]),
+  fatalityThreshold: 0,
+  hasLiveFatality: false,
+  hasLiveAstral: false,
 });
+interface FastProfileEntry {
+  charDef: object;
+  exceeded: boolean;
+  oppGauge: number;
+  oppHasActiveFuha: boolean;
+  oppKunai: number;
+  oppOdLen: number;
+  astralLive: boolean;
+  fatalityLive: boolean;
+  hasBoardToken: boolean;
+  pos: number;
+  eddiePos: unknown;
+  whirlwindPos: unknown;
+  discardRef: unknown;
+  discardLen: number;
+  discardLast: unknown;
+  gaugeRef: unknown;
+  gaugeLen: number;
+  gaugeLast: unknown;
+  boostsRef: unknown;
+  boostsLen: number;
+  boostsLast: unknown;
+  sealedLen: number;
+  fuhaLen: number;
+  removedLen: number;
+  outOfPlayLen: number;
+  profile: PublicThreatProfile;
+}
+
+const CHAR_KIT_META_CACHE = new WeakMap<object, CharKitMeta>();
 const THREAT_PROFILE_CACHE = new WeakMap<object, Map<string, PublicThreatProfile>>();
+const PLAYER_THREAT_FAST_CACHE = new WeakMap<object, FastProfileEntry>();
 const MAX_THREAT_PROFILE_CACHE_PER_CHAR = 64;
-const BEFORE_CLOSE_ADV_RE = /Before:[^\n]*?(?:Close|Advance)\s+(\d+)/i;
+const BEFORE_CLOSE_ADV_RE = /Before:[^\n]*?(?:Close|Advance)\s+(?:\d+\s+or\s+)?(\d+)/i;
+const PUBLIC_COUNT_SCRATCH = new Uint8Array(64);
 
 const STANDARD_NORMAL_TEMPLATES: readonly Layer2CardInstance[] = Object.freeze([
   { uid: '__n_grasp__', key: 'grasp', name: 'Grasp', type: 'normal', range: [1, 1], pow: 3, spd: 7, arm: 0, grd: 0 },
-  { uid: '__n_cross__', key: 'cross', name: 'Cross', type: 'normal', range: [1, 2], pow: 3, spd: 6, arm: 0, grd: 0, before: { retreat: 3 } },
-  { uid: '__n_assault__', key: 'assault', name: 'Assault', type: 'normal', range: [1, 1], pow: 4, spd: 5, arm: 0, grd: 0, before: { advance: 2 } },
+  { uid: '__n_cross__', key: 'cross', name: 'Cross', type: 'normal', range: [1, 2], pow: 3, spd: 6, arm: 0, grd: 0, text: 'After: Retreat 3.' },
+  { uid: '__n_assault__', key: 'assault', name: 'Assault', type: 'normal', range: [1, 1], pow: 4, spd: 5, arm: 0, grd: 0, text: 'Before: Close 2. Hit: Advantage.' },
   { uid: '__n_sweep__', key: 'sweep', name: 'Sweep', type: 'normal', range: [1, 3], pow: 6, spd: 2, arm: 0, grd: 6 },
-  { uid: '__n_spike__', key: 'spike', name: 'Spike', type: 'normal', range: [2, 3], pow: 5, spd: 4, arm: 0, grd: 4 },
-  { uid: '__n_dive__', key: 'dive', name: 'Dive', type: 'normal', range: [1, 1], pow: 5, spd: 4, arm: 0, grd: 0, before: { advance: 3 } },
+  { uid: '__n_spike__', key: 'spike', name: 'Spike', type: 'normal', range: [2, 3], pow: 5, spd: 3, arm: 0, grd: 4 },
+  { uid: '__n_dive__', key: 'dive', name: 'Dive', type: 'normal', range: [1, 1], pow: 5, spd: 4, arm: 0, grd: 0, text: 'Before: Advance 3. If side swap, cannot be hit.' },
   { uid: '__n_focus__', key: 'focus', name: 'Focus', type: 'normal', range: [1, 2], pow: 4, spd: 1, arm: 2, grd: 5 },
-  { uid: '__n_block__', key: 'block', name: 'Block', type: 'normal', range: null, pow: 0, spd: 0, arm: 2, grd: 99, alwaysMiss: true },
+  { uid: '__n_block__', key: 'block', name: 'Block', type: 'normal', range: null, pow: 0, spd: 0, arm: 2, grd: 3, alwaysMiss: true },
 ]);
 
-function countPublicZoneCards(opp: Layer2EnginePlayer): Map<string, number> {
-  const counts = new Map<string, number>();
-  const addCard = (c: Layer2CardInstance | null | undefined): void => {
+function getCharKitMeta(charDef: Record<string, any>): CharKitMeta {
+  const cached = CHAR_KIT_META_CACHE.get(charDef);
+  if (cached) return cached;
+
+  const allKitCards: KitCardEntry[] = [];
+  const keyToIdx = new Map<string, number>();
+  let fatalityThreshold = 0;
+  let hasAstral = !!charDef.astral;
+
+  const pushCard = (c: any, isNormal: boolean, forceUltra: boolean): void => {
     if (!c || !c.key) return;
-    counts.set(c.key, (counts.get(c.key) || 0) + 1);
+    const key = String(c.key);
+    if (keyToIdx.has(key)) return;
+    const isAstral = !!c.isAstral;
+    const isFatality = !!(c.isFatality || c.type === 'fatality');
+    const isUltra = forceUltra || c.type === 'ultra' || isAstral || isFatality;
+    const copies = isAstral || isFatality ? 1 : typeof c.copies === 'number' ? c.copies : 2;
+    let baseBeforeCloseAdv = 0;
+    if (!isNormal && typeof c.text === 'string') {
+      const m = BEFORE_CLOSE_ADV_RE.exec(c.text);
+      if (m) baseBeforeCloseAdv = parseInt(m[1], 10) || 0;
+    }
+    if (isAstral) hasAstral = true;
+    if (isFatality) {
+      const thresh = c.fatalityThreshold != null ? Number(c.fatalityThreshold) : 8;
+      if (thresh > fatalityThreshold) fatalityThreshold = thresh;
+    }
+    keyToIdx.set(key, allKitCards.length);
+    allKitCards.push({
+      card: c,
+      key,
+      isNormal,
+      isUltra,
+      isAstral,
+      isFatality,
+      copies,
+      baseBeforeCloseAdv,
+    });
+  };
+
+  if (Array.isArray(charDef.specials)) {
+    for (let i = 0; i < charDef.specials.length; i++) {
+      pushCard(charDef.specials[i], false, false);
+    }
+  }
+  if (Array.isArray(charDef.ultras)) {
+    for (let i = 0; i < charDef.ultras.length; i++) {
+      pushCard(charDef.ultras[i], false, true);
+    }
+  }
+  const normalsList =
+    Array.isArray(charDef.normals) && charDef.normals.length > 0
+      ? charDef.normals
+      : STANDARD_NORMAL_TEMPLATES;
+  for (let i = 0; i < normalsList.length; i++) {
+    pushCard(normalsList[i], true, false);
+  }
+
+  const exceedProbe = probeOnExceedMeta(charDef);
+  const rawPlan = charDef.action && charDef.action.planning ? (charDef.action.planning as Record<string, any>) : null;
+  const actionPlanning: ActionPlanningMeta | null = rawPlan
+    ? {
+        closes: Number(rawPlan.closes) || 0,
+        crossesUpToStrike: !!rawPlan.crossesUpToStrike,
+        alwaysStrikes: !!rawPlan.alwaysStrikes,
+        wantsInRange: !!rawPlan.wantsInRange,
+        wantsOutOfRange: !!rawPlan.wantsOutOfRange,
+        chargesCard: !!rawPlan.chargesCard,
+        storesFuha: !!rawPlan.storesFuha,
+        gauges: Number(rawPlan.gauges) || 0,
+        draws: Number(rawPlan.draws) || 0,
+        exceededPowBonus: Number(rawPlan.exceededPowBonus || charDef.actionStrikePowBonus) || 0,
+      }
+    : null;
+
+  const meta: CharKitMeta = {
+    allKitCards,
+    keyToIdx,
+    fatalityThreshold,
+    hasAstral,
+    hasGaugeCostsFree: typeof charDef.gaugeCostsFree === 'function',
+    freeCriticalMinRange: Number(charDef.freeCriticalMinRange) || 0,
+    beforeOptionalForceSpendForPull: Number(charDef.beforeOptionalForceSpendForPull) || 0,
+    hasRangeConditionalStatBonus: typeof charDef.rangeConditionalStatBonus === 'function',
+    hasExtraCritAtRange1: typeof charDef.extraCriticalStatsIfOpponentAtRange1 === 'function',
+    hasOverdrive: !!charDef.overdrive,
+    exceedIsPenalty: !!charDef.exceedIsPenalty,
+    onExceedMayStrike: exceedProbe.onExceedMayStrike,
+    onExceedDraws: exceedProbe.onExceedDraws,
+    onExceedCloses: exceedProbe.onExceedCloses,
+    actionPlanning,
+  };
+  CHAR_KIT_META_CACHE.set(charDef, meta);
+  return meta;
+}
+
+function accumulatePublicZoneCounts(
+  opp: Layer2EnginePlayer,
+  keyToIdx: ReadonlyMap<string, number>,
+  len: number,
+): void {
+  PUBLIC_COUNT_SCRATCH.fill(0, 0, len);
+  const addArr = (arr: readonly any[] | undefined): void => {
+    if (!Array.isArray(arr) || arr.length === 0) return;
+    for (let i = 0; i < arr.length; i++) {
+      const c = arr[i];
+      if (!c || !c.key) continue;
+      const idx = keyToIdx.get(c.key);
+      if (idx !== undefined && idx < len) PUBLIC_COUNT_SCRATCH[idx]++;
+    }
   };
   const oppAny = opp as Record<string, any>;
-  const zones = [opp.discard, opp.gauge, opp.sealedCards, opp.overdrive, oppAny.outOfPlay, oppAny.removedCards];
-  for (let z = 0; z < zones.length; z++) {
-    const arr = zones[z];
-    if (!Array.isArray(arr)) continue;
-    for (let i = 0; i < arr.length; i++) {
-      addCard(arr[i]);
-    }
-  }
-  if (Array.isArray(opp.boostsInPlay)) {
+  addArr(opp.discard);
+  addArr(opp.gauge);
+  addArr(opp.sealedCards);
+  addArr(opp.overdrive);
+  addArr(opp.fuhaCards);
+  addArr(oppAny.outOfPlay);
+  addArr(opp.removedCards);
+  if (Array.isArray(opp.boostsInPlay) && opp.boostsInPlay.length > 0) {
     for (let i = 0; i < opp.boostsInPlay.length; i++) {
       const entry = opp.boostsInPlay[i];
-      if (entry && entry.card) addCard(entry.card);
+      const c = entry && entry.card;
+      if (!c || !c.key) continue;
+      const idx = keyToIdx.get(c.key);
+      if (idx !== undefined && idx < len) PUBLIC_COUNT_SCRATCH[idx]++;
     }
   }
-  return counts;
+}
+
+function isAstralPubliclyLive(opp: Layer2EnginePlayer, kitMeta: CharKitMeta): boolean {
+  if (!kitMeta.hasAstral) return false;
+  const oppAny = opp as Record<string, any>;
+  if (oppAny.astralState === 'in_hand') return true;
+  if (
+    oppAny.astralState === 'out_of_play' ||
+    oppAny.astralState === 'pending' ||
+    oppAny.astralState === 'public' ||
+    oppAny.astralState === 'none'
+  ) {
+    return false;
+  }
+  if (oppAny.astralCard != null || oppAny._astralPending) return false;
+  return !!opp.reshuffleUsed;
+}
+
+function isFatalityPubliclyLive(
+  opp: Layer2EnginePlayer,
+  kitMeta: CharKitMeta,
+  defenderLife: number,
+): boolean {
+  if (kitMeta.fatalityThreshold <= 0) return false;
+  if (defenderLife > kitMeta.fatalityThreshold) return false;
+  if (opp.fatalityState === 'in_hand') return true;
+  if (opp.fatalityState === 'set_aside' && opp.exceeded) return true;
+  return false;
 }
 
 /**
  * Computes a Range-indexed Public Threat Profile from strictly public Information Set data
- * (remaining unseen card pool, affordable Ultras, active continuous boosts, passive modifiers).
- * NEVER reads opp.hand or opp.deck. Zero Engine.cloneForSearch calls.
+ * (remaining unseen card pool, affordable Ultras/Fatalities/Astrals, active continuous boosts,
+ * passive modifiers). NEVER reads opp.hand or opp.deck. Zero Engine.cloneForSearch calls.
  */
 export function getPublicThreatProfile(
   opp: Layer2EnginePlayer,
@@ -214,6 +434,8 @@ export function getPublicThreatProfile(
   const charDef = charactersMap ? charactersMap[opp.characterKey] : undefined;
   if (!charDef) return DEFAULT_THREAT_PROFILE;
 
+  const kitMeta = getCharKitMeta(charDef);
+  const kitLen = Math.min(kitMeta.allKitCards.length, PUBLIC_COUNT_SCRATCH.length);
   const oppGauge =
     engine && typeof engine.gaugeCount === 'function'
       ? engine.gaugeCount(opp)
@@ -224,87 +446,259 @@ export function getPublicThreatProfile(
     charDef.hasFuha &&
     (opp.exceeded || (Array.isArray(opp.fuhaCards) && opp.fuhaCards.length > 0))
   );
-  const publicCounts = countPublicZoneCards(opp);
-
-  const boostKeys: string[] = [];
-  let activeBoostPowBonus = 0;
-  if (Array.isArray(opp.boostsInPlay)) {
-    for (let i = 0; i < opp.boostsInPlay.length; i++) {
-      const bCard = opp.boostsInPlay[i] && opp.boostsInPlay[i].card;
-      if (!bCard) continue;
-      boostKeys.push(String(bCard.key || ''));
-      const b = bCard.boost as Record<string, any> | undefined;
-      if (b && b.statMods && typeof b.statMods.pow === 'number') {
-        activeBoostPowBonus += b.statMods.pow;
-      }
-    }
-    boostKeys.sort();
-  }
-
-  const depletedParts: string[] = [];
-  const allKitCards: { card: any; isNormal: boolean; isUltra: boolean; copies: number }[] = [];
-  if (Array.isArray(charDef.specials)) {
-    for (const s of charDef.specials) {
-      if (!s) continue;
-      const copies = typeof s.copies === 'number' ? s.copies : 2;
-      const isUltra = s.type === 'ultra' || !!s.isAstral || !!s.isFatality;
-      allKitCards.push({ card: s, isNormal: false, isUltra, copies });
-      const pub = publicCounts.get(s.key) || 0;
-      if (pub > 0) depletedParts.push(`${s.key}:${Math.min(pub, copies)}`);
-    }
-  }
-  if (Array.isArray(charDef.ultras)) {
-    for (const u of charDef.ultras) {
-      if (!u) continue;
-      const copies = typeof u.copies === 'number' ? u.copies : 2;
-      allKitCards.push({ card: u, isNormal: false, isUltra: true, copies });
-      const pub = publicCounts.get(u.key) || 0;
-      if (pub > 0) depletedParts.push(`${u.key}:${Math.min(pub, copies)}`);
-    }
-  }
-  for (let i = 0; i < STANDARD_NORMAL_TEMPLATES.length; i++) {
-    const n = STANDARD_NORMAL_TEMPLATES[i];
-    allKitCards.push({ card: n, isNormal: true, isUltra: false, copies: 2 });
-    const pub = publicCounts.get(n.key) || 0;
-    if (pub > 0) depletedParts.push(`${n.key}:${Math.min(pub, 2)}`);
-  }
-  depletedParts.sort();
+  const oppKunai = Number((opp as Record<string, any>).kunai) || 0;
+  const oppOdLen = Array.isArray(opp.overdrive) ? opp.overdrive.length : 0;
+  const defLife = defender ? Math.max(0, defender.life) : 30;
+  const astralLive = isAstralPubliclyLive(opp, kitMeta);
+  const fatalityLive = isFatalityPubliclyLive(opp, kitMeta, defLife);
 
   const oppAny = opp as Record<string, any>;
   const hasBoardToken =
     (opp.eddiePos != null && charDef.specialsRangeFromEddie) || oppAny.whirlwindPos != null;
+  const discardArr = opp.discard;
+  const discardLen = Array.isArray(discardArr) ? discardArr.length : 0;
+  const discardLast = discardLen > 0 ? discardArr[discardLen - 1] : null;
+  const gaugeArr = opp.gauge;
+  const gaugeLen = Array.isArray(gaugeArr) ? gaugeArr.length : 0;
+  const gaugeLast = gaugeLen > 0 ? gaugeArr[gaugeLen - 1] : null;
+  const boostsArr = opp.boostsInPlay;
+  const boostsLen = Array.isArray(boostsArr) ? boostsArr.length : 0;
+  const boostsLast = boostsLen > 0 ? boostsArr[boostsLen - 1] : null;
+  const sealedLen = Array.isArray(opp.sealedCards) ? opp.sealedCards.length : 0;
+  const fuhaLen = Array.isArray(opp.fuhaCards) ? opp.fuhaCards.length : 0;
+  const removedLen = Array.isArray(opp.removedCards) ? opp.removedCards.length : 0;
+  const outOfPlayLen = Array.isArray(oppAny.outOfPlay) ? oppAny.outOfPlay.length : 0;
+  const exceeded = !!opp.exceeded;
+  const oppPos = hasBoardToken ? opp.pos : 0;
+  const oppEddiePos = hasBoardToken ? opp.eddiePos : null;
+  const oppWhirlwindPos = hasBoardToken ? oppAny.whirlwindPos : null;
+
+  // Level-1 O(1) zero-allocation fast-path cache per player object (never reads opp.hand/opp.deck)
+  const fast = PLAYER_THREAT_FAST_CACHE.get(opp);
+  if (
+    fast &&
+    fast.charDef === charDef &&
+    fast.exceeded === exceeded &&
+    fast.oppGauge === oppGauge &&
+    fast.oppHasActiveFuha === oppHasActiveFuha &&
+    fast.oppKunai === oppKunai &&
+    fast.oppOdLen === oppOdLen &&
+    fast.astralLive === astralLive &&
+    fast.fatalityLive === fatalityLive &&
+    fast.hasBoardToken === hasBoardToken &&
+    fast.pos === oppPos &&
+    fast.eddiePos === oppEddiePos &&
+    fast.whirlwindPos === oppWhirlwindPos &&
+    fast.discardRef === discardArr &&
+    fast.discardLen === discardLen &&
+    fast.discardLast === discardLast &&
+    fast.gaugeRef === gaugeArr &&
+    fast.gaugeLen === gaugeLen &&
+    fast.gaugeLast === gaugeLast &&
+    fast.boostsRef === boostsArr &&
+    fast.boostsLen === boostsLen &&
+    fast.boostsLast === boostsLast &&
+    fast.sealedLen === sealedLen &&
+    fast.fuhaLen === fuhaLen &&
+    fast.removedLen === removedLen &&
+    fast.outOfPlayLen === outOfPlayLen
+  ) {
+    return fast.profile;
+  }
+
+  accumulatePublicZoneCounts(opp, kitMeta.keyToIdx, kitLen);
+
+  let boostSig = '';
+  let activeBoostPowBonus = 0;
+  let hasDoublePowBoost = false;
+  let powPerGaugeBonus = 0;
+  if (boostsLen > 0) {
+    if (boostsLen === 1) {
+      const bCard = boostsArr[0] && boostsArr[0].card;
+      if (bCard) {
+        boostSig = String(bCard.key || '');
+        const b = bCard.boost as Record<string, any> | undefined;
+        if (b) {
+          if (b.statMods && typeof b.statMods.pow === 'number') activeBoostPowBonus += b.statMods.pow;
+          if (b.doublePositivePowBonuses) hasDoublePowBoost = true;
+          if (b.powPerGaugeCardMax) powPerGaugeBonus += Math.min(Number(b.powPerGaugeCardMax) || 0, oppGauge);
+        }
+      }
+    } else {
+      const boostKeys: string[] = [];
+      for (let i = 0; i < boostsLen; i++) {
+        const bCard = boostsArr[i] && boostsArr[i].card;
+        if (!bCard) continue;
+        boostKeys.push(String(bCard.key || ''));
+        const b = bCard.boost as Record<string, any> | undefined;
+        if (b) {
+          if (b.statMods && typeof b.statMods.pow === 'number') activeBoostPowBonus += b.statMods.pow;
+          if (b.doublePositivePowBonuses) hasDoublePowBoost = true;
+          if (b.powPerGaugeCardMax) powPerGaugeBonus += Math.min(Number(b.powPerGaugeCardMax) || 0, oppGauge);
+        }
+      }
+      boostKeys.sort();
+      boostSig = boostKeys.join(',');
+    }
+  }
+  const totalBoostPowBonus =
+    (hasDoublePowBoost && activeBoostPowBonus > 0 ? activeBoostPowBonus * 2 : activeBoostPowBonus) +
+    powPerGaugeBonus;
+
+  let depletedSig = '';
+  for (let i = 0; i < kitLen; i++) {
+    const pub = PUBLIC_COUNT_SCRATCH[i];
+    if (pub > 0) {
+      const capped = pub < kitMeta.allKitCards[i].copies ? pub : kitMeta.allKitCards[i].copies;
+      depletedSig += `${i}:${capped},`;
+    }
+  }
+
   const tokenPart = hasBoardToken
     ? `|p${opp.pos}|e${opp.eddiePos ?? ''}|w${oppAny.whirlwindPos ?? ''}`
     : '';
-  const cacheKey = `${opp.exceeded ? 1 : 0}|g${oppGauge}|f${oppHasActiveFuha ? 1 : 0}|b:${boostKeys.join(',')}|d:${depletedParts.join(',')}${tokenPart}`;
+  const extraPart =
+    (oppKunai > 0 ? `|k${oppKunai}` : '') +
+    (oppOdLen > 0 ? `|od${oppOdLen}` : '') +
+    (astralLive ? '|a1' : '') +
+    (fatalityLive ? '|fl1' : '');
+  const cacheKey = `${exceeded ? 1 : 0}|g${oppGauge}|f${oppHasActiveFuha ? 1 : 0}|b:${boostSig}|d:${depletedSig}${extraPart}${tokenPart}`;
+
+  const saveFast = (prof: PublicThreatProfile): PublicThreatProfile => {
+    if (fast) {
+      fast.charDef = charDef;
+      fast.exceeded = exceeded;
+      fast.oppGauge = oppGauge;
+      fast.oppHasActiveFuha = oppHasActiveFuha;
+      fast.oppKunai = oppKunai;
+      fast.oppOdLen = oppOdLen;
+      fast.astralLive = astralLive;
+      fast.fatalityLive = fatalityLive;
+      fast.hasBoardToken = hasBoardToken;
+      fast.pos = oppPos;
+      fast.eddiePos = oppEddiePos;
+      fast.whirlwindPos = oppWhirlwindPos;
+      fast.discardRef = discardArr;
+      fast.discardLen = discardLen;
+      fast.discardLast = discardLast;
+      fast.gaugeRef = gaugeArr;
+      fast.gaugeLen = gaugeLen;
+      fast.gaugeLast = gaugeLast;
+      fast.boostsRef = boostsArr;
+      fast.boostsLen = boostsLen;
+      fast.boostsLast = boostsLast;
+      fast.sealedLen = sealedLen;
+      fast.fuhaLen = fuhaLen;
+      fast.removedLen = removedLen;
+      fast.outOfPlayLen = outOfPlayLen;
+      fast.profile = prof;
+    } else {
+      PLAYER_THREAT_FAST_CACHE.set(opp, {
+        charDef,
+        exceeded,
+        oppGauge,
+        oppHasActiveFuha,
+        oppKunai,
+        oppOdLen,
+        astralLive,
+        fatalityLive,
+        hasBoardToken,
+        pos: oppPos,
+        eddiePos: oppEddiePos,
+        whirlwindPos: oppWhirlwindPos,
+        discardRef: discardArr,
+        discardLen,
+        discardLast,
+        gaugeRef: gaugeArr,
+        gaugeLen,
+        gaugeLast,
+        boostsRef: boostsArr,
+        boostsLen,
+        boostsLast,
+        sealedLen,
+        fuhaLen,
+        removedLen,
+        outOfPlayLen,
+        profile: prof,
+      });
+    }
+    return prof;
+  };
 
   let bucket = THREAT_PROFILE_CACHE.get(charDef);
   if (bucket) {
     const cached = bucket.get(cacheKey);
-    if (cached) return cached;
+    if (cached) return saveFast(cached);
   }
 
   const threatCountByRange = [0, 0, 0, 0, 0, 0, 0, 0, 0];
   const normalThreatByRange = [0, 0, 0, 0, 0, 0, 0, 0, 0];
   const maxPowByRange = [0, 0, 0, 0, 0, 0, 0, 0, 0];
   const affordableUltraByRange = [false, false, false, false, false, false, false, false, false];
+  const lethalFatalityByRange = [false, false, false, false, false, false, false, false, false];
+  const affordableAstralByRange = [false, false, false, false, false, false, false, false, false];
   const deadzoneByRange = [true, false, false, false, false, false, false, false, false];
 
   const oppView: Layer2EnginePlayer = hasBoardToken ? opp : { ...opp, pos: 0 };
   const defId: 'p1' | 'p2' = defender ? defender.id : opp.id === 'p1' ? 'p2' : 'p1';
+  const rcbAt1 =
+    kitMeta.hasRangeConditionalStatBonus && typeof charDef.rangeConditionalStatBonus === 'function'
+      ? Number((charDef.rangeConditionalStatBonus(opp) as Record<string, any> | null | undefined)?.pow) || 0
+      : 0;
 
   let longRangeSpecials = 0;
   let closeSpecials = 0;
   let effectiveThreatSpecials = 0;
   let fuhaExtended = 0;
   let maxReachSeen = 3;
+  let hasLiveFatality = false;
+  let hasLiveAstral = false;
 
-  for (let i = 0; i < allKitCards.length; i++) {
-    const entry = allKitCards[i];
+  const defView: Layer2EnginePlayer = {
+    id: defId,
+    name: defender ? defender.name : defId,
+    characterKey: defender ? defender.characterKey : '',
+    pos: 1,
+    life: defLife,
+    maxLife: defender ? defender.maxLife : 30,
+    hand: [],
+    deck: [],
+    discard: [],
+    gauge: [],
+    overdrive: [],
+    sealedCards: [],
+    boostsInPlay: [],
+    exceeded: false,
+    reshuffleUsed: false,
+    advantage: false,
+    extraActionsRemaining: 0,
+    eddiePos: null,
+    knownDeckTop: [],
+    knownDeckBottom: [],
+    turnState: {},
+    strikeState: {},
+  };
+
+  for (let i = 0; i < kitLen; i++) {
+    const entry = kitMeta.allKitCards[i];
     const c = entry.card;
     if (!c || c.alwaysMiss) continue;
 
-    // Static kit band contribution (matches prior optimalMax heuristics for Balrog/Juri/Potemkin)
+    if (entry.isAstral && !astralLive) continue;
+    if (entry.isFatality && !fatalityLive) continue;
+
+    const pubCount = PUBLIC_COUNT_SCRATCH[i];
+    const remaining = Math.max(0, entry.copies - pubCount);
+    if (remaining <= 0) continue;
+
+    if (entry.isUltra && getEffectiveCardGaugeCost(engine, opp, c) > oppGauge) {
+      continue;
+    }
+
+    if (entry.isFatality) hasLiveFatality = true;
+    if (entry.isAstral) hasLiveAstral = true;
+
+    // Dynamic kit band contribution over LIVE remaining unseen cards
     if (!entry.isNormal && c.range) {
       if (c.range[1] >= 4) longRangeSpecials++;
       if (c.range[0] <= 2) closeSpecials++;
@@ -313,64 +707,39 @@ export function getPublicThreatProfile(
         effMax += Number(c.fuha.rangeMaxBonus) || 0;
         if (effMax >= 5) fuhaExtended++;
       }
-      if (typeof c.text === 'string') {
-        const m = BEFORE_CLOSE_ADV_RE.exec(c.text);
-        if (m) effMax = Math.min(6, effMax + parseInt(m[1], 10));
+      if (entry.baseBeforeCloseAdv > 0) {
+        effMax = Math.min(6, effMax + entry.baseBeforeCloseAdv);
       }
       if (effMax > maxReachSeen) maxReachSeen = effMax;
       if (effMax >= 4) effectiveThreatSpecials++;
     }
 
-    const pubCount = publicCounts.get(c.key) || 0;
-    const remaining = Math.max(0, entry.copies - pubCount);
-    if (remaining <= 0) continue;
-
-    if (entry.isUltra && getEffectiveCardGaugeCost(engine, opp, c) > oppGauge) {
-      continue;
-    }
-
-    const effPow = Math.max(0, (Number(c.pow) || 0) + activeBoostPowBonus);
+    const effPow = Math.max(0, (Number(c.pow) || 0) + totalBoostPowBonus);
 
     for (let d = 1; d <= 8; d++) {
-      const defPos = hasBoardToken
+      defView.pos = hasBoardToken
         ? oppView.pos + d <= 8
           ? oppView.pos + d
           : Math.max(0, oppView.pos - d)
         : d;
-      const defView: Layer2EnginePlayer = {
-        id: defId,
-        name: defender ? defender.name : defId,
-        characterKey: defender ? defender.characterKey : '',
-        pos: defPos,
-        life: defender ? defender.life : 30,
-        maxLife: defender ? defender.maxLife : 30,
-        hand: [],
-        deck: [],
-        discard: [],
-        gauge: [],
-        overdrive: [],
-        sealedCards: [],
-        boostsInPlay: [],
-        exceeded: false,
-        reshuffleUsed: false,
-        advantage: false,
-        extraActionsRemaining: 0,
-        eddiePos: null,
-        knownDeckTop: [],
-        knownDeckBottom: [],
-        turnState: {},
-        strikeState: {},
-      };
-      if (!canCardReachAtDist(c, d, oppView, defView, charDef)) continue;
+      if (!canCardReachAtDist(c, d, oppView, defView, charDef, undefined, true)) continue;
 
       if (entry.isNormal) {
         normalThreatByRange[d] += remaining;
       } else {
         threatCountByRange[d] += remaining;
         if (entry.isUltra) affordableUltraByRange[d] = true;
+        if (entry.isFatality) lethalFatalityByRange[d] = true;
+        if (entry.isAstral) affordableAstralByRange[d] = true;
         if (d > maxReachSeen) maxReachSeen = d;
       }
-      if (effPow > maxPowByRange[d]) maxPowByRange[d] = effPow;
+      const rangePow =
+        entry.isFatality
+          ? Math.max(effPow, defLife)
+          : entry.isAstral
+            ? Math.max(effPow, 10)
+            : effPow + (d === 1 ? rcbAt1 : 0);
+      if (rangePow > maxPowByRange[d]) maxPowByRange[d] = rangePow;
     }
   }
 
@@ -385,7 +754,7 @@ export function getPublicThreatProfile(
   const optimalMax =
     (longRangeSpecials >= 3 && longRangeSpecials > closeSpecials) || fuhaExtended >= 2
       ? 4
-      : effectiveThreatSpecials >= 3
+      : effectiveThreatSpecials >= 3 || threatCountByRange[3] >= 5
         ? 3
         : 2;
   const bandMax = longRangeSpecials >= 2 || maxReachSeen > 3 ? capMax : 3;
@@ -398,7 +767,12 @@ export function getPublicThreatProfile(
     normalThreatByRange,
     maxPowByRange,
     affordableUltraByRange,
+    lethalFatalityByRange,
+    affordableAstralByRange,
     deadzoneByRange,
+    fatalityThreshold: kitMeta.fatalityThreshold,
+    hasLiveFatality,
+    hasLiveAstral,
   };
 
   if (!bucket) {
@@ -410,7 +784,7 @@ export function getPublicThreatProfile(
     if (firstKey !== undefined) bucket.delete(firstKey);
   }
   bucket.set(cacheKey, profile);
-  return profile;
+  return saveFast(profile);
 }
 
 /**
@@ -474,17 +848,33 @@ export function evaluateSinglePlayerNeutralEquity(
   const exceedCost = typeof engine.exceedCostFor === 'function' ? engine.exceedCostFor(player) : 3;
   const maxHand = typeof engine.getMaxHandSize === 'function' ? engine.getMaxHandSize(player.characterKey) : 7;
 
-  // 1. Life & Nonlinear Lethal Threat (driven by PublicThreatProfile)
+  const myKitMeta = charDef ? getCharKitMeta(charDef) : null;
+  const isActive = engine.active === player.id;
+
+  // 1. Life & Nonlinear Lethal Threat (driven by PublicThreatProfile: Ultras, Fatalities, Astral Heats)
   const life = Math.max(0, player.life);
   let phiLife = 1.0 * life + 4.5 * Math.log((life + 4.0) / 4.0);
-  if (
+  if (oppProfile.lethalFatalityByRange[dist]) {
+    phiLife -= isActive ? 3.4 : 4.6;
+  } else if (oppProfile.affordableAstralByRange[dist]) {
+    phiLife -= isActive ? 3.0 : 4.2;
+  } else if (
     !oppProfile.deadzoneByRange[dist] &&
     (life <= oppProfile.maxPowByRange[dist] || (life <= 7 && dist >= oppProfile.min && dist <= oppProfile.max))
   ) {
     phiLife -= 3.2;
     if (oppProfile.affordableUltraByRange[dist] && life <= oppProfile.maxPowByRange[dist]) {
-      phiLife -= 0.8;
+      phiLife -= isActive ? 1.05 : 1.7;
     }
+  } else if (
+    oppProfile.fatalityThreshold > 0 &&
+    opponent.exceeded &&
+    opponent.fatalityState === 'set_aside' &&
+    life <= oppProfile.fatalityThreshold + 3 &&
+    !oppProfile.deadzoneByRange[dist] &&
+    (typeof engine.gaugeCount === 'function' ? engine.gaugeCount(opponent) : opponent.gauge.length) >= 2
+  ) {
+    phiLife -= 0.85;
   }
 
   // 2. Card Advantage vs. Cycle-1 Deck Fatigue
@@ -657,17 +1047,18 @@ export function evaluateSinglePlayerNeutralEquity(
   }
   const phiPos = center + cornerTerm + edgePinPenalty + 0.9 * rangeFit + deadzonePenalty + pullSetupTerm + pushShortfallTerm + closeShortfallTerm + discardScaleTerm + Math.min(0.7, textPosBonus);
 
-  // 5. Tempo, Initiative, Active Boosts, Gauge, Exceed & Overdrive
-  const isActive = engine.active === player.id;
+  // 5. Tempo, Initiative, Active Boosts, Gauge, Exceed & Overdrive, and Declarative Neutral Actions
   let initTerm = isActive
     ? 1.45
     : oppProfile.deadzoneByRange[dist]
       ? 0
-      : oppProfile.affordableUltraByRange[dist]
-        ? -2.1
-        : dist >= oppProfile.min && dist <= oppProfile.optimalMax
-          ? -1.85
-          : 0;
+      : oppProfile.lethalFatalityByRange[dist] || oppProfile.affordableAstralByRange[dist]
+        ? -2.75
+        : oppProfile.affordableUltraByRange[dist]
+          ? -2.15
+          : dist >= oppProfile.min && dist <= oppProfile.optimalMax
+            ? -1.85
+            : 0;
   if (player.advantage) initTerm += 0.65;
   if ((player.extraActionsRemaining || 0) > 0) initTerm += 1.0 * (player.extraActionsRemaining || 0);
 
@@ -689,6 +1080,22 @@ export function evaluateSinglePlayerNeutralEquity(
   let gaugeTerm = 0.55 * gauge;
   if (!player.exceeded && exceedCost > 0 && gauge >= exceedCost) {
     gaugeTerm += 0.85;
+    if (myKitMeta && !myKitMeta.exceedIsPenalty) {
+      if (myKitMeta.hasGaugeCostsFree) gaugeTerm += 0.85;
+      if (myKitMeta.onExceedMayStrike && dist <= 4) gaugeTerm += 0.5;
+      if (myKitMeta.onExceedDraws > 0) gaugeTerm += 0.18 * Math.min(3, myKitMeta.onExceedDraws);
+      if (myKitMeta.onExceedCloses > 0 && dist > 1 && dist <= myKitMeta.onExceedCloses + 2) gaugeTerm += 0.45;
+      if (myKitMeta.freeCriticalMinRange > 0 && dist >= myKitMeta.freeCriticalMinRange) gaugeTerm += 0.45;
+      if (myKitMeta.hasOverdrive) gaugeTerm += 0.4;
+      if (
+        myKitMeta.fatalityThreshold > 0 &&
+        player.fatalityState === 'set_aside' &&
+        opponent.life <= myKitMeta.fatalityThreshold &&
+        gauge >= exceedCost + 2
+      ) {
+        gaugeTerm += 0.95;
+      }
+    }
   }
   let exceedTerm = 0;
   if (player.exceeded) {
@@ -705,6 +1112,49 @@ export function evaluateSinglePlayerNeutralEquity(
     }
     if (charDef && charDef.grantsMutualCriticalPow) {
       exceedTerm += 0.65;
+    }
+    if (myKitMeta && !myKitMeta.exceedIsPenalty) {
+      if (myKitMeta.freeCriticalMinRange > 0 && dist >= myKitMeta.freeCriticalMinRange) {
+        exceedTerm += 0.65;
+      }
+      if (myKitMeta.hasGaugeCostsFree) {
+        exceedTerm += 0.75;
+      }
+      if (myKitMeta.beforeOptionalForceSpendForPull > 0 && dist > 1 && dist <= 4) {
+        exceedTerm += 0.35;
+      }
+      if (myKitMeta.hasRangeConditionalStatBonus && dist === 1) {
+        exceedTerm += 0.55;
+      }
+      if (myKitMeta.hasExtraCritAtRange1 && dist === 1 && gauge >= 1) {
+        exceedTerm += 0.5;
+      }
+    }
+  }
+
+  // Declarative neutral character action leverage (symmetric across me & opp)
+  let actionAbilityTerm = 0;
+  if (myKitMeta && myKitMeta.actionPlanning) {
+    const ap = myKitMeta.actionPlanning;
+    if (ap.closes > 0 && dist >= 1 && (ap.alwaysStrikes || dist > 1) && dist <= ap.closes + 2) {
+      actionAbilityTerm += ap.alwaysStrikes ? 0.55 : 0.35;
+      if (player.exceeded && ap.exceededPowBonus > 0) actionAbilityTerm += 0.25;
+    } else if (ap.crossesUpToStrike && dist <= 2) {
+      actionAbilityTerm += 0.4;
+    } else if (ap.wantsInRange && ap.alwaysStrikes && dist <= 2) {
+      actionAbilityTerm += player.exceeded ? 0.5 : 0.35;
+    }
+    if (ap.chargesCard && !player.chargedCard) {
+      actionAbilityTerm += 0.25;
+    }
+    if (ap.storesFuha && (!Array.isArray(player.fuhaCards) || player.fuhaCards.length < 3)) {
+      actionAbilityTerm += 0.2;
+    }
+    if (
+      (ap.gauges > 0 || (ap.draws > 0 && ap.wantsOutOfRange)) &&
+      (dist > oppProfile.optimalMax || oppProfile.deadzoneByRange[dist])
+    ) {
+      actionAbilityTerm += 0.3;
     }
   }
 
@@ -744,7 +1194,7 @@ export function evaluateSinglePlayerNeutralEquity(
     }
   }
 
-  const phiTempo = initTerm + boostTerm + gaugeTerm + exceedTerm + resourceZoneTerm;
+  const phiTempo = initTerm + boostTerm + gaugeTerm + exceedTerm + actionAbilityTerm + resourceZoneTerm;
 
   return phiLife + phiCards + phiEx + phiPos + phiTempo;
 }
@@ -830,6 +1280,12 @@ export function isSuicidalNeutralAction(
   if (t === 'move' && typeof macro.targetSpace === 'number') {
     const nextDist = Math.abs(macro.targetSpace - opp.pos);
     const curDist = Math.abs(player.pos - opp.pos);
+    if (
+      nextDist < curDist &&
+      (oppProfile.lethalFatalityByRange[nextDist] || oppProfile.affordableAstralByRange[nextDist])
+    ) {
+      return true;
+    }
     if (!oppProfile.deadzoneByRange[nextDist]) {
       const dangerHp = Math.max(
         lowHpThreshold,
@@ -846,6 +1302,9 @@ export function isSuicidalNeutralAction(
   }
   if (t === 'prepare' || t === 'changecards') {
     const curDist = Math.abs(player.pos - opp.pos);
+    if (oppProfile.lethalFatalityByRange[curDist] || oppProfile.affordableAstralByRange[curDist]) {
+      return true;
+    }
     if (!oppProfile.deadzoneByRange[curDist]) {
       const dangerHp = Math.max(
         lowHpThreshold,
@@ -897,6 +1356,19 @@ export function scoreOpponentBoostCounterplay(
     if (b.opponentCannotMove && !isInitiatingStrike && dist <= 3) {
       penalty -= 0.35;
     }
+    if (isInitiatingStrike) {
+      if (b.defenderStatMods && typeof b.defenderStatMods === 'object') {
+        const dm = b.defenderStatMods as Record<string, number>;
+        const defBonus = 0.15 * (dm.pow || 0) + 0.18 * (dm.spd || 0) + 0.14 * (dm.arm || 0) + 0.08 * (dm.grd || 0);
+        if (defBonus > 0) penalty -= Math.min(0.65, defBonus);
+      }
+      if (typeof b.onCleanupIfWasHit === 'function') {
+        penalty -= 0.35;
+      }
+      if (b.advantageIfOpponentMisses && dist >= 4) {
+        penalty -= 0.25;
+      }
+    }
   }
   return penalty;
 }
@@ -914,8 +1386,17 @@ export function scoreNeutralActionQuick(
   const player = engine.P(actorId);
   const opp = engine.P(engine.other(actorId));
   const charDef = globals.CHARACTERS[player.characterKey] as Record<string, any> | undefined;
+  const oppCharDefQuick = globals.CHARACTERS[opp.characterKey] as Record<string, any> | undefined;
+  const oppKitMetaQuick = oppCharDefQuick ? getCharKitMeta(oppCharDefQuick) : null;
   const dist = Math.abs(player.pos - opp.pos);
-  const oppBand = getPublicOptimalThreatBand(opp, globals.CHARACTERS);
+  const oppProfile = getPublicThreatProfile(opp, globals.CHARACTERS, engine, player);
+  const oppBand = oppProfile;
+  const isOppLethalAt = (d: number): boolean =>
+    !!(
+      oppProfile.lethalFatalityByRange[d] ||
+      oppProfile.affordableAstralByRange[d] ||
+      (oppProfile.affordableUltraByRange[d] && player.life <= oppProfile.maxPowByRange[d])
+    );
   const gauge = typeof engine.gaugeCount === 'function' ? engine.gaugeCount(player) : player.gauge.length;
   const exceedCost = typeof engine.exceedCostFor === 'function' ? engine.exceedCostFor(player) : 3;
   const maxHand = typeof engine.getMaxHandSize === 'function' ? engine.getMaxHandSize(player.characterKey) : 7;
@@ -1070,6 +1551,17 @@ export function scoreNeutralActionQuick(
       if (steps > 0) {
         cur = steps < cur ? cur - steps : Math.max(1, 1 + steps - cur);
       }
+    } else if (bChoice && bChoice.kind === 'self_retreat') {
+      const steps = chosenSteps != null ? chosenSteps : (sum.retreat || Number(bChoice.min) || 0);
+      if (steps > 0) cur = Math.min(8, cur + steps);
+    } else if (bChoice && bChoice.kind === 'self_close') {
+      const steps = chosenSteps != null ? chosenSteps : (sum.close || Number(bChoice.min) || 0);
+      if (steps > 0) cur = Math.max(1, cur - steps);
+    } else if (bChoice && bChoice.kind === 'gauge_or_move') {
+      const gmChoice = boostChoice && typeof boostChoice.gaugeOrMoveChoice === 'string' ? boostChoice.gaugeOrMoveChoice : 'gauge';
+      const amt = Number(bChoice.amount) || 1;
+      if (gmChoice === 'advance') cur = amt < cur ? cur - amt : Math.max(1, 1 + amt - cur);
+      else if (gmChoice === 'retreat') cur = Math.min(8, cur + amt);
     } else if (isDirChoice && bChoice.kind === 'self_move_up_to' && chosenSteps === 0) {
       return cur;
     } else if (isDirChoice && boostChoice && boostChoice.moveDirection === 'retreat') {
@@ -1150,8 +1642,24 @@ export function scoreNeutralActionQuick(
         player.hand.some((hc) => hc.boost?.spdBonusIfBonusPowAtLeast || hc.boost?.doublePositivePowBonuses);
       if (hasPowSpdBoost) score += 0.35;
     }
+    if (charDef && charDef.onExceed) {
+      const exMeta = probeOnExceedMeta(charDef);
+      let postExDist = dist;
+      if (exMeta.onExceedCloses > 0) postExDist = Math.max(1, postExDist - exMeta.onExceedCloses);
+      if (exMeta.onExceedRetreats > 0) postExDist = Math.min(8, postExDist + exMeta.onExceedRetreats);
+      if (exMeta.onExceedMayStrike) {
+        const postExReach = liveReach(postExDist);
+        if (macro.payload.followUpStrike) {
+          score += postExReach.count > 0 || charDef.sealsUltras ? 0.55 : -1.45;
+        } else {
+          score += postExReach.count === 0 && !charDef.sealsUltras ? 0.25 : 0;
+        }
+      }
+    }
     const lifeThresh = (charDef && charDef.optionalExceedLifeThreshold) || 7;
-    if (player.life <= lifeThresh && dist <= oppBand.optimalMax && !(charDef && charDef.onExceed)) {
+    if (isOppLethalAt(dist) && !(charDef && charDef.onExceed)) {
+      score -= 1.95;
+    } else if (player.life <= lifeThresh && !oppProfile.deadzoneByRange[dist] && dist <= oppBand.optimalMax && !(charDef && charDef.onExceed)) {
       score -= 0.65;
     }
     return score;
@@ -1210,8 +1718,18 @@ export function scoreNeutralActionQuick(
       }
     }
 
-    // Mandatory triggersStrike boosts (e.g., Focus, GG Focus, or Dash Low if Charged): never trigger forced whiff/Block Strike out of range!
-    const triggersStrikeNow = !!(boostObj && (boostObj.triggersStrike || (boostObj.conditionalTriggersStrikeIfCharged && player.chargedCard)));
+    // Mandatory triggersStrike boosts (e.g., Focus, GG Focus, Dash Low if Charged, or optionalForceSpend.triggersStrike when spending bonus Force)
+    const optSpendObj = boostObj && boostObj.optionalForceSpend ? (boostObj.optionalForceSpend as Record<string, any>) : null;
+    const bonusForcePlanned = Array.isArray((macro.payload.boostChoice as Record<string, any> | undefined)?.bonusForceUids)
+      ? ((macro.payload.boostChoice as Record<string, any>).bonusForceUids as unknown[]).length
+      : 0;
+    const triggersOptSpendStrike = !!(optSpendObj && optSpendObj.triggersStrike && bonusForcePlanned > 0);
+    const triggersStrikeNow = !!(
+      boostObj &&
+      (boostObj.triggersStrike ||
+        (boostObj.conditionalTriggersStrikeIfCharged && player.chargedCard) ||
+        triggersOptSpendStrike)
+    );
     if (triggersStrikeNow) {
       const postReach = liveReach(postDist, excluded, simBoostParam);
       const drawCount = boostSummary ? boostSummary.draw : (boostObj.draw || 0) + (boostObj.nowDraw || 0);
@@ -1228,7 +1746,7 @@ export function scoreNeutralActionQuick(
     const rawCancelInfo = getCancelBehaviorInfo(charDef, !!player.exceeded);
     const firstCancelAvail = player.turnState?.firstCancelThisTurn !== false;
     const cancelInfo =
-      !firstCancelAvail && charDef && charDef.key === 'ky'
+      !firstCancelAvail && rawCancelInfo.firstCancelOnly
         ? { ...rawCancelInfo, hasMove: false, moveAmount: 0, draws: 0 }
         : rawCancelInfo;
     const hasCancelSynergy =
@@ -1322,6 +1840,9 @@ export function scoreNeutralActionQuick(
     if (curReach.maxPow >= opp.life && !keepsTurnOrStrikes) {
       score -= 2.2; // Strike immediately for lethal KO instead of playing non-strike boosts
     }
+    if (!keepsTurnOrStrikes && isOppLethalAt(postDist)) {
+      score -= 1.75; // Avoid passing turn inside opponent's affordable lethal Ultra/Fatality/Astral Range
+    }
     if (mustStrikeToKeepExceed && !keepsTurnOrStrikes) {
       score -= 1.8;
     }
@@ -1401,7 +1922,7 @@ export function scoreNeutralActionQuick(
     const nextOppBoost = scoreOpponentBoostCounterplay(opp, nextDist, !!macro.payload.followUpStrike);
     score += nextOppBoost - curOppBoost;
 
-    // Initiative / threat-range discipline: avoid walking into opp optimal band and passing
+    // Initiative / threat-range discipline: avoid walking into opp optimal band or lethal spike range and passing
     if (macro.payload.followUpStrike) {
       if (nextReach.count > 0) {
         score += 1.25 + Math.min(0.9, nextReach.count * 0.3) + (nextReach.maxPow >= opp.life ? 1.8 : 0);
@@ -1409,11 +1930,42 @@ export function scoreNeutralActionQuick(
         score -= 2.0;
       }
     } else {
+      const curLethal = isOppLethalAt(dist);
+      const nextLethal = isOppLethalAt(nextDist);
+      if (nextLethal && !curLethal) {
+        score -= 2.6;
+      } else if (curLethal && !nextLethal) {
+        score += 2.2; // Escape opponent's lethal Ultra / Fatality / Astral Range
+      } else if (curLethal && nextLethal) {
+        score -= 1.1;
+      }
+
       const effOptimalMax = opp.chargedCard ? Math.min(4, oppBand.optimalMax + 1) : oppBand.optimalMax;
-      if (nextDist <= effOptimalMax && dist > effOptimalMax) {
+      if (!oppProfile.deadzoneByRange[nextDist] && nextDist <= effOptimalMax && (dist > effOptimalMax || oppProfile.deadzoneByRange[dist])) {
         score -= 1.55;
-      } else if (nextDist > effOptimalMax && dist <= effOptimalMax && curReach.count === 0) {
-        score += 0.75; // Safe spacing reset
+      } else if ((nextDist > effOptimalMax || oppProfile.deadzoneByRange[nextDist]) && !oppProfile.deadzoneByRange[dist] && dist <= effOptimalMax && curReach.count === 0) {
+        score += 0.75; // Safe spacing reset or step into opponent deadzone
+      }
+      if (oppProfile.deadzoneByRange[nextDist] && !oppProfile.deadzoneByRange[dist]) {
+        score += 0.45;
+      }
+      if (
+        oppKitMetaQuick &&
+        oppKitMetaQuick.freeCriticalMinRange > 0 &&
+        opp.exceeded
+      ) {
+        const minR = oppKitMetaQuick.freeCriticalMinRange;
+        if (nextDist >= minR && dist < minR) score -= 0.65;
+        else if (nextDist < minR && dist >= minR) score += 0.55;
+      }
+      if (
+        oppKitMetaQuick &&
+        oppKitMetaQuick.actionPlanning &&
+        oppKitMetaQuick.actionPlanning.closes > 0 &&
+        oppKitMetaQuick.actionPlanning.alwaysStrikes
+      ) {
+        const closeThreat = oppKitMetaQuick.actionPlanning.closes + 1;
+        if (nextDist <= closeThreat && dist > closeThreat) score -= 0.55;
       }
       if (
         nextDist === 1 &&
@@ -1436,8 +1988,13 @@ export function scoreNeutralActionQuick(
     if (player.reshuffleUsed && player.deck.length <= 3) return -2.5;
     let score = 0.35 + (player.hand.length <= 3 ? 0.75 : player.hand.length >= maxHand - 1 ? -0.9 : 0.1);
     const effOptimalMax = opp.chargedCard ? Math.min(4, oppBand.optimalMax + 1) : oppBand.optimalMax;
-    if (dist > effOptimalMax) score += 0.45; // Safe neutral Prepare outside threat band
-    else score -= 0.45;
+    if (isOppLethalAt(dist)) {
+      score -= 2.25;
+    } else if (dist > effOptimalMax || oppProfile.deadzoneByRange[dist]) {
+      score += 0.45; // Safe neutral Prepare outside threat band or inside opponent deadzone
+    } else {
+      score -= 0.45;
+    }
     if (
       dist <= effOptimalMax &&
       Array.isArray(opp.boostsInPlay) &&
@@ -1473,13 +2030,17 @@ export function scoreNeutralActionQuick(
         score += 1.15;
       }
     }
-    if (dist <= oppBand.optimalMax && !macro.payload.followUpStrike) {
-      score -= 0.45;
-      if (
-        Array.isArray(opp.boostsInPlay) &&
-        opp.boostsInPlay.some((e) => !!(e?.card?.boost as Record<string, any> | undefined)?.opponentCannotMove)
-      ) {
+    if (!macro.payload.followUpStrike) {
+      if (isOppLethalAt(dist)) {
+        score -= 2.25;
+      } else if (!oppProfile.deadzoneByRange[dist] && dist <= oppBand.optimalMax) {
         score -= 0.45;
+        if (
+          Array.isArray(opp.boostsInPlay) &&
+          opp.boostsInPlay.some((e) => !!(e?.card?.boost as Record<string, any> | undefined)?.opponentCannotMove)
+        ) {
+          score -= 0.45;
+        }
       }
     }
     if (curReach.maxPow >= opp.life && !macro.payload.followUpStrike) score -= 2.2;
@@ -1530,6 +2091,7 @@ export function scoreNeutralActionQuick(
             score -= 1.8;
           } else {
             score += 0.75 + Math.min(1.0, postReach.count * 0.35) + (curReach.count === 0 ? 0.65 : 0);
+            score += scoreOpponentBoostCounterplay(opp, postDist, true);
           }
         } else {
           score -= 0.75;
@@ -1552,6 +2114,7 @@ export function scoreNeutralActionQuick(
             score += 0.35 * actPow;
             if (postReach.maxPow + actPow >= opp.life) score += 1.4;
           }
+          if (planning.alwaysStrikes) score += scoreOpponentBoostCounterplay(opp, postDist, true);
         }
       } else if (planning.wantsInRange) {
         if (curReach.count === 0) {
@@ -1561,6 +2124,7 @@ export function scoreNeutralActionQuick(
           const actPow = player.exceeded ? Number(planning.exceededPowBonus || (charDef && charDef.actionStrikePowBonus) || 0) : 0;
           score = 1.25 + Math.min(1.6, curReach.count * 0.4) + (curReach.hasEx ? 0.9 : 0) + curReach.initBonus + 0.35 * hitDraws + 0.3 * actPow - macro.forceCost * 0.4;
           if (curReach.maxPow + actPow >= opp.life) score += 2.8;
+          else if (planning.alwaysStrikes) score += scoreOpponentBoostCounterplay(opp, dist, true);
         }
       } else if (planning.needsContinuousBoostInHand) {
         // Jack-O Action: simulates exact sources.find Continuous Boost + movement + Strike
@@ -1576,6 +2140,7 @@ export function scoreNeutralActionQuick(
         const postReach = liveReach(postDist, excluded, chosen);
         if (postReach.count > 0) {
           score += 1.2 + (player.boostsInPlay.length === 0 ? 0.55 : 0.2);
+          score += scoreOpponentBoostCounterplay(opp, postDist, true);
         } else {
           score -= 2.0;
         }
@@ -1585,6 +2150,7 @@ export function scoreNeutralActionQuick(
         }
         score += 0.95 + (curReach.count === 0 ? 0.55 : 0) + (player.exceeded ? 0.35 : 0);
         if (curReach.maxPow >= opp.life) score -= 0.9;
+        if (isOppLethalAt(dist)) score -= 1.6;
       } else if (planning.storesFuha) {
         const fuhaCount = Array.isArray(player.fuhaCards) ? player.fuhaCards.length : 0;
         if (fuhaCount >= 3 || player.hand.length === 0) {
@@ -1595,9 +2161,12 @@ export function scoreNeutralActionQuick(
           + (hasFuhaPayoff ? 0.35 : 0)
           + (curReach.count === 0 ? 0.45 : 0)
           - (player.hand.length <= 2 ? 0.75 : 0)
-          - (dist <= oppBand.optimalMax && player.life <= 10 ? 0.55 : 0);
+          - (dist <= oppBand.optimalMax && player.life <= 10 ? 0.55 : 0)
+          - (isOppLethalAt(dist) ? 1.6 : 0);
       } else if (planning.alwaysStrikes && curReach.count === 0) {
         score -= 1.5;
+      } else if (planning.alwaysStrikes) {
+        score += scoreOpponentBoostCounterplay(opp, dist, true);
       }
       if (mustStrikeToKeepExceed && !planning.alwaysStrikes) score -= 1.8;
     } else if (macro.payload.targetSpace != null) {

@@ -74,7 +74,7 @@ export function scoreContinuousBoostCard(card: Layer2CardInstance, dist?: number
   if (b.doublePositivePowBonuses) v += 1.15;
   if (b.spdBonusIfBonusPowAtLeast) v += 0.95;
   if (b.opponentSetsFirst) v += 0.35;
-  if (b.opponentCannotMove) v += 0.85;
+  if (b.opponentCannotMove) v += dist !== undefined ? (dist <= 3 ? 1.05 : 0.45) : 0.85;
   if (b.initiatorStatMods || b.defenderStatMods) {
     const im = b.initiatorStatMods || {};
     const dm = b.defenderStatMods || {};
@@ -802,11 +802,26 @@ function canCardReachCore(
 
   if (bim && bim.kind === 'teleport') {
     const maxDist = Number(bim.maxDist) || 0;
-    for (let sp = 0; sp <= ARENA_MAX_POS; sp++) {
-      if (sp === opponent.pos) continue;
-      if (Math.abs(sp - effPlayerPos) > maxDist) continue;
-      const landedDist = Math.abs(sp - opponent.pos);
-      if (landedDist >= minR && landedDist <= maxR && !checkOppBoostImm(landedDist)) return true;
+    const hasPos =
+      typeof effPlayerPos === 'number' &&
+      typeof opponent.pos === 'number' &&
+      Math.abs(effPlayerPos - opponent.pos) === effDist;
+    if (hasPos) {
+      for (let sp = 0; sp <= ARENA_MAX_POS; sp++) {
+        if (sp === opponent.pos) continue;
+        if (Math.abs(sp - effPlayerPos) > maxDist) continue;
+        const landedDist = Math.abs(sp - opponent.pos);
+        if (landedDist >= minR && landedDist <= maxR && !checkOppBoostImm(landedDist)) return true;
+      }
+      return false;
+    }
+    for (let delta = -maxDist; delta <= maxDist; delta++) {
+      const relPos = effDist + delta;
+      if (relPos === 0) continue;
+      const landedDist = Math.abs(relPos);
+      if (landedDist >= 1 && landedDist <= ARENA_MAX_POS && landedDist >= minR && landedDist <= maxR && !checkOppBoostImm(landedDist)) {
+        return true;
+      }
     }
     return false;
   } else if (bim && bim.kind === 'move_adjacent') {
@@ -1026,6 +1041,7 @@ export interface CancelBehaviorInfo {
   readonly moveAmount: number;
   readonly draws: number;
   readonly powBonus: number;
+  readonly firstCancelOnly?: boolean;
 }
 
 const _cancelBehaviorCache = new Map<string, CancelBehaviorInfo>();
@@ -1105,7 +1121,31 @@ export function getCancelBehaviorInfo(
     }
   }
 
-  const out: CancelBehaviorInfo = { hasMove, moveAmount, draws, powBonus };
+  let firstCancelOnly = false;
+  if (typeof hook === 'function' && (hasMove || draws > 0)) {
+    try {
+      let secondDraws = 0;
+      const secondEngine: Record<string, any> = {
+        draw(_p: any, n: number) { secondDraws += Number(n) || 0; },
+        logMsg() {},
+        spaceWord(n: number) { return `${n}`; },
+      };
+      const secondPlayer: Record<string, any> = {
+        characterKey: charKey,
+        exceeded: !!exceeded,
+        turnState: { firstCancelThisTurn: false },
+      };
+      const res2 = hook(secondEngine, secondPlayer, {});
+      const secondHasMove = !!(res2 && res2.needsMovementChoice);
+      if ((hasMove && !secondHasMove) || (draws > 0 && secondDraws === 0)) {
+        firstCancelOnly = true;
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  const out: CancelBehaviorInfo = { hasMove, moveAmount, draws, powBonus, firstCancelOnly };
   if (charKey) _cancelBehaviorCache.set(cacheKey, out);
   return out;
 }
@@ -1935,4 +1975,160 @@ export function extractNeutralLeafSideFeatures(
     (player.extraActionsRemaining || 0);
   const phiTempo = initTerm + boostSum + 0.55 * gauge + (exceedReady ? 0.85 : 0) + 2.2 * exceededOd;
   return phiLife + phiCards + phiEx + phiPos + phiTempo;
+}
+
+export interface OnExceedProbeMeta {
+  readonly onExceedMayStrike: boolean;
+  readonly onExceedMayAction: boolean;
+  readonly onExceedMayHandToGauge: boolean;
+  readonly onExceedDraws: number;
+  readonly onExceedCloses: number;
+  readonly onExceedRetreats: number;
+}
+
+export function probeOnExceedMeta(charDef: Record<string, any> | undefined): OnExceedProbeMeta {
+  if (!charDef || typeof charDef.onExceed !== 'function') {
+    return {
+      onExceedMayStrike: false,
+      onExceedMayAction: false,
+      onExceedMayHandToGauge: false,
+      onExceedDraws: 0,
+      onExceedCloses: 0,
+      onExceedRetreats: 0,
+    };
+  }
+  let onExceedDraws = 0;
+  let onExceedCloses = 0;
+  let onExceedRetreats = 0;
+  let onExceedMayStrike = false;
+  let onExceedMayAction = false;
+  let onExceedMayHandToGauge = false;
+  let uidCounter = 0;
+
+  const makeDummyState = () => {
+    const kitDiscard: Record<string, any>[] = [];
+    if (Array.isArray(charDef.ultras)) {
+      for (const u of charDef.ultras) {
+        if (u && u.key) kitDiscard.push({ ...u, uid: `probe_u_${++uidCounter}` });
+      }
+    }
+    if (Array.isArray(charDef.specials)) {
+      for (const s of charDef.specials) {
+        if (s && s.key) kitDiscard.push({ ...s, uid: `probe_s_${++uidCounter}` });
+      }
+    }
+    const dummyPlayer: Record<string, any> = {
+      id: 'p1',
+      name: String(charDef.name || 'P1'),
+      characterKey: String(charDef.key || ''),
+      pos: 0,
+      life: 20,
+      maxLife: 30,
+      hand: [{ key: '__probe_hand__', name: 'Probe', uid: 'probe_h1', type: 'normal', range: [1, 3], pow: 4, spd: 4 }],
+      deck: [],
+      discard: kitDiscard,
+      gauge: [],
+      overdrive: [],
+      sealedCards: [],
+      boostsInPlay: [],
+      fuhaCards: [],
+      chargedCard: null,
+      exceeded: true,
+      turnState: {},
+      strikeState: {},
+    };
+    const dummyOpp: Record<string, any> = {
+      id: 'p2',
+      name: 'P2',
+      pos: 8,
+      life: 20,
+      maxLife: 30,
+      hand: [],
+      deck: [],
+      discard: [],
+      gauge: [],
+      boostsInPlay: [],
+      turnState: {},
+      strikeState: {},
+    };
+    return { dummyPlayer, dummyOpp };
+  };
+
+  const makeDummyEngine = (
+    dummyPlayer: Record<string, any>,
+    dummyOpp: Record<string, any>,
+    recordMetrics: boolean,
+  ): Record<string, any> => ({
+    draw(p: any, n: number) {
+      if (recordMetrics && p === dummyPlayer) onExceedDraws += Number(n) || 0;
+    },
+    closeSelf(p: any, _o: any, n: number) {
+      if (recordMetrics && p === dummyPlayer) onExceedCloses += Number(n) || 0;
+    },
+    advanceSelf(p: any, _o: any, n: number) {
+      if (recordMetrics && p === dummyPlayer) onExceedCloses += Number(n) || 0;
+    },
+    pullTowardWithoutPassing(_o: any, p: any, n: number) {
+      if (recordMetrics && p === dummyPlayer) onExceedCloses += Number(n) || 0;
+    },
+    pushToward(_o: any, p: any, n: number) {
+      if (recordMetrics && p === dummyPlayer) onExceedCloses += Number(n) || 0;
+    },
+    retreatSelf(p: any, _o: any, n: number) {
+      if (recordMetrics && p === dummyPlayer) onExceedRetreats += Number(n) || 0;
+    },
+    pushAway() {},
+    gainLife() {},
+    shuffleDiscardIntoDeck() {},
+    consumeKnownHandKey() {},
+    getEmptyPoisonCloudSpaces: () => [],
+    chooseDefaultPoisonCloudSpaces: () => [],
+    placePoisonCloud() {},
+    simulateAdvance(pos: number, oppPos: number, steps: number) {
+      const dir = pos <= oppPos ? 1 : -1;
+      const next = Math.max(0, Math.min(8, pos + dir * (Number(steps) || 0)));
+      return { pos: next, force: Number(steps) || 0 };
+    },
+    spaceWord: (n: number) => `${n} space${n === 1 ? '' : 's'}`,
+    nextUid: () => `probe_uid_${++uidCounter}`,
+    logMsg() {},
+    range: (a: any, b: any) => Math.abs((a?.pos ?? 0) - (b?.pos ?? 8)),
+    other: (id: string) => (id === 'p1' ? 'p2' : 'p1'),
+    P: (id: string) => (id === 'p1' ? dummyPlayer : dummyOpp),
+  });
+
+  try {
+    const { dummyPlayer, dummyOpp } = makeDummyState();
+    const dummyEngine = makeDummyEngine(dummyPlayer, dummyOpp, true);
+    const res = charDef.onExceed(dummyEngine, dummyPlayer, dummyOpp, {});
+    if (res && typeof res === 'object') {
+      if (res.mayStrike) onExceedMayStrike = true;
+      if (res.mayAction) onExceedMayAction = true;
+      if (res.mayHandToGauge) onExceedMayHandToGauge = true;
+    }
+  } catch {
+    // Ignore character-specific hooks that require extra engine fields
+  }
+
+  if (!onExceedMayHandToGauge) {
+    try {
+      const { dummyPlayer, dummyOpp } = makeDummyState();
+      const dummyEngine = makeDummyEngine(dummyPlayer, dummyOpp, false);
+      const resDeferred = charDef.onExceed(dummyEngine, dummyPlayer, dummyOpp, { deferHandToGauge: true });
+      if (resDeferred && typeof resDeferred === 'object' && resDeferred.mayHandToGauge) {
+        onExceedMayHandToGauge = true;
+      }
+    } catch {
+      // Ignore
+    }
+  }
+
+  return {
+    onExceedMayStrike,
+    onExceedMayAction,
+    onExceedMayHandToGauge,
+    onExceedDraws,
+    onExceedCloses,
+    onExceedRetreats,
+  };
 }

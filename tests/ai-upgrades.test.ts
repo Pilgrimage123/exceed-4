@@ -1957,7 +1957,19 @@ test('Roster-wide AI & UX parity across all remaining 35 fighters (paid boost st
     const genHit = engTestHit.resolveStrikeSteps({ initiator: 'p1', attackerSel: { card: unholy1 }, defenderSel: { card: slowSweep } });
     let step = genHit.next();
     while (!step.done) step = genHit.next();
-    const unholySustainedOnHit = engTestHit.P('p1').boostsInPlay.some(b => b.card.key === 'unholy_diver' && b.sustainedForever);
+    const unholyAfterHit = engTestHit.P('p1').boostsInPlay.find(b => b.card.key === 'unholy_diver');
+    const g1 = cardByKey('testament', 'gg_grasp');
+    const g2 = cardByKey('ryu', 'grasp');
+    engTestHit.P('p1').hand = [g1];
+    engTestHit.P('p2').hand = [g2];
+    const genFollow = engTestHit.resolveStrikeSteps({ initiator: 'p1', attackerSel: { card: g1 }, defenderSel: { card: g2 } });
+    let stepF = genFollow.next();
+    while (!stepF.done) stepF = genFollow.next();
+    const unholySustainedOnHit = Boolean(
+      unholyAfterHit &&
+      !unholyAfterHit.sustainedForever &&
+      !engTestHit.P('p1').boostsInPlay.some(b => b.card.key === 'unholy_diver'),
+    );
 
     const engTestWhiff = new Engine('testament', 'ryu');
     engTestWhiff.P('p1').pos = 1;

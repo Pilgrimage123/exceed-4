@@ -229,6 +229,18 @@ function simulateSelfMove(
   return pos;
 }
 
+function simulateClose(
+  myPos: number,
+  oppPos: number,
+  amount: number,
+): number {
+  const dist = Math.abs(oppPos - myPos);
+  if (dist <= 1 || amount <= 0) return myPos;
+  const towardStep = oppPos > myPos ? 1 : -1;
+  const actual = Math.min(amount, dist - 1);
+  return Math.max(0, Math.min(8, myPos + towardStep * actual));
+}
+
 function simulatePushTarget(
   defenderPos: number,
   attackerPos: number,
@@ -783,10 +795,12 @@ export function resolveStrikeYield(
           } else {
             sc = player.hand.length <= 3 ? 1.85 : player.hand.length >= maxHand ? 0.2 : 1.3;
           }
-        } else if (opt.key === 'advance' || opt.key === 'retreat') {
+        } else if (opt.key === 'advance' || opt.key === 'retreat' || opt.key === 'close') {
           const optDigit = /(\d+)/.exec(`${opt.label || ''} ${opt.key || ''}`);
           const optSteps = optDigit ? Math.max(1, parseInt(optDigit[1], 10)) : moveSteps;
-          const nextPos = simulateSelfMove(player.pos, opp.pos, opt.key, optSteps);
+          const nextPos = opt.key === 'close'
+            ? simulateClose(player.pos, opp.pos, optSteps)
+            : simulateSelfMove(player.pos, opp.pos, opt.key, optSteps);
           const nextScore = scoreBoardPosition(nextPos, opp.pos, player, opp, charactersMap);
           sc = nextScore - curPosScore;
           // Mild preference for retreating when critically low HP and out of lethal range
@@ -855,6 +869,11 @@ export function resolveStrikeYield(
       const startSide = startPos < oppPos;
       const cardRange = req.cardRange;
 
+      const cardDef = charDef && req.cardKey
+        ? [...(charDef.normals || []), ...(charDef.specials || [])].find((c: any) => c && c.key === req.cardKey)
+        : undefined;
+      const selfSwapCannotHit = !!(cardDef && cardDef.hooks && cardDef.hooks.selfCannotHitIfSideSwap);
+
       let bestSpace = req.defaultSpace != null && spaces.includes(req.defaultSpace) ? req.defaultSpace : spaces[0];
       let bestScore = -Infinity;
 
@@ -867,9 +886,16 @@ export function resolveStrikeYield(
         let sc = phi !== null ? phi : scoreBoardPosition(sp, oppPos, player, opp, charactersMap);
         const dist = Math.abs(sp - oppPos);
         if (req.timing === 'before' && cardRange) {
-          const inBand = dist >= cardRange[0] && dist <= cardRange[1];
-          sc += inBand ? 6.0 : -4.0 - Math.min(Math.abs(dist - cardRange[0]), Math.abs(dist - cardRange[1])) * 0.5;
-          if (req.prefersCrossUp && (sp < oppPos) !== startSide) {
+          const oppRangeImmune = opp.boostsInPlay.some((b) => {
+            const imm = b && b.card && b.card.boost && (b.card.boost as Record<string, any>).rangeImmuneRanges;
+            return Array.isArray(imm) && imm.includes(dist);
+          });
+          const swapWhiffs = selfSwapCannotHit && (sp < oppPos) !== startSide;
+          const inBand = dist >= cardRange[0] && dist <= cardRange[1] && !oppRangeImmune && !swapWhiffs;
+          sc += inBand
+            ? 6.0
+            : -4.0 - Math.min(Math.abs(dist - cardRange[0]), Math.abs(dist - cardRange[1])) * 0.5 - (swapWhiffs ? 4.0 : 0);
+          if (req.prefersCrossUp && !swapWhiffs && (sp < oppPos) !== startSide) {
             sc += 2.25;
           }
         }

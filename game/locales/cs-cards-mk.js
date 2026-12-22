@@ -27,8 +27,8 @@
       },
       johnnycage: {
         blurb: 'Hollywoodská akční hvězda a bojovník Říše Země. Hlásí své údery lícem nahoru pro nabíjení Ukazatele zeleným stínem, v Exceedu bere Výhodu a zakončuje boj Fatalitou Head Uppercut.',
-        innateText: 'Základní — Když zahájíš Úder Speciálním nebo Ultra útokem, můžeš ho vyložit lícem nahoru za +1 Síla. Zásah (Lícem nahoru): Získej 1 Ukazatel.',
-        exceedText: 'Exceed — Při aktivaci Exceedu dober 1 kartu. Když zahájíš Úder Speciálním nebo Ultra útokem, můžeš ho vyložit lícem nahoru za +1 Síla a +1 Rychlost. Zásah (Lícem nahoru): Získej 1 Ukazatel a Výhodu.',
+        innateText: 'Základní — Když zahájíš Úder Speciálním nebo Ultra útokem, můžeš ho vyložit lícem nahoru za +1 Síla. Zásah (Lícem nahoru): Přidej vrchní kartu Balíčku do Ukazatele.',
+        exceedText: 'Exceed — Při aktivaci Exceedu dober 1 kartu. Když zahájíš Úder Speciálním nebo Ultra útokem, můžeš ho vyložit lícem nahoru za +1 Síla a +1 Rychlost. Zásah (Lícem nahoru): Přidej vrchní kartu Balíčku do Ukazatele a získej Výhodu.',
       },
       sonya: {
         blurb: 'Poručice Speciálních sil Říše Země. Ovládá střední vzdálenost bonusem na Dosah 2+, pálí Energy Ringy a akrobatické výpady a zakončuje cíle Fatalitou Kiss of Death.',
@@ -65,7 +65,7 @@
       },
       scorpion_demon_breath: {
         text: 'Před: Ústup 1.',
-        boostText: 'Získej 1 Ukazatel a dober 1 kartu.',
+        boostText: 'Přidej vrchní kartu Balíčku do Ukazatele a dober 1 kartu.',
       },
       scorpion_netherrealm_chains: {
         text: 'Zásah: Přitažení 3. Získej Výhodu.',
@@ -120,7 +120,7 @@
         boostText: '[+] +1 Dosah, +1 Rychlost.',
       },
       raiden_shocker: {
-        text: 'Před: Ignoruje Zbroj.\nZásah: Získej 1 Ukazatel.',
+        text: 'Před: Ignoruje Zbroj.\nZásah: Přidej vrchní kartu Balíčku do Ukazatele.',
         boostText: '[+] +1 Síla. Ignoruje Obranu.',
       },
       raiden_storm_cell: {
@@ -148,7 +148,7 @@
         boostText: '[+] +1 Síla, +1 Zbroj.',
       },
       goro_green_fireball: {
-        text: 'Před: Pokud je soupeř na dosah 4 nebo více, +1 Síla.\nZásah: Získej 1 Ukazatel.',
+        text: 'Před: Pokud je soupeř na dosah 4 nebo více, +1 Síla.\nZásah: Přidej vrchní kartu Balíčku do Ukazatele.',
         boostText: '[+] +1 Dosah, +1 Rychlost.',
       },
       goro_punch_walk: {
@@ -184,7 +184,7 @@
         boostText: '[+] +1 Síla. Ignoruje Obranu.',
       },
       johnnycage_forceball: {
-        text: 'Před: Ústup 1.\nZásah: Získej 1 Ukazatel.',
+        text: 'Před: Ústup 1.\nZásah: Přidej vrchní kartu Balíčku do Ukazatele.',
         boostText: '[+] +0~1 Dosah, +1 Síla.',
       },
       johnnycage_rising_shadow: {
@@ -244,7 +244,7 @@
         boostText: '[+] Před: Přiblížení 2. +1 Síla.',
       },
       liukang_dragon_fireball: {
-        text: 'Zásah: Získej 1 Ukazatel.',
+        text: 'Zásah: Přidej vrchní kartu Balíčku do Ukazatele.',
         boostText: '[+] +0~1 Dosah, +1 Rychlost.',
       },
       liukang_low_fireball: {

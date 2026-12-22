@@ -36,25 +36,82 @@ const SimulateStrikePreview = (() => {
     return 0;
   }
 
+  function canSpendForForce(card) {
+    return !!(card && !card.isFatality && card.type !== 'fatality');
+  }
+
+  function spendForceFromSimPlayer(simMe, cost) {
+    const need0 = Math.max(0, cost | 0);
+    if (need0 <= 0 || !simMe) return true;
+    const hand = Array.isArray(simMe.hand) ? simMe.hand : [];
+    const gauge = Array.isArray(simMe.gauge) ? simMe.gauge : [];
+    const pool = [
+      ...hand.map((c, idx) => ({ zone: 'hand', idx, c })),
+      ...gauge.map((c, idx) => ({ zone: 'gauge', idx, c })),
+    ].filter((e) => canSpendForForce(e.c));
+    const cap = pool.reduce((s, e) => s + forceValueOfCard(e.c), 0);
+    if (cap < need0) return false;
+    pool.sort((a, b) => (forceValueOfCard(a.c) - forceValueOfCard(b.c)) || ((a.c.pow || 0) - (b.c.pow || 0)));
+    const chosen = new Set();
+    let spent = 0;
+    for (const e of pool) {
+      const v = forceValueOfCard(e.c);
+      if (spent + v > need0) continue;
+      chosen.add(e);
+      spent += v;
+      if (spent >= need0) break;
+    }
+    if (spent < need0) {
+      for (const e of pool) {
+        if (chosen.has(e)) continue;
+        chosen.add(e);
+        spent += forceValueOfCard(e.c);
+        if (spent >= need0) break;
+      }
+    }
+    const handIdx = [...chosen].filter((e) => e.zone === 'hand').map((e) => e.idx).sort((a, b) => b - a);
+    const gaugeIdx = [...chosen].filter((e) => e.zone === 'gauge').map((e) => e.idx).sort((a, b) => b - a);
+    for (const i of handIdx) {
+      const [c] = hand.splice(i, 1);
+      if (c) simMe.discard.push(c);
+    }
+    for (const i of gaugeIdx) {
+      const [c] = gauge.splice(i, 1);
+      if (c) simMe.discard.push(c);
+    }
+    return true;
+  }
+
   function makeSimPlayer(pub, isActor, playedCardKey, isEX, fromChargedCard = false) {
-    const boosts = (pub.boostKeys || []).map((k) => ({ card: resolveCardByKey(k) || { key: k, boost: {} } }));
+    const boosts = (pub.boostKeys || []).map((k) => {
+      const resolved = resolveCardByKey(k);
+      return { card: resolved || { key: k, boost: {}, _unresolved: true } };
+    });
     const gauge = (pub.gaugeKeys || []).map((k) => resolveCardByKey(k) || { key: k, type: 'normal' });
+    const discard = (pub.discardKeys || []).map((k) => resolveCardByKey(k) || { key: k });
     let hand;
     if (isActor && Array.isArray(pub.handKeys)) {
       const keys = pub.handKeys.slice();
       if (playedCardKey) {
         let toRemove = fromChargedCard ? (isEX ? 1 : 0) : (isEX ? 2 : 1);
+        const removed = [];
         for (let i = keys.length - 1; i >= 0 && toRemove > 0; i--) {
           if (keys[i] === playedCardKey) {
+            removed.push(keys[i]);
             keys.splice(i, 1);
             toRemove--;
           }
+        }
+        if (isEX && removed.length > (fromChargedCard ? 0 : 1)) {
+          discard.push(resolveCardByKey(playedCardKey) || { key: playedCardKey });
         }
       }
       hand = keys.map((k) => resolveCardByKey(k) || { key: k, type: 'normal' });
     } else {
       hand = new Array(pub.handCount || 0).fill({ key: '_hidden', type: 'normal' });
     }
+    const knownTopKeys = isActor && Array.isArray(pub.knownDeckTop) ? pub.knownDeckTop : [];
+    const deck = knownTopKeys.map((k) => resolveCardByKey(k) || { key: k, pow: 0 });
     return {
       id: pub.id,
       name: pub.id === 'p1' ? 'You' : 'CPU',
@@ -69,10 +126,14 @@ const SimulateStrikePreview = (() => {
       exceeded: !!pub.exceeded,
       advantage: !!pub.advantage,
       reshuffleUsed: !!pub.reshuffleUsed,
+      kunai: Number(pub.kunai) || 0,
+      _deusSummoned: !!pub.deusSummoned,
       hand,
       gauge,
-      deck: [],
-      discard: (pub.discardKeys || []).map((k) => resolveCardByKey(k) || { key: k }),
+      deck,
+      knownDeckTop: knownTopKeys.slice(),
+      publicKnownDeckTop: [],
+      discard,
       boostsInPlay: boosts,
       sealedCards: (pub.sealedKeys || []).map((k) => resolveCardByKey(k) || { key: k }),
       overdrive: (pub.overdriveKeys || []).map((k) => resolveCardByKey(k) || { key: k }),
@@ -86,6 +147,10 @@ const SimulateStrikePreview = (() => {
         actionStrikeThisTurn: isActor ? !!pub.actionStrikeThisTurn : false,
         hadAdvantageThisTurn: isActor ? !!pub.hadAdvantageThisTurn : false,
         forceEdgeInnateBonusThisTurn: isActor ? !!pub.forceEdgeInnateBonusThisTurn : false,
+        firstCancelThisTurn: isActor && pub.firstCancelThisTurn !== undefined ? !!pub.firstCancelThisTurn : true,
+        fangRetreatUsedThisTurn: isActor ? !!pub.fangRetreatUsedThisTurn : false,
+        scorpionPullDrawUsedThisTurn: isActor ? !!pub.scorpionPullDrawUsedThisTurn : false,
+        exceedAtEndOfTurn: isActor ? !!pub.exceedAtEndOfTurn : false,
       },
       strikeState: {
         focusActive: false,
@@ -98,11 +163,78 @@ const SimulateStrikePreview = (() => {
         setOptionRangeBonus: 0,
         setOptionAfter: null,
         wasHit: false,
+        beforeKunaiPowBonus: 0,
+        beforeKunaiRangeMaxBonus: 0,
+        windEnhancedPowBonus: 0,
+        wallJumpActive: false,
+        tailwindPowBonus: 0,
+        movedThisStrike: false,
+        movedPastOpponent: false,
       },
     };
   }
 
-  function computeVisibleBoostMods(pub) {
+  function computeBoostModsFromPlayer(simPlayer, fallbackPub) {
+    if (!simPlayer || !Array.isArray(simPlayer.boostsInPlay)) {
+      if (fallbackPub && fallbackPub.activeBoostMods) return { ...fallbackPub.activeBoostMods };
+      return {
+        pow: 0, spd: 0, arm: 0, grd: 0, ignoreArmor: false, ignoreGuard: false, stunImmune: false,
+        initiatorStatMods: { pow: 0, spd: 0, arm: 0, grd: 0 },
+        defenderStatMods: { pow: 0, spd: 0, arm: 0, grd: 0 },
+        conditionalAttackBuffs: [],
+      };
+    }
+    if (fallbackPub && fallbackPub.activeBoostMods && simPlayer.boostsInPlay.some((b) => b && b.card && b.card._unresolved)) {
+      return { ...fallbackPub.activeBoostMods };
+    }
+    const mods = {
+      pow: 0, spd: 0, arm: 0, grd: 0,
+      ignoreArmor: false, ignoreGuard: false, stunImmune: false,
+      rangeImmuneRanges: [],
+      initiatorStatMods: { pow: 0, spd: 0, arm: 0, grd: 0 },
+      defenderStatMods: { pow: 0, spd: 0, arm: 0, grd: 0 },
+      conditionalAttackBuffs: [],
+      doublePositivePowBonuses: false,
+      spdBonusIfBonusPowAtLeast: null,
+      wallJumpEdgeBonus: false,
+      hasOwnContinuousBoost: simPlayer.boostsInPlay.length > 0,
+    };
+    const gaugeLen = Array.isArray(simPlayer.gauge) ? simPlayer.gauge.length : 0;
+    for (const b of simPlayer.boostsInPlay) {
+      const bo = b && b.card && b.card.boost;
+      if (!bo) continue;
+      const sm = bo.statMods || {};
+      mods.pow += sm.pow || 0;
+      mods.spd += sm.spd || 0;
+      mods.arm += sm.arm || 0;
+      mods.grd += sm.grd || 0;
+      if (bo.initiatorStatMods) {
+        mods.initiatorStatMods.pow += bo.initiatorStatMods.pow || 0;
+        mods.initiatorStatMods.spd += bo.initiatorStatMods.spd || 0;
+        mods.initiatorStatMods.arm += bo.initiatorStatMods.arm || 0;
+        mods.initiatorStatMods.grd += bo.initiatorStatMods.grd || 0;
+      }
+      if (bo.defenderStatMods) {
+        mods.defenderStatMods.pow += bo.defenderStatMods.pow || 0;
+        mods.defenderStatMods.spd += bo.defenderStatMods.spd || 0;
+        mods.defenderStatMods.arm += bo.defenderStatMods.arm || 0;
+        mods.defenderStatMods.grd += bo.defenderStatMods.grd || 0;
+      }
+      if (bo.powPerGaugeCardMax) mods.pow += Math.min(bo.powPerGaugeCardMax, gaugeLen);
+      if (bo.ignoreArmor) mods.ignoreArmor = true;
+      if (bo.ignoreGuard) mods.ignoreGuard = true;
+      if (bo.stunImmune) mods.stunImmune = true;
+      if (bo.doublePositivePowBonuses) mods.doublePositivePowBonuses = true;
+      if (bo.spdBonusIfBonusPowAtLeast) mods.spdBonusIfBonusPowAtLeast = bo.spdBonusIfBonusPowAtLeast;
+      if (bo.conditionalAttackBuff) mods.conditionalAttackBuffs.push(bo.conditionalAttackBuff);
+      if (bo.rangeImmuneRanges) mods.rangeImmuneRanges = mods.rangeImmuneRanges.concat(bo.rangeImmuneRanges);
+      if (bo.wallJumpEdgeBonus) mods.wallJumpEdgeBonus = true;
+    }
+    return mods;
+  }
+
+  function computeVisibleBoostMods(pub, simPlayer = null) {
+    if (simPlayer) return computeBoostModsFromPlayer(simPlayer, pub);
     if (pub && pub.activeBoostMods) return { ...pub.activeBoostMods };
     return { pow: 0, spd: 0, arm: 0, grd: 0, ignoreArmor: false, stunImmune: false };
   }
@@ -119,12 +251,18 @@ const SimulateStrikePreview = (() => {
     return out;
   }
 
-  function hasFreeCriticalBoost(simMe, simOpp) {
-    if ((simMe.boostsInPlay || []).some((b) => b.card && b.card.boost && b.card.boost.forcesFreeCritical)) {
+  function hasFreeCriticalBoost(simMe, simOpp, card = null) {
+    const baseKey = card ? ((card._baseCard && card._baseCard.key) || card.key) : null;
+    if ((simMe.boostsInPlay || []).some((b) => {
+      const bo = b && b.card && b.card.boost;
+      if (!bo) return false;
+      if (bo.forcesFreeCritical) return true;
+      const cab = bo.conditionalAttackBuff;
+      return !!(cab && cab.grantsFreeCritical && (!baseKey || !cab.targetKey || cab.targetKey === baseKey));
+    })) {
       return true;
     }
     const char = (typeof CHARACTERS !== 'undefined' && CHARACTERS[simMe.characterKey]) || {};
-    const oppChar = (typeof CHARACTERS !== 'undefined' && CHARACTERS[simOpp.characterKey]) || {};
     if (char.freeCriticalMinRange && simMe.exceeded && simOpp) {
       if (Math.abs(simMe.pos - simOpp.pos) >= char.freeCriticalMinRange) return true;
     }
@@ -134,6 +272,19 @@ const SimulateStrikePreview = (() => {
   function gaugeCostsAreFree(simMe) {
     const char = (typeof CHARACTERS !== 'undefined' && CHARACTERS[simMe.characterKey]) || {};
     return !!(char.gaugeCostsFree && char.gaugeCostsFree(simMe));
+  }
+
+  function effectiveUltraGaugeCost(simMe, card, isEX = false) {
+    if (!card || (card.type !== 'ultra' && !(card.isFatality || card.type === 'fatality'))) return 0;
+    if (gaugeCostsAreFree(simMe)) return 0;
+    const exDelta = (isEX && card.exExtraGaugeCost) ? card.exExtraGaugeCost : 0;
+    const char = (typeof CHARACTERS !== 'undefined' && CHARACTERS[simMe.characterKey]) || {};
+    if (char && char.ultraCostAdjust && card.type === 'ultra') {
+      const adj = char.ultraCostAdjust(simMe, card);
+      if (adj != null) return Math.max(0, adj + exDelta);
+    }
+    if (card.freeIfEmptyHand && (!simMe.hand || simMe.hand.length <= 0)) return 0;
+    return (card.gaugeCost || 0) + exDelta;
   }
 
   function buildEffectiveCard(card, isEX) {
@@ -215,7 +366,7 @@ const SimulateStrikePreview = (() => {
   }
 
   function computeVisibleStats(simMe, simOpp, mePub, oppPub, card, opts = {}) {
-    const mods = computeVisibleBoostMods(mePub);
+    const mods = computeVisibleBoostMods(mePub, simMe);
     const oppMods = computeVisibleBoostMods(oppPub);
     const char = (typeof CHARACTERS !== 'undefined' && CHARACTERS[simMe.characterKey]) || {};
     const oppChar = (typeof CHARACTERS !== 'undefined' && CHARACTERS[simOpp.characterKey]) || {};
@@ -246,7 +397,17 @@ const SimulateStrikePreview = (() => {
     const rcb = (char.rangeConditionalStatBonus && initiator && distNow === 1)
       ? (char.rangeConditionalStatBonus(simMe) || {}) : {};
     const wsm = (opts.fromWildSwing && char.wildSwingStatMods && simMe.exceeded)
-      ? (char.wildSwingStatMods(simMe) || {}) : {};
+      ? { ...(char.wildSwingStatMods(simMe) || {}) } : {};
+    if (opts.fromWildSwing && Array.isArray(simMe.boostsInPlay)) {
+      for (const b of simMe.boostsInPlay) {
+        const bws = b && b.card && b.card.boost && b.card.boost.wildSwingStatMods;
+        if (bws) {
+          for (const k of ['pow', 'spd', 'arm', 'grd']) {
+            if (bws[k]) wsm[k] = (wsm[k] || 0) + bws[k];
+          }
+        }
+      }
+    }
     const cancelBonus = (char.powBonusIfCanceledThisTurn && simMe.canceledThisTurn)
       ? (char.powBonusIfCanceledThisTurn(simMe) || 0) : 0;
     const actionStrikeBonus = (char.actionStrikePowBonus && simMe.actionStrikeThisTurn && simMe.exceeded)
@@ -357,7 +518,17 @@ const SimulateStrikePreview = (() => {
     const fub = (opts.faceUp && initiator && char.faceUpStatBonus && (!char.canGoFaceUp || char.canGoFaceUp(card)))
       ? (char.faceUpStatBonus(simMe) || {})
       : {};
-    for (const m of [cdm, mods, roleBoostMods, cm, nsm, esm, wsm, rcb, asm, chb, cardChargedMods, fuhaCharBonus, fuhaCardMods, kunaiSetMods, fangPoisonMods, normalsBoostMods, fub, oppCharDebuff]) addMods(m);
+    const wallJumpRevealMods = (mods.wallJumpEdgeBonus && (simMe.pos === 0 || simMe.pos === BOARD_SIZE - 1))
+      ? { pow: 2 } : {};
+    for (const m of [cdm, mods, roleBoostMods, cm, nsm, esm, wsm, rcb, asm, chb, cardChargedMods, fuhaCharBonus, fuhaCardMods, kunaiSetMods, wallJumpRevealMods, fangPoisonMods, normalsBoostMods, fub, oppCharDebuff]) addMods(m);
+    const baseKey = (card && card._baseCard && card._baseCard.key) || (card && card.key);
+    if (mods.conditionalAttackBuffs) {
+      for (const cab of mods.conditionalAttackBuffs) {
+        if (!cab.targetKey || cab.targetKey === baseKey) {
+          addMods(cab.statMods);
+        }
+      }
+    }
     if (cancelBonus > 0) positivePowBonus += cancelBonus;
     if (actionStrikeBonus > 0) positivePowBonus += actionStrikeBonus;
     if (oppPowDebuff > 0) positivePowBonus += oppPowDebuff;
@@ -372,6 +543,13 @@ const SimulateStrikePreview = (() => {
         if (card.hooks.powBonusIfInitiating > 0) positivePowBonus += card.hooks.powBonusIfInitiating;
       }
       if (card.hooks.armBonusIfDefending && !initiator) statTotal.arm += card.hooks.armBonusIfDefending;
+      if (typeof card.hooks.spdBonusMultiplier === 'function') {
+        const spdMult = card.hooks.spdBonusMultiplier(simMe, card, { fromWildSwing: !!opts.fromWildSwing }) || 1;
+        if (spdMult > 1) {
+          const baseSpd = card.spd || 0;
+          statTotal.spd = baseSpd + (statTotal.spd - baseSpd) * spdMult;
+        }
+      }
     }
     if (card.hooks && card.hooks.selfArmorZero) statTotal.arm = 0;
 
@@ -415,6 +593,7 @@ const SimulateStrikePreview = (() => {
       fromChargedCard,
       fuhaSpent,
       fuhaActive,
+      doublePositivePowBonuses: doublePow,
     };
   }
 
@@ -650,18 +829,36 @@ const SimulateStrikePreview = (() => {
     const initialDist = Math.abs(simMe.pos - simOpp.pos);
 
     const isFatality = !!(card.isFatality || card.type === 'fatality');
-    const ultraCost = ((card.type === 'ultra' || isFatality) && !gaugeCostsAreFree(simMe))
-      ? ((card.gaugeCost || 0) + (isEX && card.exExtraGaugeCost ? card.exExtraGaugeCost : 0))
-      : 0;
-    const exUltraCost = ((card.type === 'ultra' || isFatality) && !gaugeCostsAreFree(simMe))
-      ? ((card.gaugeCost || 0) + (card.exExtraGaugeCost || 0))
-      : 0;
-    const availableGaugeForCrit = Math.max(0, simMe.gauge.length - ultraCost);
     const rawHandCount = Array.isArray(mePub.handKeys) ? mePub.handKeys.filter(k => k === rawCard.key).length : 0;
     const invalidStrikeCard = !!(char && char.invalidStrikeCard && char.invalidStrikeCard(simMe, rawCard));
     const hasExPartner = fromChargedCard ? rawHandCount >= 1 : rawHandCount >= 2;
-    const canPreviewEX = !invalidStrikeCard && !isFatality && hasExPartner && (rawCard.type !== 'ultra' || simMe.gauge.length >= exUltraCost);
-    const criticalFree = hasFreeCriticalBoost(simMe, simOpp);
+    let canPreviewEX = !invalidStrikeCard && !isFatality && hasExPartner && !rawCard.alwaysMiss;
+    if (canPreviewEX) {
+      const exSimMe = makeSimPlayer(mePub, true, rawCard.key, true, fromChargedCard);
+      const exCard = buildEffectiveCard(rawCard, true);
+      const exUltraCost = effectiveUltraGaugeCost(exSimMe, exCard, true);
+      if (rawCard.type === 'ultra' && exSimMe.gauge.length < exUltraCost) {
+        canPreviewEX = false;
+      } else {
+        if (exUltraCost > 0) exSimMe.gauge.splice(Math.max(0, exSimMe.gauge.length - exUltraCost), exUltraCost);
+        const fCost = rawCard.forceCost || 0;
+        if (fCost > 0 && !spendForceFromSimPlayer(exSimMe, fCost)) canPreviewEX = false;
+      }
+    }
+
+    // Mirror payAttackCosts Gauge & Force deductions on simMe before stat evaluation
+    // so spdPerGaugeCard / powPerGaugeCardMax see exact remaining Gauge.
+    const ultraCost = effectiveUltraGaugeCost(simMe, card, isEX);
+    if (ultraCost > 0 && simMe.gauge.length >= ultraCost) {
+      const spent = simMe.gauge.splice(simMe.gauge.length - ultraCost, ultraCost);
+      simMe.discard.push(...spent);
+    }
+    const forceCost = card.forceCost || 0;
+    if (forceCost > 0) {
+      spendForceFromSimPlayer(simMe, forceCost);
+    }
+    const availableGaugeForCrit = simMe.gauge.length;
+    const criticalFree = hasFreeCriticalBoost(simMe, simOpp, rawCard);
     const hasCritEffect = !!(
       card.critical ||
       (char.extraCriticalStatsIfOpponentAtRange1 && initialDist === 1) ||
@@ -669,6 +866,10 @@ const SimulateStrikePreview = (() => {
     );
     const canPreviewCritical = !criticalFree && !!char.isStreetFighter && availableGaugeForCrit >= 1 && hasCritEffect;
     const criticalActive = criticalFree || (!!opts.criticalPaid && !!char.isStreetFighter && availableGaugeForCrit >= 1);
+    if (opts.criticalPaid && !criticalFree && char.isStreetFighter && simMe.gauge.length >= 1) {
+      const sc = simMe.gauge.splice(simMe.gauge.length - 1, 1);
+      simMe.discard.push(...sc);
+    }
 
     const fuhaAvail = Array.isArray(mePub.fuhaKeys) ? mePub.fuhaKeys.length : 0;
     const maxFuhaSpend = (char.hasFuha && !rawCard.alwaysMiss && fuhaAvail > 0)
@@ -692,12 +893,13 @@ const SimulateStrikePreview = (() => {
       isInitiator,
       criticalActive,
     });
-    const optionalBranches = detectOptionalBranches(card, simMe, availableGaugeForCrit);
+    const optionalBranches = detectOptionalBranches(card, simMe, simMe.gauge.length);
 
     let hasStochasticVariance = !!(
       (card.hooks && (card.hooks.wildSwing || card.hooks.stochastic)) ||
       card.type === 'wild_swing' ||
-      card.key === 'faust_what_could_this_be'
+      card.key === 'faust_what_could_this_be' ||
+      (card.key === 'koryuken' && simMe.deck.length === 0)
     );
 
     const startPos = simMe.pos;
@@ -755,7 +957,7 @@ const SimulateStrikePreview = (() => {
       const hasTailwind = !!(char.usesWhirlwind && simMe.whirlwindPos != null && !simMe._tailwindUsedThisAction && cappedAmt > 0);
       if (hasTailwind) {
         const probe = Engine.simulateMovementPath(simMe.pos, simOpp.pos, cappedAmt, mode, oppBlocksPass ? { blocksPassThrough: true } : {});
-        if (probe.path.includes(simMe.whirlwindPos)) {
+        if (Engine.prototype.pathEntersOrCrosses(probe.path, simMe.whirlwindPos)) {
           cappedAmt += 1;
           simMe._tailwindUsedThisAction = true;
           if (simMe.exceeded) powBonus += 1;
@@ -919,7 +1121,27 @@ const SimulateStrikePreview = (() => {
       addTopDeckToGauge: (p) => { if (p && p.id === simMe.id) effectsSet.add('+1 Gauge'); },
       addLowestCardFromHandToGauge: () => null,
       discardOpponentContinuousBoost: () => { effectsSet.add('Discard CPU boost'); },
-      reviveBestContinuousBoostFromDiscard: () => null,
+      reviveBestContinuousBoostFromDiscard: (player, opponent = null, _src = '', reviveOpts = {}) => {
+        if (!player || !Array.isArray(player.discard)) return null;
+        const cands = player.discard.filter(c => c && c.boost && c.boost.continuous);
+        if (cands.length === 0) return null;
+        const score = (c) => {
+          const b = c.boost || {};
+          const sm = b.statMods || {};
+          return Math.abs(sm.pow || 0) + Math.abs(sm.spd || 0) + Math.abs(sm.arm || 0) + Math.abs(sm.grd || 0) +
+            (b.rangeMaxBonus || 0) * 1.5 + (b.ignoreArmor ? 2 : 0) + (b.ignoreGuard ? 2 : 0) +
+            (b.stunImmune ? 2 : 0) + (b.grantsBeforeAdvance || b.grantsBeforeClose || b.grantsBeforePull || b.grantsBeforeRetreat ? 1.5 : 0) +
+            (typeof b.onHit === 'function' ? 1 : 0) + (typeof b.onEndOfStrike === 'function' ? 1 : 0);
+        };
+        const best = cands.reduce((a, b) => (score(b) > score(a) ? b : a));
+        const idx = player.discard.indexOf(best);
+        if (idx !== -1) player.discard.splice(idx, 1);
+        player.boostsInPlay.push({ card: best });
+        if (reviveOpts && reviveOpts.runImmediate && best.boost && best.boost.nowDraw && player.id === simMe.id) {
+          totalDraws += best.boost.nowDraw;
+        }
+        return best;
+      },
       placeEddie: (p, space) => {
         if (p && Number.isInteger(space)) {
           p.eddiePos = space;
@@ -1004,9 +1226,9 @@ const SimulateStrikePreview = (() => {
     };
 
     // 1. Boost-granted Before movement
+    const preBeforeBoostSig = (simMe.boostsInPlay || []).map(b => b.card && b.card.key).join(',');
     for (const b of simMe.boostsInPlay) {
       if (b.card && b.card.boost && b.card.boost.wallJumpEdgeBonus && (simMe.pos === 0 || simMe.pos === BOARD_SIZE - 1)) {
-        powBonus += 2;
         applyBeforeMove(2, 'advance');
       }
       const bonus = b.card && b.card.boost && b.card.boost.grantsNormalsBeforeAdvance;
@@ -1019,6 +1241,12 @@ const SimulateStrikePreview = (() => {
       if (allAdv) {
         const beforeSide = simMe.pos < simOpp.pos;
         applyBeforeMove(allAdv, 'advance');
+        if (beforeSide !== (simMe.pos < simOpp.pos)) simCtx.sideSwapped = true;
+      }
+      const edgeAdv = b.card && b.card.boost && b.card.boost.grantsBeforeAdvanceIfAtEdge;
+      if (edgeAdv && (simMe.pos === 0 || simMe.pos === BOARD_SIZE - 1)) {
+        const beforeSide = simMe.pos < simOpp.pos;
+        applyBeforeMove(edgeAdv, 'advance');
         if (beforeSide !== (simMe.pos < simOpp.pos)) simCtx.sideSwapped = true;
       }
       const closeBonus = b.card && b.card.boost && b.card.boost.grantsBeforeCloseWithBonus;
@@ -1037,6 +1265,30 @@ const SimulateStrikePreview = (() => {
       const retAmt = b.card && b.card.boost && b.card.boost.grantsBeforeRetreat;
       if (retAmt) {
         applyBeforeMove(retAmt, 'retreat');
+      }
+      const boostMoveSpec = b.card && b.card.boost && b.card.boost.grantsBeforeInteractiveMove;
+      if (boostMoveSpec && boostMoveSpec.kind === 'advance_or_retreat') {
+        const amt = boostMoveSpec.amount || 2;
+        const cappedAmt = cappedSelfMove(simMe, simOpp, amt, false);
+        const oppBlocksPass = Array.isArray(simOpp.boostsInPlay) && simOpp.boostsInPlay.some((ob) => ob && ob.card && ob.card.boost && ob.card.boost.blocksOpponentPassThrough);
+        const minR = stats.minRange != null ? stats.minRange : 1;
+        const maxR = stats.maxRange != null ? stats.maxRange : 1;
+        let bestDir = 'stay';
+        let bestScore = -Infinity;
+        for (const dir of ['stay', 'advance', 'retreat']) {
+          const endPos = dir === 'stay'
+            ? simMe.pos
+            : Engine.simulateMovementPath(simMe.pos, simOpp.pos, cappedAmt, dir, dir === 'advance' && oppBlocksPass ? { blocksPassThrough: true } : {}).endSpace;
+          const d = Math.abs(endPos - simOpp.pos);
+          const inBand = d >= minR && d <= maxR && !stats.oppRangeImmune.includes(d);
+          const sc = (inBand ? 10 : -Math.min(Math.abs(d - minR), Math.abs(d - maxR))) - Math.abs(endPos - 4) * 0.1;
+          if (sc > bestScore) { bestScore = sc; bestDir = dir; }
+        }
+        if (bestDir !== 'stay' && cappedAmt > 0) {
+          const beforeSide = simMe.pos < simOpp.pos;
+          applyBeforeMove(amt, bestDir);
+          if (beforeSide !== (simMe.pos < simOpp.pos)) simCtx.sideSwapped = true;
+        }
       }
     }
 
@@ -1060,10 +1312,23 @@ const SimulateStrikePreview = (() => {
         card.hooks.before(simCtx);
       } catch (_) {}
     }
+    const postBeforeBoostSig = (simMe.boostsInPlay || []).map(b => b.card && b.card.key).join(',');
+    if (postBeforeBoostSig !== preBeforeBoostSig) {
+      const refreshed = computeVisibleStats(simMe, simOpp, mePub, oppPub, card, {
+        ...opts,
+        fromChargedCard,
+        fuhaSpent: clampedFuhaSpent,
+        kunaiMode: clampedKunaiMode,
+        isInitiator,
+        criticalActive,
+      });
+      Object.assign(stats, refreshed);
+    }
     if (card.hooks && card.hooks.beforeInteractiveMove) {
       const spec = card.hooks.beforeInteractiveMove;
       const minR = stats.minRange != null ? stats.minRange : 1;
       const maxR = stats.maxRange != null ? stats.maxRange : 1;
+      const oppBlocksPass = Array.isArray(simOpp.boostsInPlay) && simOpp.boostsInPlay.some((b) => b && b.card && b.card.boost && b.card.boost.blocksOpponentPassThrough);
       if (spec.kind === 'advance') {
         const minSt = spec.min || 0;
         const maxSt = spec.max || 3;
@@ -1073,9 +1338,9 @@ const SimulateStrikePreview = (() => {
         let bestScore = -Infinity;
         for (let st = minSt; st <= maxSt; st++) {
           const cappedAmt = cappedSelfMove(simMe, simOpp, st, false);
-          const simRes = Engine.simulateMovementPath(simMe.pos, simOpp.pos, cappedAmt, 'advance', {});
+          const simRes = Engine.simulateMovementPath(simMe.pos, simOpp.pos, cappedAmt, 'advance', oppBlocksPass ? { blocksPassThrough: true } : {});
           const d = Math.abs(simRes.endSpace - simOpp.pos);
-          const inBand = d >= minR && d <= maxR && !(avoidsCross && simRes.didCrossUp);
+          const inBand = d >= minR && d <= maxR && !stats.oppRangeImmune.includes(d) && !(avoidsCross && simRes.didCrossUp);
           let sc = (inBand ? 10 : -Math.abs(d - minR)) + (wantsCross && simRes.didCrossUp ? 3 : 0);
           if (sc > bestScore) { bestScore = sc; bestSteps = st; }
         }
@@ -1093,7 +1358,7 @@ const SimulateStrikePreview = (() => {
           const cappedAmt = cappedSelfMove(simMe, simOpp, st, false);
           const simRes = Engine.simulateMovementPath(simMe.pos, simOpp.pos, cappedAmt, 'retreat', {});
           const d = Math.abs(simRes.endSpace - simOpp.pos);
-          const inBand = d >= minR && d <= maxR;
+          const inBand = d >= minR && d <= maxR && !stats.oppRangeImmune.includes(d);
           const sc = (inBand ? 10 : -Math.min(Math.abs(d - minR), Math.abs(d - maxR))) - Math.abs(simRes.endSpace - 4) * 0.1;
           if (sc > bestScore) { bestScore = sc; bestSteps = st; }
         }
@@ -1107,7 +1372,7 @@ const SimulateStrikePreview = (() => {
         for (let sp = Math.max(0, simMe.pos - maxDist); sp <= Math.min(BOARD_SIZE - 1, simMe.pos + maxDist); sp++) {
           if (sp === simOpp.pos) continue;
           const d = Math.abs(sp - simOpp.pos);
-          const inBand = d >= minR && d <= maxR;
+          const inBand = d >= minR && d <= maxR && !stats.oppRangeImmune.includes(d);
           const sc = (inBand ? 10 : -Math.abs(d - minR)) - Math.abs(sp - 4) * 0.1;
           if (sc > bestScore) { bestScore = sc; bestSpace = sp; }
         }
@@ -1145,9 +1410,9 @@ const SimulateStrikePreview = (() => {
         let bestDir = 'advance';
         let bestScore = -Infinity;
         for (const dir of ['advance', 'retreat']) {
-          const simRes = Engine.simulateMovementPath(simMe.pos, simOpp.pos, cappedAmt, dir, {});
+          const simRes = Engine.simulateMovementPath(simMe.pos, simOpp.pos, cappedAmt, dir, dir === 'advance' && oppBlocksPass ? { blocksPassThrough: true } : {});
           const d = Math.abs(simRes.endSpace - simOpp.pos);
-          const inBand = d >= minR && d <= maxR;
+          const inBand = d >= minR && d <= maxR && !stats.oppRangeImmune.includes(d);
           const sc = (inBand ? 10 : -Math.min(Math.abs(d - minR), Math.abs(d - maxR))) - Math.abs(simRes.endSpace - 4) * 0.1;
           if (sc > bestScore) { bestScore = sc; bestDir = dir; }
         }
@@ -1236,9 +1501,6 @@ const SimulateStrikePreview = (() => {
     if (card.hooks && card.hooks.liveRangePowBonus && postBeforeDist === card.hooks.liveRangePowBonus.range) {
       powBonus += card.hooks.liveRangePowBonus.pow || 0;
     }
-    if (char.usesWhirlwind && simMe.whirlwindPos != null && simOpp.pos === simMe.whirlwindPos) {
-      powBonus += 1;
-    }
 
     const hitboxSpaces = computeHitboxSpaces(attackOrigin, stats.minRange, stats.maxRange, card);
     const passiveRangeInclude = !!(char.sideSwapRangeInclude && didCrossUp) || !!(card.rangeIncludeIfSideSwapped && didCrossUp);
@@ -1316,6 +1578,7 @@ const SimulateStrikePreview = (() => {
     });
 
     if (!willWhiff) {
+      const oppOnWhirlwindAtHitStart = !!(char.usesWhirlwind && simMe.whirlwindPos != null && simOpp.pos === simMe.whirlwindPos);
       const hitCtx = {
         ...simCtx,
         engine: hitEngine,
@@ -1442,13 +1705,17 @@ const SimulateStrikePreview = (() => {
         const detDmg = detBoost.card.boost.hitOptionalDetonatePoison || 2;
         effectsSet.add(`May detonate Poison (−${detDmg} Life)`);
       }
+      if (char.usesWhirlwind && (oppOnWhirlwindAtHitStart || (simMe.whirlwindPos != null && simOpp.pos === simMe.whirlwindPos))) {
+        powBonus += 1;
+      }
 
       simCtx.powBonus = hitCtx.powBonus;
       simCtx.ignoreGuardThisHit = hitCtx.ignoreGuardThisHit;
     }
 
     // Finalize effective POW & ignore flags after Before + Hit hooks
-    stats.pow += powBonus + (simCtx.powBonus || 0);
+    const extraPowBonus = powBonus + (simCtx.powBonus || 0);
+    stats.pow += (stats.doublePositivePowBonuses && extraPowBonus > 0) ? extraPowBonus * 2 : extraPowBonus;
     if (simCtx.ignoreGuardThisHit) stats.ignoreGuard = true;
     if (criticalActive && char.grantsMutualCriticalPow) {
       const mutPow = (char.grantsMutualCriticalPow(simMe) || {}).pow || 0;
@@ -1699,14 +1966,22 @@ const PreviewMemo = (() => {
       a.exceeded ? 1 : 0, o.exceeded ? 1 : 0,
       a.canceledThisTurn ? 1 : 0, a.actionStrikeThisTurn ? 1 : 0, a.forceEdgeInnateBonusThisTurn ? 1 : 0,
       a.eddiePos, o.eddiePos,
+      a.whirlwindPos, o.whirlwindPos,
+      a.kunai || 0, o.kunai || 0,
+      a.poisoned ? 1 : 0, o.poisoned ? 1 : 0,
+      (a.poisonClouds || []).join(','), (o.poisonClouds || []).join(','),
+      a.deusSummoned ? 1 : 0,
+      (a.knownDeckTop || []).join(','),
       (a.handKeys || []).join(','),
       (a.gaugeKeys || []).length,
+      (a.discardKeys || []).join(','),
       a.chargedCardKey || '',
       o.hasChargedCard ? 1 : 0,
       (a.fuhaKeys || []).join(','),
       (o.fuhaKeys || []).join(','),
       (a.boostKeys || []).join(','),
       (o.boostKeys || []).join(','),
+      o.strikeFocusActive ? 1 : 0,
     ].join('|');
   }
 
@@ -1764,6 +2039,7 @@ const StrikePreviewController = (() => {
       useOptionalBranch: activeHover.useOptionalBranch,
       criticalPaid: activeHover.criticalPaid,
       fuhaSpent: activeHover.fuhaSpent || 0,
+      kunaiMode: activeHover.kunaiMode || 'none',
       isInitiator: G.mode !== 'defend_select',
     });
     if (typeof ArenaTelegraphRenderer !== 'undefined') {
@@ -1792,6 +2068,7 @@ const StrikePreviewController = (() => {
         useOptionalBranch: sameCard ? !!activeHover.useOptionalBranch : false,
         criticalPaid: sameCard ? !!activeHover.criticalPaid : false,
         fuhaSpent: sameCard ? (activeHover.fuhaSpent || 0) : 0,
+        kunaiMode: sameCard ? (activeHover.kunaiMode || 'none') : 'none',
       };
       refresh();
     });
@@ -1884,6 +2161,7 @@ const StrikePreviewController = (() => {
       useOptionalBranch: sameCard ? !!activeHover.useOptionalBranch : false,
       criticalPaid: sameCard ? !!activeHover.criticalPaid : false,
       fuhaSpent: sameCard ? (activeHover.fuhaSpent || 0) : 0,
+      kunaiMode: sameCard ? (activeHover.kunaiMode || 'none') : 'none',
     };
     refresh();
   }

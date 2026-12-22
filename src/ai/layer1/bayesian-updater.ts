@@ -13,7 +13,7 @@
  */
 
 import { BeliefState } from './belief-state.ts';
-import { BoardState, CardDescriptor, ObservedAction } from './types.ts';
+import { BoardState, CardDescriptor, CardPool, ObservedAction } from './types.ts';
 
 export interface BayesianTellParams {
   // Tell 1: Paid Move (especially into Range 1) instead of Striking
@@ -93,8 +93,39 @@ export interface BeliefUpdateReport {
   readonly summary: string;
 }
 
-function isStrongThreatCard(card: CardDescriptor): boolean {
-  return !card.alwaysMiss && (card.pow >= 5 || card.spd >= 5 || card.type === 'ultra');
+export function isStrongThreatCard(
+  card: CardDescriptor,
+  pool?: CardPool,
+  board?: BoardState,
+): boolean {
+  if (card.alwaysMiss) return false;
+  if (pool) return pool.isStrongThreatCard(card, board);
+  return card.pow >= 5 || card.spd >= 5 || card.type === 'ultra';
+}
+
+function getCardThreatWeight(
+  card: CardDescriptor,
+  pool: CardPool,
+  board: BoardState,
+): number {
+  return pool.getCardThreatWeight(card, board);
+}
+
+function buildReachOpts(board: BoardState, isInitiating: boolean) {
+  return {
+    isInitiating,
+    boostMods: board.oppBoostMods,
+    oppEddiePos: board.oppEddiePos,
+    oppWhirlwindPos: board.oppWhirlwindPos,
+    oppBoostCount: board.oppBoostCount,
+    oppHandCount: board.oppHandCount,
+    ourPos: board.ourPos,
+    oppPos: board.oppPos,
+    oppFuhaCount: board.oppFuhaCount,
+    oppKunai: board.oppKunai,
+    oppGaugeCount: board.oppGaugeCount,
+    oppExceeded: board.oppExceeded,
+  };
 }
 
 function isDefensiveStaple(card: CardDescriptor): boolean {
@@ -182,42 +213,28 @@ export class BayesianUpdater {
         continue;
       }
 
-      const reachesTarget = pool.canReach(card, action.toDist, {
-        isInitiating: true,
-        boostMods: board.oppBoostMods,
-        oppEddiePos: board.oppEddiePos,
-        ourPos: board.ourPos,
-        oppFuhaCount: board.oppFuhaCount,
-        oppGaugeCount: board.oppGaugeCount,
-        oppExceeded: board.oppExceeded,
-      });
-      const reachedPrev = pool.canReach(card, action.fromDist, {
-        isInitiating: true,
-        boostMods: board.oppBoostMods,
-        oppEddiePos: board.oppEddiePos,
-        ourPos: board.ourPos,
-        oppFuhaCount: board.oppFuhaCount,
-        oppGaugeCount: board.oppGaugeCount,
-        oppExceeded: board.oppExceeded,
-      });
+      const reachOpts = buildReachOpts(board, true);
+      const reachesTarget = pool.canReach(card, action.toDist, reachOpts);
+      const reachedPrev = pool.canReach(card, action.fromDist, reachOpts);
+      const threatWeight = getCardThreatWeight(card, pool, board);
 
       if (reachesTarget && !reachedPrev) {
         // Primary signal: card was dead at fromDist and becomes live at toDist.
-        let boost = p.moveTargetRangeBoost * commitmentMult;
-        if (isRange1Commitment && (card.spd >= 5 || card.pow >= 5 || card.range?.[1] === 1)) {
-          boost += p.moveRange1FinishBonus;
+        let boost = p.moveTargetRangeBoost * commitmentMult * (0.85 + 0.3 * threatWeight);
+        if (isRange1Commitment && (pool.isStrongThreatCard(card, board) || card.range?.[1] === 1)) {
+          boost += p.moveRange1FinishBonus * (0.75 + 0.45 * threatWeight);
         }
         applyDelta(i, boost);
       } else if (reachesTarget && reachedPrev) {
         // Mildly positive if entering Range 1 improves pressure (e.g. Grasp/Assault/Sweep overlap),
         // otherwise neutral since they could have struck before moving.
-        if (isRange1Commitment && card.spd >= 5) {
-          applyDelta(i, p.moveRange1FinishBonus * 0.6);
+        if (isRange1Commitment && (card.spd >= pool.kitP75Spd || pool.isStrongThreatCard(card, board))) {
+          applyDelta(i, p.moveRange1FinishBonus * (0.45 + 0.3 * threatWeight));
         }
       } else if (!reachesTarget && reachedPrev) {
         // Strong negative evidence: they paid Force to walk OUT of this card's range
         // instead of striking with it from fromDist.
-        applyDelta(i, p.movePrevRangePenalty * commitmentMult);
+        applyDelta(i, p.movePrevRangePenalty * commitmentMult * (0.85 + 0.25 * threatWeight));
       }
     }
 
@@ -243,21 +260,15 @@ export class BayesianUpdater {
     const threatScale = inOurThreatRange ? 1.0 : p.passiveOutOfThreatScale;
     // Change Cards is an even stronger admission of a bricked hand than Prepare.
     const actionScale = kind === 'change_cards' ? 1.15 : 1.0;
+    const reachOpts = buildReachOpts(board, true);
 
     for (let i = 0; i < pool.size; i++) {
       const card = pool.cards[i];
       const affordable = pool.isStrikeAffordableAndValid(card, board);
-      const reachesNow =
-        affordable &&
-        pool.canReach(card, board.currentDist, {
-          isInitiating: true,
-          boostMods: board.oppBoostMods,
-          oppEddiePos: board.oppEddiePos,
-          ourPos: board.ourPos,
-        });
+      const reachesNow = affordable && pool.canReach(card, board.currentDist, reachOpts);
 
       if (reachesNow) {
-        const threatWeight = isStrongThreatCard(card) ? 1.15 : 0.85;
+        const threatWeight = 0.78 + 0.45 * getCardThreatWeight(card, pool, board);
         applyDelta(i, p.passiveInThreatViablePenalty * threatWeight * threatScale * actionScale);
       } else if (isDefensiveStaple(card)) {
         // If standing in threat range and spending Change Cards, slightly less likely they're
@@ -298,10 +309,11 @@ export class BayesianUpdater {
 
     const notes: string[] = [];
 
+    const reachOpts = buildReachOpts(board, true);
     // Sub-case A: Discarding a premium defensive staple (Block / Focus)
     if (isDefensiveStaple(discCard)) {
       if (inThreat || board.oppLife <= 12) {
-        // Pitching Block/Focus under pressure signals either a redundant 2nd copy or a fast/lethal threat.
+        // Pitching Block/Focus under pressure signals either a redundant 2nd copy or a kit-strong threat.
         if (remainingUnknownCopies > 0) {
           applyDelta(discIdx, p.discardDefensiveDuplicateBoost);
           notes.push('redundant defensive copy plausible');
@@ -311,15 +323,11 @@ export class BayesianUpdater {
           const other = pool.cards[i];
           if (
             pool.isStrikeAffordableAndValid(other, board) &&
-            pool.canReach(other, evalDist, {
-              isInitiating: true,
-              boostMods: board.oppBoostMods,
-              oppEddiePos: board.oppEddiePos,
-              ourPos: board.ourPos,
-            }) &&
-            isStrongThreatCard(other)
+            pool.canReach(other, evalDist, reachOpts) &&
+            pool.isStrongThreatCard(other, board)
           ) {
-            applyDelta(i, p.discardBlockThreatAltBoost);
+            const tw = getCardThreatWeight(other, pool, board);
+            applyDelta(i, p.discardBlockThreatAltBoost * (0.75 + 0.4 * tw));
           }
         }
         notes.push(`pitched ${discCard.name} under pressure -> boosted Range-${evalDist} threats`);
@@ -329,7 +337,7 @@ export class BayesianUpdater {
       }
     }
     // Sub-case B: 2-Force Ultra efficiency pitch
-    else if (discCard.forceValue === 2 && (action.forceNeeded >= 2 || discCard.gaugeCost > board.oppGaugeCount)) {
+    else if (discCard.forceValue === 2 && (action.forceNeeded >= 2 || !pool.isStrikeAffordableAndValid(discCard, board))) {
       // Pro players routinely pitch an unaffordable Ultra for 2 Force; minimal negative read on 2nd copy.
       applyDelta(discIdx, p.discardUltraEconomyNudge);
       notes.push(`2-Force Ultra economy pitch (${discCard.name})`);
@@ -338,16 +346,12 @@ export class BayesianUpdater {
     else {
       const discWasViable =
         pool.isStrikeAffordableAndValid(discCard, board) &&
-        pool.canReach(discCard, evalDist, {
-          isInitiating: true,
-          boostMods: board.oppBoostMods,
-          oppEddiePos: board.oppEddiePos,
-          ourPos: board.ourPos,
-        });
+        pool.canReach(discCard, evalDist, reachOpts);
 
       if (discWasViable && remainingUnknownCopies > 0) {
         // Pitching a live threat at evalDist strongly argues against breaking an EX pair.
-        applyDelta(discIdx, p.discardViableExBreakPenalty);
+        const tw = getCardThreatWeight(discCard, pool, board);
+        applyDelta(discIdx, p.discardViableExBreakPenalty * (0.85 + 0.25 * tw));
         notes.push(
           `pitched live ${discCard.name} -> penalized remaining copy (unlikely to break EX pair)`,
         );
@@ -375,6 +379,7 @@ export class BayesianUpdater {
 
     const p = this.params;
     const pool = state.pool;
+    const reachOpts = buildReachOpts(board, true);
 
     for (let i = 0; i < pool.size; i++) {
       const card = pool.cards[i];
@@ -391,20 +396,13 @@ export class BayesianUpdater {
         continue;
       }
 
-      const reaches = pool.canReach(card, action.dist, {
-        isInitiating: true,
-        boostMods: board.oppBoostMods,
-        oppEddiePos: board.oppEddiePos,
-        ourPos: board.ourPos,
-        oppFuhaCount: board.oppFuhaCount,
-        oppGaugeCount: board.oppGaugeCount,
-        oppExceeded: board.oppExceeded,
-      });
+      const reaches = pool.canReach(card, action.dist, reachOpts);
 
       if (reaches) {
         let boost = p.strikeInRangeBoost;
-        if (isStrongThreatCard(card)) {
-          boost += p.strikeFastPowerBonus;
+        if (pool.isStrongThreatCard(card, board)) {
+          const tw = getCardThreatWeight(card, pool, board);
+          boost += p.strikeFastPowerBonus * (0.65 + 0.65 * tw);
         }
         applyDelta(i, boost);
       } else {
@@ -445,19 +443,18 @@ export class BayesianUpdater {
             ? 'cancel_declined'
             : 'default';
 
+    const initReachOpts = buildReachOpts(board, true);
+    const defReachOpts = buildReachOpts(board, false);
+
     if (resolvedKind === 'cancel_committed') {
       const targetDist = action.postBoostDist ?? board.currentDist;
       for (let i = 0; i < pool.size; i++) {
         const card = pool.cards[i];
         if (!pool.isStrikeAffordableAndValid(card, board)) continue;
-        const reachesPost = pool.canReach(card, targetDist, {
-          isInitiating: true,
-          boostMods: board.oppBoostMods,
-          oppEddiePos: board.oppEddiePos,
-          ourPos: board.ourPos,
-        });
+        const reachesPost = pool.canReach(card, targetDist, initReachOpts);
         if (reachesPost) {
-          const bonus = p.boostCancelCommittedBonus + (isStrongThreatCard(card) ? 0.1 : 0);
+          const tw = getCardThreatWeight(card, pool, board);
+          const bonus = p.boostCancelCommittedBonus + (pool.isStrongThreatCard(card, board) ? 0.1 * tw : 0);
           applyClamped(i, bonus);
         } else if (!isDefensiveStaple(card)) {
           applyClamped(i, p.boostCancelCommittedOffRangePenalty);
@@ -468,19 +465,14 @@ export class BayesianUpdater {
 
     if (resolvedKind === 'passive_battery_or_trap') {
       // Passive Gauge batteries and defensive traps do NOT imply a bricked attack hand;
-      // gently up-weight defensive staples & fast counter-attacks only.
+      // gently up-weight defensive staples & fast/kit-strong counter-attacks only.
       for (let i = 0; i < pool.size; i++) {
         const card = pool.cards[i];
         const fastCounter =
           !card.alwaysMiss &&
-          card.spd >= 5 &&
+          (card.spd >= pool.kitP75Spd || card.spd >= 5 || card.arm >= 2) &&
           pool.isStrikeAffordableAndValid(card, board) &&
-          pool.canReach(card, board.currentDist, {
-            isInitiating: false,
-            boostMods: board.oppBoostMods,
-            oppEddiePos: board.oppEddiePos,
-            ourPos: board.ourPos,
-          });
+          pool.canReach(card, board.currentDist, defReachOpts);
         if (isDefensiveStaple(card) || fastCounter) {
           applyClamped(i, p.boostPassiveTrapDefenseBonus);
         }
@@ -494,12 +486,7 @@ export class BayesianUpdater {
         const card = pool.cards[i];
         const reachesNow =
           pool.isStrikeAffordableAndValid(card, board) &&
-          pool.canReach(card, board.currentDist, {
-            isInitiating: true,
-            boostMods: board.oppBoostMods,
-            oppEddiePos: board.oppEddiePos,
-            ourPos: board.ourPos,
-          });
+          pool.canReach(card, board.currentDist, initReachOpts);
         if (reachesNow) {
           applyClamped(i, p.boostCancelDeclinedPenalty);
         } else if (savingForExceed || card.type === 'ultra') {
@@ -513,12 +500,7 @@ export class BayesianUpdater {
       const card = pool.cards[i];
       if (
         pool.isStrikeAffordableAndValid(card, board) &&
-        pool.canReach(card, board.currentDist, {
-          isInitiating: true,
-          boostMods: board.oppBoostMods,
-          oppEddiePos: board.oppEddiePos,
-          ourPos: board.ourPos,
-        })
+        pool.canReach(card, board.currentDist, initReachOpts)
       ) {
         applyClamped(i, p.boostPlayedCurrentRangePenalty);
       }

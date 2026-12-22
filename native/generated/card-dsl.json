@@ -7099,7 +7099,7 @@
           "arm": 0,
           "grd": 5,
           "text": "Whenever your opponent hits you at Range 1 during this Strike, they lose 2 Life.\nHit: You may Push 1.",
-          "boostText": "[+] +2 POW, +2 GRD. Whenever your opponent hits you at Range 1 during this Strike, gain 1 Gauge and draw 1 card.",
+          "boostText": "[+] +2 POW, +2 GRD. Whenever your opponent hits you at Range 1 during this Strike, add the top card of your deck to your Gauge and draw 1 card.",
           "criticalText": "Critical: +0~1 RNG and +2 GRD.",
           "hooks": {
             "interactiveHit": "grasp_move",
@@ -12952,7 +12952,7 @@
           "arm": 0,
           "grd": 4,
           "text": "Before: Retreat 1.",
-          "boostText": "Gain 1 Gauge and draw 1 card.",
+          "boostText": "Add the top card of your deck to your Gauge and draw 1 card.",
           "hooks": {},
           "boost": {
             "force": 0,
@@ -13392,7 +13392,7 @@
           "spd": 6,
           "arm": 0,
           "grd": 0,
-          "text": "Before: Ignore Armor.\nHit: Gain 1 Gauge.",
+          "text": "Before: Ignore Armor.\nHit: Add the top card of your deck to your Gauge.",
           "boostText": "[+] +1 POW. Ignore Guard.",
           "hooks": {
             "ignoreArmor": true
@@ -13637,7 +13637,7 @@
           "spd": 4,
           "arm": 0,
           "grd": 0,
-          "text": "Before: If the opponent is at Range 4 or more, +1 POW.\nHit: Gain 1 Gauge.",
+          "text": "Before: If the opponent is at Range 4 or more, +1 POW.\nHit: Add the top card of your deck to your Gauge.",
           "boostText": "[+] +1 RNG, +1 SPD.",
           "hooks": {},
           "boost": {
@@ -13872,8 +13872,8 @@
       "isStreetFighter": false,
       "isMortalKombat": true,
       "isCustom": true,
-      "innateText": "Innate — When you initiate a Strike with a Special or Ultra, you may set it face up for +1 POW. Hit (Face Up): Gain 1 Gauge.",
-      "exceedText": "Exceeded — When you Exceed, draw 1 card. When you initiate a Strike with a Special or Ultra, you may set it face up for +1 POW and +1 SPD. Hit (Face Up): Gain 1 Gauge and Gain Advantage.",
+      "innateText": "Innate — When you initiate a Strike with a Special or Ultra, you may set it face up for +1 POW. Hit (Face Up): Add the top card of your deck to your Gauge.",
+      "exceedText": "Exceeded — When you Exceed, draw 1 card. When you initiate a Strike with a Special or Ultra, you may set it face up for +1 POW and +1 SPD. Hit (Face Up): Add the top card of your deck to your Gauge and Gain Advantage.",
       "blurb": "Hollywood action star and Earthrealm martial artist. Calls his shot with Face-Up Specials to build emerald shadow Gauge, takes Advantage in Exceed, and ends bouts with Head Uppercut.",
       "specials": [
         {
@@ -13947,7 +13947,7 @@
           "spd": 4,
           "arm": 0,
           "grd": 0,
-          "text": "Before: Retreat 1.\nHit: Gain 1 Gauge.",
+          "text": "Before: Retreat 1.\nHit: Add the top card of your deck to your Gauge.",
           "boostText": "[+] +0~1 RNG, +1 POW.",
           "hooks": {},
           "boost": {
@@ -14445,7 +14445,7 @@
           "spd": 4,
           "arm": 0,
           "grd": 0,
-          "text": "Hit: Gain 1 Gauge.",
+          "text": "Hit: Add the top card of your deck to your Gauge.",
           "boostText": "[+] +0~1 RNG, +1 SPD.",
           "hooks": {},
           "boost": {
@@ -14737,7 +14737,7 @@
           "spd": 3,
           "arm": 1,
           "grd": 3,
-          "text": "Attacks at Range 4+ do not hit you.\nHit: Gain 1 Gauge.",
+          "text": "Attacks at Range 4+ do not hit you.\nHit: Add the top card of your deck to your Gauge.",
           "criticalText": "+2 POW.",
           "boostText": "[+] Attacks at Range 4+ do not hit you. +1 ARM.",
           "hooks": {
@@ -15165,8 +15165,8 @@
       "exceedCost": 4,
       "isStreetFighter": false,
       "isCustom": true,
-      "innateText": "Innate — After: If your attack dealt 5 or more damage, gain 1 Gauge.",
-      "exceedText": "Exceeded — When you Exceed, Close 2 and draw 1 card. Your Specials and Ultras have +1 POW. After: If your attack dealt 5 or more damage, gain 1 Life and 1 Gauge.",
+      "innateText": "Innate — After: If your attack dealt 5 or more damage, add the top card of your deck to your Gauge.",
+      "exceedText": "Exceeded — When you Exceed, Close 2 and draw 1 card. Your Specials and Ultras have +1 POW. After: If your attack dealt 5 or more damage, gain 1 Life and add the top card of your deck to your Gauge.",
       "blurb": "Exuberant beastkin squirrel brawler armed with heavy brass tonfas. Fuels 4-Gauge Exceed and Overdrive snowballs from heavy 5+ damage impacts, culminating in Planet Crusher.",
       "specials": [
         {
@@ -16107,7 +16107,7 @@
           "spd": 3,
           "arm": 0,
           "grd": 2,
-          "text": "Hit: Gain 1 Gauge. Push 1.",
+          "text": "Hit: Add the top card of your deck to your Gauge. Push 1.",
           "criticalText": "+1 POW, +2 SPD.",
           "boostText": "Gain 2 Life. Draw 1.",
           "hooks": {},

@@ -185,6 +185,7 @@ export interface StrikeYieldRequest {
   readonly defaultSpace?: number;
   readonly cardRange?: readonly [number, number] | null;
   readonly prefersCrossUp?: boolean;
+  readonly selfCannotHitIfSideSwap?: boolean;
   readonly stepBySpace?: Readonly<Record<number, number>>;
   readonly moveBySpace?: Readonly<Record<number, { readonly dir: string; readonly steps: number }>>;
   readonly options?: readonly { readonly key: string; readonly label?: string }[];

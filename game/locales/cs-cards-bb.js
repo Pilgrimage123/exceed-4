@@ -60,8 +60,8 @@
       },
       makoto: {
         blurb: 'Nespoutaná veverčí bojovnice s těžkými mosaznými tonfami. Z každého tvrdého zásahu za 5+ poškození nabíjí 4-Ukazatelový Exceed a lavinu Přetížení vrcholící Astrálním úderem Planet Crusher.',
-        innateText: 'Základní — Po: Pokud tvůj útok způsobil 5 nebo více poškození, získej 1 Ukazatel.',
-        exceedText: 'Exceed — Při aktivaci Exceedu Přiblížení 2 a dober 1 kartu. Tvé Speciální a Ultra karty mají +1 Síla. Po: Pokud tvůj útok způsobil 5 nebo více poškození, získej 1 život a 1 Ukazatel.',
+        innateText: 'Základní — Po: Pokud tvůj útok způsobil 5 nebo více poškození, přidej vrchní kartu Balíčku do Ukazatele.',
+        exceedText: 'Exceed — Při aktivaci Exceedu Přiblížení 2 a dober 1 kartu. Tvé Speciální a Ultra karty mají +1 Síla. Po: Pokud tvůj útok způsobil 5 nebo více poškození, získej 1 život a přidej vrchní kartu Balíčku do Ukazatele.',
         overdriveText: 'Vyber: Přiblížení 1 nebo Dober 1.',
       },
     },

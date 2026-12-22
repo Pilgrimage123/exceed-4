@@ -721,3 +721,76 @@ test('Wave 5 Custom MK/BB/GGST 72-position reachability parity sweep (Engine vs 
   }
   assert.deepEqual(mismatches, [], `Wave 5 false-negative mismatches:\n${mismatches.join('\n')}`);
 });
+
+test('All custom fighters specify an explicit Gauge source (EN & CS) and addTopDeckToGauge conserves cards', () => {
+  const files = [
+    'game/events.js',
+    'game/cards.js',
+    'game/engine.js',
+    'game/i18n.js',
+    'game/locales/cs-ui.js',
+    'game/locales/cs-cards-normals.js',
+    'game/locales/cs-cards-sf.js',
+    'game/locales/cs-cards-gg.js',
+    'game/locales/cs-cards-bb.js',
+    'game/locales/cs-cards-mk.js',
+  ];
+  const code = files.map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n;\n');
+  const sb: Record<string, any> = {
+    console, Math, Object, Array, Map, Set, Number, String, Boolean, RegExp, Date, Error, JSON,
+    setTimeout: () => 0, clearTimeout: () => {},
+    window: {}, location: { reload: () => {} },
+    localStorage: { _m: new Map<string, string>(), getItem(k: string) { return this._m.get(k) ?? null; }, setItem(k: string, v: string) { this._m.set(k, String(v)); } },
+    document: { documentElement: { lang: 'en' }, title: '', body: { classList: { add() {}, remove() {} }, dataset: {} }, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [] },
+  };
+  vm.createContext(sb);
+  vm.runInContext(`${code}\n;globalThis.CHARACTERS=CHARACTERS;globalThis.Engine=Engine;globalThis.I18n=I18n;`, sb);
+
+  const violations: string[] = [];
+  const customKeys = Object.keys(sb.CHARACTERS).filter((k) => sb.CHARACTERS[k].isCustom);
+  assert.ok(customKeys.length >= 22, `Expected at least 22 custom fighters, got ${customKeys.length}`);
+
+  const checkPair = (id: string, en: string, cs: string) => {
+    if (/\bgain\s+(?:\d+|a|an)\s+(?:extra\s+)?gauge\b/i.test(en) || /\bgain\s+\d+\s+life\s+and\s+\d+\s+gauge\b/i.test(en)) {
+      violations.push(`EN sourceless gain gauge: ${id} -> ${en}`);
+    }
+    if (/\bzísk(?:ej|á|áš|at)\s+(?:\d+|jednu|jeden)\s+(?:kartu\s+do\s+)?ukazatel/i.test(cs) || /\bzísk(?:ej|á|áš|at)\s+\d+\s+život\w*\s+a\s+\d+\s+ukazatel/i.test(cs)) {
+      violations.push(`CS sourceless gain gauge: ${id} -> ${cs}`);
+    }
+    if (/top card of your deck to your Gauge/i.test(en) && !/vrchní kartu Balíčku do Ukazatele/i.test(cs)) {
+      violations.push(`CS missing top-of-deck Gauge source: ${id} -> ${cs}`);
+    }
+  };
+
+  for (const ck of customKeys) {
+    const ch = sb.CHARACTERS[ck];
+    vm.runInContext(`I18n.setLang('cs')`, sb);
+    checkPair(`${ck}.innateText`, ch.innateText || '', sb.I18n.charField(ck, 'innateText', ch.innateText || ''));
+    checkPair(`${ck}.exceedText`, ch.exceedText || '', sb.I18n.charField(ck, 'exceedText', ch.exceedText || ''));
+    for (const sp of ch.specials || []) {
+      checkPair(`${ck}.${sp.key}.text`, sp.text || '', sb.I18n.cardText(sp, sp.text || ''));
+      checkPair(`${ck}.${sp.key}.boostText`, sp.boostText || '', sb.I18n.cardBoostText(sp, sp.boostText || ''));
+    }
+    vm.runInContext(`I18n.setLang('en')`, sb);
+  }
+  assert.deepEqual(violations, [], `Custom fighter Gauge source violations:\n${violations.join('\n')}`);
+
+  // Verify addTopDeckToGauge moves the top card from deck -> gauge without minting cards
+  const eng = new sb.Engine('scorpion', 'ryu', { silent: true, seed: 42 });
+  const p1 = eng.P('p1');
+  const deckBefore = p1.deck.length;
+  const gaugeBefore = p1.gauge.length;
+  const expectedTop = p1.deck[p1.deck.length - 1];
+  const moved = eng.addTopDeckToGauge(p1, 'Demon Breath');
+  assert.equal(moved, expectedTop);
+  assert.equal(p1.deck.length, deckBefore - 1);
+  assert.equal(p1.gauge.length, gaugeBefore + 1);
+  assert.equal(p1.gauge[p1.gauge.length - 1], expectedTop);
+
+  // When deck is empty, no card is fabricated out of thin air
+  p1.deck = [];
+  const gaugeAtEmpty = p1.gauge.length;
+  assert.equal(eng.addTopDeckToGauge(p1, 'Demon Breath'), null);
+  assert.equal(p1.gauge.length, gaugeAtEmpty);
+});
+

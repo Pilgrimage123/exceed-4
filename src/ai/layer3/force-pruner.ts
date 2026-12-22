@@ -9,6 +9,7 @@
 import {
   getEffectiveCardGaugeCost,
   isHighValueFreeContinuousBoost,
+  probeOnExceedMeta,
 } from '../calibration/features.ts';
 import {
   canCardReachAtDist,
@@ -752,20 +753,29 @@ function handRangeFitAtDist(
     extraBoostInPlay && player.boostsInPlay.length === 0
       ? { ...player, boostsInPlay: [{ card: { uid: '__sim__', key: '__sim__', name: '', type: 'special' as const, range: null, pow: 0, spd: 0, arm: 0, grd: 0 } }] }
       : player;
+  const fVal = (c: Layer2CardInstance): number => {
+    if (engine && typeof engine.forceValueOfCard === 'function') return engine.forceValueOfCard(c);
+    return (c.isFatality || c.type === 'fatality') ? 0 : (c.type === 'ultra' ? 2 : 1);
+  };
   let availForce = 0;
   for (const hc of player.hand) {
-    if (hc && hc.uid !== excludeUid && !hc.isFatality && hc.type !== 'fatality') availForce += hc.type === 'ultra' ? 2 : 1;
+    if (hc && hc.uid !== excludeUid) availForce += fVal(hc);
   }
   for (const gc of player.gauge) {
-    if (gc && gc.uid !== excludeUid && !gc.isFatality && gc.type !== 'fatality') availForce += gc.type === 'ultra' ? 2 : 1;
+    if (gc && gc.uid !== excludeUid) availForce += fVal(gc);
   }
   for (const c of player.hand) {
     if (!c || c.uid === excludeUid || c.alwaysMiss || !c.range) continue;
     if (charDef && typeof charDef.invalidStrikeCard === 'function' && charDef.invalidStrikeCard(player, c)) continue;
     if (getEffectiveCardGaugeCost(engine, player, c) > gaugeLen) continue;
+    const remForce = availForce - fVal(c);
+    const strikeForceCost =
+      engine && typeof (engine as Record<string, any>).effectiveStrikeForceCost === 'function'
+        ? Number((engine as Record<string, any>).effectiveStrikeForceCost(player, c)) || 0
+        : Number((c as Record<string, any>).forceCost) || 0;
+    if (strikeForceCost > 0 && remForce < strikeForceCost) continue;
     total++;
-    const remForce = availForce - ((c.isFatality || c.type === 'fatality') ? 0 : (c.type === 'ultra' ? 2 : 1));
-    if (canCardReachAtDistWithSetOption(c, dist, simPlayer, opp, charDef, remForce, gaugeLen, true)) reach++;
+    if (canCardReachAtDistWithSetOption(c, dist, simPlayer, opp, charDef, remForce - strikeForceCost, gaugeLen, true)) reach++;
   }
   return total > 0 ? reach / total : 0;
 }
@@ -1104,11 +1114,25 @@ export function buildCanonicalBoostChoice(
     let want = 0;
     if (optSpend.triggersStrike) {
       const targetSpend = Math.max(1, minSpend);
+      const bSumOpt = getBoostEffectSummary(card, dist);
       const advSteps = Number(choice.advanceSteps) || 0;
-      const postDistEst = advSteps > 0
-        ? (choice.moveDirection === 'retreat' ? Math.min(8, dist + advSteps) : Math.max(1, dist - advSteps))
-        : dist;
-      const fit = handRangeFitAtDist(player, opp, postDistEst, charDef, card.uid, !!b.continuous);
+      let postDistEst = dist;
+      if (choiceKind === 'self_retreat' && advSteps > 0) {
+        postDistEst = Math.min(8, dist + advSteps);
+      } else if (choiceKind === 'self_close' && advSteps > 0) {
+        postDistEst = Math.max(1, dist - advSteps);
+      } else if (advSteps > 0) {
+        postDistEst = choice.moveDirection === 'retreat'
+          ? Math.min(8, dist + advSteps)
+          : Math.max(1, dist - advSteps);
+      } else {
+        if (bSumOpt.close > 0) postDistEst = Math.max(1, postDistEst - bSumOpt.close);
+        if (bSumOpt.advance > 0) postDistEst = bSumOpt.advance < postDistEst ? postDistEst - bSumOpt.advance : Math.max(1, 1 + bSumOpt.advance - postDistEst);
+        if (bSumOpt.pull > 0) postDistEst = Math.max(1, postDistEst - bSumOpt.pull);
+        if (bSumOpt.retreat > 0) postDistEst = Math.min(8, postDistEst + bSumOpt.retreat);
+        if (bSumOpt.push > 0) postDistEst = Math.min(8, postDistEst + bSumOpt.push);
+      }
+      const fit = handRangeFitAtDist(player, opp, postDistEst, charDef, card.uid, !!b.continuous, engine);
       if (fit > 0) want = Math.min(optSpend.max, targetSpend);
     } else if (healPerForce > 0 || discardToGaugePerForce > 0) {
       const exceedCost = typeof engine.exceedCostFor === 'function' ? engine.exceedCostFor(player) : 3;
@@ -1241,23 +1265,148 @@ export function enumerateCanonicalNeutralMacros(
     }
 
     if (act.type === 'exceed') {
-      const wantFollowup = curFit > 0 || !!(charDef && charDef.sealsUltras);
-      let handToGaugeKey: string | null = null;
-      if (charDef && charDef.onExceed && player.hand.length >= 4) {
-        const plan = selectCanonicalForce(engine, player, opp, 1, { allowGauge: false, charDef });
-        if (plan && plan.forceCardKeys[0]) handToGaugeKey = plan.forceCardKeys[0].key;
+      const exceedMeta = probeOnExceedMeta(charDef);
+      let postExceedDist = curDist;
+      if (exceedMeta.onExceedCloses > 0) postExceedDist = Math.max(1, postExceedDist - exceedMeta.onExceedCloses);
+      if (exceedMeta.onExceedRetreats > 0) postExceedDist = Math.min(8, postExceedDist + exceedMeta.onExceedRetreats);
+      const postExceedFit = postExceedDist !== curDist
+        ? handRangeFitAtDist(player, opp, postExceedDist, charDef, undefined, false, engine)
+        : curFit;
+      const wantFollowup = postExceedFit > 0 || !!(charDef && charDef.sealsUltras);
+
+      // Prepare optional post-Exceed character action payloads (Balrog charge / M. Bison hand-to-gauge)
+      let exceedChargeCardKey: string | null | undefined;
+      let exceedHandToGaugeKeys: string[] | undefined;
+      const actionDef = charDef && charDef.action ? (charDef.action as Record<string, any>) : null;
+      if (exceedMeta.onExceedMayAction && actionDef && actionDef.needsHandToChargeChoice && !player.chargedCard && player.hand.length > 0) {
+        let bestCard: Layer2CardInstance | null = null;
+        let bestSc = -1e9;
+        for (const hc of player.hand) {
+          if (!hc || hc.isFatality || hc.type === 'fatality') continue;
+          const effCost = getEffectiveCardGaugeCost(engine, player, hc);
+          const unaffordable = hc.type === 'ultra' && effCost > Math.max(0, gaugeCount - exceedCost);
+          const reaches = cardCanReach(hc, postExceedDist, player, opp, charDef, 0, Math.max(0, gaugeCount - exceedCost));
+          const hooks = hc.hooks as Record<string, any> | null | undefined;
+          const cMods = hooks && hooks.fromChargedCardStatMods as Record<string, number> | undefined;
+          const chargeBonus = cMods
+            ? (cMods.pow || 0) * 1.1 + (cMods.spd || 0) * 1.3 + (cMods.arm || 0) * 0.7 + (cMods.grd || 0) * 0.5
+            : 0;
+          const sc =
+            (unaffordable ? -20 : 0) +
+            (hc.alwaysMiss ? -6 : (hc.pow || 0) * 1.1 + (hc.spd || 0) * 0.45) +
+            chargeBonus +
+            (reaches ? 3.5 : 0) +
+            (hc.type === 'special' || hc.type === 'ultra' ? 3.5 : -1.5);
+          if (sc > bestSc) { bestSc = sc; bestCard = hc; }
+        }
+        exceedChargeCardKey = bestCard ? bestCard.key : null;
       }
-      pushMacro({
-        actionId: 'exceed',
-        label: 'Exceed',
-        payload: {
-          type: 'exceed',
-          followUpStrike: wantFollowup,
-          followUpAction: player.hand.length >= 2,
-          handToGaugeKey,
-        },
-        forceCost: 0,
-      });
+      if (exceedMeta.onExceedMayAction && actionDef && actionDef.needsHandToGaugeChoice && player.hand.length > 0) {
+        const maxH2G = typeof actionDef.maxHandToGauge === 'function'
+          ? actionDef.maxHandToGauge({ ...player, exceeded: true })
+          : 3;
+        const n = Math.min(maxH2G, Math.max(1, player.hand.length - 2));
+        const hPlan = selectCanonicalForce(engine, player, opp, n, {
+          targetDist: postExceedDist,
+          allowGauge: false,
+          charDef,
+        });
+        if (hPlan && hPlan.forceCardKeys.length > 0) {
+          exceedHandToGaugeKeys = hPlan.forceCardKeys.map((e) => e.key);
+        }
+      }
+
+      if (exceedMeta.onExceedMayStrike) {
+        // Branch both Exceed -> Pass and Exceed -> Strike so IS-MCTS accurately values post-Exceed draw/close
+        pushMacro({
+          actionId: 'exceed',
+          label: 'Exceed',
+          payload: {
+            type: 'exceed',
+            followUpStrike: false,
+            followUpAction: false,
+          },
+          forceCost: 0,
+        });
+        pushMacro({
+          actionId: 'exceed+strike',
+          label: 'Exceed + Strike',
+          payload: {
+            type: 'exceed',
+            followUpStrike: true,
+            followUpAction: false,
+          },
+          forceCost: 0,
+        });
+      } else if (exceedMeta.onExceedMayHandToGauge && player.hand.length >= 1) {
+        // Branch Giovanna's optional Exceed hand-to-gauge so search and execution agree at every hand size
+        const gPlan = selectCanonicalForce(engine, player, opp, 1, {
+          targetDist: postExceedDist,
+          allowGauge: false,
+          charDef,
+        });
+        const gKey = (gPlan && gPlan.forceCardKeys[0] && gPlan.forceCardKeys[0].key) || null;
+        pushMacro({
+          actionId: 'exceed',
+          label: 'Exceed [Keep Hand]',
+          payload: {
+            type: 'exceed',
+            followUpStrike: false,
+            followUpAction: false,
+            handToGaugeUid: null,
+            handToGaugeKey: null,
+          },
+          forceCost: 0,
+        });
+        if (gKey) {
+          pushMacro({
+            actionId: 'exceed+gauge',
+            label: 'Exceed [+1 Gauge]',
+            payload: {
+              type: 'exceed',
+              followUpStrike: false,
+              followUpAction: false,
+              handToGaugeKey: gKey,
+            },
+            forceCost: 0,
+          });
+        }
+      } else if (exceedMeta.onExceedMayAction && ((exceedChargeCardKey != null) || (exceedHandToGaugeKeys && exceedHandToGaugeKeys.length > 0))) {
+        // Branch Balrog / M. Bison post-Exceed Character Action vs plain Exceed
+        pushMacro({
+          actionId: 'exceed',
+          label: 'Exceed',
+          payload: {
+            type: 'exceed',
+            followUpStrike: false,
+            followUpAction: false,
+          },
+          forceCost: 0,
+        });
+        pushMacro({
+          actionId: 'exceed+action',
+          label: 'Exceed + Action',
+          payload: {
+            type: 'exceed',
+            followUpStrike: false,
+            followUpAction: true,
+            ...(exceedChargeCardKey ? { chargeCardKey: exceedChargeCardKey } : {}),
+            ...(exceedHandToGaugeKeys ? { handToGaugeKeys: exceedHandToGaugeKeys } : {}),
+          },
+          forceCost: 0,
+        });
+      } else {
+        pushMacro({
+          actionId: 'exceed',
+          label: 'Exceed',
+          payload: {
+            type: 'exceed',
+            followUpStrike: wantFollowup,
+            followUpAction: false,
+          },
+          forceCost: 0,
+        });
+      }
       continue;
     }
 
@@ -1364,6 +1513,7 @@ export function enumerateCanonicalNeutralMacros(
       const mayFollowupStrike = !!(
         ((charDef && charDef.mayStrikeAfterContinuousBoost && card.boost.continuous) ||
           card.boost.mayTriggerStrike ||
+          bSum.mayTriggerStrike ||
           (card.boost.conditionalMayTriggerStrike && postDistForFollowup === 1)) &&
         !card.boost.triggersStrike &&
         !card.boost.bonusAction
@@ -1371,6 +1521,7 @@ export function enumerateCanonicalNeutralMacros(
 
       // Branch high-impact modal Boost choices so IS-MCTS searches both options instead of 1 guess
       const modalKind = card.boost.choice && card.boost.choice.kind;
+      const optSpendSpec = card.boost.optionalForceSpend as Record<string, any> | undefined;
       const modalVariants: { suffix: string; labelQual: string; choice: Record<string, unknown> }[] = [];
       if (modalKind === 'push_pull') {
         modalVariants.push(
@@ -1385,7 +1536,7 @@ export function enumerateCanonicalNeutralMacros(
       } else if (modalKind === 'optional_hand_to_gauge' && baseBoostChoice.handToGaugeUid) {
         modalVariants.push(
           { suffix: ':gauge', labelQual: ' [+Gauge]', choice: { ...baseBoostChoice } },
-          { suffix: ':keep', labelQual: ' [Keep Hand]', choice: { ...baseBoostChoice, handToGaugeUid: null } },
+          { suffix: ':keep', labelQual: ' [Keep Hand]', choice: { ...baseBoostChoice, handToGaugeUid: null, handToGaugeKey: null } },
         );
       } else if (modalKind === 'gauge_or_move') {
         modalVariants.push(
@@ -1406,6 +1557,33 @@ export function enumerateCanonicalNeutralMacros(
           );
         } else {
           modalVariants.push({ suffix: ':draw0', labelQual: ' [Draw 0]', choice: { ...baseBoostChoice, lifeSpendForDraw: 0 } });
+        }
+      } else if (optSpendSpec && optSpendSpec.triggersStrike) {
+        const minSpend = Math.max(1, Number(optSpendSpec.min) || 1);
+        const hasPlannedSpend = Array.isArray(baseBoostChoice.bonusForceUids) && baseBoostChoice.bonusForceUids.length > 0;
+        let spendChoice: Record<string, unknown> | null = hasPlannedSpend ? { ...baseBoostChoice } : null;
+        if (!spendChoice) {
+          const bonusPlan = selectCanonicalForce(engine, player, opp, minSpend, {
+            targetDist: curDist,
+            excludeUids: [card.uid, ...plan.forceUids],
+            allowGauge: player.life <= 12,
+            charDef,
+          });
+          if (bonusPlan && bonusPlan.forceUids.length > 0) {
+            spendChoice = {
+              ...baseBoostChoice,
+              bonusForceUids: [...bonusPlan.forceUids],
+              bonusForceKeys: bonusPlan.forceCardKeys.map((e) => e.key),
+            };
+          }
+        }
+        if (spendChoice) {
+          modalVariants.push(
+            { suffix: '+optstrike', labelQual: ` [Spend ${minSpend}F + Strike]`, choice: spendChoice },
+            { suffix: ':nospend', labelQual: ' [No Strike]', choice: { ...baseBoostChoice, bonusForceUids: [], bonusForceKeys: [] } },
+          );
+        } else {
+          modalVariants.push({ suffix: '', labelQual: '', choice: { ...baseBoostChoice, bonusForceUids: [], bonusForceKeys: [] } });
         }
       } else {
         modalVariants.push({ suffix: '', labelQual: '', choice: baseBoostChoice });
@@ -1525,7 +1703,8 @@ export function enumerateCanonicalNeutralMacros(
         gaugeCount >= 1 &&
         canConsiderCancel &&
         !card.boost.bonusAction &&
-        !card.boost.triggersStrike
+        !card.boost.triggersStrike &&
+        !(card.boost.conditionalTriggersStrikeIfCharged && player.chargedCard)
       ) {
         let cancelDir: 'advance' | 'retreat' | 'stay' = 'stay';
         if (cancelInfo.hasMove) {
@@ -1728,23 +1907,63 @@ export function enumerateCanonicalNeutralMacros(
           : (act.targetSpace != null
             ? ` (Space ${act.targetSpace + 1}${((player.pos < opp.pos && act.targetSpace > opp.pos) || (player.pos > opp.pos && act.targetSpace < opp.pos)) ? ', Cross-up +1 Card' : ''})`
             : ''));
-      pushMacro({
-        actionId: `action${dirSuffix}${stepsSuffix}${spaceSuffix}`,
-        label: `${baseLabel}${qualLabel}`,
-        payload: {
-          type: 'action',
-          ...(act.direction ? { direction: act.direction } : {}),
-          ...(act.steps != null ? { steps: act.steps } : {}),
+      const actionMayStrike = !!(planning && planning.mayStrike && player.exceeded && !planning.alwaysStrikes);
+      if (actionMayStrike) {
+        pushMacro({
+          actionId: `action${dirSuffix}${stepsSuffix}${spaceSuffix}`,
+          label: `${baseLabel}${qualLabel}`,
+          payload: {
+            type: 'action',
+            ...(act.direction ? { direction: act.direction } : {}),
+            ...(act.steps != null ? { steps: act.steps } : {}),
+            ...(act.targetSpace != null ? { targetSpace: act.targetSpace } : {}),
+            forceCardKeys: plan.forceCardKeys,
+            forceUids: plan.forceUids,
+            handToGaugeKeys,
+            ...(chargeCardKey ? { chargeCardKey } : {}),
+            ...(fuhaCardKey ? { fuhaCardKey } : {}),
+            followUpStrike: false,
+          },
+          forceCost: cost,
           ...(act.targetSpace != null ? { targetSpace: act.targetSpace } : {}),
-          forceCardKeys: plan.forceCardKeys,
-          forceUids: plan.forceUids,
-          handToGaugeKeys,
-          ...(chargeCardKey ? { chargeCardKey } : {}),
-          ...(fuhaCardKey ? { fuhaCardKey } : {}),
-        },
-        forceCost: cost,
-        ...(act.targetSpace != null ? { targetSpace: act.targetSpace } : {}),
-      });
+        });
+        pushMacro({
+          actionId: `action${dirSuffix}${stepsSuffix}${spaceSuffix}+strike`,
+          label: `${baseLabel}${qualLabel} + Strike`,
+          payload: {
+            type: 'action',
+            ...(act.direction ? { direction: act.direction } : {}),
+            ...(act.steps != null ? { steps: act.steps } : {}),
+            ...(act.targetSpace != null ? { targetSpace: act.targetSpace } : {}),
+            forceCardKeys: plan.forceCardKeys,
+            forceUids: plan.forceUids,
+            handToGaugeKeys,
+            ...(chargeCardKey ? { chargeCardKey } : {}),
+            ...(fuhaCardKey ? { fuhaCardKey } : {}),
+            followUpStrike: true,
+          },
+          forceCost: cost,
+          ...(act.targetSpace != null ? { targetSpace: act.targetSpace } : {}),
+        });
+      } else {
+        pushMacro({
+          actionId: `action${dirSuffix}${stepsSuffix}${spaceSuffix}`,
+          label: `${baseLabel}${qualLabel}`,
+          payload: {
+            type: 'action',
+            ...(act.direction ? { direction: act.direction } : {}),
+            ...(act.steps != null ? { steps: act.steps } : {}),
+            ...(act.targetSpace != null ? { targetSpace: act.targetSpace } : {}),
+            forceCardKeys: plan.forceCardKeys,
+            forceUids: plan.forceUids,
+            handToGaugeKeys,
+            ...(chargeCardKey ? { chargeCardKey } : {}),
+            ...(fuhaCardKey ? { fuhaCardKey } : {}),
+          },
+          forceCost: cost,
+          ...(act.targetSpace != null ? { targetSpace: act.targetSpace } : {}),
+        });
+      }
     }
   }
 
@@ -1840,8 +2059,13 @@ export function selectBestOverdriveOption(
     const labelNumMatch = typeof opt.label === 'string' ? /(\d+)/.exec(opt.label) : null;
     const parsedSteps = labelNumMatch ? Math.max(1, parseInt(labelNumMatch[1], 10)) : null;
     if (opt.key === 'advance' || opt.key === 'close' || opt.key === 'pull') {
-      const stepAmt = parsedSteps ?? (opt.key === 'pull' && charDef?.key === 'tager' ? 2 : 1);
-      s = handReaches(Math.max(1, dist - stepAmt)) - handReaches(dist) + (dist > stepAmt ? 0.55 : -0.25);
+      const stepAmt = parsedSteps ?? 1;
+      const engAny = engine as Record<string, any>;
+      const nextDist =
+        opt.key === 'advance' && typeof engAny.simulateAdvance === 'function'
+          ? Math.abs(engAny.simulateAdvance(player.pos, opp.pos, stepAmt, player).pos - opp.pos)
+          : Math.max(1, dist - stepAmt);
+      s = handReaches(nextDist) - handReaches(dist) + (nextDist < dist ? 0.55 : -0.25);
     } else if (opt.key === 'retreat' || opt.key === 'push') {
       const stepAmt = parsedSteps ?? 1;
       s = handReaches(Math.min(8, dist + stepAmt)) - handReaches(dist) + (opt.key === 'retreat' && player.life <= 8 ? 0.65 : 0);

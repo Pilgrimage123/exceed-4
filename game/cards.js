@@ -1921,7 +1921,7 @@ const BLANKA = [
     key: 'blanka_electric_thunder', name: 'Electric Thunder', type: 'special', owner: 'blanka',
     range: [1, 1], pow: 4, spd: 4, arm: 0, grd: 5,
     text: 'Whenever your opponent hits you at Range 1 during this Strike, they lose 2 Life.\nHit: You may Push 1.',
-    boostText: '[+] +2 POW, +2 GRD. Whenever your opponent hits you at Range 1 during this Strike, gain 1 Gauge and draw 1 card.',
+    boostText: '[+] +2 POW, +2 GRD. Whenever your opponent hits you at Range 1 during this Strike, add the top card of your deck to your Gauge and draw 1 card.',
     criticalText: 'Critical: +0~1 RNG and +2 GRD.',
     hooks: {
       onWasHitAtRange1(ctx) {
@@ -3425,7 +3425,7 @@ const SCORPION = [
     key: 'scorpion_demon_breath', name: 'Demon Breath', type: 'special', owner: 'scorpion',
     range: [1, 3], pow: 5, spd: 3, arm: 0, grd: 4,
     text: 'Before: Retreat 1.',
-    boostText: 'Gain 1 Gauge and draw 1 card.',
+    boostText: 'Add the top card of your deck to your Gauge and draw 1 card.',
     hooks: {
       before(ctx) {
         ctx.engine.retreatSelf(ctx.attacker, ctx.defender, 1);
@@ -3664,7 +3664,7 @@ const RAIDEN = [
   {
     key: 'raiden_shocker', name: 'Shocker', type: 'special', owner: 'raiden',
     range: [1, 1], pow: 3, spd: 6, arm: 0, grd: 0,
-    text: 'Before: Ignore Armor.\nHit: Gain 1 Gauge.',
+    text: 'Before: Ignore Armor.\nHit: Add the top card of your deck to your Gauge.',
     boostText: '[+] +1 POW. Ignore Guard.',
     hooks: {
       ignoreArmor: true,
@@ -3788,7 +3788,7 @@ const GORO = [
   {
     key: 'goro_green_fireball', name: 'Green Fireball', type: 'special', owner: 'goro',
     range: [2, 6], pow: 3, spd: 4, arm: 0, grd: 0,
-    text: 'Before: If the opponent is at Range 4 or more, +1 POW.\nHit: Gain 1 Gauge.',
+    text: 'Before: If the opponent is at Range 4 or more, +1 POW.\nHit: Add the top card of your deck to your Gauge.',
     boostText: '[+] +1 RNG, +1 SPD.',
     hooks: {
       before(ctx) {
@@ -3961,7 +3961,7 @@ const JOHNNY_CAGE = [
   {
     key: 'johnnycage_forceball', name: 'Forceball', type: 'special', owner: 'johnnycage',
     range: [2, 5], pow: 3, spd: 4, arm: 0, grd: 0,
-    text: 'Before: Retreat 1.\nHit: Gain 1 Gauge.',
+    text: 'Before: Retreat 1.\nHit: Add the top card of your deck to your Gauge.',
     boostText: '[+] +0~1 RNG, +1 POW.',
     hooks: {
       before(ctx) {
@@ -4263,7 +4263,7 @@ const LIUKANG = [
   {
     key: 'liukang_dragon_fireball', name: 'Dragon Fireball', type: 'special', owner: 'liukang',
     range: [2, 5], pow: 3, spd: 4, arm: 0, grd: 0,
-    text: 'Hit: Gain 1 Gauge.',
+    text: 'Hit: Add the top card of your deck to your Gauge.',
     boostText: '[+] +0~1 RNG, +1 SPD.',
     hooks: {
       hit(ctx) {
@@ -4433,7 +4433,7 @@ const ROSE = [
   {
     key: 'rose_soul_reflect', name: 'Soul Reflect', type: 'special', owner: 'rose',
     range: [1, 3], pow: 3, spd: 3, arm: 1, grd: 3,
-    text: 'Attacks at Range 4+ do not hit you.\nHit: Gain 1 Gauge.',
+    text: 'Attacks at Range 4+ do not hit you.\nHit: Add the top card of your deck to your Gauge.',
     criticalText: '+2 POW.',
     boostText: '[+] Attacks at Range 4+ do not hit you. +1 ARM.',
     hooks: {
@@ -4776,7 +4776,7 @@ const BIRDIE = [
   {
     key: 'birdie_banana_break', name: 'Banana Break', type: 'special', owner: 'birdie',
     range: [2, 4], pow: 2, spd: 3, arm: 0, grd: 2,
-    text: 'Hit: Gain 1 Gauge. Push 1.',
+    text: 'Hit: Add the top card of your deck to your Gauge. Push 1.',
     criticalText: '+1 POW, +2 SPD.',
     boostText: 'Gain 2 Life. Draw 1.',
     hooks: {
@@ -10247,8 +10247,8 @@ const CHARACTERS = {
 
   johnnycage: {
     key: 'johnnycage', name: 'Johnny Cage', exceedCost: 3, isStreetFighter: false, isMortalKombat: true, isCustom: true, normals: JOHNNY_NORMALS,
-    innateText: 'Innate — When you initiate a Strike with a Special or Ultra, you may set it face up for +1 POW. Hit (Face Up): Gain 1 Gauge.',
-    exceedText: 'Exceeded — When you Exceed, draw 1 card. When you initiate a Strike with a Special or Ultra, you may set it face up for +1 POW and +1 SPD. Hit (Face Up): Gain 1 Gauge and Gain Advantage.',
+    innateText: 'Innate — When you initiate a Strike with a Special or Ultra, you may set it face up for +1 POW. Hit (Face Up): Add the top card of your deck to your Gauge.',
+    exceedText: 'Exceeded — When you Exceed, draw 1 card. When you initiate a Strike with a Special or Ultra, you may set it face up for +1 POW and +1 SPD. Hit (Face Up): Add the top card of your deck to your Gauge and Gain Advantage.',
     blurb: 'Hollywood action star and Earthrealm martial artist. Calls his shot with Face-Up Specials to build emerald shadow Gauge, takes Advantage in Exceed, and ends bouts with Head Uppercut.',
     specials: JOHNNY_CAGE,
     persona: { style: 'rushdown', preferredRanges: [1, 3], aggression: 0.70, defensiveHabit: 0.34, signatureKeys: ['johnnycage_shadow_kick', 'johnnycage_nut_punch', 'johnnycage_flip_kick', 'johnnycage_shadow_rush'] },
@@ -10383,8 +10383,8 @@ const CHARACTERS = {
 
   makoto: {
     key: 'makoto', name: 'Makoto Nanaya', exceedCost: 4, isStreetFighter: false, isCustom: true, normals: MAKOTO_NORMALS,
-    innateText: 'Innate — After: If your attack dealt 5 or more damage, gain 1 Gauge.',
-    exceedText: 'Exceeded — When you Exceed, Close 2 and draw 1 card. Your Specials and Ultras have +1 POW. After: If your attack dealt 5 or more damage, gain 1 Life and 1 Gauge.',
+    innateText: 'Innate — After: If your attack dealt 5 or more damage, add the top card of your deck to your Gauge.',
+    exceedText: 'Exceeded — When you Exceed, Close 2 and draw 1 card. Your Specials and Ultras have +1 POW. After: If your attack dealt 5 or more damage, gain 1 Life and add the top card of your deck to your Gauge.',
     blurb: 'Exuberant beastkin squirrel brawler armed with heavy brass tonfas. Fuels 4-Gauge Exceed and Overdrive snowballs from heavy 5+ damage impacts, culminating in Planet Crusher.',
     specials: MAKOTO,
     persona: { style: 'rushdown', preferredRanges: [1, 2], aggression: 0.80, defensiveHabit: 0.34, signatureKeys: ['makoto_lightning_arrow', 'makoto_asteroid_vision', 'makoto_big_bang_smash', 'makoto_particle_flare'] },

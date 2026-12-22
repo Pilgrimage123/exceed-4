@@ -458,6 +458,7 @@ function pickFastRolloutStrikeSelection(
       const c = copies[0];
       if (!c || getEffectiveCardGaugeCost(simEngine, player, c) > gaugeCount) continue;
       if (!simEngine.isValidStrikeCard(player, c, { isInitiator })) continue;
+      if (typeof simEngine.canPayStrikeCard === 'function' && !simEngine.canPayStrikeCard(player, c)) continue;
       const isFat = !!(c.isFatality || c.type === 'fatality');
       const fatThresh = c.fatalityThreshold != null ? c.fatalityThreshold : 8;
       if (isFat && (!isInitiator || opp.life > fatThresh)) continue;
@@ -474,7 +475,15 @@ function pickFastRolloutStrikeSelection(
       else if (inRange && (c.pow || 0) >= opp.life) score += 2.0;
       if (score > bestScore) {
         bestScore = score;
-        bestChoice = copies.length >= 2 && inRange && score > 3.6
+        const canEx = !!(
+          copies.length >= 2 &&
+          inRange &&
+          score > 3.6 &&
+          !c.alwaysMiss &&
+          (typeof simEngine.canPayStrikeCard !== 'function' ||
+            simEngine.canPayStrikeCard(player, c, { isEX: true, secondCard: copies[1] }))
+        );
+        bestChoice = canEx
           ? { type: 'ex', uid1: copies[0].uid, uid2: copies[1].uid }
           : { type: 'hand', uid: copies[0].uid };
       }
@@ -767,7 +776,7 @@ function bindPayloadToDeterminization(
       bc.bonusForceUids = resolvedBonus;
       changed = true;
     }
-    if (srcBc.handToGaugeKey && typeof srcBc.handToGaugeKey === 'string') {
+    if (srcBc.handToGaugeUid !== null && srcBc.handToGaugeKey && typeof srcBc.handToGaugeKey === 'string') {
       const usedUids = new Set<string>();
       if (out.uid) usedUids.add(out.uid);
       if (Array.isArray(out.forceUids)) {
