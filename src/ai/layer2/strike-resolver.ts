@@ -22,6 +22,7 @@ import {
   solveWaterFillCfrPlus,
 } from './cfr.ts';
 import {
+  type OppUnseenSummaryOrResolver,
   type UnseenOpponentSummary,
   canCardReachAtDist,
   cardIntrinsicQuality,
@@ -152,6 +153,11 @@ function boostModSignature(player: Layer2EnginePlayer): string {
     .join(',');
 }
 
+function poisonCloudsSignature(player: Layer2EnginePlayer): string {
+  if (!Array.isArray(player.poisonClouds) || player.poisonClouds.length === 0) return '-';
+  return [...player.poisonClouds].sort((a, b) => a - b).join(',');
+}
+
 function buildCombatPrefix(
   engine: Layer2EngineInstance,
   actorId: 'p1' | 'p2',
@@ -191,8 +197,12 @@ function buildCombatPrefix(
     opp.turnState?.hadAdvantageThisTurn ? 1 : 0,
     me.turnState?.canceledThisTurn ? 1 : 0,
     opp.turnState?.canceledThisTurn ? 1 : 0,
-    Array.isArray(me.poisonClouds) ? me.poisonClouds.length : 0,
-    Array.isArray(opp.poisonClouds) ? opp.poisonClouds.length : 0,
+    me.turnState?.actionStrikeThisTurn ? 1 : 0,
+    opp.turnState?.actionStrikeThisTurn ? 1 : 0,
+    me.poisoned ? 1 : 0,
+    opp.poisoned ? 1 : 0,
+    poisonCloudsSignature(me),
+    poisonCloudsSignature(opp),
     Array.isArray(me.sealedCards) ? me.sealedCards.length : 0,
     Array.isArray(opp.sealedCards) ? opp.sealedCards.length : 0,
     Array.isArray(me.overdrive) ? me.overdrive.length : 0,
@@ -264,9 +274,31 @@ export function enumerateActorStrikeActions(
     cardsCommitted: 0 | 1 | 2,
     fromChargedCard = false,
   ) => {
-    const baseGauge = getEffectiveCardGaugeCost(engine, player, card);
+    const exExtra =
+      kind === 'ex' && !(charDef && typeof charDef.gaugeCostsFree === 'function' && charDef.gaugeCostsFree(player))
+        ? (Number(card.exExtraGaugeCost) || 0)
+        : 0;
+    const baseGauge = getEffectiveCardGaugeCost(engine, player, card) + exExtra;
     if (!fromChargedCard && baseGauge > gaugeCount) return;
     if (!fromChargedCard && !engine.isValidStrikeCard(player, card, { isInitiator })) return;
+
+    const strikeForceCost =
+      typeof (engine as Record<string, any>).effectiveStrikeForceCost === 'function'
+        ? Number((engine as Record<string, any>).effectiveStrikeForceCost(player, card)) || 0
+        : Number((card as Record<string, any>).forceCost) || 0;
+    let remForceAfterCommit = 0;
+    if (!fromChargedCard && (strikeForceCost > 0 || engine.setTimeOptionFor(player, card, isInitiator)?.cost?.force)) {
+      let skipped = 0;
+      for (const hc of player.hand) {
+        if (hc.key === card.key && skipped < cardsCommitted) {
+          skipped++;
+          continue;
+        }
+        remForceAfterCommit += engine.forceValueOfCard(hc);
+      }
+      for (const gc of player.gauge) remForceAfterCommit += engine.forceValueOfCard(gc);
+      if (strikeForceCost > 0 && remForceAfterCommit < strikeForceCost) return;
+    }
 
     const freeCrit = !!(opts.pendingFreeCritical || engine.hasFreeCriticalBoost(player, card));
     const hasCrit = cardHasMechanicalCritical(card, charDef, distNow, false);
@@ -288,18 +320,21 @@ export function enumerateActorStrikeActions(
     if (setOptOffer) {
       const optCost = setOptOffer.cost || {};
       const gaugeOk = !optCost.gauge || gaugeCount >= baseGauge + optCost.gauge;
-      // Ensure force cost can still be paid after committing card(s)
-      let remForce = 0;
-      let skipped = 0;
-      for (const hc of player.hand) {
-        if (hc.key === card.key && skipped < cardsCommitted) {
-          skipped++;
-          continue;
+      // Ensure force cost can still be paid after committing card(s) and strike forceCost
+      let remForce = remForceAfterCommit;
+      if (fromChargedCard || (strikeForceCost === 0 && !optCost.force)) {
+        remForce = 0;
+        let skipped = 0;
+        for (const hc of player.hand) {
+          if (hc.key === card.key && skipped < cardsCommitted) {
+            skipped++;
+            continue;
+          }
+          remForce += engine.forceValueOfCard(hc);
         }
-        remForce += engine.forceValueOfCard(hc);
+        for (const gc of player.gauge) remForce += engine.forceValueOfCard(gc);
       }
-      for (const gc of player.gauge) remForce += engine.forceValueOfCard(gc);
-      const forceOk = !optCost.force || remForce >= optCost.force;
+      const forceOk = !optCost.force || remForce - strikeForceCost >= optCost.force;
       if (gaugeOk && forceOk) {
         setOptOptions.push(true);
       }
@@ -567,6 +602,13 @@ function enumerateOpponentCandidates(
     const effGaugeCost = getEffectiveCardGaugeCost(engine, opp, probeCard);
     if (!oppHasCharged && effGaugeCost > gaugeCount) continue;
     if (!engine.isValidStrikeCard(opp, probeCard, { isInitiator: oppIsInitiator })) continue;
+    const oppStrikeForceCost =
+      typeof (engine as Record<string, any>).effectiveStrikeForceCost === 'function'
+        ? Number((engine as Record<string, any>).effectiveStrikeForceCost(opp, probeCard)) || 0
+        : Number((probeCard as Record<string, any>).forceCost) || 0;
+    const approxRemForceSingle = Math.max(0, opp.hand.length - (oppHasCharged ? 0 : 1)) + opp.gauge.length;
+    const approxRemForceEx = Math.max(0, opp.hand.length - (oppHasCharged ? 1 : 2)) + opp.gauge.length;
+    if (!oppHasCharged && oppStrikeForceCost > 0 && approxRemForceSingle < oppStrikeForceCost) continue;
 
     const breakdown = compiledBelief.queryCardIndex(i);
     if (breakdown.probAtLeastOne <= 1e-9) continue;
@@ -589,7 +631,7 @@ function enumerateOpponentCandidates(
       setOptGauge = optCost.gauge || 0;
       const gaugeOk = !setOptGauge || gaugeCount >= effGaugeCost + setOptGauge;
       // Opponent has at least 1 other card in hand/gauge if hand.length >= 2 or gauge.length >= 1
-      const approxRemForce = Math.max(0, opp.hand.length - 1) + opp.gauge.length;
+      const approxRemForce = approxRemForceSingle - oppStrikeForceCost;
       const forceOk = !optCost.force || approxRemForce >= optCost.force;
       if (gaugeOk && forceOk) {
         hasSetOpt = true;
@@ -653,7 +695,8 @@ function enumerateOpponentCandidates(
                 !hintForbidEx &&
                 breakdown.probExReady > 1e-9 &&
                 (opts.mode !== 'waterfill' || breakdown.probExReady >= 0.02 || hintRequireEx) &&
-                exGaugeNeeded + cCost + oCost <= gaugeCount
+                exGaugeNeeded + cCost + oCost <= gaugeCount &&
+                (oppHasCharged || oppStrikeForceCost === 0 || approxRemForceEx >= oppStrikeForceCost)
               ) {
                 candidates.push({
                   action: makeAction({
@@ -781,11 +824,20 @@ function commitConcreteAction(
 
   let sel: { card: Layer2CardInstance; fromWildSwing: boolean; exSecondCard?: Layer2CardInstance; faceUp?: boolean; criticalPaid?: boolean; fromChargedCard?: boolean; fuhaSpent?: number } | null;
   if (fromWildSwing) {
+    if (player.deck.length === 0 && !player.reshuffleUsed && player.discard.length > 0) {
+      player.deck = player.discard.splice(0);
+      player.reshuffleUsed = true;
+      player.knownDeckTop = [];
+      player.knownDeckBottom = [];
+    }
     const deckIdx = player.deck.findIndex((c) => c.key === action.cardKey);
     let card: Layer2CardInstance;
     if (deckIdx !== -1) {
       [card] = player.deck.splice(deckIdx, 1);
     } else {
+      if (player.deck.length > 0) {
+        player.deck.pop();
+      }
       const createCard = (globals.Engine as unknown as {
         createCardInstance: (charKey: string, key: string, uidFn?: () => string) => Layer2CardInstance;
       }).createCardInstance;
@@ -890,7 +942,7 @@ function evaluateConcreteCell(
   useAnalyticBaseline = false,
   actorFromWildSwing = false,
   oppFromWildSwing = false,
-  oppUnseenSummary?: UnseenOpponentSummary,
+  oppUnseenSummary?: OppUnseenSummaryOrResolver,
 ): number {
   const sim = baseEngine.cloneForSearch({ seed: cellSeed });
   const oppId = sim.other(actorId);
@@ -999,9 +1051,10 @@ function computeActorWildSwingDist(
 function computeOppWildSwingDistFromBelief(
   engine: Layer2EngineInstance,
   oppId: 'p1' | 'p2',
+  oppIsInitiator: boolean,
   compiledBelief: CompiledBeliefModel,
   globals: EngineGlobals,
-): Map<string, number> {
+): { dist: Map<string, number>; expectedInvalidFlips: number } {
   const opp = engine.P(oppId);
   const gaugeCount = engine.gaugeCount(opp);
   const pool = compiledBelief.state.pool;
@@ -1011,22 +1064,26 @@ function computeOppWildSwingDistFromBelief(
 
   const raw = new Map<string, number>();
   let sum = 0;
+  let invalidSum = 0;
   for (let i = 0; i < pool.size; i++) {
     const desc = pool.cards[i];
-    if (desc.isFatality || desc.gaugeCost > gaugeCount) continue;
-    const probe = createCard(opp.characterKey, desc.key);
-    if (!engine.isValidStrikeCard(opp, probe, { isInitiator: false })) continue;
     const pTop = queryCardProbabilities(compiledBelief.state, desc.key, compiledBelief).bayesian.probTopOfDeck;
-    if (pTop > 1e-9) {
-      raw.set(desc.key, pTop);
-      sum += pTop;
+    if (pTop <= 1e-9) continue;
+    const probe = createCard(opp.characterKey, desc.key);
+    const effCost = getEffectiveCardGaugeCost(engine, opp, probe);
+    if (desc.isFatality || effCost > gaugeCount || !engine.isValidStrikeCard(opp, probe, { isInitiator: oppIsInitiator })) {
+      invalidSum += pTop;
+      continue;
     }
+    raw.set(desc.key, pTop);
+    sum += pTop;
   }
   const dist = new Map<string, number>();
   if (sum > 1e-12) {
     for (const [k, p] of raw.entries()) dist.set(k, p / sum);
   }
-  return dist;
+  const expectedInvalidFlips = sum > 1e-12 ? invalidSum / sum : 0;
+  return { dist, expectedInvalidFlips };
 }
 
 function sampleIndexFromDistribution(probs: readonly number[], rng: () => number): number {
@@ -1110,17 +1167,17 @@ function normalizeOpponentSnapshotForStrike(
  * payoff matrix with exact Wild Swing expectations and transposition caching, prunes strictly
  * dominated rows, solves via Harsanyi CFR+ or Water-Filling CFR+, and samples a concrete StrikeAction.
  */
-function computeOppUnseenSummary(
+function computeOppUnseenSummaryAt(
   engine: Layer2EngineInstance,
   oppId: 'p1' | 'p2',
   compiledBelief: CompiledBeliefModel,
   globals: EngineGlobals,
+  dist: number,
+  gauge: number,
 ): UnseenOpponentSummary {
   const opp = engine.P(oppId);
   const actor = engine.P(engine.other(oppId));
   const oppChar = globals.CHARACTERS[opp.characterKey] as Record<string, any> | undefined;
-  const dist = Math.abs(opp.pos - actor.pos);
-  const gauge = engine.gaugeCount(opp);
   const pool = compiledBelief.state.pool;
   const createCard = (globals.Engine as unknown as {
     createCardInstance: (charKey: string, key: string) => Layer2CardInstance;
@@ -1141,7 +1198,8 @@ function computeOppUnseenSummary(
     const q = cardIntrinsicQuality(probe, dist, opp, actor, gauge, oppChar);
     qualSum += expCopies * q;
     totalWeight += expCopies;
-    if (!probe.alwaysMiss && (probe.gaugeCost || 0) <= gauge) {
+    const effCost = getEffectiveCardGaugeCost(engine, opp, probe);
+    if (!probe.alwaysMiss && effCost <= gauge) {
       validWeight += expCopies;
       if (canCardReachAtDist(probe, dist, opp, actor, oppChar)) {
         reachWeight += expCopies;
@@ -1203,7 +1261,16 @@ export function solveStrike(
   const baseEngine = globals.Engine.fromInformationSet(effectiveInfoSet, null, { seed }) as unknown as Layer2EngineInstance;
 
   const { compiled: compiledBelief } = buildOpponentBeliefForTier(effectiveInfoSet, globals, beliefMode);
-  const oppUnseenSummary = computeOppUnseenSummary(baseEngine, oppId, compiledBelief, globals);
+  const oppUnseenCache = new Map<number, UnseenOpponentSummary>();
+  const oppUnseenSummary: OppUnseenSummaryOrResolver = (_opp, _actor, d, g) => {
+    const k = (d << 5) | Math.min(31, Math.max(0, g));
+    let hit = oppUnseenCache.get(k);
+    if (!hit) {
+      hit = computeOppUnseenSummaryAt(baseEngine, oppId, compiledBelief, globals, d, g);
+      oppUnseenCache.set(k, hit);
+    }
+    return hit;
+  };
 
   // 3. Enumerate factored AI actions & belief-grounded opponent candidates
   const actorActions = enumerateActorStrikeActions(baseEngine, actorId, initiatorId, globals, {
@@ -1355,7 +1422,7 @@ export function solveStrike(
     return out;
   };
   const rawActorWs = computeActorWildSwingDist(baseEngine, actorId);
-  const rawOppWsDist = computeOppWildSwingDistFromBelief(baseEngine, oppId, compiledBelief, globals);
+  const rawOppWs = computeOppWildSwingDistFromBelief(baseEngine, oppId, !actorInitiates, compiledBelief, globals);
   const actorWs = opts.fastWildSwing
     ? {
         dist: capDistTopK(rawActorWs.dist, 4),
@@ -1363,7 +1430,8 @@ export function solveStrike(
         fromKnownDeckTop: rawActorWs.fromKnownDeckTop,
       }
     : rawActorWs;
-  const oppWsDist = opts.fastWildSwing ? capDistTopK(rawOppWsDist, 4) : rawOppWsDist;
+  const oppWsDist = opts.fastWildSwing ? capDistTopK(rawOppWs.dist, 4) : rawOppWs.dist;
+  const oppWsInvalidFlips = rawOppWs.expectedInvalidFlips;
 
   const singleActionOf = (cardKey: string, spendCrit = false): StrikeAction =>
     makeAction({
@@ -1375,6 +1443,15 @@ export function solveStrike(
       faceUp: false,
       spendSetTimeOption: false,
     });
+
+  const actorWsMillCost =
+    actorWs.dist.size > 0 && actorWs.expectedInvalidFlips > 0
+      ? Math.min(actorWs.expectedInvalidFlips, Math.max(0, baseEngine.P(actorId).deck.length - 1)) * 0.18
+      : 0;
+  const oppWsMillGain =
+    oppWsDist.size > 0 && oppWsInvalidFlips > 0
+      ? Math.min(oppWsInvalidFlips, Math.max(0, baseEngine.P(oppId).deck.length - 1)) * 0.18
+      : 0;
 
   // Helper: evaluate any (actorAction, concreteOppAction) strictly zero-sum (no asymmetric penalties)
   const evalActorVsConcreteOpp = (
@@ -1391,6 +1468,9 @@ export function solveStrike(
     let exp = 0;
     for (const [cardKey, prob] of actorWs.dist.entries()) {
       exp += prob * evalCachedConcrete(singleActionOf(cardKey, !!aAct.spendCrit), concreteOpp, true, oFromWs);
+    }
+    if (actorWsMillCost > 0 && Math.abs(exp) < 5_000) {
+      exp -= actorWsMillCost;
     }
     return exp;
   };
@@ -1419,6 +1499,9 @@ export function solveStrike(
         let exp = 0;
         for (const [oppCardKey, prob] of oppWsDist.entries()) {
           exp += prob * evalActorVsConcreteOpp(aAct, singleActionOf(oppCardKey), true);
+        }
+        if (oppWsMillGain > 0 && Math.abs(exp) < 5_000) {
+          exp += oppWsMillGain;
         }
         payoffs[i][wildSwingIndex] = exp;
       }
@@ -1479,19 +1562,29 @@ export function solveStrike(
   } else {
     // Formulation A: Sampled-Type Harsanyi Bayesian CFR+ (K exact Layer 1 hand determinizations)
     const K = Math.max(1, Math.min(128, effSampleCount ?? 48));
-    const oppGauge = baseEngine.gaugeCount(baseEngine.P(oppId));
+    const oppP = baseEngine.P(oppId);
+    const oppGauge = baseEngine.gaugeCount(oppP);
     const types: HarsanyiTypeSpec[] = [];
 
-    // Pre-index single-card opponent actions by key for fast per-type WS expectation
-    const oppColIdxBySingleKey = new Map<string, number>();
-    for (let j = 0; j < M; j++) {
-      const oa = oppActions[j];
-      if (oa.kind === 'single' && !oa.spendCrit && !oa.faceUp && !oa.spendSetTimeOption && !oa.fuhaSpent && (!oa.kunaiMode || oa.kunaiMode === 'none') && oa.cardKey) {
-        oppColIdxBySingleKey.set(oa.cardKey, j);
+    // Precompute Wild Swing eligibility & memoize oFromWs=true payoff vectors per topLegalKey
+    const oppWsEligibleByKey = new Map<string, boolean>();
+    const createOppCard = (globals.Engine as unknown as {
+      createCardInstance: (charKey: string, key: string) => Layer2CardInstance;
+    }).createCardInstance;
+    for (let i = 0; i < oppPool.size; i++) {
+      const desc = oppPool.cards[i];
+      if (desc.isFatality) {
+        oppWsEligibleByKey.set(desc.key, false);
+        continue;
       }
+      const probe = createOppCard(oppP.characterKey, desc.key);
+      const effCost = getEffectiveCardGaugeCost(baseEngine, oppP, probe);
+      const legal = effCost <= oppGauge && baseEngine.isValidStrikeCard(oppP, probe, { isInitiator: !actorInitiates });
+      oppWsEligibleByKey.set(desc.key, legal);
     }
+    const wsPayoffsByTopKey = new Map<string, number[]>();
 
-    const oppHasCharged = !!baseEngine.P(oppId).chargedCard;
+    const oppHasCharged = !!oppP.chargedCard;
     const oppCharDef = globals.CHARACTERS ? globals.CHARACTERS[baseEngine.P(oppId).characterKey] : undefined;
     const chargeDist = Math.abs(baseEngine.P(actorId).pos - baseEngine.P(oppId).pos);
     for (let k = 0; k < K; k++) {
@@ -1539,29 +1632,34 @@ export function solveStrike(
         for (let j = 0; j < M; j++) legalColIndices.push(j);
       }
 
-      // Compute type-conditioned Wild Swing expectation over det.deckTopToBottomKeys
+      // Compute type-conditioned Wild Swing expectation over det.deckTopToBottomKeys using oFromWs=true
       let wsPayoffs: number[] | null = null;
       if (wildSwingIndex >= 0 && det.deckTopToBottomKeys.length > 0) {
         // First legal card from top of determinized deck is the exact Wild Swing card for type k
         let topLegalKey: string | null = null;
+        let invalidFlipsCount = 0;
         for (const dk of det.deckTopToBottomKeys) {
-          const desc = oppPool.hasKey(dk) ? oppPool.getByKey(dk) : null;
-          if (desc && desc.gaugeCost <= oppGauge) {
+          if (oppWsEligibleByKey.get(dk)) {
             topLegalKey = dk;
             break;
           }
+          invalidFlipsCount++;
         }
         if (topLegalKey) {
-          const singleCol = oppColIdxBySingleKey.get(topLegalKey);
-          wsPayoffs = new Array<number>(keptRowIndices.length);
-          for (let ri = 0; ri < keptRowIndices.length; ri++) {
-            const origRow = keptRowIndices[ri];
-            if (singleCol !== undefined) {
-              wsPayoffs[ri] = payoffs[origRow][singleCol];
-            } else {
-              wsPayoffs[ri] = evalActorVsConcreteOpp(actorActions[origRow], singleActionOf(topLegalKey));
+          let cachedRow = wsPayoffsByTopKey.get(topLegalKey);
+          if (!cachedRow) {
+            cachedRow = new Array<number>(keptRowIndices.length);
+            const wsOppAction = singleActionOf(topLegalKey);
+            for (let ri = 0; ri < keptRowIndices.length; ri++) {
+              const origRow = keptRowIndices[ri];
+              cachedRow[ri] = evalActorVsConcreteOpp(actorActions[origRow], wsOppAction, true);
             }
+            wsPayoffsByTopKey.set(topLegalKey, cachedRow);
           }
+          const millBonus = invalidFlipsCount > 0 ? invalidFlipsCount * 0.18 : 0;
+          wsPayoffs = millBonus > 0
+            ? cachedRow.map((v) => (Math.abs(v) < 5_000 ? v + millBonus : v))
+            : cachedRow;
         }
       }
 

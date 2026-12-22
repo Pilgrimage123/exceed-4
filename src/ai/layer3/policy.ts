@@ -498,38 +498,49 @@ export function createModernAiPolicy(
       player: Layer2EnginePlayer,
       opp: Layer2EnginePlayer,
       peeked: readonly Layer2CardInstance[],
-    ): { chosenUid: string | null; mode: 'strike' | 'boost' | 'draw' } {
-      if (!peeked || peeked.length === 0) return { chosenUid: null, mode: 'draw' };
+    ): { chosenUid: string | null; mode: 'strike' | 'boost' | 'draw' | null } {
+      if (!peeked || peeked.length === 0) return { chosenUid: null, mode: null };
+      const charDef = globals.CHARACTERS[player.characterKey] as Record<string, any> | undefined;
       const dist = Math.abs(player.pos - opp.pos);
       const gauge = engine.gaugeCount(player);
-      // Prefer in-range high-POW strike if lethal/strong, else best boost, else draw
+      // Prefer in-range high-POW strike if strong, else best boost, else legally discard all (never 'draw' for Sickle Storm).
       let bestStrike: Layer2CardInstance | null = null;
       let bestStrikeScore = -1e9;
       let bestBoost: Layer2CardInstance | null = null;
       let bestBoostScore = -1e9;
       for (const c of peeked) {
-        if (!c.alwaysMiss && c.range && dist >= c.range[0] && dist <= c.range[1] && getEffectiveCardGaugeCost(engine, player, c) <= gauge) {
+        const canStrike =
+          !c.alwaysMiss &&
+          c.range &&
+          (typeof (engine as Record<string, any>).canPayStrikeCard === 'function'
+            ? (engine as Record<string, any>).canPayStrikeCard(player, c, { isInitiator: true })
+            : getEffectiveCardGaugeCost(engine, player, c) <= gauge) &&
+          canCardReachAtDist(c, dist, player, opp, charDef, undefined, true);
+        if (canStrike) {
           const s = (c.pow || 0) + (c.spd || 0) * 0.5;
           if (s > bestStrikeScore) {
             bestStrikeScore = s;
             bestStrike = c;
           }
         }
-        if (c.boost) {
-          const b = estimateQuickBoostValue(c, player, opp, dist, engine);
+        if (c.boost && (c.boost.force || 0) === 0) {
+          const b = estimateQuickBoostValue(c, player, opp, dist, engine, charDef);
           if (b > bestBoostScore) {
             bestBoostScore = b;
             bestBoost = c;
           }
         }
       }
-      if (bestStrike && bestStrikeScore >= 6.0) {
+      if (bestStrike && bestStrikeScore >= 5.0) {
         return { chosenUid: bestStrike.uid, mode: 'strike' };
       }
-      if (bestBoost && bestBoostScore >= 1.2) {
+      if (bestBoost && bestBoostScore >= 0.4) {
         return { chosenUid: bestBoost.uid, mode: 'boost' };
       }
-      return { chosenUid: peeked[0].uid, mode: 'draw' };
+      if (bestStrike) {
+        return { chosenUid: bestStrike.uid, mode: 'strike' };
+      }
+      return { chosenUid: null, mode: null };
     },
 
     chooseForcePayment(

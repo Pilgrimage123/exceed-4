@@ -100,7 +100,7 @@ export function getPositioningTextFlags(card: Layer2CardInstance): PositioningTe
     range5Bonus = /at\s+Range\s+5\+/i.test(text);
   }
   if (text.includes('Range 1')) {
-    range1Bonus = /at\s+Range\s+1\b/i.test(text);
+    range1Bonus = /(?:at|Before,|Hit,)\s+Range\s+1\b/i.test(text);
   }
   if (text.includes('SPD') && text.includes('space')) {
     distSpdScale = /\+\d+\s*SPD\s+for\s+each\s+space|For\s+each\s+space\b[^.\n]*?,\s*\+\d+\s*SPD/i.test(text);
@@ -402,7 +402,7 @@ export function evaluateSinglePlayerNeutralEquity(
     if (pushShortfallTerm === 0 && flags.pushShortfall > 0 && oppWallSpaces < flags.pushShortfall) {
       pushShortfallTerm = 0.45;
     }
-    if (closeShortfallTerm === 0 && flags.closeShortfall > 0 && dist < flags.closeShortfall) {
+    if (closeShortfallTerm === 0 && flags.closeShortfall > 0 && dist <= flags.closeShortfall) {
       closeShortfallTerm = 0.4;
     }
     if (
@@ -442,7 +442,7 @@ export function evaluateSinglePlayerNeutralEquity(
     boostTerm += scoreContinuousBoostCard(bCard);
     if (bCard && bCard.boost) {
       if (bCard.boost.spdBonusIfBonusPowAtLeast) hasSpdPowThreshold = true;
-      if (bCard.boost.doublePositivePowBonuses || (bCard.boost.pow || 0) > 0) hasPowMultiplierOrBonus = true;
+      if (bCard.boost.doublePositivePowBonuses || ((bCard.boost.statMods && bCard.boost.statMods.pow) || bCard.boost.pow || 0) > 0) hasPowMultiplierOrBonus = true;
     }
   }
   if (hasSpdPowThreshold && (hasPowMultiplierOrBonus || (charDef && charDef.grantsMutualCriticalPow && gauge >= 1))) {
@@ -457,13 +457,14 @@ export function evaluateSinglePlayerNeutralEquity(
   if (player.exceeded) {
     const exceedBaseScale =
       exceedCost > 0 ? (1.65 + 0.55 * Math.min(6, exceedCost)) / 2.2 : 1.85 / 2.2;
+    const exceedSign = charDef && charDef.exceedIsPenalty ? -1 : 1;
     if (charDef && charDef.overdrive) {
       const odScale =
         Math.min(1.1, 0.65 + 0.35 * ((player.overdrive ? player.overdrive.length : 0) / Math.max(1, exceedCost))) *
         exceedBaseScale;
-      exceedTerm = 2.2 * odScale;
+      exceedTerm = exceedSign * 2.2 * odScale;
     } else {
-      exceedTerm = 2.2 * exceedBaseScale;
+      exceedTerm = exceedSign * 2.2 * exceedBaseScale;
     }
     if (charDef && charDef.grantsMutualCriticalPow) {
       exceedTerm += 0.65;
@@ -490,6 +491,10 @@ export function evaluateSinglePlayerNeutralEquity(
       const between = (player.pos < sp && sp < opponent.pos) || (opponent.pos < sp && sp < player.pos);
       resourceZoneTerm += 0.55 + (between ? 0.45 : Math.abs(sp - opponent.pos) === 1 ? 0.35 : 0);
     }
+  }
+  if (charDef && charDef.usesEddie && player.eddiePos != null) {
+    const ed = Math.abs((player.eddiePos as number) - opponent.pos);
+    resourceZoneTerm += ed >= 1 && ed <= 3 ? 0.75 : ed === 0 ? 0.6 : 0.35;
   }
   if (charDef && charDef.usesWhirlwind && (player as Record<string, any>).whirlwindPos != null) {
     const wPos = Number((player as Record<string, any>).whirlwindPos);
@@ -657,14 +662,15 @@ export function scoreNeutralActionQuick(
     }
     if (player.chargedCard) {
       const ch = player.chargedCard;
-      if (!ch.alwaysMiss && ch.range) {
+      if (!ch.alwaysMiss && ch.range && getEffectiveCardGaugeCost(engine, player, ch) <= gauge) {
         const reaches = canCardReachAtDistWithSetOption(ch, d, simPlayer, opp, charDef, availForce, gauge, true);
         if (reaches) {
           count = 1;
           const mods = hasAttackStatMods
             ? (charDef!.attackStatMods(simPlayer, ch, { initiator: true, dist: d }) as Record<string, number> | null | undefined)
             : null;
-          const chBonusPow = (player.exceeded ? 2 : 1) + (Number((ch.hooks as Record<string, any> | undefined)?.fromChargedCardStatMods?.pow) || 0) + (mods?.pow || 0);
+          const chIsSpecOrUltra = ch.type === 'special' || ch.type === 'ultra';
+          const chBonusPow = (chIsSpecOrUltra ? (player.exceeded ? 2 : 1) : 0) + (Number((ch.hooks as Record<string, any> | undefined)?.fromChargedCardStatMods?.pow) || 0) + (mods?.pow || 0);
           maxPow = (ch.pow || 0) + chBonusPow;
           if (mods) {
             initBonus = 0.22 * (mods.pow || 0) + 0.28 * (mods.spd || 0) + 0.14 * (mods.arm || 0);
@@ -681,17 +687,25 @@ export function scoreNeutralActionQuick(
     }
     for (const c of player.hand) {
       if (!c || isExcluded(c.uid) || c.alwaysMiss || getEffectiveCardGaugeCost(engine, player, c) > gauge || !c.range) continue;
+      if (charDef && typeof charDef.invalidStrikeCard === 'function' && charDef.invalidStrikeCard(simPlayer, c)) continue;
       const remForce = availForce - cardForceVal(c);
       if (canCardReachAtDistWithSetOption(c, d, simPlayer, opp, charDef, remForce, gauge, true)) {
         count++;
         const mods = hasAttackStatMods
           ? (charDef!.attackStatMods(simPlayer, c, { initiator: true, dist: d }) as Record<string, number> | null | undefined)
           : null;
-        const effPow = (c.pow || 0) + (mods?.pow || 0);
+        const rcb = (d === 1 && charDef && typeof charDef.rangeConditionalStatBonus === 'function')
+          ? (charDef.rangeConditionalStatBonus(simPlayer) as Record<string, number> | null | undefined)
+          : null;
+        const effPow = (c.pow || 0) + (mods?.pow || 0) + (rcb?.pow || 0);
         if (effPow > maxPow) maxPow = effPow;
         if (mods) {
           const cardInitBonus = 0.22 * (mods.pow || 0) + 0.28 * (mods.spd || 0) + 0.14 * (mods.arm || 0);
           if (cardInitBonus > initBonus) initBonus = cardInitBonus;
+        }
+        if (rcb) {
+          const rcbBonus = 0.22 * (rcb.pow || 0) + 0.28 * (rcb.spd || 0) + 0.14 * (rcb.arm || 0);
+          if (rcbBonus > initBonus) initBonus = rcbBonus;
         }
         const next = (counts.get(c.key) || 0) + 1;
         counts.set(c.key, next);
@@ -744,11 +758,37 @@ export function scoreNeutralActionQuick(
     }
     const sum = getBoostEffectSummary(bCard, d);
     let cur = d;
-    if (sum.close > 0) cur = Math.max(1, cur - sum.close);
-    if (sum.advance > 0) cur = sum.advance < cur ? cur - sum.advance : Math.max(1, 1 + sum.advance - cur);
-    if (sum.pull > 0) cur = Math.max(1, cur - sum.pull);
-    if (sum.retreat > 0) cur = Math.min(8, cur + sum.retreat);
-    if (sum.push > 0) cur = Math.min(8, cur + sum.push);
+    const isDirChoice = bChoice && (bChoice.kind === 'direction' || bChoice.kind === 'self_move_up_to');
+    const isSelfAdvanceChoice = bChoice && bChoice.kind === 'self_advance';
+    const isPushPullChoice = bChoice && bChoice.kind === 'push_pull';
+    const chosenSteps = boostChoice && typeof boostChoice.advanceSteps === 'number' ? boostChoice.advanceSteps : null;
+    if (isSelfAdvanceChoice) {
+      const retFirst = Number(bChoice.retreatFirst) || 0;
+      if (retFirst > 0) cur = Math.min(8, cur + retFirst);
+      const steps = chosenSteps != null ? chosenSteps : (sum.advance || Number(bChoice.max) || Number(bChoice.min) || 0);
+      if (steps > 0) {
+        cur = steps < cur ? cur - steps : Math.max(1, 1 + steps - cur);
+      }
+    } else if (isDirChoice && bChoice.kind === 'self_move_up_to' && chosenSteps === 0) {
+      return cur;
+    } else if (isDirChoice && boostChoice && boostChoice.moveDirection === 'retreat') {
+      const steps = chosenSteps ?? (sum.advance || Number(bChoice.amount) || 0);
+      cur = Math.min(8, cur + steps);
+    } else if (isDirChoice && boostChoice && boostChoice.moveDirection === 'advance' && chosenSteps != null) {
+      cur = chosenSteps < cur ? cur - chosenSteps : Math.max(1, 1 + chosenSteps - cur);
+    } else if (isPushPullChoice && boostChoice && boostChoice.pushPullDirection === 'push') {
+      const steps = sum.pull || sum.push || Number(bChoice.amount) || 1;
+      cur = Math.min(8, cur + steps);
+    } else if (isPushPullChoice && boostChoice && boostChoice.pushPullDirection === 'pull') {
+      const steps = sum.pull || sum.push || Number(bChoice.amount) || 1;
+      cur = Math.max(1, cur - steps);
+    } else {
+      if (sum.close > 0) cur = Math.max(1, cur - sum.close);
+      if (sum.advance > 0) cur = sum.advance < cur ? cur - sum.advance : Math.max(1, 1 + sum.advance - cur);
+      if (sum.pull > 0) cur = Math.max(1, cur - sum.pull);
+      if (sum.retreat > 0) cur = Math.min(8, cur + sum.retreat);
+      if (sum.push > 0) cur = Math.min(8, cur + sum.push);
+    }
     return cur;
   };
 
@@ -867,7 +907,12 @@ export function scoreNeutralActionQuick(
       }
     }
 
-    const cancelInfo = getCancelBehaviorInfo(charDef, !!player.exceeded);
+    const rawCancelInfo = getCancelBehaviorInfo(charDef, !!player.exceeded);
+    const firstCancelAvail = player.turnState?.firstCancelThisTurn !== false;
+    const cancelInfo =
+      !firstCancelAvail && charDef && charDef.key === 'ky'
+        ? { ...rawCancelInfo, hasMove: false, moveAmount: 0, draws: 0 }
+        : rawCancelInfo;
     const hasCancelSynergy =
       cancelInfo.hasMove ||
       cancelInfo.draws > 0 ||
@@ -916,7 +961,7 @@ export function scoreNeutralActionQuick(
         player.boostsInPlay.length < 2 &&
         ((boostObj.spdBonusIfBonusPowAtLeast && !player.boostsInPlay.some((be) => be.card.boost?.spdBonusIfBonusPowAtLeast)) ||
           (boostObj.doublePositivePowBonuses && !player.boostsInPlay.some((be) => be.card.boost?.doublePositivePowBonuses)) ||
-          ((boostObj.pow || 0) > 0 && hasPowSpdEngineInPlay))
+          (((boostObj.statMods && boostObj.statMods.pow) || boostObj.pow || 0) > 0 && hasPowSpdEngineInPlay))
       );
       const isActiveLifeDraw = !!(
         boostObj &&
@@ -1155,7 +1200,10 @@ export function scoreNeutralActionQuick(
           if (curReach.count > 0) score -= 0.5;
         }
       } else if (planning.closes) {
-        const postDist = Math.max(1, dist - planning.closes);
+        const oppMoveImmune = opp.boostsInPlay.some((b) => !!(b && b.card && b.card.boost && b.card.boost.movementImmune));
+        const postDist = oppMoveImmune
+          ? dist
+          : (player.exceeded && dist === 1 && planning.closes >= 2 ? 2 : Math.max(1, dist - planning.closes));
         const postReach = liveReach(postDist, excluded);
         if (postReach.count === 0) {
           score -= 1.8; // Avoid spending Force to dive into a whiff-Strike (Baiken / I-No)
@@ -1169,7 +1217,14 @@ export function scoreNeutralActionQuick(
           }
         }
       } else if (planning.wantsInRange) {
-        score += curReach.count > 0 ? 0.8 + (player.exceeded ? 0.35 : 0) : -1.6;
+        if (curReach.count === 0) {
+          score = -1.6;
+        } else {
+          const hitDraws = player.exceeded ? Number(planning.exceededHitDraws || planning.hitDraws || 0) : Number(planning.hitDraws || 0);
+          const actPow = player.exceeded ? Number(planning.exceededPowBonus || (charDef && charDef.actionStrikePowBonus) || 0) : 0;
+          score = 1.25 + Math.min(1.6, curReach.count * 0.4) + (curReach.hasEx ? 0.9 : 0) + curReach.initBonus + 0.35 * hitDraws + 0.3 * actPow - macro.forceCost * 0.4;
+          if (curReach.maxPow + actPow >= opp.life) score += 2.8;
+        }
       } else if (planning.needsContinuousBoostInHand) {
         // Jack-O Action: simulates exact sources.find Continuous Boost + movement + Strike
         const pool = (player.exceeded ? [...player.hand, ...player.gauge] : player.hand).filter(

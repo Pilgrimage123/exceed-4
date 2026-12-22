@@ -2,6 +2,8 @@
 
 A practical checklist and lessons-learned guide from auditing Cammy and all 12 Balance Gauntlet fighters (`ragna`, `akuma`, `ken`, `ino`, `may`, `tager`, `axl`, `guile`, `bang`, `millia`, `ramlethal`, `hakumen`). Use this playbook whenever adding or auditing any fighter to catch the same classes of silent AI blind spots across `src/ai/` without overfitting to specific character names.
 
+> For the end-to-end 6-layer methodology, approval workflow, tooling/probe gotchas, and consolidated patterns across Waves 1–4 (53 fighters), see [`./fighter-audit-experience-and-methodology.md`](./fighter-audit-experience-and-methodology.md).
+
 ---
 
 ## Core Principle
@@ -10,7 +12,7 @@ Every fix should be **data-driven from card properties, hooks, or card text** �
 
 ---
 
-## 1. Seven Failure Classes to Check for Every Fighter
+## 1. Twelve Failure Classes to Check for Every Fighter
 
 ### A. Reachability & `Before:` Movement Parsing
 Compare `canCardReachAtDist` (`src/ai/calibration/features.ts`) and `parseBeforeMoveSpec` (`src/ai/layer1/types.ts`) against real `Engine` execution across `pos = 0..8` and relevant Gauge counts.
@@ -23,8 +25,8 @@ Common traps we hit:
    - Missing `Pull` or `Retreat` keywords makes long-range grabs and step-back Attacks look unplayable (e.g., `axl.winter_mantis` `Pull 8`, `bang.bang_hyper_shadowstep` `Close 8`, `bang.bang_the_ultimate_bang` `Retreat up to 1`, `tager.tager_atomic_collider`, `tager.tager_king_of_tager`, `millia.bad_moon`).
    - Wall-clamp check: `Retreat up to 1` from `pos = 0` against `pos = 2` cannot reach Range 3.
 3. **Gauge-gated `Before:` movement**
-   - `"Spend up to [K] to Pull/Close/Advance N (for each|per) Gauge spent"` (e.g., `tager.tager_genesic_emerald_tager_buster`, `tager.tager_magna_tech_wheel`): compute `spareGauge = Math.max(0, availGauge - cardCost)` so the card does not claim extra reach it cannot pay for.
-   - `"You must spend [K] if able. If you do, Close/Advance/Pull ..."` (e.g., `hakumen.haku_enma`, `hakumen.haku_yanagi`): at 0 spare Gauge, movement is `0`.
+   - `"Spend up to [K] to Pull/Close/Advance N (for each|per) Gauge spent"` (e.g., `tager.tager_genesic_emerald_tager_buster`, `tager.tager_magna_tech_wheel`): read `hooks.beforeGaugeSpend` declaratively instead of regex-parsing multi-sentence prose (`"Before: Spend up to [2]. Pull 1 for each Gauge spent."`), and compute `spareGauge = Math.max(0, availGauge - effCardCost)` so the card does not claim extra reach it cannot pay for.
+   - `"You must spend [K] if able. If you do, Close/Advance/Pull ..."` (e.g., `hakumen.haku_enma`, `hakumen.haku_yanagi`): at 0 spare Gauge, movement is `0` **unless** `charDef.gaugeCostsFree(player)` is true (Exceeded Hakumen treats Gauge costs as `0` and fully paid in `Engine.spendGaugeIfAble`).
 4. **Conditional `Before: If you were hit...`**
    - Must **not** grant proactive reach on initiation (e.g., `hakumen.haku_kokuujin_yukikaze` falsely appearing reachable at Ranges 2–7).
    - `parseBeforeMoveSpec` must return `null` when `Before:` is gated on `If you were hit`.
@@ -93,10 +95,11 @@ Patterns we fixed generically:
 ---
 
 ### F. Separate Real Code Gaps from `// DEFERRED:` Rules
-Always inspect the card's actual implementation in `game/cards.js` before blaming the AI or adding credit.
+Always inspect the card's actual implementation in `game/cards.js` before blaming the AI or adding credit — **and always check whether an older `// DEFERRED:` comment has since been unblocked by a newer engine hook** (e.g., `hakumen.haku_akumetsu` was still marked `// DEFERRED` even after `hooks.opponentCannotMoveDuringStrike` existed in `game/engine.js`).
 Examples we intentionally left untouched / uncredited:
-- Explicit `// DEFERRED:` engine comments: `ino.ino_antidepressant_scale`, `bang.bang_shuriken`.
-- Stubbed `boostText` halves with no runtime effect in `game/cards.js`: `hakumen.haku_guren`, `hakumen.haku_kokuujin_shippu`, `akuma.gohadoken`, `millia.swing_braid`, `bang.bang_palm_thrust`, `ino.ino_megalomania`.
+- Explicit `// DEFERRED:` engine comments: `ino.ino_antidepressant_scale`, `ino.ino_stroke_the_big_tree` Boost, `bang.bang_shuriken`, `bang.bang_palm_thrust` Boost (`After: Advance or Retreat 1`), `guile` unqualified `Move` clauses, `tager.tager_king_of_tager` reactive ARM.
+- Documented `// DEFERRED:` `boostText` halves with no runtime effect in `game/cards.js`: `hakumen.haku_enma` Boost conditional `{1}` sustain, `hakumen.haku_guren` Boost, `hakumen.haku_kokuujin_shippu` Boost, `akuma.gohadoken`, `millia.bad_moon` Boost, `millia.winger` Boost.
+- Note: `millia.swing_braid` Boost (`Now: Pull 1`), `millia.tandem_top` Boost (conditional cross-up draw + return to hand), and `ino.ino_megalomania` Boost (`_toGaugeThisCleanup` on empty opponent Gauge) were unflagged omissions fixed during the Scope B Balance Gauntlet audit.
 
 ---
 
@@ -108,27 +111,165 @@ Never run regexes directly inside `evaluateSinglePlayerNeutralEquity`, `scoreNeu
 
 ---
 
+### H. `Critical, Before:` Movement & `setTimeOption` Pull Reach
+- **Street Fighter `Critical, Before: Close/Advance N`:** `canCardReachAtDist` (`src/ai/calibration/features.ts`), Layer 1 `CardPool.canReach` (`src/ai/layer1/types.ts`), and fast rollout Strike selection (`src/ai/layer3/ismcts.ts`) must inspect `card.criticalText` / `card.critical.before` whenever `charDef.isStreetFighter` and the player has `1` spare Gauge (or a free Critical). Otherwise `force-pruner.ts` computes `curFit === 0` and prunes `{ type: 'strike' }` completely (`ken.knee_bash` at Range 5, `ken.shoryuken_ken` at Range 2).
+- **`setTimeOption` Pull vs Range Bonus:** `getSetTimeOptionRangeInfo` must probe **both** `dummyPlayer.strikeState.setOptionRangeBonus` (Ramlethal, Nu-13) **and** `dummyEngine.pullTowardWithoutPassing` (Iron Tager `[1]` Pull 2). Gate pull-extended reach on the opponent not having a `movementImmune` boost in play.
+
+---
+
+### I. Raw `gaugeCost` vs Effective Cost (`gaugeCostsFree` / `ultraCostAdjust`)
+Never check `(c.gaugeCost || 0) <= gaugeCount` directly in Layer 1 (`CardPool.isStrikeAffordableAndValid`), Layer 2 (`evaluator.ts`, `yield-policy.ts`), or `features.ts`.
+- Fighters whose **Exceed** or **Overdrive** reduces Ultra cost to `0` (`hakumen` at `0` Gauge with all `8` cards in Overdrive, `bang.bang_hyper_shadowstep` with 4 unique Specials in Overdrive, `freeIfEmptyHand`) get scored as unaffordable (`0.22x` quality, `-1.65` Bayesian penalty) or pitched as Force during mid-Strike prompts.
+- Always route affordability checks through `effectiveGaugeCostForCard` / `getEffectiveCardGaugeCost`, and forward `oppGaugeCount` and `oppExceeded` into Layer 1 `CardPool.canReach`.
+
+---
+
+### J. Boost Lifecycle, Step Quantization, & Immediate vs Next-Strike Movement
+1. **Separate immediate neutral movement from next-Strike grants:**
+   - Do **not** fold continuous next-Strike modifiers (`grantsBeforeAdvance`, `grantsBeforeInteractiveMove`) into `getBoostEffectSummary(...).advance` — `applyBoostDistDelta` will pretend playing the Boost moves the fighter immediately in neutral and double-count it against `canCardReachAtDist` (`bang.bang_fatal_eruption`).
+2. **Quantize `life_for_draw` spends and macro labels:**
+   - Compute `step = lifePerDraw > 0 && lifePerDraw < 1 ? Math.round(1 / lifePerDraw) : 1` and quantize `lifeSpendForDraw` to multiples of `step`. Without this, `ragna.ragna_hells_fang` (`lifePerDraw: 0.5`) emits a no-op `lifeSpendForDraw: 1` macro labeled `[Draw 1]` that spends `0` life and draws `0` cards.
+3. **`deck_look` Boosts (`axl.sickle_storm`):**
+   - Never let `chooseDeckLookAction` fall back to `mode: 'draw'` (which is only legal for Bang's Innate draw action and illegally pushes a card into hand on `Sickle Storm`). Return `{ chosenUid: null, mode: null }` to discard all peeked cards.
+   - When card text specifies `"(you cannot Cancel it)"`, set `res.cannotCancel = true` and enforce `!bRes.cannotCancel` in **all 4** paths: `engine.js` (`applyNeutralStep` + `runHeadlessMatch`) and `ui.js` (human + AI handlers).
+   - Score `choice.kind === 'deck_look'` in `estimateQuickBoostValue` (guarding on `deck.length >= 2` and post-reshuffle deck safety).
+4. **Boost POW field names (`b.statMods.pow` vs `b.pow`):**
+   - Continuous Boosts store flat Power modifiers on `boost.statMods.pow`, never `boost.pow`. Check `((b.statMods && b.statMods.pow) || b.pow || 0) > 0` across `force-pruner.ts` and `neutral-evaluator.ts` so `spdBonusIfBonusPowAtLeast` / `doublePositivePowBonuses` synergies (`akuma`) stay live.
+5. **Public-zone counting for `card_name` / `normal_name` (`Block` / `Focus`):**
+   - Include `opp.overdrive` (up to `8` public cards for BlazBlue fighters) in `publicCounts`, prioritize confirmed cards in `opp.revealedHand` / `opp.knownHandKeys`, and use `canCardReachAtDist` instead of raw `def.range`.
+
+---
+
+### K. Mechanical / Rules Oracle Drift Patterns to Audit on Every Fighter
+1. **Comment-without-code omissions:**
+   - Look for comments describing live behavior without matching hooks (`ragna.ragna_devoured_by_darkness` described live Exceed gating with no `dynamicRangeMaxBonus` or `liveStatMods`).
+2. **Hardcoded `"up to / 1 or 2"` moves causing self-whiffs:**
+   - Any mandatory `retreatSelf(1)` or `advanceSelf(2)` on a card whose printed text says `"Retreat up to 1"` or `"Advance 1 or 2"` can overshoot and whiff in legal board positions (`bang.bang_the_ultimate_bang` whiffing at Range 3 → use `optionalRetreat: 1`; `millia.bad_moon` whiffing from `p1=0, p2=1` → use `beforeInteractiveMove: { kind: 'advance', min: 1, max: 2 }`; shared `assault`/`cross` Boosts ignoring `moveSpec` → use `self_retreat`/`self_advance` with backwards-compatible max default).
+3. **Unconditional draw / missing cleanup flags:**
+   - Verify Boost draws/returns gated on cross-up actually check `beforeSide !== afterSide` (`millia.tandem_top`).
+   - Verify conditional `"add this to your Gauge"` (`ino.ino_megalomania` via `_toGaugeThisCleanup`) and `"After, Exceed: Return this to your hand"` (`bang.bang_infinite_chaos` via `returnToHandIfExceeded`) actually execute during `cleanupBoosts`.
+4. **Yield-policy target immunities & range bonuses:**
+   - In `yield-policy.ts`, `gauge_spend_scaling` must include active `rangeMaxBonus` / `setOptionRangeBonus` and return `0` when the opponent has `movementImmune` (for `pull`) or `opponentCannotMove` (for `close`/`advance`).
+5. **Strike Preview (`game/preview.js`) parity:**
+   - Verify `SimulateStrikePreview` detects and simulates every `hooks.*` spend/move primitive (`beforeGaugeSpend`) and surfaces symmetric effects (`grantsMutualCriticalPow`) so hover telegraphs don't claim `0 (Miss)` on legal hits.
+
+---
+
+### L. Cross-Layer Plumbing & Verification Gotchas (ADR-0018 & Schema)
+1. **4-way sync for any new `boost` key or `boost.choice.kind`:**
+   - `scripts/validate-card-schema.mjs` (`ALLOWED_BOOST_KEYS` / `CHOICE_ALLOWED_FIELDS`)
+   - `game/engine.js` (`playBoost` / `applyNeutralStep` / `createClassicAiPolicy.chooseBoostExtra`)
+   - `game/ui.js` (human prompt + AI execution path)
+   - `src/ai/layer3/force-pruner.ts` (`buildCanonicalBoostChoice`)
+2. **Card DSL export freshness:**
+   - Any edit to `game/cards.js` requires `npm run native:export-roster` (`native/generated/card-dsl.json`), or `tests/native-protocol.test.ts` fails on staleness.
+3. **Empirical headless probes first (watch argument order!):**
+   - Verify every suspected bug with a quick `tsx` probe against `Engine`, `SimulateStrikePreview`, `canCardReachAtDist`, and `enumerateCanonicalNeutralMacros` before reporting or fixing.
+   - Watch parameter order on `canCardReachAtDist(card, dist, player, opponent, charDef, boostRangeMaxBonus, isInitiating)` — arg 6 is `boostRangeMaxBonus` (pass `undefined`), **not** `gaugeCount`! Passing a number there silently shifts range by `+gaugeCount` and causes false positives.
+4. **Benchmark runtime reality:**
+   - Full `gauntlet-rr` (`264` Modern Champion matches at `rollouts=64`) takes ~13+ minutes even on 8 workers (`~24s` per `millia vs bang` game). Run a single targeted matchup probe first to confirm zero infinite loops and `illegalFallbacks === 0` before launching a full round-robin.
+
+---
+
 ## 2. Step-by-Step Audit Workflow for New Fighters
 
 1. **Dump the fighter's full Special/Ultra list** (key, `range`, `gaugeCost`, `text`, `boostText`, serialized `boost` object + `boost.resolve.toString()`) using a quick Node VM script loading `events.js`, `cards.js`, and `engine.js` (remember to set `globalThis.CHARACTERS = CHARACTERS;` inside the VM sandbox).
 2. **Flag every card with:**
    - `Before:` text (`Advance`, `Close`, `Pull`, `Retreat`, `as far as possible`, `up to`, `or`, `spend`, `if you were hit`, `past the opponent`).
-   - `boost.resolve` referencing `ctx.engine.range()`, `ctx.bonusForceSpent`, `ctx.grantBonusAction`, `ctx.gaugeInsteadOfDiscard`, `discardAllHand`, side-swap detection, or `player.gauge`.
-   - Continuous Boost fields not yet scored in `scoreContinuousBoostCard`.
+   - `Critical, Before:` text on Street Fighter fighters and `setTimeOption` pulls/range bonuses.
+   - `boost.resolve` referencing `ctx.engine.range()`, `ctx.bonusForceSpent`, `ctx.grantBonusAction`, `ctx.gaugeInsteadOfDiscard`, `ctx.returnBoostToHand`, `discardAllHand`, side-swap detection, `deck_look` (`cannotCancel`), `life_for_draw` (`lifePerDraw`), or `player.gauge`.
+   - Continuous Boost fields not yet scored in `scoreContinuousBoostCard`, and any `boost.pow` vs `boost.statMods.pow` checks.
    - Conditional positioning/scaling bonuses (`Pushed fewer`, `Closed fewer`, `for each card in your discard`, `For each card in Gauge`, pull-distance scaling, edge/corner bonuses).
-   - `// DEFERRED:` comments or stubbed `boostText` halves (document them; do not add fake credit).
-3. **Double-check exact card numbers before writing assertions:**
+   - `gaugeCostsFree` / `ultraCostAdjust` / `freeIfEmptyHand` cost overrides (check Layer 1, Layer 2, and `features.ts`).
+   - `// DEFERRED:` comments or stubbed `boostText` halves (verify each comment isn't stale against newer `engine.js` hooks; document real deferrals and do not add fake credit).
+3. **Run empirical headless probes** checking `Engine.resolveStrikeSteps`, `SimulateStrikePreview.run`, `canCardReachAtDist` (with `boostRangeMaxBonus = undefined`), `canCardReachAtDistWithSetOption`, `enumerateCanonicalNeutralMacros`, and `estimateQuickBoostValue`.
+4. **Double-check exact card numbers before writing assertions:**
    - Verify exact `gaugeCost`, `range`, and `X or Y` values from `cards.js` rather than memory (during our audit, `tager_genesic_emerald_tager_buster` required `gaugeCost: 4` plus spare Gauge for pulling, `tager_magna_tech_wheel` capped at Range 3, `ragna_gauntlet_hades` was `Advance 1 or 2`, and `haku_enma`/`haku_yanagi` had ranges `[1,1]+Close 1` and `[1,2]+Close 2`).
-4. **Implement generic fixes in `src/ai/`** and cache any card-text parsing in a `WeakMap`.
-5. **Add regression assertions** to `tests/gauntlet-ai-audit.test.ts` (or a new fighter test file following `tests/cammy-ultras.test.ts`).
-6. **Verify thoroughly:**
+5. **Implement generic fixes** (keeping `src/ai/*` data-driven and caching any card-text parsing in a `WeakMap`; keeping `game/cards.js` / `game/engine.js` / `game/ui.js` changes vetted per `docs/cards-and-rules-external-audit.md` Rule 1).
+6. **Add regression assertions** to `tests/gauntlet-ai-audit.test.ts` (or a new fighter test file following `tests/cammy-ultras.test.ts`).
+7. **Verify thoroughly:**
+   - If `game/cards.js` changed: `npm run native:export-roster`.
    - Run targeted suites:
      ```bash
-     npx --yes tsx --test tests/gauntlet-ai-audit.test.ts tests/cammy-ultras.test.ts tests/belief-engine.test.ts tests/layer2-strike.test.ts tests/layer3-ismcts.test.ts tests/calibration.test.ts
+     npx --yes tsx --test tests/gauntlet-ai-audit.test.ts tests/roster-consistency.test.ts tests/native-protocol.test.ts tests/cammy-ultras.test.ts tests/belief-engine.test.ts tests/layer2-strike.test.ts tests/layer3-ismcts.test.ts tests/calibration.test.ts
      ```
    - Re-run `layer2-strike.test.ts` or `calibration.test.ts` standalone if a micro-benchmark flakes under CPU contention.
    - Run strict worker TS check (if modifying `src/ai/*`):
      ```bash
      node node_modules/typescript/bin/tsc --noEmit --ignoreConfig --target ES2022 --module CommonJS --rewriteRelativeImportExtensions --skipLibCheck src/ai/worker/index.ts
      ```
-   - Run project build & lint (`npm run build` / `npm run lint`).
+   - Run project build, lint, and full tests (`npm run build`, `npm run lint`, `npm test`).
+   - Run a fast single-game Modern Champion sanity probe (`illegalFallbacks === 0`, terminates cleanly) before any full `gauntlet-rr` benchmark.
+
+
+---
+
+## 3. Additional Failure Classes from Non-Gauntlet Wave 1 (Official BlazBlue)
+
+1. **Innate-only `setTimeOption` missing `available(_engine, player) { return !player.exceeded; }`:**
+   - Characters whose printed `setTimeOption` is on the Innate side only (`jin`, `noel`, `nu13`, `tager`) otherwise let Exceeded fighters stack Innate + Exceed effects. Always verify dual-side vs Innate-only before trusting `setTimeOption`.
+2. **`+A~B RNG` / `-A~B RNG` min-range modifiers:**
+   - Only setting `rangeMaxBonus` / `setOptionRangeBonus` turns `+3~4 RNG` into `+0~4 RNG` and silently drops `-2~0 RNG`. Always wire `rangeMinBonus` / `setOptionRangeMinBonus` with `minR = Math.max(1, minR)` clamping across `engine.js`, `preview.js`, `validate-card-schema.mjs`, `features.ts`, and `layer1/types.ts`.
+3. **Range-gated Boosts with static `triggersStrike: true`:**
+   - Check every Boost whose text says `"If at Range X, ... and Strike"`; replace static `triggersStrike: true` with `ctx.grantTriggersStrike = true` inside `resolve(ctx)` so out-of-range plays do not force a Strike, and surface `triggersStrike` in `getBoostEffectSummary(card, dist)`.
+4. **Sequential `attackBeforeHook` → card `Before:` reachability:**
+   - Never merge a character's initiating `attackBeforeHook` (`Advance 2`) with a card's own `Before:` move into one sum — simulate the hook sequentially first so edge checks (`tao_trick_edge`) and side-swaps (`tao_attack_meow_pow`) match `Engine`.
+5. **Layer 2 `card.forceCost` & Layer 1 Exceed reach:**
+   - `enumerateActorStrikeActions` and `enumerateOpponentActions` must enforce `effectiveStrikeForceCost` (and subtract it from `remForce` for `setTimeOption`). Layer 1 `CardPool.canReach` must read `exceedAttackRangeBonus` and `exceedInitiatingBeforeAdvance`.
+6. **Hand-resetting / deck-shuffling Boosts:**
+   - Verify `"Shuffle your hand into your deck"` Boosts actually call `engine.shuffleDeck(player)` (clearing `knownDeckTop`/`knownDeckBottom`), and discount hand-adjust/shuffle-draw Boosts in `estimateQuickBoostValue` when `player.hand.length` is already high.
+7. **Strike Preview `beforeEngine` opponent-move stubs:**
+   - `beforeEngine` in `game/preview.js` must wire `pushAway`/`pushToward`/`pullNoPass` to `applyOppHitMove` (respecting `movementImmune`) rather than no-ops.
+
+
+---
+
+## 4. Additional Failure Classes from Non-Gauntlet Wave 2 (Official Street Fighter)
+
+1. **Side-swap-only (`range: null`) & `missOnSideSwap` in Layer 1 / `features.ts`:**
+   - Never early-return `false` on `!card.range` when `card.rangeIncludeIfSideSwapped` is true (`chunli.head_stomp_chunli`). Layer 1 `CardPool.canReach` must propagate `sideSwapRangeInclude`, `rangeIncludeIfSideSwapped`, and `missOnSideSwap`.
+2. **Boost dummy-engine wall-clamping (`startP = 0`):**
+   - Placing `dummyPlayer` at `pos = 0` silently clamps `retreatSelf(N)` to `0` at `dist = 1..3`, dropping conditional `grantBonusAction` / `grantTriggersStrike` flags (`mbison.sliding_kick`, `sagat.low_tiger_shot`, `nu13.nu_sword_summoner`). Give `dummyPlayer` retreat room (`startP = Math.max(0, Math.min(4, ARENA_MAX_POS - d))`).
+3. **Sentinel discard-to-Gauge, hand-advantage draw, & cross-up Boost revive:**
+   - Probe `b.resolve` with sentinel discard objects counted separately into `discardToGaugeMax` (never folded into static `gainGauge`), detect conditional hand-advantage draws (`drawIfOppMoreHand`), track `revivesContinuousBoost`, and credit `card_name`/`range_name` Boosts when `opp.hand.length > 0`.
+4. **Deferred Boost stubs with fake credit or static `triggersStrike: true`:**
+   - Never award `estimateQuickBoostValue` points to unimplemented `choice` stubs (`cviper.temple_massage`), and never leave static `triggersStrike: true` on edge-gated Boosts (`vega.scarlet_terror`).
+5. **`freeIfEmptyHand` & `knownDeckTop` sync on top-deck discard:**
+   - Route `freeIfEmptyHand` through both `effectiveGaugeCostForCard` and Layer 1 `CardPool.isStrikeAffordableAndValid`. Whenever a card pops `attacker.deck` directly, also shift `knownDeckTop` and `publicKnownDeckTop`.
+
+
+---
+
+## 5. Additional Failure Classes from Non-Gauntlet Wave 3 (Official Guilty Gear Strive)
+
+1. **Range `0` clamping across all 4 layers (`zato_oppose`, `zato_sun_void`):**
+   - Clamping `minR = Math.max(1, minR)` unconditionally breaks Eddie-origin `[0, 1]` attacks when Eddie shares the opponent's space (`dist = 0`). Use `Math.max(card.range[0] === 0 ? 0 : 1, minR)` across `engine.js`, `preview.js`, `features.ts`, and Layer 1 `CardPool.canReach`.
+2. **`interactiveHit: 'grasp_move'` shadowing `hooks.hit` (`gold_bt_spin`):**
+   - `engine.js` and `preview.js` dispatch `interactiveHit === 'grasp_move'` and `hooks.hit` in an `if ... else if`. Any additional on-hit effect (e.g., `Advantage`) MUST live in `hooks.afterInteractiveMove`.
+3. **`_sustainOnce` vs `sustainedForever` lifecycle:**
+   - Reserve `sustainedForever: true` strictly for burst-action boosts (`one_vision`). Use `_sustainOnce: true` on `selfBoostAndSustainAfterHit` (`unholy_diver`), `jacko_throw_servant`, `jacko_cheer_servant_on`, and `faust_what_could_this_be` (and recompute `attStats` if `hooks.before` changes `boostsInPlay`).
+4. **Automatic reshuffles, Strike-end `exceedAtEndOfTurn`, & `knownDeckTop` Card Keys:**
+   - Call `char.onReshuffle` on automatic empty-deck reshuffles (`draw()`, Wild Swing) and flush `exceedAtEndOfTurn` at the end of Strike turns (`nagoriyuki`). Always push **Card Keys** (`c.key`), never runtime UIDs (`c.uid`), into `knownDeckTop`/`publicKnownDeckTop` (`faust.action.resolve`).
+5. **`exceedIsPenalty`, `invalidStrikeCard`, `actionStrikeThisTurn` cache keys, `optionalForceSpend`, & `HAND_UTILITY_TABLE`:**
+   - Propagate `charDef.exceedIsPenalty` and `charDef.invalidStrikeCard` across all 4 AI layers (`features.ts`, `layer1/roster-adapter.ts`, `layer2/evaluator.ts`, `layer2/yield-policy.ts`, `layer3/neutral-evaluator.ts`, `layer3/force-pruner.ts`, `layer3/ismcts.ts`).
+   - Hash `turnState.actionStrikeThisTurn` in both `buildCombatPrefix` and `buildStrikeMemoKey`.
+   - Populate `bonusForceUids` in `buildCanonicalBoostChoice` for `optionalForceSpend` Boosts (`hc_gun_down`, `gold_bt_hurl`, `gold_bt_slam`, `gold_bt_swing`, `zato_thats_a_lot`, `zato_sun_void`), and do not clamp `HAND_UTILITY_TABLE` at 7 for `maxHandSize > 7` fighters (`goldlewis`).
+
+---
+
+## 6. Additional Failure Classes from Non-Gauntlet Wave 4 (Custom Street Fighter)
+
+1. **`card.alwaysMiss` short-circuiting defensive `attackStatMods` (`rose`, `birdie`):**
+   - Returning `{}` early on `card.alwaysMiss` drops defensive `+1 ARM`/`+1 GRD` on `Block`. Only gate `mods.pow` on `!(card && card.alwaysMiss)`.
+2. **UI turn-end state parity (`laura` `hadAdvantageThisTurn`):**
+   - Any per-turn flag set when consuming `player.advantage` in `game/engine.js` must also be set in both human and AI turn-continuation branches in `game/ui.js`.
+3. **Post-`Before:` distance re-evaluation (`rose`, `birdie`):**
+   - Distance-sensitive `char.attackStatMods` evaluated only at Reveal miss `Before:` movement changes. Record `revealDist` in `liveStats` and apply `(newM - oldM)` deltas after `Before:` completes (leaving Speed order fixed) in both `game/engine.js` and `game/preview.js`.
+4. **Critical range shifts (`critical.rangeMinBonus`/`rangeMaxBonus`) & self-whiff guard (`blanka`, `dhalsim`, `rashid`, `kimberly`):**
+   - Test both base `[minR, maxR]` and critical-shifted `[critMinR, critMaxR]` bands in `features.ts` and Layer 1 `CardPool.canReach` (including free Exceed/Whirlwind Criticals). In `ismcts.ts`, never pay Critical when `range[0] + critical.rangeMinBonus > dist` (`kimberly_shuriken_bomb` at Range 2).
+5. **Boost summary opponent-vs-self attribution & conditional probes (`juri`, `birdie`, `balrog`, `ibuki`, `rashid`):**
+   - Inside `getBoostEffectSummary`, route `dummyEngine.draw(p, n)` to `oppDraw` when `p === dummyOpp` (`juri_shikusen` `"Opponent draws 1"`). Track `gainLife`, `gainKunai`, `drawIfCharged`, `placesWhirlwind`, and `mayTriggerStrike` explicitly instead of no-op stubs.
+6. **Persona `preferredRanges` tuple length (`fang`):**
+   - `persona.ts` enforces `preferredRanges.length === 2`; length-3 arrays like `[2, 3, 4]` are silently rejected and fall back to `[1, 2]`. Verify `resolveCharacterPersona(char).preferredRanges.length === 2` in audit tests.
+7. **Charged-card rollout early return & `applyBoostDistDelta` choice order (`balrog`, `blanka`, `dhalsim`, `juri`):**
+   - Let `player.chargedCard` fall through to paid-Critical evaluation in `ismcts.ts`, gate `liveReach` charged cards on Gauge affordability, restrict `chargedStatBonus` POW to `special`/`ultra`, and handle `self_advance` (`retreatFirst` order + `chosenSteps`) and `self_move_up_to` (`steps === 0`) in `applyBoostDistDelta`.

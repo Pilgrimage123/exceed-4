@@ -188,6 +188,8 @@ export class BayesianUpdater {
         oppEddiePos: board.oppEddiePos,
         ourPos: board.ourPos,
         oppFuhaCount: board.oppFuhaCount,
+        oppGaugeCount: board.oppGaugeCount,
+        oppExceeded: board.oppExceeded,
       });
       const reachedPrev = pool.canReach(card, action.fromDist, {
         isInitiating: true,
@@ -195,6 +197,8 @@ export class BayesianUpdater {
         oppEddiePos: board.oppEddiePos,
         ourPos: board.ourPos,
         oppFuhaCount: board.oppFuhaCount,
+        oppGaugeCount: board.oppGaugeCount,
+        oppExceeded: board.oppExceeded,
       });
 
       if (reachesTarget && !reachedPrev) {
@@ -393,6 +397,8 @@ export class BayesianUpdater {
         oppEddiePos: board.oppEddiePos,
         ourPos: board.ourPos,
         oppFuhaCount: board.oppFuhaCount,
+        oppGaugeCount: board.oppGaugeCount,
+        oppExceeded: board.oppExceeded,
       });
 
       if (reaches) {

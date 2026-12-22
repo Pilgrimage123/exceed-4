@@ -48,6 +48,20 @@ function scoreYieldOnForwardClone(
   }
 }
 
+function effectiveGaugeCost(
+  card: Layer2CardInstance,
+  player: Layer2EnginePlayer,
+  charDef: Record<string, any> | undefined,
+): number {
+  if (!card || (card.type !== 'ultra' && !card.isFatality && card.type !== 'fatality')) return 0;
+  if (charDef && typeof charDef.gaugeCostsFree === 'function' && charDef.gaugeCostsFree(player)) return 0;
+  if (charDef && typeof charDef.ultraCostAdjust === 'function' && card.type === 'ultra') {
+    const adj = charDef.ultraCostAdjust(player, card);
+    if (adj != null) return Math.max(0, Number(adj) || 0);
+  }
+  return card.gaugeCost || 0;
+}
+
 function cardRetentionCost(
   card: Layer2CardInstance,
   player: Layer2EnginePlayer,
@@ -75,7 +89,7 @@ function cardRetentionCost(
       // Keep Ultras in hand to Seal on Hit for +1 POW + Advantage
       score += 1.05;
     } else {
-      score += (card.gaugeCost || 0) <= player.gauge.length ? 0.9 : -0.15;
+      score += effectiveGaugeCost(card, player, charDef) <= player.gauge.length ? 0.9 : -0.15;
     }
   }
   if (card.alwaysMiss) {
@@ -183,7 +197,8 @@ function scoreBoardPosition(
   const simOpp = oppPos === opponent.pos ? opponent : { ...opponent, pos: oppPos };
   for (const c of player.hand) {
     if (c.alwaysMiss || !c.range) continue;
-    if ((c.gaugeCost || 0) > gaugeLen) continue;
+    if (myChar && typeof myChar.invalidStrikeCard === 'function' && myChar.invalidStrikeCard(player, c)) continue;
+    if (effectiveGaugeCost(c, player, myChar) > gaugeLen) continue;
     playable++;
     if (canCardReachAtDist(c, dist, player, simOpp, myChar)) inRange++;
   }
@@ -252,6 +267,7 @@ function scoreEddieSpace(
   let matchingSpecials = 0;
   for (const c of player.hand) {
     if (!c || c.type === 'normal' || c.alwaysMiss || !c.range) continue;
+    if (c.key === 'zato_invite_hell') continue;
     const affordable = (c.gaugeCost || 0) <= gaugeCount;
     if (eddieDist >= c.range[0] && eddieDist <= c.range[1]) {
       matchingSpecials++;
@@ -341,7 +357,7 @@ export function resolveStrikeYield(
           (hc) =>
             hc &&
             isPullScalingAdvanceAsFarCard(hc) &&
-            (hc.gaugeCost || 0) <= gaugeCount,
+            effectiveGaugeCost(hc, player, charDef) <= gaugeCount,
         );
       const basePullNow = hasPullScalingFollowup
         ? computeAdvanceAsFarPullDistance(player.pos, opp.pos).actualMoved
@@ -378,6 +394,17 @@ export function resolveStrikeYield(
             : null;
           if (sc === null) {
             sc = scoreBoardPosition(player.pos, newOppPos, player, opp, charactersMap);
+          }
+          if ((req as unknown as Record<string, any>).timing === 'before' && Array.isArray((req as unknown as Record<string, any>).cardRange)) {
+            const [minR, maxR] = (req as unknown as Record<string, any>).cardRange as [number, number];
+            const newDist = Math.abs(player.pos - newOppPos);
+            const oppImm = opp.boostsInPlay.some((b) => {
+              const imm = b && b.card && b.card.boost && (b.card.boost as Record<string, any>).rangeImmuneRanges;
+              return Array.isArray(imm) && imm.includes(newDist);
+            });
+            if (newDist >= minR && newDist <= maxR && !oppImm) {
+              sc += 10;
+            }
           }
           if (triggersEdge && edgeBurn > 0) {
             sc += edgeBurn >= opp.life ? 10_000 : Math.min(edgeBurn, opp.life) * oppHpSlope;
@@ -506,6 +533,7 @@ export function resolveStrikeYield(
       if (maxSpend <= 0) return { uids: [], amount: 0 };
       const currentPow = req.currentPow || 0;
       const powPerForce = req.powPerForce || 1;
+      const drawPerForce = Number((req as unknown as Record<string, any>).drawPerForce) || 0;
       const pushPerForce = req.pushPerForce || 0;
       const edgeBurn = (pushPerForce > 0 && req.edgePushDamage) ? req.edgePushDamage : 0;
       const oppPushImmune = opp.strikeState?.focusActive ||
@@ -531,11 +559,14 @@ export function resolveStrikeYield(
         }
         const totalOppLoss = dealt + wallLoss;
         const lethalBonus = totalOppLoss >= defLife ? 10_000 : 0;
-        const stunBonus = isFirst && !stunImmune && dealt > defGrd ? 2.6 : 0;
+        const effGrd = (req as unknown as Record<string, any>).ignoreGuard ? 0 : defGrd;
+        const stunBonus = isFirst && !stunImmune && dealt > effGrd ? 2.6 : 0;
         const dmgVal = Math.min(totalOppLoss, defLife) * oppHpSlope;
+        const drawSafe = !(player.reshuffleUsed && player.deck.length <= 2);
+        const drawVal = drawPerForce > 0 ? (drawSafe ? f * drawPerForce * 1.15 : -f * drawPerForce * 4.0) : 0;
         const { uids, opportunityCost } = selectCheapestForceUids(engine, player, opp, f, charactersMap);
         if (f > 0 && uids.length === 0) continue;
-        const net = lethalBonus + stunBonus + dmgVal - opportunityCost;
+        const net = lethalBonus + stunBonus + dmgVal + drawVal - opportunityCost;
         if (net > bestNet + 1e-9) {
           bestNet = net;
           bestSpend = f;
@@ -562,6 +593,16 @@ export function resolveStrikeYield(
       const gauge = typeof engine.gaugeCount === 'function' ? engine.gaugeCount(player) : player.gauge.length;
       const maxSpend = Math.max(0, Math.min(Number(req.max) || 0, gauge));
       if (maxSpend === 0) return 0;
+      if (req.effect === 'pull') {
+        const oppMoveImmune = !!(
+          opp.strikeState?.focusActive ||
+          opp.boostsInPlay.some((b) => !!(b.card && b.card.boost && b.card.boost.movementImmune))
+        );
+        if (oppMoveImmune) return 0;
+      } else if (req.effect === 'close' || req.effect === 'advance') {
+        const selfLocked = opp.boostsInPlay.some((b) => !!(b.card && b.card.boost && b.card.boost.opponentCannotMove));
+        if (selfLocked) return 0;
+      }
       const perGauge = Math.max(1, Number(req.perGauge) || 1);
       const charDef = charactersMap ? charactersMap[player.characterKey] : undefined;
       const cardDef = charDef && Array.isArray(charDef.specials)
@@ -569,15 +610,41 @@ export function resolveStrikeYield(
         : undefined;
       const cardRange = cardDef && Array.isArray(cardDef.range) ? cardDef.range : null;
       if (!cardRange) return 0;
+      let rangeMaxBonus = Number(player.strikeState && (player.strikeState as Record<string, any>).setOptionRangeBonus) || 0;
+      for (const b of player.boostsInPlay) {
+        if (b && b.card && b.card.boost && b.card.boost.rangeMaxBonus) {
+          rangeMaxBonus += Number(b.card.boost.rangeMaxBonus) || 0;
+        }
+      }
+      const minR = cardRange[0];
+      const maxR = cardRange[1] + rangeMaxBonus;
       const curDist = Math.abs(player.pos - opp.pos);
-      if (curDist >= cardRange[0] && curDist <= cardRange[1]) return 0;
+      const powPerGauge = Math.max(0, Number(req.powPerGauge) || 0);
+      if (curDist >= minR && curDist <= maxR) {
+        if (powPerGauge > 0 && cardDef) {
+          const basePow = (cardDef.pow || 0);
+          if (basePow < opp.life) {
+            for (let spend = 1; spend <= maxSpend; spend++) {
+              const moveAmt = spend * perGauge;
+              const postDist =
+                req.effect === 'advance'
+                  ? (moveAmt < curDist ? curDist - moveAmt : Math.max(1, 1 + moveAmt - curDist))
+                  : Math.max(1, curDist - moveAmt);
+              if (postDist >= minR && postDist <= maxR && basePow + spend * powPerGauge >= opp.life) {
+                return spend;
+              }
+            }
+          }
+        }
+        return 0;
+      }
       for (let spend = 1; spend <= maxSpend; spend++) {
         const moveAmt = spend * perGauge;
         const postDist =
           req.effect === 'advance'
             ? (moveAmt < curDist ? curDist - moveAmt : Math.max(1, 1 + moveAmt - curDist))
             : Math.max(1, curDist - moveAmt);
-        if (postDist >= cardRange[0] && postDist <= cardRange[1]) return spend;
+        if (postDist >= minR && postDist <= maxR) return spend;
       }
       return 0;
     }
@@ -705,7 +772,7 @@ export function resolveStrikeYield(
           // Extra turn / Advantage is almost always top value, especially when pressing lethal or holding attacks
           const dist = Math.abs(player.pos - opp.pos);
           const hasReach = player.hand.some(
-            (c) => (c.gaugeCost || 0) <= player.gauge.length && canCardReachAtDist(c, dist, player, opp, charDef),
+            (c) => effectiveGaugeCost(c, player, charDef) <= player.gauge.length && canCardReachAtDist(c, dist, player, opp, charDef),
           );
           sc = 2.35 + (hasReach ? 0.65 : 0) + (opp.life <= 10 ? 0.75 : 0);
         } else if (opt.key === 'discard_boost_bonus') {
@@ -717,18 +784,30 @@ export function resolveStrikeYield(
             sc = player.hand.length <= 3 ? 1.85 : player.hand.length >= maxHand ? 0.2 : 1.3;
           }
         } else if (opt.key === 'advance' || opt.key === 'retreat') {
-          const nextPos = simulateSelfMove(player.pos, opp.pos, opt.key, moveSteps);
+          const optDigit = /(\d+)/.exec(`${opt.label || ''} ${opt.key || ''}`);
+          const optSteps = optDigit ? Math.max(1, parseInt(optDigit[1], 10)) : moveSteps;
+          const nextPos = simulateSelfMove(player.pos, opp.pos, opt.key, optSteps);
           const nextScore = scoreBoardPosition(nextPos, opp.pos, player, opp, charactersMap);
           sc = nextScore - curPosScore;
           // Mild preference for retreating when critically low HP and out of lethal range
           if (opt.key === 'retreat' && player.life <= 7 && Math.abs(nextPos - opp.pos) > Math.abs(player.pos - opp.pos)) {
             sc += 0.45;
           }
+        } else if (opt.key === 'move_1' || opt.key === 'move_2') {
+          // Rashid Ysaar After: move Whirlwind 1 or 2 toward opponent.
+          const step = opt.key === 'move_2' ? 2 : 1;
+          const wwPos = (player as unknown as Record<string, any>).whirlwindPos;
+          if (typeof wwPos === 'number') {
+            const wwDist = Math.abs(opp.pos - wwPos);
+            sc = step <= wwDist ? (step === wwDist ? 1.8 : 0.9 + 0.1 * step) : -0.2;
+          } else {
+            sc = 0.5;
+          }
         } else if (opt.key === 'fang_poison_force') {
           const oppAny = opp as unknown as Record<string, any>;
           sc = !oppAny.poisoned && player.hand.length >= 2 ? 2.4 : -2.0;
         } else if (opt.key === 'detonate_poison') {
-          sc = opp.life <= 4 || player.life <= 8 ? 2.6 : 0.35;
+          sc = opp.life <= 6 || player.life <= 8 ? 2.6 : (player.exceeded ? -0.25 : 0.35);
         } else if (typeof opt.key === 'string' && opt.key.startsWith('poison_space_')) {
           const sp = Number(opt.key.slice('poison_space_'.length));
           sc = 2.0 - Math.abs(sp - opp.pos) * 0.25;

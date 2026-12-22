@@ -163,7 +163,18 @@ function toCardDescriptorWithoutIndex(
     fatalityThreshold: raw.fatalityThreshold,
     isDefensive,
     beforeMove: (() => {
-      const bim = raw.hooks && (raw.hooks as Record<string, any>).beforeInteractiveMove;
+      const hooksAny = raw.hooks as Record<string, any> | undefined;
+      const bgs = hooksAny && hooksAny.beforeGaugeSpend;
+      if (bgs && Number(bgs.max) > 0) {
+        const eff = String(bgs.effect || 'pull').toLowerCase();
+        return {
+          kind: (eff === 'advance' ? 'advance' : 'close') as 'advance' | 'close',
+          amount: Math.max(1, Number(bgs.max)) * Math.max(1, Number(bgs.perGauge) || 1),
+          upTo: true,
+          minGaugeExtra: 1,
+        };
+      }
+      const bim = hooksAny && hooksAny.beforeInteractiveMove;
       if (!bim) return parseBeforeMoveSpec(raw.text);
       if (bim.kind === 'teleport') {
         return { kind: 'teleport' as const, amount: Number(bim.maxDist) || 3, upTo: true };
@@ -173,6 +184,9 @@ function toCardDescriptorWithoutIndex(
       }
       if (bim.kind === 'advance_or_retreat') {
         return { kind: 'advance_retreat' as const, amount: Number(bim.amount) || 2, upTo: false };
+      }
+      if (bim.kind === 'push_or_pull') {
+        return { kind: 'push_or_pull' as const, amount: Number(bim.amount) || 2, upTo: false };
       }
       if (bim.kind === 'retreat') {
         const minAmt = Number(bim.min) || 0;
@@ -184,17 +198,40 @@ function toCardDescriptorWithoutIndex(
         const maxAmt = Number(bim.max) || 2;
         return { kind: 'advance' as const, amount: maxAmt, upTo: minAmt === 0 || maxAmt > minAmt };
       }
-      const parsed = parseBeforeMoveSpec(raw.text);
-      if (parsed && parsed.kind === 'advance_retreat' && raw.hooks && typeof (raw.hooks as Record<string, any>).before === 'function') {
-        const src = String((raw.hooks as Record<string, any>).before);
-        if (/advanceSelf/.test(src) && !/retreatSelf/.test(src)) {
-          return { kind: 'advance' as const, amount: parsed.amount, upTo: parsed.upTo };
-        }
-      }
-      return parsed;
+      return parseBeforeMoveSpec(raw.text);
     })(),
+    criticalBeforeMove: (() => {
+      const critText = (raw as Record<string, any>).criticalText;
+      const critObj = (raw as Record<string, any>).critical;
+      if (!critObj || typeof critObj.before !== 'function' || typeof critText !== 'string') return null;
+      return parseBeforeMoveSpec(critText);
+    })(),
+    criticalRangeMinBonus: Number((raw as Record<string, any>).critical?.rangeMinBonus) || 0,
+    criticalRangeMaxBonus: Number((raw as Record<string, any>).critical?.rangeMaxBonus) || 0,
+    kunaiRangeMaxPer: Number((raw.hooks as Record<string, any> | undefined)?.beforeOptionalKunaiSpend?.rangeMaxPer) || 0,
+    kunaiRangeSpendMax: Number((raw.hooks as Record<string, any> | undefined)?.beforeOptionalKunaiSpend?.max) || 0,
     rangeMaxBonusIfInitiating: raw.hooks?.rangeMaxBonusIfInitiating ?? 0,
     fuhaRangeMaxBonus: Number((raw as Record<string, any>).fuha?.rangeMaxBonus) || 0,
+    rangeIncludeIfSideSwapped: !!(raw as Record<string, any>).rangeIncludeIfSideSwapped,
+    missOnSideSwap: !!((raw.hooks as Record<string, any> | undefined)?.selfCannotHitIfSideSwap || (typeof raw.text === 'string' && /(?:moved|advanced)\s+past[^.\n]*does\s+not\s+hit/i.test(raw.text))),
+    freeIfEmptyHand: !!(raw as Record<string, any>).freeIfEmptyHand,
+    movesEddieToSelf: !!(
+      (raw.hooks && typeof (raw.hooks as Record<string, any>).before === 'function' && /placeEddie/.test(String((raw.hooks as Record<string, any>).before))) ||
+      (typeof raw.text === 'string' && /place\s+Eddie\s+in\s+your\s+space/i.test(raw.text))
+    ),
+    ...(() => {
+      const fn = (raw.hooks as Record<string, any> | undefined)?.dynamicRangeMaxBonus;
+      if (typeof fn !== 'function') return {};
+      try {
+        const b1 = Number(fn({ boostsInPlay: [{}] }, {}, null, true)) || 0;
+        const b2 = Number(fn({ boostsInPlay: [{}, {}] }, {}, null, true)) || 0;
+        if (b2 > b1 && b1 > 0) return { dynamicRangeMaxPerBoost: b2 - b1 };
+        if (b1 > 0 && b2 === b1) return { dynamicRangeMaxIfAnyBoost: b1 };
+      } catch {
+        // ignore hooks that need full engine context
+      }
+      return {};
+    })(),
     boostCancelable,
     boostGaugeBattery,
     boostIsDefensiveTrap,
@@ -222,6 +259,38 @@ export function buildCardPoolFromRawData(
     cards.push(toCardDescriptorWithoutIndex(c, 2));
   }
 
+  const charAny = charDef as Record<string, any>;
+  let exceedAttackRangeBonus = 0;
+  if (typeof charAny.attackRangeBonus === 'function') {
+    try {
+      exceedAttackRangeBonus = Number(charAny.attackRangeBonus({ exceeded: true }, { type: 'special' })) || 0;
+    } catch {
+      exceedAttackRangeBonus = 0;
+    }
+  }
+  let exceedInitiatingBeforeAdvance = 0;
+  if (typeof charAny.attackBeforeHook === 'function') {
+    let adv = 0;
+    const dummyEngine = {
+      advanceSelf(_a: any, _d: any, n: number) { adv += Number(n) || 0; },
+      closeSelf() {},
+      retreatSelf() {},
+      pushAway() {},
+      pullTowardWithoutPassing() {},
+      range: () => 8,
+      logMsg() {},
+    };
+    try {
+      charAny.attackBeforeHook(
+        { engine: dummyEngine, attacker: { id: 'p1', pos: 0, exceeded: true, strikeState: {}, boostsInPlay: [] }, defender: { id: 'p2', pos: 8, exceeded: false, strikeState: {}, boostsInPlay: [] }, attStats: {}, defStats: {} },
+        { initiator: true, fromWildSwing: false },
+      );
+      exceedInitiatingBeforeAdvance = adv;
+    } catch {
+      exceedInitiatingBeforeAdvance = 0;
+    }
+  }
+
   return new CardPool({
     characterKey: charDef.key,
     characterName: charDef.name,
@@ -230,6 +299,10 @@ export function buildCardPoolFromRawData(
     usesOverdrive: !!charDef.overdrive,
     usesCritical: !!charDef.isStreetFighter,
     wildSwingDeckPurge: !!charDef.wildSwingDeckPurge,
+    gaugeCostsFreeWhenExceeded: typeof charAny.gaugeCostsFree === 'function',
+    sideSwapRangeInclude: !!charAny.sideSwapRangeInclude,
+    exceedAttackRangeBonus,
+    exceedInitiatingBeforeAdvance,
     exceedCost: charDef.exceedCost ?? 3,
   });
 }
@@ -447,6 +520,12 @@ export function buildOpponentBeliefForTier(
       normalsRangeMinBonus: (Number(rawOppBoostMods.normalsRangeMinBonus) || 0) + charNormalsMinBonus,
       normalsRangeBonus: (Number(rawOppBoostMods.normalsRangeBonus) || 0) + charNormalsMaxBonus,
     };
+    const oppInvalidStrikeKeys = new Set<string>();
+    if (typeof oppCharAny?.invalidStrikeCard === 'function') {
+      for (const cd of pool.cards) {
+        if (oppCharAny.invalidStrikeCard(infoSet.opponent, cd)) oppInvalidStrikeKeys.add(cd.key);
+      }
+    }
     const baseBoard: BoardState = {
       currentDist: curDist,
       ourThreatRanges: Array.from(threatSet),
@@ -458,13 +537,20 @@ export function buildOpponentBeliefForTier(
       oppPos: infoSet.opponent.pos,
       oppEddiePos: (infoSet.opponent as Record<string, any>).eddiePos ?? null,
       oppBoostMods,
+      ...(oppInvalidStrikeKeys.size > 0 ? { oppInvalidStrikeKeys } : {}),
       oppFuhaCount: (infoSet.opponent.fuhaKeys || []).length,
     };
 
+    const revObsSeq =
+      (infoSet.opponent.revealedHand as { obsSeq?: number } | null | undefined)?.obsSeq;
     let curBelief = belief;
     let prevDist = curDist;
-    for (const entry of obs) {
+    for (let idx = 0; idx < obs.length; idx++) {
+      const entry = obs[idx];
       if (!entry || typeof entry !== 'object') continue;
+      if (typeof revObsSeq === 'number' && typeof entry._seq === 'number' && entry._seq <= revObsSeq) {
+        continue;
+      }
       let mapped: ObservedAction | null = null;
       const t = entry.type;
       if (t === 'move' && typeof entry.dist === 'number') {
@@ -511,10 +597,39 @@ export function buildOpponentBeliefForTier(
       }
       if (!mapped) continue;
       try {
-        curBelief = _sharedBayesianUpdater.updateBeliefs(curBelief, mapped, {
+        const hb = entry._board as Record<string, any> | undefined;
+        const histBoard: BoardState = {
           ...baseBoard,
-          currentDist: typeof entry.dist === 'number' ? Math.max(1, Math.min(8, Math.round(entry.dist))) : baseBoard.currentDist,
-        }).state;
+          currentDist:
+            typeof entry.dist === 'number'
+              ? Math.max(1, Math.min(8, Math.round(entry.dist)))
+              : typeof hb?.dist === 'number'
+                ? Math.max(1, Math.min(8, Math.round(hb.dist)))
+                : baseBoard.currentDist,
+          ...(hb
+            ? {
+                oppGaugeCount: typeof hb.oppGaugeCount === 'number' ? hb.oppGaugeCount : baseBoard.oppGaugeCount,
+                oppExceeded: typeof hb.oppExceeded === 'boolean' ? hb.oppExceeded : baseBoard.oppExceeded,
+                oppPos: typeof hb.oppPos === 'number' ? hb.oppPos : baseBoard.oppPos,
+                ourPos: typeof hb.ourPos === 'number' ? hb.ourPos : baseBoard.ourPos,
+                oppFuhaCount: typeof hb.oppFuhaCount === 'number' ? hb.oppFuhaCount : baseBoard.oppFuhaCount,
+              }
+            : {}),
+        };
+        const updated = _sharedBayesianUpdater.updateBeliefs(curBelief, mapped, histBoard).state;
+        const ageSteps = obs.length - 1 - idx;
+        if (ageSteps > 0) {
+          const decay = Math.pow(0.8, ageSteps);
+          for (let wi = 0; wi < curBelief.logWeights.length; wi++) {
+            const diff = updated.logWeights[wi] - curBelief.logWeights[wi];
+            if (diff !== 0) {
+              curBelief.adjustLogWeight(wi, diff * decay);
+            }
+          }
+          curBelief.assertInvariants();
+        } else {
+          curBelief = updated;
+        }
       } catch {
         // Ignore stale or out-of-sync historical tells safely
       }

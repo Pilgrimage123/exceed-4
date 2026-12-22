@@ -194,9 +194,11 @@ Following the read-only architectural diagnosis (`docs/cpu-ai-core-architectural
 
 ### 6.4 Honest Open Debt (Next AI Milestones)
 
+> **2026-12-21 Update:** Deep Worker-boundary UID/payload bugs, F.A.N.G. poison cache collisions, Goldlewis EX enumeration, post-Strike range-disruption `oppUnseenSummary`, Harsanyi `oFromWs = true`, SO-ISMCTS selection-bias conditioning, Overdrive scoring bugs, and Layer 1 `isWildSwing`/observation replay issues were diagnosed and resolved in [`docs/enemy-cpu-deep-audit-and-fixes.md`](./enemy-cpu-deep-audit-and-fixes.md) (`tests/worker-live-boundary.test.ts`).
+
 - **Small ladder sample (`n = 8` per pair):** `--mode=ladder` runs only 8 games per tier pairing at reduced rollouts (`60/24/10`), leaving high variance on single-pair win rates. Increase sample count or pair with `--mode=promotion` (Champion vs frozen Classic JS baseline) after future search/value changes.
 - **Untrained calibration weights:** `ModernWorkerBridge.ping()` currently reports `calibrationReady: false, calibrationGames: 0` (expected bootstrap schema per `tests/calibration.test.ts`). On-policy Texel recalibration has not yet been run across the 63-fighter roster.
-- **Mixed-Nash Wild Swing rate:** Under finite-sample CFR+ (`sampleCount: 28, maxIterations: 120`, `strikeSharpening: 1.0`), `Champion` can still mix `wild_swing` at 28–40% even when a hand card has strictly higher EV (e.g., `T1 sweep -0.64 vs ws -0.77`, `T23 dive -8.57 vs ws -9.20`). Audit `sampleCount`, iteration budget, and `strikeSharpening` calibration.
+- **Mixed-Nash Wild Swing rate (Structural Pricing Root Cause):** Beyond finite-sample CFR+ (`sampleCount: 28, maxIterations: 120`), `evaluator.ts` prices marginal hand cards at $\approx 0.85\text{–}1.30$ HP-eq vs. $0.18$ HP-eq per deck card, making **Wild Swing** an exact best-response mix against outranged/evasive lines. Address via Texel self-play calibration once weights are trained.
 - **Minor `game/ui.js` cleanups:**
   - `aiFinishNonStrike` (`game/ui.js:4640`) invokes `this.aiDiscardToSeven()` without passing the `this.engine.beginTurn(this.humanId)` continuation callback — low risk while the worker is fast, but passing `cb` removes any async race.
   - The local discard loop inside `aiDiscardToSeven`'s `.catch` duplicates lines `1586–1603`; extract a shared local closure (matching `runLocalInitStrike`) next time `game/ui.js` is edited.

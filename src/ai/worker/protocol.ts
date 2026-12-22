@@ -18,6 +18,7 @@ import type {
 
 export interface BoostEntrySnapshot {
   readonly key: string;
+  readonly uid?: string;
   readonly turnsUntilExpire?: number | null;
   readonly _skipNextExpiryCheck?: boolean;
   readonly turnsUntilStartExpire?: number | null;
@@ -46,14 +47,28 @@ export interface PublicPlayerSnapshot {
   readonly fatalityState?: 'none' | 'set_aside' | 'in_hand' | 'removed';
   readonly removedKeys?: readonly string[];
   readonly eddiePos?: number | null;
+  readonly poisoned?: boolean;
+  readonly poisonClouds?: readonly number[];
   readonly hasChargedCard?: boolean;
   readonly chargedCardKey?: string | null;
+  readonly chargedCardUid?: string | null;
   readonly fuhaKeys?: readonly string[];
   readonly knownDeckTop?: readonly string[];
   readonly knownDeckBottom?: readonly string[];
   readonly handKeys?: readonly string[];
+  readonly handUids?: readonly string[];
+  readonly gaugeUids?: readonly string[];
+  readonly discardUids?: readonly string[];
+  readonly overdriveUids?: readonly string[];
   readonly canceledThisTurn?: boolean;
   readonly actionStrikeThisTurn?: boolean;
+  readonly hadAdvantageThisTurn?: boolean;
+  readonly fangRetreatUsedThisTurn?: boolean;
+  readonly scorpionPullDrawUsedThisTurn?: boolean;
+  readonly firstCancelThisTurn?: boolean;
+  readonly exceedAtEndOfTurn?: boolean;
+  readonly revertPending?: boolean;
+  readonly strikeFocusActive?: boolean;
   readonly deckRemainingCounts?: readonly (readonly [string, number])[];
   readonly deckRemainingKeys?: readonly string[];
   readonly revealedHand?: {

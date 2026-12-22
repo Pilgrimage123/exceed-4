@@ -92,6 +92,11 @@ function softmax(scores: readonly number[], temperature = 1.0): number[] {
  * 6-state tactical hand-readiness bucket `(inRangeThreatTier, canPayMoveIntoRange)`
  * instead of exact 5-card `handSig` — preventing tree collapse across determinizations.
  */
+function poisonCloudsSig(player: Layer2EnginePlayer): string {
+  if (!Array.isArray(player.poisonClouds) || player.poisonClouds.length === 0) return '-';
+  return [...player.poisonClouds].sort((a, b) => a - b).join(',');
+}
+
 function computeInfoSetKey(
   engine: Layer2EngineInstance,
   actingId: 'p1' | 'p2',
@@ -117,7 +122,8 @@ function computeInfoSetKey(
     for (const c of act.hand) {
       totalForce += engine.forceValueOfCard(c);
       keyCounts.set(c.key, (keyCounts.get(c.key) || 0) + 1);
-      if (!c.alwaysMiss && getEffectiveCardGaugeCost(engine, act, c) <= gauge && canCardReachAtDist(c, dist, act, opp, charDef)) {
+      const isInvalid = !!(charDef && typeof charDef.invalidStrikeCard === 'function' && charDef.invalidStrikeCard(act, c));
+      if (!isInvalid && !c.alwaysMiss && getEffectiveCardGaugeCost(engine, act, c) <= gauge && canCardReachAtDist(c, dist, act, opp, charDef)) {
         inRangeCount++;
         if (c.type === 'ultra' || (c.pow || 0) >= 5 || (keyCounts.get(c.key) || 0) >= 2) {
           hasStrongOrEx = true;
@@ -166,8 +172,10 @@ function computeInfoSetKey(
     Array.isArray(opp.fuhaCards) ? opp.fuhaCards.length : 0,
     act.kunai || 0,
     opp.kunai || 0,
-    Array.isArray(act.poisonClouds) ? act.poisonClouds.length : 0,
-    Array.isArray(opp.poisonClouds) ? opp.poisonClouds.length : 0,
+    act.poisoned ? 1 : 0,
+    opp.poisoned ? 1 : 0,
+    poisonCloudsSig(act),
+    poisonCloudsSig(opp),
     Array.isArray(act.sealedCards) ? act.sealedCards.length : 0,
     Array.isArray(opp.sealedCards) ? opp.sealedCards.length : 0,
     Array.isArray(act.overdrive) ? act.overdrive.length : 0,
@@ -233,8 +241,12 @@ function buildStrikeMemoKey(
     opp.turnState?.hadAdvantageThisTurn ? 1 : 0,
     me.turnState?.canceledThisTurn ? 1 : 0,
     opp.turnState?.canceledThisTurn ? 1 : 0,
-    Array.isArray(me.poisonClouds) ? me.poisonClouds.length : 0,
-    Array.isArray(opp.poisonClouds) ? opp.poisonClouds.length : 0,
+    me.turnState?.actionStrikeThisTurn ? 1 : 0,
+    opp.turnState?.actionStrikeThisTurn ? 1 : 0,
+    me.poisoned ? 1 : 0,
+    opp.poisoned ? 1 : 0,
+    poisonCloudsSig(me),
+    poisonCloudsSig(opp),
     Array.isArray(me.sealedCards) ? me.sealedCards.length : 0,
     Array.isArray(opp.sealedCards) ? opp.sealedCards.length : 0,
     Array.isArray(me.overdrive) ? me.overdrive.length : 0,
@@ -415,6 +427,7 @@ function pickFastRolloutStrikeSelection(
   const dist = Math.abs(player.pos - opp.pos);
   const charDef = charactersMap ? charactersMap[player.characterKey] : undefined;
 
+  let sel: Record<string, any> | null = null;
   if (player.chargedCard) {
     const ch = player.chargedCard;
     const partner = player.hand.find((c) => c.key === ch.key);
@@ -424,73 +437,84 @@ function pickFastRolloutStrikeSelection(
     const choice = canEx && player.hand.length >= 2
       ? { type: 'ex_charged', uid2: partner!.uid }
       : { type: 'charged' };
-    const sel = simEngine.resolveStrikeCardSelection(player, choice);
+    sel = simEngine.resolveStrikeCardSelection(player, choice);
     if (!sel) return null;
-    sel.criticalPaid = !!(pendingFreeCritical || simEngine.hasFreeCriticalBoost(player, sel.card));
-    return sel;
-  }
-
-  if (!isInitiator && simEngine.mustWildSwing(opp, player)) {
-    return simEngine.resolveStrikeCardSelection(player, { type: 'wildswing' });
-  }
-  const gaugeCount = simEngine.gaugeCount(player);
-  const byKey = new Map<string, Layer2CardInstance[]>();
-  for (const c of player.hand) {
-    const arr = byKey.get(c.key);
-    if (arr) arr.push(c);
-    else byKey.set(c.key, [c]);
-  }
-
-  let bestChoice: Record<string, any> = { type: 'wildswing' };
-  let bestScore = -1.5;
-
-  for (const copies of byKey.values()) {
-    const c = copies[0];
-    if (!c || getEffectiveCardGaugeCost(simEngine, player, c) > gaugeCount) continue;
-    if (!simEngine.isValidStrikeCard(player, c)) continue;
-    const inRange = canCardReachAtDist(c, dist, player, opp, charDef, undefined, isInitiator);
-    let score = inRange
-      ? 1.8 + 0.35 * (c.pow || 0) + 0.32 * (c.spd || 0) + 0.2 * (c.arm || 0) + 0.12 * (c.grd || 0)
-      : -0.6 + 0.15 * (c.arm || 0) + 0.1 * (c.grd || 0);
-    if (c.alwaysMiss && !isInitiator) {
-      // Defensive Block/Guard cards are viable only when holding solid ARM/GRD.
-      score = Math.max(score, -0.15 + 0.22 * (c.arm || 0) + 0.18 * (c.grd || 0));
+  } else {
+    if (!isInitiator && simEngine.mustWildSwing(opp, player)) {
+      return simEngine.resolveStrikeCardSelection(player, { type: 'wildswing' });
     }
-    if (c.type === 'ultra' && inRange) score += 0.9;
-    if (inRange && (c.pow || 0) >= opp.life) score += 2.0;
-    if (score > bestScore) {
-      bestScore = score;
-      bestChoice = copies.length >= 2 && inRange && score > 3.6
-        ? { type: 'ex', uid1: copies[0].uid, uid2: copies[1].uid }
-        : { type: 'hand', uid: copies[0].uid };
+    const gaugeCount = simEngine.gaugeCount(player);
+    const byKey = new Map<string, Layer2CardInstance[]>();
+    for (const c of player.hand) {
+      const arr = byKey.get(c.key);
+      if (arr) arr.push(c);
+      else byKey.set(c.key, [c]);
     }
-  }
 
-  let sel = simEngine.resolveStrikeCardSelection(player, bestChoice);
-  if (!sel && !simEngine.gameOver) {
-    sel = simEngine.resolveStrikeCardSelection(player, { type: 'wildswing' });
+    let bestChoice: Record<string, any> = { type: 'wildswing' };
+    let bestScore = -1.5;
+
+    for (const copies of byKey.values()) {
+      const c = copies[0];
+      if (!c || getEffectiveCardGaugeCost(simEngine, player, c) > gaugeCount) continue;
+      if (!simEngine.isValidStrikeCard(player, c)) continue;
+      const inRange = canCardReachAtDist(c, dist, player, opp, charDef, undefined, isInitiator);
+      let score = inRange
+        ? 1.8 + 0.35 * (c.pow || 0) + 0.32 * (c.spd || 0) + 0.2 * (c.arm || 0) + 0.12 * (c.grd || 0)
+        : -0.6 + 0.15 * (c.arm || 0) + 0.1 * (c.grd || 0);
+      if (c.alwaysMiss && !isInitiator) {
+        // Defensive Block/Guard cards are viable only when holding solid ARM/GRD.
+        score = Math.max(score, -0.15 + 0.22 * (c.arm || 0) + 0.18 * (c.grd || 0));
+      }
+      if (c.type === 'ultra' && inRange) score += 0.9;
+      if (inRange && (c.pow || 0) >= opp.life) score += 2.0;
+      if (score > bestScore) {
+        bestScore = score;
+        bestChoice = copies.length >= 2 && inRange && score > 3.6
+          ? { type: 'ex', uid1: copies[0].uid, uid2: copies[1].uid }
+          : { type: 'hand', uid: copies[0].uid };
+      }
+    }
+
+    sel = simEngine.resolveStrikeCardSelection(player, bestChoice);
+    if (!sel && !simEngine.gameOver) {
+      sel = simEngine.resolveStrikeCardSelection(player, { type: 'wildswing' });
+    }
+    if (!sel) return null;
   }
-  if (!sel) return null;
   const freeCrit = !!(pendingFreeCritical || simEngine.hasFreeCriticalBoost(player, sel.card));
   let critPaid = freeCrit;
   if (!freeCrit && simEngine.canPayCritical(player) && sel.card && !sel.card.alwaysMiss) {
     const cardCost = getEffectiveCardGaugeCost(simEngine, player, sel.card);
     const remGauge = simEngine.gaugeCount(player) - cardCost;
     const inRangeSel = !sel.fromWildSwing && canCardReachAtDist(sel.card, dist, player, opp, charDef, undefined, isInitiator);
+    const critObj = sel.card.critical as Record<string, any> | undefined;
+    const hasCritBefore = !!(critObj && typeof critObj.before === 'function');
+    const baseRange = Array.isArray(sel.card.range) ? sel.card.range : null;
+    const critMinBonus = Number(critObj?.rangeMinBonus) || 0;
+    const critMaxBonus = Number(critObj?.rangeMaxBonus) || 0;
+    const wouldSelfWhiffCrit = !!(baseRange && critMinBonus > 0 && baseRange[0] + critMinBonus > dist);
+    const needsCritForRange = !!(
+      baseRange &&
+      (critMinBonus !== 0 || critMaxBonus !== 0) &&
+      (dist < baseRange[0] || dist > baseRange[1]) &&
+      dist >= baseRange[0] + critMinBonus &&
+      dist <= baseRange[1] + critMaxBonus
+    );
     const hasCharCrit = !!(
       (charDef && charDef.grantsMutualCriticalPow) ||
       (charDef && charDef.extraCriticalStatsIfOpponentAtRange1 && dist === 1) ||
       (sel.fromWildSwing && charDef && charDef.wildSwingCriticalStatMods)
     );
     const hasCardCrit = !!sel.card.critical;
-    if (remGauge >= 1 && (hasCharCrit || hasCardCrit) && (inRangeSel || sel.fromWildSwing)) {
+    if (!wouldSelfWhiffCrit && remGauge >= 1 && (hasCharCrit || hasCardCrit) && (inRangeSel || sel.fromWildSwing)) {
       const exceedCost = typeof simEngine.exceedCostFor === 'function' ? simEngine.exceedCostFor(player) : 3;
       const hasPowSynergyBoost = player.boostsInPlay.some(
         (b) => b.card && b.card.boost && (b.card.boost.spdBonusIfBonusPowAtLeast || b.card.boost.doublePositivePowBonuses),
       );
       const canSpendWithoutBreakingExceed =
-        player.exceeded || exceedCost <= 0 || remGauge > exceedCost || opp.life <= 10 || hasPowSynergyBoost;
-      if (canSpendWithoutBreakingExceed && (hasCharCrit || hasPowSynergyBoost || opp.life <= 10 || isInitiator)) {
+        player.exceeded || exceedCost <= 0 || remGauge > exceedCost || opp.life <= 10 || hasPowSynergyBoost || hasCritBefore || needsCritForRange;
+      if (canSpendWithoutBreakingExceed && (hasCharCrit || hasCritBefore || needsCritForRange || hasPowSynergyBoost || opp.life <= 10 || isInitiator)) {
         const spent = simEngine.spendGauge(player, 1);
         player.discard.push(...spent);
         critPaid = true;
@@ -676,15 +700,18 @@ function bindPayloadToDeterminization(
   payload: NeutralActionPayload,
 ): NeutralActionPayload {
   const player = simEngine.P(actorId);
+  const opp = simEngine.P(simEngine.other(actorId));
   const out: Record<string, any> = { ...payload };
 
   if (payload.cardKey && payload.type === 'boost') {
     const found = player.hand.find((c) => c.key === payload.cardKey);
     if (found) out.uid = found.uid;
+    else delete out.uid;
   }
   if (payload.cardKey && payload.type === 'burst') {
     const found = player.boostsInPlay.find((b) => b.card && b.card.key === payload.cardKey);
     if (found) out.boostUid = found.card.uid;
+    else delete out.boostUid;
   }
 
   if (Array.isArray(payload.forceCardKeys) && payload.forceCardKeys.length > 0) {
@@ -704,22 +731,48 @@ function bindPayloadToDeterminization(
     out.forceUids = resolvedUids;
   }
 
-  if (payload.boostChoice && Array.isArray((payload.boostChoice as Record<string, any>).bonusForceKeys)) {
-    const bc = { ...(payload.boostChoice as Record<string, any>) };
-    const usedUids = new Set<string>();
-    if (out.uid) usedUids.add(out.uid);
-    if (Array.isArray(out.forceUids)) {
-      for (const u of out.forceUids) usedUids.add(u);
+  if (payload.boostChoice && typeof payload.boostChoice === 'object') {
+    const srcBc = payload.boostChoice as Record<string, any>;
+    const bc: Record<string, any> = { ...srcBc };
+    let changed = false;
+    if (Array.isArray(srcBc.bonusForceKeys)) {
+      const usedUids = new Set<string>();
+      if (out.uid) usedUids.add(out.uid);
+      if (Array.isArray(out.forceUids)) {
+        for (const u of out.forceUids) usedUids.add(u);
+      }
+      const resolvedBonus: string[] = [];
+      for (const key of srcBc.bonusForceKeys as string[]) {
+        const inHand = player.hand.find((c) => c.key === key && !usedUids.has(c.uid));
+        if (inHand) { usedUids.add(inHand.uid); resolvedBonus.push(inHand.uid); continue; }
+        const inGauge = player.gauge.find((c) => c.key === key && !usedUids.has(c.uid));
+        if (inGauge) { usedUids.add(inGauge.uid); resolvedBonus.push(inGauge.uid); }
+      }
+      bc.bonusForceUids = resolvedBonus;
+      changed = true;
     }
-    const resolvedBonus: string[] = [];
-    for (const key of bc.bonusForceKeys as string[]) {
-      const inHand = player.hand.find((c) => c.key === key && !usedUids.has(c.uid));
-      if (inHand) { usedUids.add(inHand.uid); resolvedBonus.push(inHand.uid); continue; }
-      const inGauge = player.gauge.find((c) => c.key === key && !usedUids.has(c.uid));
-      if (inGauge) { usedUids.add(inGauge.uid); resolvedBonus.push(inGauge.uid); }
+    if (srcBc.handToGaugeKey && typeof srcBc.handToGaugeKey === 'string') {
+      const usedUids = new Set<string>();
+      if (out.uid) usedUids.add(out.uid);
+      if (Array.isArray(out.forceUids)) {
+        for (const u of out.forceUids) usedUids.add(u);
+      }
+      const match = player.hand.find((c) => c.key === srcBc.handToGaugeKey && !usedUids.has(c.uid));
+      bc.handToGaugeUid = match ? match.uid : null;
+      changed = true;
     }
-    bc.bonusForceUids = resolvedBonus;
-    out.boostChoice = bc;
+    if (srcBc.targetBoostKey && typeof srcBc.targetBoostKey === 'string') {
+      const oppMatch = opp.boostsInPlay.find((b) => b.card && b.card.key === srcBc.targetBoostKey);
+      const selfMatch = player.boostsInPlay.find((b) => b.card && b.card.key === srcBc.targetBoostKey);
+      const match = oppMatch || selfMatch;
+      if (match) {
+        bc.targetBoostUid = match.card.uid;
+        changed = true;
+      }
+    }
+    if (changed) {
+      out.boostChoice = bc;
+    }
   }
 
   return out as NeutralActionPayload;
@@ -774,8 +827,21 @@ export function planNeutralTurn(
     const hit = localStrikeEqMemo.get(memoKey);
     if (hit) return hit;
 
-    const strikeInfo = simEngine.getInformationSet(rootActorId);
+    const rawInfo = simEngine.getInformationSet(rootActorId);
     const rootInitiates = initiatorId === rootActorId;
+    let strikeInfo = rawInfo;
+    if (!rootInitiates && beliefMode === 'bayesian') {
+      const branchDist = Math.max(1, Math.min(8, Math.abs(rawInfo.actor.pos - rawInfo.opponent.pos)));
+      const prevObs = Array.isArray(rawInfo.opponent.observations) ? rawInfo.opponent.observations : [];
+      const nextObs = [...prevObs.slice(-5), { type: 'strike', dist: branchDist, isWildSwing: false }];
+      strikeInfo = {
+        ...rawInfo,
+        opponent: {
+          ...rawInfo.opponent,
+          observations: nextObs,
+        },
+      };
+    }
     const eq = solveStrike(strikeInfo, globals, {
       mode: 'waterfill',
       beliefMode,
@@ -911,6 +977,9 @@ export function planNeutralTurn(
         node.edges.set(m.actionId, edge);
       }
       edge.availVisits += 1;
+      if (edge.availVisits > 1) {
+        edge.prior += (priors[i] - edge.prior) / edge.availVisits;
+      }
     }
 
     // Selection via Availability-Normalized PUCT (sign flipped when opponent acts)
@@ -983,7 +1052,7 @@ export function planNeutralTurn(
     };
 
     if (chosen.payload.type === 'strike') {
-      if (depth > 0 || depth > strikeSampleDepth) {
+      if (depth > 0 || strikeSampleDepth === 0) {
         if (depth <= 1) {
           const eq = solveStrikeCached(simEngine, actingId, false);
           val = evaluateNormalizedUtility(eq.gameValue, 14.0);
@@ -1017,7 +1086,7 @@ export function planNeutralTurn(
       } else if (step.gameOver || simEngine.gameOver || simEngine.winner) {
         val = evalLeafState(simEngine);
       } else if (step.needsStrike) {
-        if (depth > 0 || depth > strikeSampleDepth) {
+        if (depth > 0 || strikeSampleDepth === 0) {
           if (depth <= 1) {
             const eq = solveStrikeCached(simEngine, actingId, !!step.freeCritical);
             val = evaluateNormalizedUtility(eq.gameValue, 14.0);

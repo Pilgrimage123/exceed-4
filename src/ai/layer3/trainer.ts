@@ -236,8 +236,15 @@ export function advisePosition(
       cache,
     });
 
-    // Pick deterministic highest-EV / highest-probability entry (tau = 0, zero jitter)
+    // Pick deterministic primary equilibrium recommendation by Nash mix support
+    // (avoiding 0%-probability dominated rows beating Nash actions on residual CFR noise)
     const ranked = [...eq.entries].sort((a, b) => {
+      const aSupp = a.probability >= 0.02 ? 1 : 0;
+      const bSupp = b.probability >= 0.02 ? 1 : 0;
+      if (bSupp !== aSupp) return bSupp - aSupp;
+      if (Math.abs(b.probability - a.probability) > 0.05) {
+        return b.probability - a.probability;
+      }
       if (Math.abs(b.expectedValue - a.expectedValue) > 1e-6) {
         return b.expectedValue - a.expectedValue;
       }

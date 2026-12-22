@@ -3,7 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
-import { canCardReachAtDist } from '../src/ai/calibration/features.ts';
+import { canCardReachAtDist, getBoostEffectSummary } from '../src/ai/calibration/features.ts';
+import { buildCardPoolFromRawData } from '../src/ai/layer1/roster-adapter.ts';
+import { resolveCharacterPersona } from '../src/ai/layer3/persona.ts';
 import { evaluatePostStrikeState } from '../src/ai/layer2/evaluator.ts';
 import { resolveStrikeYield } from '../src/ai/layer2/yield-policy.ts';
 import { estimateQuickBoostValue } from '../src/ai/layer3/force-pruner.ts';
@@ -398,4 +400,195 @@ test('Data-driven actionStrikePowBonus and attackStatMods boost Goro, Sonya, Liu
   lp1.exceeded = false;
   const liuBase = scoreNeutralActionQuick(eLiu, 'p1', { actionId: 'st', label: 'Strike', forceCost: 0, payload: { type: 'strike' } }, g);
   assert.ok(liuWithBonus > liuBase + 0.2, `Liu Kang Exceed should score Normal initiation higher (${liuWithBonus} vs ${liuBase})`);
+});
+
+test('Wave 4 Custom SF regressions (A1-A5, B1-B6, B8, B11): Laura, Rose, Birdie, Rashid, FANG, Blanka, Dhalsim, Juri, Ibuki, Kimberly', () => {
+  const sb = loadGameContext(false);
+  const { Engine, CHARACTERS, NORMALS } = sb;
+  const blockCard = NORMALS.find((c: any) => c.key === 'block');
+
+  // A2: Rose & Birdie keep defensive ARM/GRD on Block (alwaysMiss: true)
+  const roseModDef = CHARACTERS.rose.attackStatMods({ exceeded: true }, blockCard, { initiator: false, dist: 1 });
+  assert.equal(roseModDef.arm, 1);
+  assert.equal(roseModDef.grd, 1);
+  assert.equal(roseModDef.pow ?? 0, 0);
+  const birdieModBlock = CHARACTERS.birdie.attackStatMods({ exceeded: true }, blockCard, { initiator: false, dist: 2 });
+  assert.equal(birdieModBlock.arm, 1);
+  assert.equal(birdieModBlock.pow ?? 0, 0);
+
+  // A3: Birdie onExceed preserves Range 2-3 sweet spot ("Pull up to 2")
+  const eBirdie = new Engine('birdie', 'ryu', { silent: true, seed: 101 });
+  const bp1 = eBirdie.P('p1'); const bp2 = eBirdie.P('p2');
+  bp1.pos = 1; bp2.pos = 4; // dist 3
+  bp1.life = 20;
+  CHARACTERS.birdie.onExceed(eBirdie, bp1, bp2, {});
+  assert.equal(Math.abs(bp2.pos - bp1.pos), 3, 'Birdie Exceed at Range 3 must not pull opponent to Range 1');
+  assert.equal(bp1.life, 22);
+
+  // A4: Rashid Altair at <=8 Life still requires Whirlwind on attacker/defender space
+  const eRashid = new Engine('rashid', 'ryu', { silent: true, seed: 102 });
+  const rp1 = eRashid.P('p1'); const rp2 = eRashid.P('p2');
+  rp1.pos = 2; rp2.pos = 4; rp1.life = 6; rp1.whirlwindPos = null;
+  rp1.gauge = [{ uid: 'rg1', key: 'cross', type: 'normal' }, { uid: 'rg2', key: 'cross', type: 'normal' }, { uid: 'rg3', key: 'cross', type: 'normal' }];
+  const altair = CHARACTERS.rashid.specials.find((c: any) => c.key === 'rashid_altair');
+  const genNoWW = eRashid.resolveStrikeSteps({
+    initiator: 'p1',
+    attackerSel: { card: altair, fromWildSwing: false, isEX: false },
+    defenderSel: { card: blockCard, fromWildSwing: false, isEX: false },
+  });
+  let sr = genNoWW.next();
+  while (!sr.done) sr = genNoWW.next({});
+  // Base POW 6 - Block ARM 2 = 4 (NOT +2 POW from <=8 Life bypass)
+  assert.equal(30 - rp2.life, 4, 'Altair at <=8 Life without Whirlwind must NOT gain +2 POW');
+
+  // A4: getAdvanceSpaces includes Rashid Tailwind +1
+  const eTw = new Engine('rashid', 'ryu', { silent: true, seed: 103 });
+  eTw.P('p1').pos = 0; eTw.P('p2').pos = 6; eTw.P('p1').whirlwindPos = 1;
+  const advRes = eTw.getAdvanceSpaces(eTw.P('p1'), eTw.P('p2'), 1, 2);
+  assert.ok(advRes.spaces.includes(3), `Tailwind getAdvanceSpaces must include landing space 3 (got ${advRes.spaces})`);
+
+  // B1: critical.rangeMaxBonus & freeCriticalMinRange across features.ts and Layer 1
+  const eBlanka = new Engine('blanka', 'ryu', { silent: true, seed: 104 });
+  eBlanka.P('p1').pos = 0; eBlanka.P('p2').pos = 2;
+  eBlanka.P('p1').gauge = [{ uid: 'bg1', key: 'cross', type: 'normal' }];
+  const elec = CHARACTERS.blanka.specials.find((c: any) => c.key === 'blanka_electric_thunder');
+  assert.equal(canCardReachAtDist(elec, 2, eBlanka.P('p1'), eBlanka.P('p2'), CHARACTERS.blanka, 0, true), true);
+
+  const eSim = new Engine('dhalsim', 'ryu', { silent: true, seed: 105 });
+  eSim.P('p1').pos = 0; eSim.P('p2').pos = 6; eSim.P('p1').exceeded = true;
+  const yogaFire = CHARACTERS.dhalsim.specials.find((c: any) => c.key === 'dhalsim_yoga_fire');
+  assert.equal(canCardReachAtDist(yogaFire, 6, eSim.P('p1'), eSim.P('p2'), CHARACTERS.dhalsim, 0, true), true);
+
+  // B1: Kimberly Shuriken Bomb reachable at Range 2 (base) AND Range 5 (Critical)
+  const eKim = new Engine('kimberly', 'ryu', { silent: true, seed: 106 });
+  eKim.P('p1').pos = 0; eKim.P('p2').pos = 5;
+  eKim.P('p1').gauge = [{ uid: 'kg1', key: 'cross', type: 'normal' }];
+  const shuriken = CHARACTERS.kimberly.specials.find((c: any) => c.key === 'kimberly_shuriken_bomb');
+  assert.equal(canCardReachAtDist(shuriken, 5, eKim.P('p1'), eKim.P('p2'), CHARACTERS.kimberly, 0, true), true);
+  assert.equal(canCardReachAtDist(shuriken, 2, eKim.P('p1'), eKim.P('p2'), CHARACTERS.kimberly, 0, true), true);
+
+  // B2: juri_shikusen Opponent draws 1 is oppDraw: 1, NOT draw: 1
+  const shikusen = CHARACTERS.juri.specials.find((c: any) => c.key === 'juri_shikusen');
+  const shikSum = getBoostEffectSummary(shikusen, 2);
+  assert.equal(shikSum.draw, 0);
+  assert.equal(shikSum.oppDraw, 1);
+
+  // B3: Exceeded Juri at 0 Fuha reaches Range 6 with Saihasho in Layer 1
+  const juriPool = buildCardPoolFromRawData(CHARACTERS.juri, NORMALS);
+  assert.equal(juriPool.canReach(juriPool.cards.find((c) => c.key === 'juri_saihasho')!, 6, { oppExceeded: true, oppFuhaCount: 0, isInitiating: true }), true);
+
+  // B3: Wall-clamp on Before: Retreat in Layer 1 (ibuki_kasumi_suzaku at (0,1) false; rose_soul_piede at (0,3) true)
+  const ibukiPool = buildCardPoolFromRawData(CHARACTERS.ibuki, NORMALS);
+  assert.equal(ibukiPool.canReach(ibukiPool.cards.find((c) => c.key === 'ibuki_kasumi_suzaku')!, 1, { oppPos: 0, ourPos: 1, isInitiating: true }), false);
+  const rosePool = buildCardPoolFromRawData(CHARACTERS.rose, NORMALS);
+  assert.equal(rosePool.canReach(rosePool.cards.find((c) => c.key === 'rose_soul_piede')!, 3, { oppPos: 0, ourPos: 3, isInitiating: true }), true);
+
+  // B4: F.A.N.G persona preferredRanges accepted as [2, 4] (not fallback [1, 2])
+  const fangPersona = resolveCharacterPersona(CHARACTERS.fang);
+  assert.equal(fangPersona.preferredRanges[0], 2);
+  assert.equal(fangPersona.preferredRanges[1], 4);
+
+  // B5: Ibuki Kunai reaches Range 6 with 2 Kunai
+  const eIbuki = new Engine('ibuki', 'ryu', { silent: true, seed: 107 });
+  eIbuki.P('p1').pos = 0; eIbuki.P('p2').pos = 6; eIbuki.P('p1').kunai = 2;
+  const kunaiCard = CHARACTERS.ibuki.specials.find((c: any) => c.key === 'ibuki_kunai');
+  assert.equal(canCardReachAtDist(kunaiCard, 6, eIbuki.P('p1'), eIbuki.P('p2'), CHARACTERS.ibuki, 0, true), true);
+
+  // B6: Rashid Ysaar After moves Whirlwind toward opponent instead of declining
+  const eYs = new Engine('rashid', 'ryu', { silent: true, seed: 108 });
+  eYs.P('p1').pos = 1; eYs.P('p2').pos = 4; eYs.P('p1').whirlwindPos = 2;
+  const ysChoice = resolveStrikeYield(
+    eYs,
+    {
+      type: 'named_choice_effect',
+      playerId: 'p1',
+      promptText: 'Ysaar — Move Whirlwind toward opponent:',
+      options: [{ key: 'move_1', label: 'Move Whirlwind 1' }, { key: 'move_2', label: 'Move Whirlwind 2' }],
+      allowDecline: true,
+    },
+    CHARACTERS,
+  );
+  assert.equal(ysChoice, 'move_2');
+
+  // B8: Dhalsim Yoga Teleport bypasses opponent rangeImmuneRanges by landing closer
+  const eTele = new Engine('dhalsim', 'balrog', { silent: true, seed: 109 });
+  eTele.P('p1').pos = 1; eTele.P('p2').pos = 5;
+  eTele.P('p2').boostsInPlay = [{ card: CHARACTERS.balrog.specials.find((c: any) => c.key === 'balrog_turn_punch') }];
+  const tele = CHARACTERS.dhalsim.specials.find((c: any) => c.key === 'dhalsim_yoga_teleport');
+  assert.equal(canCardReachAtDist(tele, 4, eTele.P('p1'), eTele.P('p2'), CHARACTERS.dhalsim, 0, true), true);
+
+  // B11: Birdie Banana Break summarizes gainLife: 2 and Balrog Dash Straight summarizes drawIfCharged: 1
+  const banana = CHARACTERS.birdie.specials.find((c: any) => c.key === 'birdie_banana_break');
+  assert.equal(getBoostEffectSummary(banana, 3).gainLife, 2);
+  const dashStraight = CHARACTERS.balrog.specials.find((c: any) => c.key === 'balrog_dash_straight');
+  assert.equal(getBoostEffectSummary(dashStraight, 2).drawIfCharged, 1);
+
+  // A12: Laura attackStatMods requires hadAdvantageThisTurn, not loose player.advantage
+  assert.equal(CHARACTERS.laura.attackStatMods({ exceeded: false, advantage: true, turnState: {} }, blockCard.alwaysMiss ? NORMALS.find((c: any) => c.key === 'sweep') : blockCard, { initiator: true }).spd ?? 0, 0);
+  assert.equal(CHARACTERS.laura.attackStatMods({ exceeded: true, turnState: { hadAdvantageThisTurn: true } }, NORMALS.find((c: any) => c.key === 'sweep'), { initiator: true }).pow, 1);
+  assert.equal(CHARACTERS.laura.attackStatMods({ exceeded: true, turnState: { hadAdvantageThisTurn: true } }, NORMALS.find((c: any) => c.key === 'sweep'), { initiator: true }).spd, 1);
+});
+
+test('Wave 4 Custom SF 72-position reachability parity sweep (Engine vs features.ts)', () => {
+  const sb = loadGameContext(false);
+  const { Engine, CHARACTERS, NORMALS } = sb;
+  const wave4Keys = ['blanka', 'dhalsim', 'balrog', 'juri', 'ehonda', 'ibuki', 'rashid', 'fang', 'kimberly', 'rose', 'laura', 'birdie'];
+  const blockCard = NORMALS.find((c: any) => c.key === 'block');
+  const mismatches: string[] = [];
+
+  for (const ck of wave4Keys) {
+    const ch = CHARACTERS[ck];
+    assert.ok(ch.persona, `${ck} must have explicit persona`);
+    const resolved = resolveCharacterPersona(ch);
+    assert.equal(resolved.preferredRanges.length, 2, `${ck} persona preferredRanges must have length 2`);
+    const allCards = (ch.specials || []).filter((c: any) => c && !c.alwaysMiss && c.range);
+
+    for (const card of allCards) {
+      for (const exceeded of [false, true]) {
+        for (const isInit of [true, false]) {
+          for (let p1Pos = 0; p1Pos <= 8; p1Pos++) {
+            for (let p2Pos = 0; p2Pos <= 8; p2Pos++) {
+              if (p1Pos === p2Pos) continue;
+              const eng = new Engine(ck, 'ryu', { silent: true, seed: 7 });
+              const p1 = eng.P('p1');
+              const p2 = eng.P('p2');
+              p1.pos = p1Pos;
+              p2.pos = p2Pos;
+              p1.exceeded = exceeded;
+              p1.gauge = [{ uid: 'g1', key: 'cross', type: 'normal' }, { uid: 'g2', key: 'cross', type: 'normal' }, { uid: 'g3', key: 'cross', type: 'normal' }];
+              const dist = Math.abs(p1Pos - p2Pos);
+              const featReach = canCardReachAtDist(card, dist, p1, p2, ch, 0, isInit);
+              if (featReach) continue;
+
+              // Only check false-negatives: if Engine actually lands a hit from card when features says false.
+              let hitOccurred = false;
+              const initId = isInit ? 'p1' : 'p2';
+              const aSel = isInit ? { card, fromWildSwing: false, isEX: false } : { card: blockCard, fromWildSwing: false, isEX: false };
+              const dSel = isInit ? { card: blockCard, fromWildSwing: false, isEX: false } : { card, fromWildSwing: false, isEX: false };
+              const startLife = p2.life;
+              const gen = eng.resolveStrikeSteps({ initiator: initId, attackerSel: aSel, defenderSel: dSel });
+              let step = gen.next();
+              let guard = 0;
+              while (!step.done && guard++ < 40) {
+                const req = step.value;
+                if (req && req.type === 'self_move' && Array.isArray(req.spaces) && req.spaces.length > 0) {
+                  step = gen.next(req.defaultSpace != null ? req.defaultSpace : req.spaces[0]);
+                } else {
+                  step = gen.next({});
+                }
+              }
+              const res = step.value;
+              if (res && res.hits && res.hits.p1) hitOccurred = true;
+              else if (!res && p2.life < startLife && !p2.poisoned) hitOccurred = true;
+              if (hitOccurred) {
+                mismatches.push(`${ck}.${card.key} ${exceeded ? 'EX' : 'IN'}/${isInit ? 'I' : 'D'}@(${p1Pos},${p2Pos}) eng=true feat=false`);
+                if (mismatches.length >= 20) break;
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  assert.deepEqual(mismatches, [], `Wave 4 false-negative mismatches:\n${mismatches.join('\n')}`);
 });

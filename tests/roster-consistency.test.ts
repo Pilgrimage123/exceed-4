@@ -133,7 +133,7 @@ test('Every boost.choice.kind and mid-strike yield type is handled across UI, En
   const yieldPolicySrc = readModernAiModuleSource('src/ai/layer2/yield-policy.ts', 'layer2/yield-policy.js');
 
   // Deferred stubs explicitly allowlisted (Q5)
-  const deferredChoiceCards = new Set(['vega:scarlet_terror', 'cviper:temple_massage']);
+  const deferredChoiceCards = new Set(['cviper:temple_massage']);
   const kinds: { kind: string; card: string }[] = evalExpr(`(() => {
     const all = [...NORMALS, ...GG_NORMALS];
     for (const ch of Object.values(CHARACTERS)) all.push(...(ch.specials || []));

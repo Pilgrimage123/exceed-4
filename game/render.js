@@ -2729,9 +2729,11 @@ function stagePromptBarHTML(g) {
     const req = g.sel.request;
     const buttons = [];
     for (let amount = 0; amount <= req.max; amount++) {
-      buttons.push(`<button type="button" class="${amount ? 'big-btn' : 'cancel-btn'}" onclick="G.resolveGaugeSpendScaling(${amount})">Spend ${amount} Gauge</button>`);
+      const powNote = (amount && req.powPerGauge) ? ` (+${amount * req.powPerGauge} POW)` : '';
+      buttons.push(`<button type="button" class="${amount ? 'big-btn' : 'cancel-btn'}" onclick="G.resolveGaugeSpendScaling(${amount})">Spend ${amount} Gauge${powNote}</button>`);
     }
-    content = `<div class="stage-prompt-inline"><span class="stage-prompt-title">${esc(req.cardName)} — spend Gauge for ${esc(req.effect)}?</span><div class="btn-row">${buttons.join('')}</div></div>`;
+    const effectLabel = req.powPerGauge ? `${req.effect} / +${req.powPerGauge} POW each` : req.effect;
+    content = `<div class="stage-prompt-inline"><span class="stage-prompt-title">${esc(req.cardName)} — spend Gauge for ${esc(effectLabel)}?</span><div class="btn-row">${buttons.join('')}</div></div>`;
   } else if (g.mode === 'optional_retreat_choice') {
     const req = g.sel.request;
     content = `<div class="stage-prompt-inline">

@@ -37,9 +37,11 @@ const ModernTrainer = (() => {
     if (ex.kind === 'neutral' && ex.action && uiController && typeof uiController._buildNativeActionExec === 'function') {
       const a = ex.action;
       const mapped = { ...a };
-      if (a.type === 'boost' && !mapped.uid && a.cardKey && player && Array.isArray(player.hand)) {
-        const card = player.hand.find((c) => c.key === a.cardKey);
-        if (card) mapped.uid = card.uid;
+      if (a.type === 'boost' && a.cardKey && player && Array.isArray(player.hand)) {
+        if (!mapped.uid || !player.hand.some((c) => c.uid === mapped.uid)) {
+          const card = player.hand.find((c) => c.key === a.cardKey);
+          if (card) mapped.uid = card.uid;
+        }
       }
       if (a.type === 'changecards' && Array.isArray(a.forceCardKeys) && player) {
         const used = new Set();

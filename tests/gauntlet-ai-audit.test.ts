@@ -114,19 +114,19 @@ test('Gauntlet reachability: Pull/Close/Retreat/Advance/gauge-gated/if-hit/side-
   for (let d = 1; d <= 4; d++) checkReach('tager', 'tager_atomic_collider', 0, d, 0, true);
   for (let d = 1; d <= 3; d++) checkReach('tager', 'tager_king_of_tager', 0, d, 3, true);
 
-  // Tager Genesic Emerald Tager Buster (gaugeCost 4; optional up-to-[2] Pull is DEFERRED in game/cards.js)
+  // Tager Genesic Emerald Tager Buster (gaugeCost 4; optional up-to-[2] Pull via beforeGaugeSpend is live)
   checkReach('tager', 'tager_genesic_emerald_tager_buster', 0, 1, 4, true);
   checkReach('tager', 'tager_genesic_emerald_tager_buster', 0, 2, 4, false);
-  checkReach('tager', 'tager_genesic_emerald_tager_buster', 0, 2, 5, false, 'Deferred Pull must not be credited');
-  checkReach('tager', 'tager_genesic_emerald_tager_buster', 0, 3, 6, false, 'Deferred Pull must not be credited');
+  checkReach('tager', 'tager_genesic_emerald_tager_buster', 0, 2, 5, true, '1 spare Gauge Pull reaches dist 2');
+  checkReach('tager', 'tager_genesic_emerald_tager_buster', 0, 3, 6, true, '2 spare Gauge Pull reaches dist 3');
 
-  // Tager Magna Tech Wheel (range [1,1]; optional up-to-[2] Close is DEFERRED in game/cards.js)
+  // Tager Magna Tech Wheel (range [1,1]; optional up-to-[2] Close via beforeGaugeSpend is live)
   const mtw = findCard(CHARACTERS, 'tager', 'tager_magna_tech_wheel');
   const mtwCost = mtw.gaugeCost || 0;
   checkReach('tager', 'tager_magna_tech_wheel', 0, 1, mtwCost, true);
   checkReach('tager', 'tager_magna_tech_wheel', 0, 2, mtwCost, false);
-  checkReach('tager', 'tager_magna_tech_wheel', 0, 2, mtwCost + 1, false, 'Deferred Close must not be credited');
-  checkReach('tager', 'tager_magna_tech_wheel', 0, 3, mtwCost + 2, false, 'Deferred Close must not be credited');
+  checkReach('tager', 'tager_magna_tech_wheel', 0, 2, mtwCost + 1, true, '1 spare Gauge Close reaches dist 2');
+  checkReach('tager', 'tager_magna_tech_wheel', 0, 3, mtwCost + 2, true, '2 spare Gauge Close reaches dist 3');
 
   // Bang Hyper Shadowstep: Before: Close 8
   checkReach('bang', 'bang_hyper_shadowstep', 0, 8, 3, true);
@@ -513,8 +513,9 @@ test('Audit regression: reachability, boost summaries, continuous scoring, quick
   // Zato Invite Hell ignores stale eddiePos
   checkReach('zato1', 'zato_invite_hell', 0, 6, 0, false, { eddiePos: 5 });
 
-  // Chipp Zansei Rouga (deferred spend) must not falsely claim Advance 3 reach
-  checkReach('chipp', 'chipp_zansei_rouga', 0, 4, 4, false);
+  // Chipp Zansei Rouga (promoted beforeGaugeSpend: spend 1+ spare Gauge to Advance 3 per Gauge)
+  checkReach('chipp', 'chipp_zansei_rouga', 0, 4, 4, true);
+  checkReach('chipp', 'chipp_zansei_rouga', 0, 4, 2, false);
 
   // Boost summary fixes
   assert.equal(getBoostEffectSummary(findCard(CHARACTERS, 'ibuki', 'ibuki_kunai'), 3).draw, 1);
@@ -731,8 +732,8 @@ test('Full-roster audit regressions: edge-gated Before, hyphen ranges, shortfall
   checkInitReach('giovanna', 'gio_ventania', 4, true, true, 'Ventania reaches dist 4 when initiating');
   checkInitReach('giovanna', 'gio_ventania', 4, false, false, 'Ventania must not claim Close 2 when defending');
   checkInitReach('giovanna', 'gio_ventania', 2, false, true, 'Ventania still hits at dist 2 when defending');
-  assert.equal(parseBeforeMoveSpec(findCard(CHARACTERS, 'sol', 'heavy_mob_cemetery').text), null);
-  assert.equal(parseBeforeMoveSpec(findCard(CHARACTERS, 'giovanna', 'gio_ventania').text), null);
+  assert.deepEqual(parseBeforeMoveSpec(findCard(CHARACTERS, 'sol', 'heavy_mob_cemetery').text), { kind: 'close', amount: 3, upTo: false, initiatingOnly: true });
+  assert.deepEqual(parseBeforeMoveSpec(findCard(CHARACTERS, 'giovanna', 'gio_ventania').text), { kind: 'close', amount: 2, upTo: false, initiatingOnly: true });
 
   // Boost choices: poison_clouds, eddie_space, discard_boost
   {
@@ -778,9 +779,10 @@ test('Full-roster audit regressions: edge-gated Before, hyphen ranges, shortfall
       'Temple Massage should score 0 when discard has no Continuous Boost',
     );
     engV.P('p1').discard = [{ uid: 'cb1', type: 'special', boost: { continuous: true } }];
-    assert.ok(
-      estimateQuickBoostValue(temple, engV.P('p1'), engV.P('p2'), 4, engV, CHARACTERS.cviper) > 0,
-      'Temple Massage should value reviving a Continuous Boost from discard',
+    assert.equal(
+      estimateQuickBoostValue(temple, engV.P('p1'), engV.P('p2'), 4, engV, CHARACTERS.cviper),
+      0,
+      'Temple Massage boost remains DEFERRED/unimplemented and must not receive fake AI credit',
     );
   }
 
@@ -810,5 +812,192 @@ test('Full-roster audit regressions: edge-gated Before, hyphen ranges, shortfall
       });
     };
     assert.ok(kotMrv(4) > kotMrv(0), 'Tager King of Tager MRV should scale up with Gauge');
+  }
+});
+
+test('Scope B regression: Ragna, Bang, Millia, I-No, Axl, Hakumen, Ken, Akuma, and Tager mechanical + AI parity', () => {
+  const { Engine, CHARACTERS, NORMALS, GG_NORMALS } = loadHeadlessGlobals();
+  const blk = NORMALS.find((c: any) => c.key === 'block');
+  const ggBlk = GG_NORMALS.find((c: any) => c.key === 'gg_block');
+
+  // 1. Ragna Devoured By Darkness Exceed (+0~1 RNG, +1 SPD)
+  {
+    const e = new Engine('ragna', 'ken', { seed: 1, silent: true });
+    const p1 = e.P('p1'), p2 = e.P('p2');
+    p1.exceeded = true;
+    p1.pos = 2; p2.pos = 5;
+    p1.hand = [{ ...findCard(CHARACTERS, 'ragna', 'ragna_devoured_by_darkness'), uid: 'd1' }];
+    p1.gauge = makeGauge(NORMALS, 3);
+    p2.hand = [{ ...blk, uid: 'b1' }];
+    const s = e.resolveStrikeSteps({
+      initiator: 'p1',
+      attackerSel: e.resolveStrikeCardSelection(p1, { type: 'hand', uid: 'd1' }),
+      defenderSel: e.resolveStrikeCardSelection(p2, { type: 'hand', uid: 'b1' }),
+      gaugePay: {},
+    });
+    let st = s.next();
+    while (!st.done) st = s.next(null);
+    assert.ok(p2.life < 30, 'Exceeded Devoured By Darkness should hit at Range 3');
+  }
+
+  // 2. Bang The Ultimate Bang offers optional retreat at Range 3 (does not auto-whiff)
+  {
+    const e = new Engine('bang', 'ragna', { seed: 1, silent: true });
+    const p1 = e.P('p1'), p2 = e.P('p2');
+    p1.pos = 2; p2.pos = 5;
+    p1.hand = [{ ...findCard(CHARACTERS, 'bang', 'bang_the_ultimate_bang'), uid: 'u1' }];
+    p1.discard = makeGauge(NORMALS, 4);
+    p1.gauge = makeGauge(NORMALS, 4);
+    p2.hand = [{ ...blk, uid: 'b1' }];
+    const s = e.resolveStrikeSteps({
+      initiator: 'p1',
+      attackerSel: e.resolveStrikeCardSelection(p1, { type: 'hand', uid: 'u1' }),
+      defenderSel: e.resolveStrikeCardSelection(p2, { type: 'hand', uid: 'b1' }),
+      gaugePay: {},
+    });
+    let st = s.next();
+    assert.equal(st.value?.type, 'optional_retreat');
+    st = s.next(false);
+    while (!st.done) st = s.next(null);
+    assert.equal(p1.pos, 2);
+    assert.ok(p2.life < 30, 'Declining optional retreat at Range 3 lands The Ultimate Bang');
+  }
+
+  // 3. Millia Bad Moon interactive Advance 1 or 2 + Tandem Top conditional draw/return
+  {
+    const e = new Engine('millia', 'axl', { seed: 1, silent: true });
+    const p1 = e.P('p1'), p2 = e.P('p2');
+    p1.pos = 0; p2.pos = 1;
+    p1.hand = [{ ...findCard(CHARACTERS, 'millia', 'bad_moon'), uid: 'bm1' }];
+    p2.hand = [{ ...ggBlk, uid: 'b1' }];
+    const s = e.resolveStrikeSteps({
+      initiator: 'p1',
+      attackerSel: e.resolveStrikeCardSelection(p1, { type: 'hand', uid: 'bm1' }),
+      defenderSel: e.resolveStrikeCardSelection(p2, { type: 'hand', uid: 'b1' }),
+      gaugePay: {},
+    });
+    let st = s.next();
+    assert.equal(st.value?.type, 'self_move');
+    st = s.next(2); // Advance 1 from 0 crosses p2=1 to pos 2 (Range 1!)
+    while (!st.done) st = s.next(null);
+    assert.equal(p1.pos, 2);
+    assert.ok(p2.life < 30, 'Bad Moon choosing Advance 1 hits from p1=0, p2=1');
+
+    // Tandem Top Retreat must NOT draw or return to hand; cross-up Advance DOES both
+    p1.pos = 3; p2.pos = 5;
+    p1.hand = [{ ...findCard(CHARACTERS, 'millia', 'tandem_top'), uid: 'tt1' }];
+    e.playBoost(p1, p2, 'tt1', [], { moveDirection: 'retreat' });
+    assert.equal(p1.hand.length, 0, 'Tandem Top Retreat must not draw or return to hand');
+
+    p1.pos = 4; p2.pos = 5;
+    p1.deck = [{ ...ggBlk, uid: 'd1' }];
+    p1.hand = [{ ...findCard(CHARACTERS, 'millia', 'tandem_top'), uid: 'tt2' }];
+    e.playBoost(p1, p2, 'tt2', [], { moveDirection: 'advance' });
+    assert.ok(p1.hand.some((c: any) => c.key === 'tandem_top'), 'Tandem Top cross-up returns to hand');
+    assert.equal(p1.hand.length, 2, 'Tandem Top cross-up draws 1 and returns itself');
+  }
+
+  // 4. I-No Megalomania Boost goes to Gauge when opp has 0 Gauge
+  {
+    const e = new Engine('ino', 'axl', { seed: 1, silent: true });
+    const p1 = e.P('p1'), p2 = e.P('p2');
+    p1.pos = 3; p2.pos = 4;
+    p1.hand = [
+      { ...findCard(CHARACTERS, 'ino', 'ino_megalomania'), uid: 'm1' },
+      { ...GG_NORMALS.find((c: any) => c.key === 'gg_slash'), uid: 's1' },
+    ];
+    p2.hand = [{ ...ggBlk, uid: 'b1' }];
+    e.playBoost(p1, p2, 'm1', [], {});
+    const s = e.resolveStrikeSteps({
+      initiator: 'p1',
+      attackerSel: e.resolveStrikeCardSelection(p1, { type: 'hand', uid: 's1' }),
+      defenderSel: e.resolveStrikeCardSelection(p2, { type: 'hand', uid: 'b1' }),
+      gaugePay: {},
+    });
+    let st = s.next();
+    while (!st.done) st = s.next(null);
+    assert.ok(p1.gauge.some((c: any) => c.key === 'ino_megalomania'), 'Megalomania Boost goes to Gauge on empty opp Gauge');
+  }
+
+  // 5. Bang Infinite Chaos returns to hand when Exceeded + Fatal Eruption no immediate neutral advance
+  {
+    const e = new Engine('bang', 'ragna', { seed: 1, silent: true });
+    const p1 = e.P('p1'), p2 = e.P('p2');
+    p1.exceeded = true;
+    p1.pos = 3; p2.pos = 4;
+    p1.hand = [
+      { ...findCard(CHARACTERS, 'bang', 'bang_infinite_chaos'), uid: 'ic1' },
+      { ...NORMALS.find((c: any) => c.key === 'grasp'), uid: 'g1' },
+      { ...blk, uid: 'f1' },
+    ];
+    p2.hand = [{ ...blk, uid: 'b1' }];
+    e.playBoost(p1, p2, 'ic1', ['f1'], {});
+    const s = e.resolveStrikeSteps({
+      initiator: 'p1',
+      attackerSel: e.resolveStrikeCardSelection(p1, { type: 'hand', uid: 'g1' }),
+      defenderSel: e.resolveStrikeCardSelection(p2, { type: 'hand', uid: 'b1' }),
+      gaugePay: {},
+    });
+    let st = s.next();
+    while (!st.done) st = s.next({ amount: 1, direction: 'retreat' });
+    assert.ok(p1.hand.some((c: any) => c.key === 'bang_infinite_chaos'), 'Exceeded Infinite Chaos Boost returns to hand');
+
+    const feSummary = getBoostEffectSummary(findCard(CHARACTERS, 'bang', 'bang_fatal_eruption'));
+    assert.equal(feSummary.advance, 0, 'Fatal Eruption must not credit immediate neutral advance');
+  }
+
+  // 6. Axl Sickle Storm enforces cannotCancel + positive estimateQuickBoostValue
+  {
+    const e = new Engine('axl', 'may', { seed: 1, silent: true });
+    const p1 = e.P('p1'), p2 = e.P('p2');
+    p1.pos = 2; p2.pos = 6;
+    const ss = { ...findCard(CHARACTERS, 'axl', 'sickle_storm'), uid: 'ss1' };
+    const sf = { ...findCard(CHARACTERS, 'axl', 'sickle_flash'), uid: 'sf1' };
+    p1.hand = [ss];
+    p1.gauge = [{ ...ggBlk, uid: 'g1' }];
+    p1.deck = [{ ...ggBlk, uid: 'd1' }, { ...ggBlk, uid: 'd2' }, sf];
+    assert.ok(estimateQuickBoostValue(ss, p1, p2, 4, e, CHARACTERS.axl) > 0, 'Sickle Storm boost has positive quick value');
+    const stepRes = e.applyNeutralStep('p1', {
+      type: 'boost',
+      cardKey: 'sickle_storm',
+      uid: 'ss1',
+      deckLookChoice: { chosenUid: 'sf1', mode: 'boost' },
+      cancel: true,
+    });
+    assert.equal(stepRes.canceled, false, 'Sickle Storm peeked boost cannot be Canceled');
+  }
+
+  // 7. Hakumen Exceed spendGaugeIfAble free + Akumetsu opponentCannotMoveDuringStrike
+  {
+    const e = new Engine('hakumen', 'ragna', { seed: 1, silent: true });
+    const p1 = e.P('p1'), p2 = e.P('p2');
+    p1.exceeded = true;
+    p1.gauge = [];
+    assert.equal(e.spendGaugeIfAble(p1, 1), true, 'Exceeded Hakumen treats spendGaugeIfAble as fully paid');
+    assert.equal(findCard(CHARACTERS, 'hakumen', 'haku_akumetsu').hooks.opponentCannotMoveDuringStrike, true);
+  }
+
+  // 8. Ken Critical Before: Close 2 reaches Range 5 & Ragna Hell's Fang quantizes lifeSpendForDraw to even steps
+  {
+    const eKen = new Engine('ken', 'guile', { seed: 1, silent: true });
+    const kp1 = eKen.P('p1'), kp2 = eKen.P('p2');
+    kp1.pos = 1; kp2.pos = 6;
+    const kb = { ...findCard(CHARACTERS, 'ken', 'knee_bash'), uid: 'kb1' };
+    kp1.hand = [kb];
+    kp1.gauge = [{ ...blk, uid: 'kg1' }];
+    assert.equal(canCardReachAtDist(kb, 5, kp1, kp2, CHARACTERS.ken, undefined, true), true, 'Ken Knee Bash Critical reaches Range 5');
+
+    const eRag = new Engine('ragna', 'ken', { seed: 1, silent: true });
+    const rp1 = eRag.P('p1');
+    rp1.life = 13;
+    const hf = { ...findCard(CHARACTERS, 'ragna', 'ragna_hells_fang'), uid: 'hf1' };
+    rp1.hand = [hf, { ...blk, uid: 'b1' }, { ...blk, uid: 'b2' }, { ...blk, uid: 'b3' }, { ...blk, uid: 'b4' }];
+    const macros = enumerateCanonicalNeutralMacros(eRag, 'p1', { Engine, CHARACTERS, NORMALS, GG_NORMALS });
+    const hfMacro = macros.find((m: any) => m.cardKey === 'ragna_hells_fang');
+    assert.equal(
+      ((hfMacro?.payload?.boostChoice as Record<string, any> | undefined)?.lifeSpendForDraw || 0) % 2,
+      0,
+      'Hell\'s Fang lifeSpendForDraw must be quantized to multiples of 2',
+    );
   }
 });

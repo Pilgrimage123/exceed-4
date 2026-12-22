@@ -62,6 +62,20 @@ export const DEFAULT_POST_STRIKE_WEIGHTS: PostStrikeEvalWeights = Object.freeze(
   terminalLifeSlope: 10,
 });
 
+function effectiveCardGaugeCost(
+  player: Layer2EnginePlayer,
+  card: Layer2CardInstance,
+  charDef: Record<string, any> | undefined,
+): number {
+  if (!card || (card.type !== 'ultra' && !card.isFatality && card.type !== 'fatality')) return 0;
+  if (charDef && typeof charDef.gaugeCostsFree === 'function' && charDef.gaugeCostsFree(player)) return 0;
+  if (charDef && typeof charDef.ultraCostAdjust === 'function' && card.type === 'ultra') {
+    const adj = charDef.ultraCostAdjust(player, card);
+    if (adj != null) return Math.max(0, Number(adj) || 0);
+  }
+  return card.gaugeCost || 0;
+}
+
 export function cardIntrinsicQuality(
   card: Layer2CardInstance,
   dist: number,
@@ -73,13 +87,13 @@ export function cardIntrinsicQuality(
   if (!card) return 0;
   if (card.isFatality || card.type === 'fatality') {
     const thresh = card.fatalityThreshold || 8;
-    const affordable = (card.gaugeCost || 2) <= gaugeCount;
+    const affordable = effectiveCardGaugeCost(player, card, charDef) <= gaugeCount;
     return affordable && opponent.life <= thresh ? 1.45 : 0.45;
   }
   if (card.alwaysMiss) {
     return 0.28 + (player.life <= 10 ? 0.14 : 0);
   }
-  const affordable = (card.gaugeCost || 0) <= gaugeCount;
+  const affordable = effectiveCardGaugeCost(player, card, charDef) <= gaugeCount;
   const reaches = affordable && canCardReachAtDist(card, dist, player, opponent, charDef);
   const combat = 0.055 * (card.pow || 0) + 0.05 * (card.spd || 0) + 0.025 * (card.arm || 0);
   const reachMult = reaches ? 1.0 : affordable ? 0.42 : 0.22;
@@ -114,7 +128,8 @@ function countLivePairsAndRangeFit(
     for (let i = 0; i < n; i++) {
       const c = hand[i];
       if (!c) continue;
-      const affordable = (c.gaugeCost || 0) <= gaugeCount;
+      const isInvalid = !!(charDef && typeof charDef.invalidStrikeCard === 'function' && charDef.invalidStrikeCard(player, c));
+      const affordable = !isInvalid && effectiveCardGaugeCost(player, c, charDef) <= gaugeCount;
       if (c.isFatality || c.type === 'fatality' || c.alwaysMiss) {
         handQuality += cardIntrinsicQuality(c, dist, player, opponent, gaugeCount, charDef);
         if (affordable && !c.alwaysMiss) {
@@ -127,7 +142,7 @@ function countLivePairsAndRangeFit(
             let cnt = 1;
             for (let j = i + 1; j < n; j++) {
               const c2 = hand[j];
-              if (c2 && c2.key === key && (c2.gaugeCost || 0) <= gaugeCount && !c2.alwaysMiss) {
+              if (c2 && c2.key === key && effectiveCardGaugeCost(player, c2, charDef) <= gaugeCount && !c2.alwaysMiss) {
                 cnt++;
                 pairedMask |= 1 << j;
               }
@@ -148,7 +163,7 @@ function countLivePairsAndRangeFit(
             let cnt = 1;
             for (let j = i + 1; j < n; j++) {
               const c2 = hand[j];
-              if (c2 && c2.key === key && (c2.gaugeCost || 0) <= gaugeCount && !c2.alwaysMiss) {
+              if (c2 && c2.key === key && effectiveCardGaugeCost(player, c2, charDef) <= gaugeCount && !c2.alwaysMiss) {
                 cnt++;
                 pairedMask |= 1 << j;
               }
@@ -165,7 +180,8 @@ function countLivePairsAndRangeFit(
     for (let i = 0; i < n; i++) {
       const c = hand[i];
       if (!c) continue;
-      const affordable = (c.gaugeCost || 0) <= gaugeCount;
+      const isInvalid = !!(charDef && typeof charDef.invalidStrikeCard === 'function' && charDef.invalidStrikeCard(player, c));
+      const affordable = !isInvalid && effectiveCardGaugeCost(player, c, charDef) <= gaugeCount;
       if (c.isFatality || c.type === 'fatality' || c.alwaysMiss) {
         handQuality += cardIntrinsicQuality(c, dist, player, opponent, gaugeCount, charDef);
         if (affordable && !c.alwaysMiss) {
@@ -310,6 +326,10 @@ export function evaluateSinglePlayerPotential(
       vPos += 0.55 + (between ? 0.45 : Math.abs(sp - opponent.pos) === 1 ? 0.35 : 0);
     }
   }
+  if (charDef && charDef.usesEddie && player.eddiePos != null) {
+    const ed = Math.abs((player.eddiePos as number) - opponent.pos);
+    vPos += ed >= 1 && ed <= 3 ? 0.75 : ed === 0 ? 0.6 : 0.35;
+  }
   if (charDef && charDef.usesWhirlwind && (player as Record<string, any>).whirlwindPos != null) {
     const wPos = Number((player as Record<string, any>).whirlwindPos);
     if (wPos === opponent.pos) {
@@ -329,13 +349,14 @@ export function evaluateSinglePlayerPotential(
   if (player.exceeded) {
     const exceedBaseScale =
       exceedCost > 0 ? (1.65 + 0.55 * Math.min(6, exceedCost)) / 2.2 : 1.85 / 2.2;
+    const exceedSign = charDef && charDef.exceedIsPenalty ? -1 : 1;
     if (charDef && charDef.overdrive) {
       const odScale =
         Math.min(1.1, 0.65 + 0.35 * ((player.overdrive ? player.overdrive.length : 0) / Math.max(1, exceedCost))) *
         exceedBaseScale;
-      vTempo += weights.wExceededState * odScale;
+      vTempo += exceedSign * weights.wExceededState * odScale;
     } else {
-      vTempo += weights.wExceededState * exceedBaseScale;
+      vTempo += exceedSign * weights.wExceededState * exceedBaseScale;
     }
   }
 
@@ -347,13 +368,17 @@ export function evaluateSinglePlayerPotential(
  * or analytic Phi_0(s') when requested/untrained, from `perspectiveId`'s viewpoint:
  *   Phi(s', p1) === -Phi(s', p2)
  */
+export type OppUnseenSummaryOrResolver =
+  | UnseenOpponentSummary
+  | ((opp: Layer2EnginePlayer, actor: Layer2EnginePlayer, dist: number, gauge: number) => UnseenOpponentSummary);
+
 export function evaluatePostStrikeState(
   engine: Layer2EngineInstance,
   perspectiveId: 'p1' | 'p2',
   nextActiveId?: 'p1' | 'p2',
   charactersMap?: Record<string, any>,
   weights: PostStrikeEvalWeights = DEFAULT_POST_STRIKE_WEIGHTS,
-  opts?: { readonly useAnalyticBaseline?: boolean; readonly oppUnseenSummary?: UnseenOpponentSummary },
+  opts?: { readonly useAnalyticBaseline?: boolean; readonly oppUnseenSummary?: OppUnseenSummaryOrResolver },
 ): number {
   const me = engine.P(perspectiveId);
   const opp = engine.P(engine.other(perspectiveId));
@@ -389,8 +414,18 @@ export function evaluatePostStrikeState(
     }
   }
 
+  const resolvedOppSummary =
+    typeof opts?.oppUnseenSummary === 'function'
+      ? opts.oppUnseenSummary(
+          opp,
+          me,
+          Math.abs(opp.pos - me.pos),
+          typeof engine.gaugeCount === 'function' ? engine.gaugeCount(opp) : opp.gauge.length,
+        )
+      : opts?.oppUnseenSummary;
+
   const vMe = evaluateSinglePlayerPotential(engine, me, opp, effNextActive, charactersMap, weights);
-  const vOpp = evaluateSinglePlayerPotential(engine, opp, me, effNextActive, charactersMap, weights, opts?.oppUnseenSummary);
+  const vOpp = evaluateSinglePlayerPotential(engine, opp, me, effNextActive, charactersMap, weights, resolvedOppSummary);
   return vMe - vOpp;
 }
 

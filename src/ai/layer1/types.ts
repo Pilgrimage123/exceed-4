@@ -15,9 +15,11 @@ export type PublicZoneName =
   | 'outOfPlay';
 
 export interface BeforeMoveSpec {
-  readonly kind: 'advance' | 'close' | 'retreat' | 'teleport' | 'advance_retreat' | 'adjacent';
+  readonly kind: 'advance' | 'close' | 'retreat' | 'teleport' | 'advance_retreat' | 'adjacent' | 'push_or_pull';
   readonly amount: number;
   readonly upTo: boolean;
+  readonly minGaugeExtra?: number;
+  readonly initiatingOnly?: boolean;
 }
 
 export interface CardDescriptor {
@@ -44,8 +46,19 @@ export interface CardDescriptor {
   readonly fatalityThreshold?: number;
   readonly isDefensive: boolean;
   readonly beforeMove: BeforeMoveSpec | null;
+  readonly criticalBeforeMove?: BeforeMoveSpec | null;
+  readonly criticalRangeMinBonus?: number;
+  readonly criticalRangeMaxBonus?: number;
+  readonly kunaiRangeMaxPer?: number;
+  readonly kunaiRangeSpendMax?: number;
   readonly rangeMaxBonusIfInitiating: number;
   readonly fuhaRangeMaxBonus?: number;
+  readonly rangeIncludeIfSideSwapped?: boolean;
+  readonly missOnSideSwap?: boolean;
+  readonly freeIfEmptyHand?: boolean;
+  readonly movesEddieToSelf?: boolean;
+  readonly dynamicRangeMaxPerBoost?: number;
+  readonly dynamicRangeMaxIfAnyBoost?: number;
   readonly boostCancelable?: boolean;
   readonly boostGaugeBattery?: boolean;
   readonly boostIsDefensiveTrap?: boolean;
@@ -54,9 +67,13 @@ export interface CardDescriptor {
 export interface ActiveBoostRangeMods {
   readonly grantsNormalsBeforeAdvance?: number;
   readonly grantsBeforeAdvance?: number;
+  readonly wallJumpEdgeBonus?: boolean;
+  readonly grantsBeforeClose?: number;
+  readonly grantsBeforeCloseWithBonus?: number | { readonly amount?: number };
   readonly grantsBeforeRetreat?: number;
   readonly normalsRangeMinBonus?: number;
   readonly normalsRangeBonus?: number;
+  readonly rangeMinBonus?: number;
   readonly rangeMaxBonus?: number;
 }
 
@@ -81,6 +98,8 @@ export interface BoardState {
   /** Cards currently invalidated as Strikes by character passives (e.g., Exceeded Nagoriyuki Specials). */
   readonly oppInvalidStrikeKeys?: ReadonlySet<string>;
   readonly oppFuhaCount?: number;
+  readonly oppKunai?: number;
+  readonly oppHandCount?: number;
 }
 
 export type ObservedAction =
@@ -188,8 +207,8 @@ export function parseBeforeMoveSpec(text: string | undefined): BeforeMoveSpec | 
   if (/^\s*If\s+you\s+were\s+hit\b/i.test(firstSentence)) return null;
   // Conditional "Before: If you are at the edge, ..." is position-dependent and cannot be evaluated position-free.
   if (/^\s*If\s+you\s+are\s+at\s+the\s+edge\b/i.test(firstSentence)) return null;
-  // Conditional "Before: If you initiated, ..." does not grant defensive reach (e.g., Sol Heavy Mob Cemetery, Giovanna Ventania).
-  if (/^\s*If\s+you\s+initiated\b/i.test(firstSentence)) return null;
+  // Conditional "Before: If you initiated, ..." grants reach only when initiating.
+  const initOnly = /^\s*If\s+you\s+initiated\b/i.test(firstSentence);
   // Skip deferred scaling Gauge-spend Before clauses (e.g., Tager Genesic/Magna Tech Wheel, Chipp Zansei Rouga).
   if (/^\s*Spend\s+up\s+to\s+\[\d+\]/i.test(firstSentence)) return null;
   const farMatch = clause.match(/^(?:You\s+may\s+)?(Advance|Close)\s+as\s+far\s+as\s+possible/i);
@@ -198,6 +217,7 @@ export function parseBeforeMoveSpec(text: string | undefined): BeforeMoveSpec | 
       kind: farMatch[1].toLowerCase() as 'advance' | 'close',
       amount: BOARD_SIZE,
       upTo: true,
+      ...(initOnly ? { initiatingOnly: true } : {}),
     };
   }
   const advOrRet = firstSentence.match(/Advance\s+(?:(\d+)\s+)?or\s+Retreat\s+(\d+)/i);
@@ -207,6 +227,16 @@ export function parseBeforeMoveSpec(text: string | undefined): BeforeMoveSpec | 
       kind: 'advance_retreat',
       amount: amt,
       upTo: /you\s+may/i.test(firstSentence),
+      ...(initOnly ? { initiatingOnly: true } : {}),
+    };
+  }
+  const pushOrPull = firstSentence.match(/Push\s+or\s+Pull\s+(\d+)/i);
+  if (pushOrPull) {
+    return {
+      kind: 'push_or_pull',
+      amount: parseInt(pushOrPull[1], 10),
+      upTo: /you\s+may/i.test(firstSentence),
+      ...(initOnly ? { initiatingOnly: true } : {}),
     };
   }
   const match = firstSentence.match(
@@ -217,13 +247,13 @@ export function parseBeforeMoveSpec(text: string | undefined): BeforeMoveSpec | 
   const rawKind = match[2].toLowerCase();
   const kind = (rawKind === 'pull' ? 'close' : rawKind) as 'advance' | 'close' | 'retreat';
   if (match[3]) {
-    return { kind, amount: parseInt(match[3], 10), upTo: true };
+    return { kind, amount: parseInt(match[3], 10), upTo: true, ...(initOnly ? { initiatingOnly: true } : {}) };
   }
   if (match[4] && match[5]) {
-    return { kind, amount: Math.max(parseInt(match[4], 10), parseInt(match[5], 10)), upTo: true };
+    return { kind, amount: Math.max(parseInt(match[4], 10), parseInt(match[5], 10)), upTo: true, ...(initOnly ? { initiatingOnly: true } : {}) };
   }
   if (match[6]) {
-    return { kind, amount: parseInt(match[6], 10), upTo: isMay };
+    return { kind, amount: parseInt(match[6], 10), upTo: isMay, ...(initOnly ? { initiatingOnly: true } : {}) };
   }
   return null;
 }
@@ -243,6 +273,10 @@ export class CardPool {
   readonly usesOverdrive: boolean;
   readonly usesCritical: boolean;
   readonly wildSwingDeckPurge: boolean;
+  readonly gaugeCostsFreeWhenExceeded: boolean;
+  readonly sideSwapRangeInclude: boolean;
+  readonly exceedAttackRangeBonus: number;
+  readonly exceedInitiatingBeforeAdvance: number;
   readonly exceedCost: number;
 
   constructor(params: {
@@ -253,6 +287,10 @@ export class CardPool {
     usesOverdrive?: boolean;
     usesCritical?: boolean;
     wildSwingDeckPurge?: boolean;
+    gaugeCostsFreeWhenExceeded?: boolean;
+    sideSwapRangeInclude?: boolean;
+    exceedAttackRangeBonus?: number;
+    exceedInitiatingBeforeAdvance?: number;
     exceedCost?: number;
   }) {
     this.characterKey = params.characterKey;
@@ -261,6 +299,10 @@ export class CardPool {
     this.usesOverdrive = !!params.usesOverdrive;
     this.usesCritical = !!params.usesCritical;
     this.wildSwingDeckPurge = !!params.wildSwingDeckPurge;
+    this.gaugeCostsFreeWhenExceeded = !!params.gaugeCostsFreeWhenExceeded;
+    this.sideSwapRangeInclude = !!params.sideSwapRangeInclude;
+    this.exceedAttackRangeBonus = params.exceedAttackRangeBonus ?? 0;
+    this.exceedInitiatingBeforeAdvance = params.exceedInitiatingBeforeAdvance ?? 0;
     this.exceedCost = params.exceedCost ?? 3;
 
     const indexed: CardDescriptor[] = [];
@@ -335,34 +377,96 @@ export class CardPool {
       boostMods?: ActiveBoostRangeMods;
       oppEddiePos?: number | null;
       ourPos?: number;
+      oppPos?: number;
+      attackerPos?: number;
+      defenderPos?: number;
       oppFuhaCount?: number;
+      oppKunai?: number;
+      oppBoostCount?: number;
+      oppGaugeCount?: number;
+      oppExceeded?: boolean;
     },
   ): boolean {
-    if (card.alwaysMiss || !card.range) return false;
+    if (card.alwaysMiss || (!card.range && !card.rangeIncludeIfSideSwapped)) return false;
 
     const effectiveDist =
       this.specialsRangeFromEddie &&
       card.type !== 'normal' &&
+      !card.movesEddieToSelf &&
       opts?.oppEddiePos != null &&
       opts?.ourPos != null
         ? Math.abs(opts.oppEddiePos - opts.ourPos)
         : dist;
 
     const boostMods = opts?.boostMods;
+    const boostCount = opts?.oppBoostCount ?? 0;
+    const dynRangeBonus =
+      (card.dynamicRangeMaxPerBoost ? card.dynamicRangeMaxPerBoost * boostCount : 0) +
+      (card.dynamicRangeMaxIfAnyBoost && boostCount > 0 ? card.dynamicRangeMaxIfAnyBoost : 0);
     const rangeBonus =
       (opts?.isInitiating ? card.rangeMaxBonusIfInitiating : 0) +
-      (opts?.oppFuhaCount && opts.oppFuhaCount > 0 ? (card.fuhaRangeMaxBonus ?? 0) : 0) +
+      (opts?.oppExceeded ? this.exceedAttackRangeBonus : 0) +
+      ((opts?.oppExceeded || (opts?.oppFuhaCount ?? 0) > 0) ? (card.fuhaRangeMaxBonus ?? 0) : 0) +
+      (card.kunaiRangeMaxPer && (opts?.oppKunai ?? 0) > 0
+        ? card.kunaiRangeMaxPer * Math.min(card.kunaiRangeSpendMax ?? 2, opts?.oppKunai ?? 0)
+        : 0) +
+      dynRangeBonus +
       (boostMods?.rangeMaxBonus ?? 0) +
       (card.type === 'normal' ? (boostMods?.normalsRangeBonus ?? 0) : 0);
 
-    const lo = card.range[0] + (card.type === 'normal' ? (boostMods?.normalsRangeMinBonus ?? 0) : 0);
-    const hi = card.range[1] + rangeBonus;
+    const lo = card.range
+      ? Math.max(
+          card.range[0] === 0 ? 0 : 1,
+          card.range[0] +
+            (card.type === 'normal' ? (boostMods?.normalsRangeMinBonus ?? 0) : 0) +
+            (boostMods?.rangeMinBonus ?? 0),
+        )
+      : 99;
+    const hi = card.range ? card.range[1] + rangeBonus : -1;
 
+    const exceedInitAdv = opts?.oppExceeded && opts?.isInitiating ? this.exceedInitiatingBeforeAdvance : 0;
+    const boostCloseBonus =
+      typeof boostMods?.grantsBeforeCloseWithBonus === 'number'
+        ? boostMods.grantsBeforeCloseWithBonus
+        : Number(boostMods?.grantsBeforeCloseWithBonus?.amount) || 0;
     const boostAdvance =
       (card.type === 'normal' ? (boostMods?.grantsNormalsBeforeAdvance ?? 0) : 0) +
-      (boostMods?.grantsBeforeAdvance ?? 0);
+      (boostMods?.grantsBeforeAdvance ?? 0) +
+      (boostMods?.wallJumpEdgeBonus && (opts?.oppPos === 0 || opts?.oppPos === BOARD_SIZE - 1) ? 2 : 0) +
+      exceedInitAdv;
+    const boostClose = (boostMods?.grantsBeforeClose ?? 0) + boostCloseBonus;
     const boostRetreat = boostMods?.grantsBeforeRetreat ?? 0;
-    const spec = card.beforeMove;
+    const oppGauge = opts?.oppGaugeCount;
+    const freeGauge = !!(opts?.oppExceeded && this.gaugeCostsFreeWhenExceeded);
+    const effCardCost = freeGauge ? 0 : card.gaugeCost;
+    const rawSpec = card.beforeMove;
+    const spec =
+      (rawSpec && rawSpec.minGaugeExtra && oppGauge != null && oppGauge < effCardCost + rawSpec.minGaugeExtra) ||
+      (rawSpec && rawSpec.initiatingOnly && !opts?.isInitiating)
+        ? null
+        : rawSpec;
+    const hasCritGauge = this.usesCritical && (oppGauge == null || oppGauge >= effCardCost + 1);
+    const critLo = hasCritGauge && (card.criticalRangeMinBonus || card.criticalRangeMaxBonus)
+      ? Math.max(card.range && card.range[0] === 0 ? 0 : 1, lo + (card.criticalRangeMinBonus ?? 0))
+      : lo;
+    const critHi = hasCritGauge && (card.criticalRangeMinBonus || card.criticalRangeMaxBonus)
+      ? hi + (card.criticalRangeMaxBonus ?? 0)
+      : hi;
+    const inBand = (d: number): boolean => (d >= lo && d <= hi) || (d >= critLo && d <= critHi);
+    const critSpec =
+      hasCritGauge && card.criticalBeforeMove
+        ? card.criticalBeforeMove
+        : null;
+    if (critSpec) {
+      const critKind = critSpec.kind === 'advance' ? 'advance' : 'close';
+      const baseAmt = spec && (spec.kind === 'close' || spec.kind === 'advance') ? spec.amount : 0;
+      const maxCritTotal = critSpec.amount + (spec && spec.kind === critKind ? baseAmt : 0);
+      for (let a = 0; a <= maxCritTotal; a++) {
+        const landedBase = distanceAfterFreeMove(effectiveDist, a, critKind);
+        const landed = boostRetreat > 0 ? Math.min(BOARD_SIZE - 1, landedBase + boostRetreat) : landedBase;
+        if (inBand(landed)) return true;
+      }
+    }
 
     if (spec?.kind === 'teleport') {
       const minLanded = Math.max(1, effectiveDist - spec.amount);
@@ -381,35 +485,69 @@ export class CardPool {
       return (advLanded >= lo && advLanded <= hi) || (retLanded >= lo && retLanded <= hi);
     }
 
+    if (spec?.kind === 'push_or_pull') {
+      const startDist = boostAdvance > 0 ? distanceAfterFreeMove(effectiveDist, boostAdvance, 'advance') : effectiveDist;
+      const pullLanded = Math.min(BOARD_SIZE - 1, Math.max(1, startDist - spec.amount) + boostRetreat);
+      const pushLanded = Math.min(BOARD_SIZE - 1, startDist + spec.amount + boostRetreat);
+      return (pullLanded >= lo && pullLanded <= hi) || (pushLanded >= lo && pushLanded <= hi);
+    }
+
     if (spec?.kind === 'retreat') {
+      const atkP = opts?.attackerPos ?? opts?.oppPos;
+      const defP = opts?.defenderPos ?? opts?.ourPos;
+      const hasCoords = typeof atkP === 'number' && typeof defP === 'number' && atkP !== defP;
+      const maxRetreatDist = hasCoords
+        ? (atkP < defP ? defP : BOARD_SIZE - 1 - defP)
+        : BOARD_SIZE - 1;
       const startAmt = spec.upTo ? 0 : 1;
       for (let a = startAmt; a <= spec.amount; a++) {
-        const landed = Math.min(BOARD_SIZE - 1, effectiveDist + a + boostRetreat);
-        if (landed >= lo && landed <= hi) return true;
+        const landed = Math.min(maxRetreatDist, effectiveDist + a + boostRetreat);
+        if (inBand(landed)) return true;
       }
       return false;
     }
 
-    if (!spec && boostAdvance === 0 && boostRetreat === 0) {
-      return effectiveDist >= lo && effectiveDist <= hi;
+    if (!spec && boostAdvance === 0 && boostClose === 0 && boostRetreat === 0) {
+      return inBand(effectiveDist);
     }
 
-    if (!spec && boostAdvance === 0 && boostRetreat > 0) {
+    if (!spec && boostAdvance === 0 && boostClose === 0 && boostRetreat > 0) {
       const retreatedDist = Math.min(BOARD_SIZE - 1, effectiveDist + boostRetreat);
-      return retreatedDist >= lo && retreatedDist <= hi;
+      return inBand(retreatedDist);
     }
 
-    const kind = spec ? spec.kind : 'advance';
-    const amount = Math.min(BOARD_SIZE, (spec ? spec.amount : 0) + boostAdvance);
+    const kind = spec ? spec.kind : (boostAdvance > 0 ? 'advance' : 'close');
+    const amount = Math.min(BOARD_SIZE, (spec ? spec.amount : 0) + (kind === 'advance' ? boostAdvance : kind === 'close' ? boostClose : 0));
     const optional = spec ? spec.upTo : false;
+    const atkP = opts?.attackerPos ?? opts?.oppPos;
+    const defP = opts?.defenderPos ?? opts?.ourPos;
+    const hasCoords = typeof atkP === 'number' && typeof defP === 'number' && atkP !== defP;
 
     if (optional && effectiveDist >= lo && effectiveDist <= hi) {
       return true;
     }
     const startAmt = optional ? 1 : amount;
     for (let a = startAmt; a <= amount; a++) {
-      const landedBase = distanceAfterFreeMove(effectiveDist, a, kind);
+      let landedBase: number;
+      let swapped: boolean;
+      if (hasCoords && kind === 'advance') {
+        const dir = atkP < defP ? 1 : -1;
+        let pos = atkP;
+        swapped = false;
+        for (let step = 0; step < a; step++) {
+          let next = pos + dir;
+          if (next === defP) { next += dir; if (next >= 0 && next < BOARD_SIZE) swapped = true; }
+          if (next < 0 || next >= BOARD_SIZE || next === defP) break;
+          pos = next;
+        }
+        landedBase = Math.abs(pos - defP);
+      } else {
+        landedBase = distanceAfterFreeMove(effectiveDist, a, kind);
+        swapped = kind === 'advance' && a > 0 && a >= effectiveDist;
+      }
       const landed = boostRetreat > 0 ? Math.min(BOARD_SIZE - 1, landedBase + boostRetreat) : landedBase;
+      if (card.missOnSideSwap && swapped) continue;
+      if ((this.sideSwapRangeInclude || card.rangeIncludeIfSideSwapped) && swapped) return true;
       if (landed >= lo && landed <= hi) return true;
     }
     return false;
@@ -420,7 +558,9 @@ export class CardPool {
    * without triggering an involuntary Wild Swing substitution.
    */
   isStrikeAffordableAndValid(card: CardDescriptor, board: BoardState): boolean {
-    if (card.gaugeCost > board.oppGaugeCount) return false;
+    const freeEmpty = !!(card.freeIfEmptyHand && (board.oppHandCount == null || board.oppHandCount <= 1));
+    const effCost = freeEmpty || (board.oppExceeded && this.gaugeCostsFreeWhenExceeded) ? 0 : card.gaugeCost;
+    if (effCost > board.oppGaugeCount) return false;
     if (board.oppInvalidStrikeKeys && board.oppInvalidStrikeKeys.has(card.key)) return false;
     return true;
   }

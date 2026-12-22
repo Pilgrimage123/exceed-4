@@ -86,7 +86,11 @@ const NORMALS = [
       hit(ctx) { ctx.engine.grantAdvantage(ctx.attacker, 'Assault'); },
     },
     boost: { force: 0, continuous: false, moveSpec: { kind: 'retreat', min: 0, max: 4 },
-      resolve(ctx) { ctx.engine.retreatSelf(ctx.player, ctx.opponent, 4); } }
+      choice: { kind: 'self_retreat', min: 0, max: 4 },
+      resolve(ctx) {
+        const st = ctx.advanceSteps != null ? Math.max(0, Math.min(4, ctx.advanceSteps)) : 4;
+        if (st > 0) ctx.engine.retreatSelf(ctx.player, ctx.opponent, st);
+      } }
   },
   {
     key: 'block', name: 'Block', type: 'normal', owner: 'shared',
@@ -122,7 +126,11 @@ const NORMALS = [
     boostText: 'Advance up to 3.',
     hooks: { after(ctx) { ctx.engine.retreatSelf(ctx.attacker, ctx.defender, 3); ctx.engine.logMsg(`${ctx.attacker.name} retreats ${ctx.engine.spaceWord(3)} (Cross).`); } },
     boost: { force: 0, continuous: false, moveSpec: { kind: 'advance', min: 0, max: 3 },
-      resolve(ctx) { ctx.engine.advanceSelf(ctx.player, ctx.opponent, 3, true); } }
+      choice: { kind: 'self_advance', min: 0, max: 3 },
+      resolve(ctx) {
+        const st = ctx.advanceSteps != null ? Math.max(0, Math.min(3, ctx.advanceSteps)) : 3;
+        if (st > 0) ctx.engine.advanceSelf(ctx.player, ctx.opponent, st, true);
+      } }
   },
   {
     key: 'dive', name: 'Dive', type: 'normal', owner: 'shared',
@@ -759,10 +767,12 @@ const SOL_BADGUY = [
       ignoreGuard: true,
       before(ctx) { ctx.engine.advanceSelf(ctx.attacker, ctx.defender, 2, true); },
     },
-    boost: { force: 0, continuous: false, cancelable: true, choice: { kind: 'direction', amount: 2 },
+    boost: { force: 0, continuous: false, cancelable: true, choice: { kind: 'self_move_up_to', max: 2 },
       resolve(ctx) {
-        if (ctx.moveDirection === 'retreat') ctx.engine.retreatSelf(ctx.player, ctx.opponent, 2);
-        else ctx.engine.advanceSelf(ctx.player, ctx.opponent, 2, true);
+        const steps = ctx.advanceSteps != null ? ctx.advanceSteps : 2;
+        if (steps <= 0) return;
+        if (ctx.moveDirection === 'retreat') ctx.engine.retreatSelf(ctx.player, ctx.opponent, steps);
+        else ctx.engine.advanceSelf(ctx.player, ctx.opponent, steps, true);
       } }
   },
   {
@@ -785,6 +795,7 @@ const SOL_BADGUY = [
           if (idx !== -1) {
             const [c] = ctx.player.hand.splice(idx, 1);
             ctx.player.gauge.push(c);
+            ctx.engine.consumeKnownHandKey(ctx.player, c.key);
             ctx.engine.logMsg(`${ctx.player.name} adds ${c.name} to Gauge (Fafnir boost).`, 'gauge', ctx.player.id);
           }
         } else {
@@ -1077,8 +1088,20 @@ const VEGA = [
     },
     critical: { statMods: { spd: 2 } },
     boost: { force: 2, continuous: false,
-      // DEFERRED: needsAnySpaceChoice + edge innate bonus tracking
-      choice: { kind: 'any_space' }, triggersStrike: true
+      choice: { kind: 'teleport_space', maxDist: 8, requiresEdge: true },
+      resolve(ctx) {
+        if (!ctx.engine.isAtEdge(ctx.player)) return;
+        const legal = ctx.engine.getTeleportSpaces(ctx.player, ctx.opponent, 8);
+        const dest = ctx.teleportSpace;
+        const target = (Number.isInteger(dest) && legal.includes(dest))
+          ? dest
+          : ctx.engine.chooseDefaultTeleportSpace(ctx.player, ctx.opponent, legal);
+        if (Number.isInteger(target) && target !== ctx.player.pos) {
+          ctx.engine.placeSelf(ctx.player, ctx.opponent, target, 'Scarlet Terror');
+        }
+        if (ctx.player.turnState) ctx.player.turnState.forceEdgeInnateBonusThisTurn = true;
+        ctx.grantTriggersStrike = true;
+      }
     }
   },
   {
@@ -1438,11 +1461,7 @@ const CHUNLI = [
         const after = ctx.attacker.pos < ctx.defender.pos;
         if (before !== after) ctx.sideSwapped = true;
       },
-      // DEFERRED: "Push or Pull 2" (attacker's choice)
-      // Requires: a real yielded push/pull direction choice, not an
-      // auto-resolved single-direction effect
-      // Workaround: the Advance/side-swap tracking above is real and usable
-      // by a future implementation
+      interactiveHit: 'grasp_move', moveMin: 2, moveMax: 2, interactiveHitOnlyIfSideSwapped: true,
     },
     boost: { force: 1, continuous: true, ignoreGuard: true, triggersStrike: true, toGaugeIfHitThisStrike: true }
   },
@@ -1503,8 +1522,11 @@ const DAN = [
     // After clause here and the boost's Gauge-add)
     // Requires: a self-targeted hand-card-picker yield type
     // Workaround: the boost's Move 3 is implemented; the Gauge-add is not
-    boost: { force: 1, continuous: false,
-      resolve(ctx) { ctx.engine.advanceSelf(ctx.player, ctx.opponent, 3, true); }
+    boost: { force: 1, continuous: false, choice: { kind: 'direction', amount: 3 },
+      resolve(ctx) {
+        if (ctx.moveDirection === 'retreat') ctx.engine.retreatSelf(ctx.player, ctx.opponent, 3);
+        else ctx.engine.advanceSelf(ctx.player, ctx.opponent, 3, true);
+      }
     }
   },
   {
@@ -1532,13 +1554,15 @@ const DAN = [
         const top = ctx.attacker.deck[ctx.attacker.deck.length - 1];
         if (top) {
           ctx.attacker.deck.pop();
+          if (ctx.attacker.knownDeckTop && ctx.attacker.knownDeckTop.length > 0) ctx.attacker.knownDeckTop.shift();
+          if (ctx.attacker.publicKnownDeckTop && ctx.attacker.publicKnownDeckTop.length > 0) ctx.attacker.publicKnownDeckTop.shift();
           ctx.attacker.discard.push(top);
           ctx.powBonus = (ctx.powBonus || 0) + (top.pow || 0);
           ctx.engine.logMsg(`${ctx.attacker.name}'s Koryuken discards ${top.name} from the deck for +${top.pow || 0} POW.`);
         }
       },
     },
-    boost: { force: 0, continuous: true, forcesFreeCritical: true, sustainIfNotStunnedCost: 1 }
+    boost: { force: 0, continuous: true, forcesFreeCritical: true, sustainIfNotStunned: true }
   },
   {
     key: 'saikyo_haraigoshi', name: 'Saikyo Haraigoshi', type: 'special', owner: 'dan',
@@ -1681,8 +1705,7 @@ const MBISON = [
     boostText: 'Name a card. Opponent must discard that card or reveal a hand with none.\nIf a card was discarded this way, Strike.',
     critical: { statMods: { pow: 1, grd: 6 }, ignoreArmor: true },
     hooks: {
-      before(ctx) { ctx.engine.advanceSelf(ctx.attacker, ctx.defender, 2, true); },
-      // "1 or 2" auto-resolves to 2 per this codebase's "up to X" convention.
+      beforeInteractiveMove: { kind: 'advance', min: 1, max: 2 },
       hit(ctx) { ctx.engine.pushAway(ctx.defender, ctx.attacker, 2); },
     },
     boost: { force: 0, continuous: false, choice: { kind: 'card_name' },
@@ -1716,11 +1739,9 @@ const MBISON = [
       after(ctx) { ctx.engine.closeSelf(ctx.attacker, ctx.defender, 2); },
       // "1 or 2" auto-resolves to 2, same convention as above.
     },
-        // DEFERRED: "reveal hand"
-    // Requires: engine support
-    // Workaround: none — fully deferred
     boost: { force: 0, continuous: false,
       resolve(ctx) {
+        ctx.engine.recordHandReveal(ctx.player);
         const n = Math.min(3, ctx.player.discard.length);
         for (let i = 0; i < n; i++) { ctx.player.gauge.push(ctx.player.discard.pop()); }
       }
@@ -3105,7 +3126,7 @@ const FANG = [
       before(ctx) {
         const wasPoisoned = !!ctx.defender.poisoned;
         ctx.engine.inflictPoison(ctx.attacker, ctx.defender, 'Dokunomu');
-        if (!wasPoisoned && ctx.defender.poisoned) {
+        if (!wasPoisoned && ctx.defender.poisoned && !(ctx.defender.strikeState && ctx.defender.strikeState.poisonedAtReveal)) {
           const attChar = CHARACTERS[ctx.attacker.characterKey];
           if (attChar && attChar.usesPoison && ctx.attacker.exceeded) ctx.powBonus += 1;
           for (const b of ctx.attacker.boostsInPlay) {
@@ -4367,7 +4388,7 @@ const LIUKANG = [
 
 // === ROSE (owner: 'rose') — Custom Street Fighter Season Fighter ===
 // Italian fortune teller and wielder of Soul Power.
-// Thrives on reactive defense (+1 ARM/+1 GRD when defending; +1 ARM/+2 GRD & Range 3+ +1 POW
+// Thrives on reactive defense (+1 ARM when defending; +1 ARM/+1 GRD & Range 3+ +1 POW
 // in Exceed), Range 4+ Soul Reflect projectile negation, and sustained Soul Satellite orbs.
 const ROSE = [
   {
@@ -5395,8 +5416,11 @@ const TESTAMENT = [
         ctx.engine.addLowestCardFromHandToGauge(ctx.attacker, 'Grave Reaper');
       },
     },
-    boost: { cancelable: true, force: 0, continuous: true, statMods: { grd: 4 },
-      resolve(ctx) { ctx.engine.retreatSelf(ctx.player, ctx.opponent, 2); }
+    boost: { cancelable: true, force: 0, continuous: true, statMods: { grd: 4 }, choice: { kind: 'self_retreat', min: 0, max: 2 },
+      resolve(ctx) {
+        const steps = ctx.advanceSteps != null ? ctx.advanceSteps : 2;
+        if (steps > 0) ctx.engine.retreatSelf(ctx.player, ctx.opponent, steps);
+      }
     }
   },
   {
@@ -5405,12 +5429,8 @@ const TESTAMENT = [
     text: 'Hit: Push or Pull 1.\nAfter: Close or Retreat 1.',
     boostText: '[+] Cleanup: If you were not stunned, you may return your attack to your hand. If you do, add this to your Gauge.',
     hooks: {
-      // DEFERRED: "Push or Pull 1" (real choice)
-      // Requires: a real yielded push/pull direction choice
-      // Workaround: none — fully deferred; simplified to Push 1 below
-      hit(ctx) { ctx.engine.pushAway(ctx.defender, ctx.attacker, 1); },
-      // DEFERRED: "After: Close or Retreat 1" (direction choice)
-      after(ctx) { ctx.engine.closeSelf(ctx.attacker, ctx.defender, 1); },
+      interactiveHit: 'grasp_move', moveMin: 1, moveMax: 1,
+      afterSelfMove: { mode: 'close_or_retreat', amount: 1 },
     },
     // DEFERRED: "Cleanup: return your attack to your hand" + "add this to your Gauge"
     // Requires: a cleanup-phase hand-returning mechanic for the attack card itself,
@@ -5459,7 +5479,7 @@ const TESTAMENT = [
         if (opponentWasStunned) ctx.engine.grantAdvantage(ctx.attacker, 'Arbiter Sign - Rising');
       },
     },
-    boost: { cancelable: true, force: 0, continuous: false, toGaugeInstead: true,
+    boost: { cancelable: true, force: 0, continuous: false,
       resolve(ctx) {
         if (ctx.player.gauge.length > 0) {
           let bestIdx = 0;
@@ -5470,6 +5490,7 @@ const TESTAMENT = [
           ctx.player.hand.push(returned);
           ctx.engine.logMsg(`${ctx.player.name} returns ${returned.name} from Gauge to hand (Arbiter Sign - Rising).`, 'gauge', ctx.player.id);
         }
+        ctx.gaugeInsteadOfDiscard = true;
       } }
   },
   {
@@ -5503,8 +5524,7 @@ const TESTAMENT = [
     // "+0~1RNG" auto-resolves to +1 per this codebase's convention.
     boost: { force: 0, continuous: true, rangeMaxBonus: 1,
       resolve(ctx) {
-        const top = ctx.player.deck[ctx.player.deck.length - 1];
-        if (top) { ctx.player.deck.pop(); ctx.player.gauge.push(top); }
+        ctx.engine.addTopDeckToGauge(ctx.player, 'Nostrovia');
         ctx.engine.retreatSelf(ctx.player, ctx.opponent, 1);
       }
     }
@@ -5548,9 +5568,7 @@ const POTEMKIN = [
     boostText: '[+] Now: Close 1.\nAt the start of your turn, add this to your Gauge.',
     hooks: {
       before(ctx) {
-        // DEFERRED: "If you were hit" — checking if this player took damage from opponent
-        // in a previous exchange. This is a frame-tracking feature, not currently implemented.
-        // Simplified: always allow the Pull 2 (the safer option).
+        if (!ctx.attacker.strikeState.wasHit) return;
         ctx.engine.pullTowardWithoutPassing(ctx.defender, ctx.attacker, 2);
       },
       hit(ctx) { ctx.engine.pushAway(ctx.defender, ctx.attacker, 3); },
@@ -5565,8 +5583,7 @@ const POTEMKIN = [
     text: 'Before: Advance 1 or 2.\nHit: Draw 2.',
     boostText: '[+] +1 POW and Ignore Armor.',
     hooks: {
-      before(ctx) { ctx.engine.advanceSelf(ctx.attacker, ctx.defender, 2, true); },
-      // "Advance 1 or 2" (amount choice) simplified to 2 per this codebase's convention.
+      beforeInteractiveMove: { kind: 'advance', min: 1, max: 2 },
       hit(ctx) { ctx.engine.draw(ctx.attacker, 2); },
     },
     boost: { cancelable: true, force: 0, continuous: true, statMods: { pow: 1 }, ignoreArmor: true }
@@ -5641,15 +5658,14 @@ const LEO = [
     text: 'If this was a Wild Swing, double its Speed bonuses.\nHit: Advantage.',
     boostText: 'Advance or Retreat 1 or 2.',
     hooks: {
-      // DEFERRED: "If this was a Wild Swing, double its Speed bonuses"
-      // Requires: a way to detect if a card is a Wild Swing (card.type === 'wild_swing'
-      // or similar flag) and dynamically multiply SPD bonuses
+      spdBonusMultiplier(_owner, _card, info) { return (info && info.fromWildSwing) ? 2 : 1; },
       hit(ctx) { ctx.engine.grantAdvantage(ctx.attacker, 'Blitzschlag'); },
     },
-    boost: { cancelable: true, force: 0, continuous: false, choice: { kind: 'direction', amount: 2 },
+    boost: { cancelable: true, force: 0, continuous: false, choice: { kind: 'self_move_up_to', min: 1, max: 2 },
       resolve(ctx) {
-        if (ctx.moveDirection === 'advance') ctx.engine.advanceSelf(ctx.player, ctx.opponent, 2, true);
-        else ctx.engine.retreatSelf(ctx.player, ctx.opponent, 2);
+        const steps = ctx.advanceSteps != null ? ctx.advanceSteps : 2;
+        if (ctx.moveDirection === 'advance') ctx.engine.advanceSelf(ctx.player, ctx.opponent, steps, true);
+        else ctx.engine.retreatSelf(ctx.player, ctx.opponent, steps);
       }
     }
   },
@@ -5686,9 +5702,9 @@ const LEO = [
     text: 'Exceed Mode: -2SPD, +2ARM\nBefore: If you were hit, Close up to 2.',
     boostText: '[+] Stun Immunity.\nNow: Draw 2.',
     hooks: {
+      liveStatMods(owner) { return owner.exceeded ? { spd: -2, arm: 2 } : {}; },
       before(ctx) {
-        // DEFERRED: "If you were hit" — requires frame-tracking of damage taken
-        // Simplified: always allow the Close up to 2.
+        if (!ctx.attacker.strikeState.wasHit) return;
         ctx.engine.closeSelf(ctx.attacker, ctx.defender, 2);
       },
     },
@@ -5711,26 +5727,27 @@ const LEO = [
       },
       hit(ctx) { ctx.engine.grantAdvantage(ctx.attacker, 'Zweites Kaltes Gestöber'); },
     },
-    boost: { cancelable: true, force: 0, continuous: true, statMods: { pow: 1, spd: 1 } }
+    boost: { cancelable: true, force: 0, continuous: true, statMods: { pow: 1, spd: 1 },
+      resolve(ctx) { ctx.engine.recordHandReveal(ctx.player); } }
   },
   {
     key: 'leidenschaft_des_dirigenten', name: 'Leidenschaft des Dirigenten', type: 'ultra', owner: 'leo', gaugeCost: 3,
     range: [1, 2], pow: 6, spd: 0, arm: 0, grd: 0,
     text: 'Attacks at Range 2 do not hit you.',
     boostText: '[+] Your Wild Swings have +2 POW.\nNow: Strike.',
-    // DEFERRED: "Your Wild Swings have +2POW" — needs Wild Swing detection
-    // (same as Blitzschlag's issue)
     hooks: { rangeImmuneRanges: [2] },
-    boost: { force: 0, continuous: true, triggersStrike: true }
+    boost: { force: 0, continuous: true, wildSwingStatMods: { pow: 2 }, triggersStrike: true }
   },
   {
     key: 'stahlwirbel', name: 'Stahlwirbel', type: 'ultra', owner: 'leo', gaugeCost: 4,
     range: [2, 8], pow: 6, spd: 0, arm: 0, grd: 0,
     text: 'If this is invalid, draw 1 (before replacing it).\nExceed Mode: Multiply this attack\'s Speed bonuses by 10.',
     boostText: '[+] Your Wild Swings have +2 SPD.\nNow: Strike.',
-    // DEFERRED: "If this is invalid, draw 1" — requires handling of invalid/Focus cards
-    // DEFERRED: "Exceed Mode: Multiply SPD bonuses by 10" — Exceed mode detection
-    boost: { force: 0, continuous: true, triggersStrike: true }
+    hooks: {
+      drawIfInvalid: 1,
+      spdBonusMultiplier(owner) { return owner.exceeded ? 10 : 1; },
+    },
+    boost: { force: 0, continuous: true, wildSwingStatMods: { spd: 2 }, triggersStrike: true }
   },
 ];
 
@@ -5750,8 +5767,8 @@ const MILLIA = [
         if (ctx.attacker.id === ctx.strikeInitiator.id && ctx.attStats) {
           ctx.attStats.ignoreArmor = true;
         }
-        ctx.engine.advanceSelf(ctx.attacker, ctx.defender, 2, true);
       },
+      beforeInteractiveMove: { kind: 'advance', min: 1, max: 2 },
     },
     boost: { cancelable: true, force: 0, continuous: true, nowDraw: 1,
       onHit(ctx) {
@@ -5807,7 +5824,9 @@ const MILLIA = [
         }
       },
     },
-    boost: { cancelable: true, force: 0, continuous: true, statMods: { spd: 1 } }
+    boost: { cancelable: true, force: 0, continuous: true, statMods: { spd: 1 },
+      // Note: auto-pulls 1 (close-range rushdown convention for "Now: You may Pull 1").
+      resolve(ctx) { ctx.engine.pullTowardWithoutPassing(ctx.opponent, ctx.player, 1); } }
   },
   {
     key: 'tandem_top', name: 'Tandem Top', type: 'special', owner: 'millia',
@@ -5818,13 +5837,19 @@ const MILLIA = [
       hit(ctx) { ctx.engine.draw(ctx.attacker, 2); },
       // DEFERRED: "After: You may Advance or Retreat 2" — direction choice
     },
-    // DEFERRED: "If you Advanced past, return this to your hand"
-    // Requires: hand-returning mechanic + boost self-reference
     boost: { cancelable: true, force: 0, continuous: false, choice: { kind: 'direction', amount: 2 },
       resolve(ctx) {
-        if (ctx.moveDirection === 'advance') ctx.engine.advanceSelf(ctx.player, ctx.opponent, 2, true);
-        else ctx.engine.retreatSelf(ctx.player, ctx.opponent, 2);
-        ctx.engine.draw(ctx.player, 1);
+        const beforeSide = ctx.player.pos < ctx.opponent.pos;
+        if (ctx.moveDirection === 'advance') {
+          ctx.engine.advanceSelf(ctx.player, ctx.opponent, 2, true);
+          const afterSide = ctx.player.pos < ctx.opponent.pos;
+          if (beforeSide !== afterSide) {
+            ctx.engine.draw(ctx.player, 1);
+            ctx.returnBoostToHand = true;
+          }
+        } else {
+          ctx.engine.retreatSelf(ctx.player, ctx.opponent, 2);
+        }
       }
     }
   },
@@ -5843,7 +5868,9 @@ const MILLIA = [
     },
     // DEFERRED: "Hit: You may draw 1 or gain Advantage" — yields a choice
     // Workaround: grants +1 SPD only
-    boost: { cancelable: true, force: 0, continuous: true, statMods: { spd: 1 } }
+    boost: { cancelable: true, force: 0, continuous: true, statMods: { spd: 1 },
+      // Note: auto-pulls 1 (close-range rushdown convention for "Now: You may Pull 1").
+      resolve(ctx) { ctx.engine.pullTowardWithoutPassing(ctx.opponent, ctx.player, 1); } }
   },
   {
     key: 'septem_voices', name: 'Septem Voices', type: 'ultra', owner: 'millia', gaugeCost: 2,
@@ -5931,11 +5958,8 @@ const CHIPP = [
       // convention — advancing is never a cost here, the Strike is already resolved.
       after(ctx) { ctx.engine.advanceSelf(ctx.attacker, ctx.defender, 3, true); },
     },
-    boost: { cancelable: true, force: 0, continuous: true,
+    boost: { cancelable: true, force: 0, continuous: true, grantsBeforeAdvanceIfAtEdge: 3,
       resolve(ctx) { ctx.engine.retreatSelf(ctx.player, ctx.opponent, 2); },
-      // DEFERRED: the continuous "Before: if you are at the edge, Advance 3" — boosts
-      // have no Before-hook extension point (only `onHit`/`resolve`), same gap Vega's
-      // Scarlet Terror boost is already parked on.
     },
   },
   {
@@ -5944,10 +5968,7 @@ const CHIPP = [
     text: 'Ignore Guard.\nBefore: Close 2.',
     boostText: '[+] Attacks at Range 1 do not hit you.\nAfter: Add this to your Gauge.',
     hooks: { before(ctx) { ctx.engine.closeSelf(ctx.attacker, ctx.defender, 2); } , ignoreGuard: true },
-    // `expireToGaugeAtStartOfNextTurn` is the closest supported timing to "After: add
-    // this to your Gauge" (the sheet's own note is that it stops protecting you once
-    // it leaves play); the exact within-Strike handoff has no extension point.
-    boost: { cancelable: true, force: 0, continuous: true, rangeImmuneRanges: [1], expireToGaugeAtStartOfNextTurn: true },
+    boost: { cancelable: true, force: 0, continuous: true, rangeImmuneRanges: [1], toGaugeAfterStrike: true },
   },
   {
     key: 'chipp_resshou', name: 'Resshou', type: 'special', owner: 'chipp',
@@ -5981,11 +6002,7 @@ const CHIPP = [
     text: 'Before: Spend up to [4]. For each Gauge spent, +1 POW and Advance 3.',
     boostText: '[+] +2 SPD.\nThe opponent’s attack has +3 POW.',
     hooks: {
-      // Scaling Gauge spend ("up to [4], +1POW each") has no yield type — the engine's
-      // optional-spend yields are all Force-based (`optional_force_spend_pow`) or
-      // fixed-amount Gauge (`optional_gauge_spend`). Same gap as Hakumen's Guren boost
-      // and Iron Tager's Ultras; auto-resolved to 0 rather than fabricating a payment.
-      // DEFERRED: scaling Gauge spend.
+      beforeGaugeSpend: { max: 4, effect: 'advance', perGauge: 3, powPerGauge: 1 },
     },
     boost: { cancelable: true, force: 0, continuous: true, statMods: { spd: 2 }, opponentPowMod: 3 },
   },
@@ -6044,7 +6061,7 @@ const KY = [
           ctx.engine.grantAdvantage(ctx.attacker, 'Stun Edge');
         }
       },
-      after(ctx) { ctx.engine.advanceSelf(ctx.attacker, ctx.defender, 2, true); },
+      afterSelfMove: { mode: 'advance_up_to', min: 0, max: 2 },
     },
     boost: { cancelable: true, force: 0, continuous: true, statMods: { spd: 1 }, drawIfOpponentStunnedThisStrike: 1 },
   },
@@ -6151,15 +6168,9 @@ const ANJI = [
     hooks: {
       hit(ctx) { ctx.engine.grantAdvantage(ctx.attacker, 'Shitsu'); },
       after(ctx) { ctx.engine.draw(ctx.attacker, 1); },
-      // DEFERRED: the After's "may Advance or Retreat 1" direction choice (same
-      // simplification Millia's Tandem Top already carries).
+      afterSelfMove: { amount: 1, allowDecline: true },
     },
-    // The sheet's own Notes column: the boost's Advantage is an After, not a Hit, so it
-    // lands even on a whiff — `advantageIfOpponentStunnedThisStrike` is the wrong flag;
-    // an unconditional After-Advantage has no boost extension point, so this uses onHit
-    // plus a DEFERRED note for the whiff case.
-    boost: { cancelable: true, force: 0, continuous: true, nowDraw: 2,
-      onHit(ctx) { ctx.engine.grantAdvantage(ctx.player, 'Shitsu boost'); } },
+    boost: { cancelable: true, force: 0, continuous: true, nowDraw: 2, afterAdvantage: true },
   },
   {
     key: 'anji_issei_ougi_sai', name: 'Issei Ougi: Sai', type: 'ultra', owner: 'anji', gaugeCost: 3,
@@ -6418,10 +6429,12 @@ const NAGORIYUKI = [
         const moved = ctx.attacker.discard.splice(0, 2);
         if (moved.length) {
           ctx.attacker.deck.push(...moved);
+          ctx.engine.shuffleDeck(ctx.attacker);
           ctx.engine.logMsg(`${ctx.attacker.name} shuffles ${moved.length} card(s) from discard into their deck (Bloodsucking Universe).`);
         }
       },
     },
+    // DEFERRED: "Now: You may spend {1}. If you do, discard another boost from play."
     boost: { force: 0, continuous: true, statMods: { spd: 1 } },
   },
   {
@@ -6504,6 +6517,7 @@ const NAGORIYUKI = [
       resolve(ctx) {
         const moved = ctx.player.hand.splice(0, 3);
         if (moved.length) {
+          for (const c of moved) ctx.engine.consumeKnownHandKey(ctx.player, c.key);
           ctx.player.gauge.push(...moved);
           ctx.engine.logMsg(`${ctx.player.name} adds ${moved.length} card(s) from hand to Gauge (Wasureyuki).`);
         }
@@ -6544,8 +6558,12 @@ const BAIKEN = [
         }
       },
     },
-    boost: { cancelable: true, force: 0, continuous: false,
-      resolve(ctx) { ctx.engine.retreatSelf(ctx.player, ctx.opponent, 2); ctx.engine.draw(ctx.player, 1); } },
+    boost: { cancelable: true, force: 0, continuous: false, choice: { kind: 'self_retreat', min: 0, max: 2 },
+      resolve(ctx) {
+        const steps = ctx.advanceSteps != null ? ctx.advanceSteps : 2;
+        if (steps > 0) ctx.engine.retreatSelf(ctx.player, ctx.opponent, steps);
+        ctx.engine.draw(ctx.player, 1);
+      } },
   },
   {
     key: 'baiken_kabari', name: 'Kabari', type: 'special', owner: 'baiken',
@@ -6569,6 +6587,7 @@ const BAIKEN = [
           if (idx !== -1) {
             const [c] = ctx.player.hand.splice(idx, 1);
             ctx.player.gauge.push(c);
+            ctx.engine.consumeKnownHandKey(ctx.player, c.key);
             ctx.engine.logMsg(`${ctx.player.name} adds ${c.name} to Gauge (Kabari boost).`, 'gauge', ctx.player.id);
           }
         } else {
@@ -6587,7 +6606,12 @@ const BAIKEN = [
         if (ctx.attacker.hand.length <= 3) ctx.powBonus = (ctx.powBonus || 0) + 2;
       },
     },
-    boost: { cancelable: true, force: 0, continuous: false, nowClose: 2, resolve(ctx) { ctx.engine.draw(ctx.player, 1); } },
+    boost: { cancelable: true, force: 0, continuous: false, choice: { kind: 'self_close', min: 0, max: 2 },
+      resolve(ctx) {
+        const steps = ctx.advanceSteps != null ? ctx.advanceSteps : 2;
+        if (steps > 0) ctx.engine.closeSelf(ctx.player, ctx.opponent, steps);
+        ctx.engine.draw(ctx.player, 1);
+      } },
   },
   {
     key: 'baiken_tatami_gaeshi', name: 'Tatami Gaeshi', type: 'special', owner: 'baiken',
@@ -6598,10 +6622,13 @@ const BAIKEN = [
       hit(ctx) { ctx.engine.pushAway(ctx.defender, ctx.attacker, 1); ctx.engine.draw(ctx.attacker, 1); },
       after(ctx) { ctx.engine.closeSelf(ctx.attacker, ctx.defender, 2); },
     },
-    // `bonusAction` is unconditional in the engine; the hand-size gate is applied in
-    // resolve() by only drawing when it holds. DEFERRED: gating the extra action too.
-    boost: { force: 0, continuous: true, statMods: { pow: 1 }, bonusAction: true,
-      resolve(ctx) { if (ctx.player.hand.length <= 3) ctx.engine.draw(ctx.player, 1); } },
+    boost: { force: 0, continuous: true, statMods: { pow: 1 },
+      resolve(ctx) {
+        if (ctx.player.hand.length <= 3) {
+          ctx.engine.draw(ctx.player, 1);
+          ctx.grantBonusAction = true;
+        }
+      } },
   },
   {
     key: 'baiken_youzansen', name: 'Youzansen', type: 'special', owner: 'baiken',
@@ -6639,6 +6666,7 @@ const BAIKEN = [
           if (idx !== -1) {
             const [c] = ctx.player.hand.splice(idx, 1);
             ctx.player.gauge.push(c);
+            ctx.engine.consumeKnownHandKey(ctx.player, c.key);
             ctx.engine.logMsg(`${ctx.player.name} adds ${c.name} to Gauge (Kenjyu boost).`, 'gauge', ctx.player.id);
           }
         } else {
@@ -6732,8 +6760,14 @@ const INO = [
     boost: { cancelable: true, force: 0, continuous: true,
       onHit(ctx) {
         const c = ctx.opponent.gauge.pop();
-        if (c) { ctx.opponent.discard.push(c); ctx.engine.logMsg(`${ctx.opponent.name} discards ${c.name} from Gauge (Megalomania boost).`); }
-        else { ctx.engine.draw(ctx.player, 1); }
+        if (c) {
+          ctx.opponent.discard.push(c);
+          ctx.engine.logMsg(`${ctx.opponent.name} discards ${c.name} from Gauge (Megalomania boost).`);
+        } else {
+          ctx.engine.draw(ctx.player, 1);
+          const entry = ctx.player.boostsInPlay.find(b => b && b.card && b.card.key === 'ino_megalomania');
+          if (entry) entry._toGaugeThisCleanup = true;
+        }
       } },
   },
   {
@@ -6777,10 +6811,8 @@ const FAUST = [
     text: 'Before: Advance or Retreat 2.\nAfter: Advance or Retreat 2.',
     boostText: '[+] Now: Draw 2.\nBoth players have "After: Take 3 non-lethal damage and discard this (the other player loses the effect)".',
     hooks: {
-      // Direction choices inside a Strike auto-resolve to Advance, per this file's
-      // established convention for card-text "Advance or Retreat N".
-      before(ctx) { ctx.engine.advanceSelf(ctx.attacker, ctx.defender, 2, true); },
-      after(ctx) { ctx.engine.advanceSelf(ctx.attacker, ctx.defender, 2, true); },
+      beforeInteractiveMove: { kind: 'advance_or_retreat', amount: 2 },
+      afterSelfMove: { amount: 2 },
     },
     // DEFERRED: the shared "both players have..." clause — no boost affects both
     // players' After steps (the only cross-player boost field is `opponentPowMod`).
@@ -6849,7 +6881,7 @@ const FAUST = [
       before(ctx) {
         // Same primitive Faust's own character action uses (playForcedBoost), run twice.
         for (const card of ctx.engine.peekTopN(ctx.attacker, 2)) {
-          ctx.engine.playForcedBoost(ctx.attacker, ctx.defender, card);
+          ctx.engine.playForcedBoost(ctx.attacker, ctx.defender, card, { sustainOnce: true, fromZone: 'deck' });
         }
       },
     },
@@ -6870,7 +6902,7 @@ const GIOVANNA = [
     boostText: 'Advance or Retreat 1. Draw 1.',
     hooks: {
       hit(ctx) { ctx.engine.randomDiscardFromHand(ctx.defender, 1); },
-      after(ctx) { ctx.engine.closeSelf(ctx.attacker, ctx.defender, 1); },
+      afterSelfMove: { mode: 'close_or_retreat', amount: 1 },
     },
     boost: { cancelable: true, force: 0, continuous: false, choice: { kind: 'direction', amount: 1 },
       resolve(ctx) {
@@ -6884,7 +6916,7 @@ const GIOVANNA = [
     range: [1, 2], pow: 3, spd: 6, arm: 0, grd: 0,
     text: 'After: Advance or Retreat 1.',
     boostText: 'Now: Draw 1.\nBefore: Close 1.',
-    hooks: { after(ctx) { ctx.engine.advanceSelf(ctx.attacker, ctx.defender, 1, true); } },
+    hooks: { afterSelfMove: { amount: 1 } },
     boost: { cancelable: true, force: 0, continuous: false, nowDraw: 1, nowClose: 1, resolve() {} },
   },
   {
@@ -6911,6 +6943,7 @@ const GIOVANNA = [
         if (idx !== -1) {
           const [c] = ctx.player.hand.splice(idx, 1);
           ctx.player.gauge.push(c);
+          ctx.engine.consumeKnownHandKey(ctx.player, c.key);
           ctx.engine.logMsg(`${ctx.player.name} adds ${c.name} to Gauge (Sol Poente boost).`, 'gauge', ctx.player.id);
         }
       } },
@@ -6964,8 +6997,8 @@ const JACKO = [
     range: [2, 3], pow: 3, spd: 5, arm: 0, grd: 0,
     text: 'After: Advance or Retreat 1.',
     boostText: '[+] +1 POW, +2 ARM.\nAfter: Lose all Armor. You may add this to your Gauge.',
-    hooks: { after(ctx) { ctx.engine.advanceSelf(ctx.attacker, ctx.defender, 1, true); } },
-    boost: { force: 0, continuous: true, statMods: { pow: 1, arm: 2 }, expireToGaugeAtStartOfNextTurn: true, afterLoseAllArmor: true },
+    hooks: { afterSelfMove: { amount: 1 } },
+    boost: { force: 0, continuous: true, statMods: { pow: 1, arm: 2 }, toGaugeAfterStrike: true, afterLoseAllArmor: true },
   },
   {
     key: 'jacko_countdown', name: 'Countdown', type: 'special', owner: 'jacko',
@@ -7010,9 +7043,14 @@ const JACKO = [
         const pick = pool.find(c => c.boost && c.boost.continuous);
         if (!pick) return;
         const hi = ctx.attacker.hand.findIndex(c => c.uid === pick.uid);
+        const fromZone = hi !== -1 ? 'hand' : 'gauge';
         if (hi !== -1) ctx.attacker.hand.splice(hi, 1);
         else ctx.attacker.gauge = ctx.attacker.gauge.filter(c => c.uid !== pick.uid);
-        ctx.engine.playForcedBoost(ctx.attacker, ctx.defender, pick);
+        const ok = ctx.engine.playForcedBoost(ctx.attacker, ctx.defender, pick, { sustainOnce: true, fromZone });
+        if (!ok) {
+          if (hi !== -1) ctx.attacker.hand.splice(hi, 0, pick);
+          else ctx.attacker.gauge.push(pick);
+        }
       },
     },
     boost: { force: 0, continuous: true,
@@ -7029,10 +7067,8 @@ const JACKO = [
     boostText: 'Add the top 2 cards of your deck to your Gauge.',
     hooks: {
       hit(ctx) {
-        // Sustaining marks the boost to survive this Strike's cleanup — same
-        // `sustainedForever` flag the paid sustain yields set.
         const b = ctx.attacker.boostsInPlay[0];
-        if (b) { b.sustainedForever = true; ctx.engine.logMsg(`${ctx.attacker.name} sustains ${b.card.name} (Cheer Servant On).`); }
+        if (b) { b._sustainOnce = true; ctx.engine.logMsg(`${ctx.attacker.name} sustains ${b.card.name} (Cheer Servant On).`); }
         ctx.engine.grantAdvantage(ctx.attacker, 'Cheer Servant On');
       },
     },
@@ -7070,6 +7106,7 @@ const HAPPYCHAOS = [
         const n = ctx.attacker.sealedCards.length;
         if (n > 0) {
           ctx.attacker.deck.push(...ctx.attacker.sealedCards.splice(0));
+          ctx.engine.shuffleDeck(ctx.attacker);
           ctx.engine.logMsg(`${ctx.attacker.name} shuffles ${n} sealed card(s) into their deck (Deus Ex Machina).`);
         }
         ctx.engine.draw(ctx.attacker, 3);
@@ -7091,6 +7128,7 @@ const HAPPYCHAOS = [
         else ctx.engine.draw(ctx.attacker, 2);
       },
     },
+    // DEFERRED: "Now: You may spend {1}. If you do, discard another Boost from play."
     boost: { force: 0, continuous: true, statMods: { pow: 1 } },
   },
   {
@@ -7099,11 +7137,16 @@ const HAPPYCHAOS = [
     text: 'Hit: Spend up to {3}. For each spent, +1 POW and draw 1.',
     boostText: '[+] +2 ARM.\nNow: Spend up to 3 life. For each life spent, draw 1.',
     hooks: {
-      // The engine's Force-for-POW yield does not also draw; taking the POW half only
-      // would silently shortchange the card, so the whole optional spend is deferred.
-      // DEFERRED: "+1POW and draw 1 per Force".
+      optionalForceSpendForPow: { max: 3, powPerForce: 1, drawPerForce: 1 },
     },
-    boost: { force: 0, continuous: true, statMods: { arm: 2 } },
+    boost: { force: 0, continuous: true, statMods: { arm: 2 }, choice: { kind: 'life_for_draw', max: 3, lifePerDraw: 1 },
+      resolve(ctx) {
+        const spend = Math.max(0, Math.min(3, ctx.lifeSpendForDraw || 0));
+        if (spend > 0) {
+          ctx.engine.takeDamageNonLethal(ctx.player, spend);
+          ctx.engine.draw(ctx.player, spend);
+        }
+      } },
   },
   {
     key: 'hc_cheap_shot', name: 'Cheap Shot', type: 'ultra', owner: 'happychaos', gaugeCost: 1, copies: 3,
@@ -7130,9 +7173,10 @@ const HAPPYCHAOS = [
     boostText: '[+] Now: Retreat 1 or 2. You may spend {1}. If you do, Strike.\nHit: Add this to your Gauge.',
     sealAfterUse: true,
     hooks: { hit(ctx) { ctx.engine.randomDiscardFromHand(ctx.defender, 1); } , ignoreGuard: true },
-    boost: { force: 0, continuous: true, toGaugeIfHitThisStrike: true, optionalForceSpend: { max: 1, triggersStrike: true },
+    boost: { force: 0, continuous: true, toGaugeIfHitThisStrike: true, choice: { kind: 'self_retreat', min: 1, max: 2 }, optionalForceSpend: { max: 1, triggersStrike: true },
       resolve(ctx) {
-        ctx.engine.retreatSelf(ctx.player, ctx.opponent, 2);
+        const steps = ctx.advanceSteps != null ? ctx.advanceSteps : 2;
+        if (steps > 0) ctx.engine.retreatSelf(ctx.player, ctx.opponent, steps);
         if (ctx.bonusForceSpent >= 1) ctx.grantTriggersStrike = true;
       } },
   },
@@ -7147,8 +7191,12 @@ const HAPPYCHAOS = [
     // happychaos's own faceUpStatBonus in CHARACTERS.
     canInitiateFaceUp: true,
     hooks: {},
-    boost: { force: 0, continuous: false, bonusAction: true,
-      resolve(ctx) { ctx.engine.advanceSelf(ctx.player, ctx.opponent, 3, true); } },
+    boost: { force: 0, continuous: false, sealAfterUse: true,
+      resolve(ctx) {
+        const beforeSide = ctx.player.pos < ctx.opponent.pos;
+        ctx.engine.advanceSelf(ctx.player, ctx.opponent, 3, true);
+        if (beforeSide !== (ctx.player.pos < ctx.opponent.pos)) ctx.grantBonusAction = true;
+      } },
   },
 ];
 
@@ -7232,7 +7280,7 @@ const GOLDLEWIS = [
       liveStatMods(owner, opponent, engine, info) { return info.initiator ? { grd: 2 } : {}; },
       interactiveHit: 'grasp_move',
       moveMin: 2, moveMax: 2,
-      hit(ctx) { ctx.engine.grantAdvantage(ctx.attacker, 'Behemoth Typhoon Spin'); },
+      afterInteractiveMove(ctx) { ctx.engine.grantAdvantage(ctx.attacker, 'Behemoth Typhoon Spin'); },
     },
     boost: { cancelable: true, force: 0, continuous: true, blocksOpponentPassThrough: true, expireToGaugeAtStartOfNextTurn: true },
   },
@@ -7313,8 +7361,8 @@ const ZATO = [
     range: [2, 4], pow: 5, spd: 3, arm: 0, grd: 4,
     text: 'After: Advance up to 2.',
     boostText: '[+] Now: You may spend {1}. If you do, Strike.\nAfter: Advance or Retreat 1 or 2.',
-    hooks: { after(ctx) { ctx.engine.advanceSelf(ctx.attacker, ctx.defender, 2, true); } },
-    boost: { force: 0, continuous: true, optionalForceSpend: { max: 1, triggersStrike: true },
+    hooks: { afterSelfMove: { mode: 'advance_up_to', min: 0, max: 2 } },
+    boost: { force: 0, continuous: true, afterMove: { min: 1, max: 2 }, optionalForceSpend: { max: 1, triggersStrike: true },
       resolve(ctx) { if (ctx.bonusForceSpent >= 1) ctx.grantTriggersStrike = true; } },
   },
   {
@@ -7366,7 +7414,7 @@ const ZATO = [
       // The sheet spells out "(toward Zato-1)" precisely because the attack itself may
       // have come from Eddie — the pull is toward the character, not the source.
       hit(ctx) {
-        ctx.engine.pullTowardWithoutPassing(ctx.defender, ctx.attacker, 2);
+        ctx.engine.pushToward(ctx.defender, ctx.attacker, 2);
         ctx.engine.draw(ctx.attacker, 2);
       },
     },
@@ -7414,7 +7462,7 @@ const ZATO = [
     keepsEddieOnCleanup: true,
     text: 'Do not remove Eddie from play during Cleanup.',
     boostText: '[+] +1 POW.\nNow: You may spend {2}. If you do, return 2 Specials from your discard pile to your hand.',
-    boost: { force: 0, continuous: true, statMods: { pow: 1 }, optionalForceSpend: { max: 2 },
+    boost: { force: 0, continuous: true, statMods: { pow: 1 }, optionalForceSpend: { min: 2, max: 2 },
       resolve(ctx) {
         if ((ctx.bonusForceSpent || 0) < 2) return;
         const specials = ctx.player.discard.filter(c => c.type === 'special').slice(-2);
@@ -7559,6 +7607,8 @@ const RAGNA = [
     hooks: {
       // "+0~1RNG" auto-resolves to +1 (established convention); the Exceed gating is
       // the real condition, and it is checked live rather than at deck-build time.
+      dynamicRangeMaxBonus(owner) { return owner && owner.exceeded ? 1 : 0; },
+      liveStatMods(owner) { return owner && owner.exceeded ? { spd: 1 } : {}; },
       hit(ctx) { ctx.engine.gainLife(ctx.attacker, 3); },
     },
     boost: { force: 1, continuous: false, bonusAction: true,
@@ -7835,10 +7885,7 @@ const TAOKAKA = [
     text: 'Hit: Spend up to {2}. For each, draw 1 and +1 POW.\nAfter: Push 2.',
     boostText: 'Look at the top card of your deck. You may discard it or put it back. Then, Strike with a Wild Swing.',
     hooks: {
-      // DEFERRED (partial): the printed effect draws 1 AND gives +1POW per Force
-      // spent. The engine's spend-for-POW yield has no draw rider, so only the POW
-      // half is charged for here.
-      optionalForceSpendForPow: { max: 2, powPerForce: 1 },
+      optionalForceSpendForPow: { max: 2, powPerForce: 1, drawPerForce: 1 },
       after(ctx) { ctx.engine.pushAway(ctx.defender, ctx.attacker, 2); },
     },
     // DEFERRED: the boost's deck-peek-then-forced-Wild-Swing. Axl's deck-look flow is
@@ -7856,8 +7903,13 @@ const TAOKAKA = [
       ignoreGuard: true,
       before(ctx) { if (ctx.engine.isAtEdge(ctx.attacker)) ctx.engine.closeSelf(ctx.attacker, ctx.defender, 3); },
     },
-    boost: { force: 1, continuous: false, triggersStrike: true,
-      resolve(ctx) { if (ctx.engine.range(ctx.player, ctx.opponent) === 1) ctx.engine.retreatSelf(ctx.player, ctx.opponent, 2); } },
+    boost: { force: 1, continuous: false,
+      resolve(ctx) {
+        if (ctx.engine.range(ctx.player, ctx.opponent) === 1) {
+          ctx.engine.retreatSelf(ctx.player, ctx.opponent, 2);
+          ctx.grantTriggersStrike = true;
+        }
+      } },
   },
   {
     key: 'tao_hexa_edge', name: 'Hexa Edge!', type: 'ultra', owner: 'taokaka', gaugeCost: 3,
@@ -8013,7 +8065,7 @@ const NU13 = [
     // DEFERRED: the Before's scaling Force-for-Range spend (the engine's optional
     // Force yield buys POW only, and range is fixed before hooks run).
     hooks: { after(ctx) { ctx.engine.retreatSelf(ctx.attacker, ctx.defender, 2); } },
-    boost: { force: 0, continuous: true, resolve(ctx) { ctx.engine.draw(ctx.player, 1); } },
+    boost: { force: 0, continuous: true, rangeMinBonus: -2, resolve(ctx) { ctx.engine.draw(ctx.player, 1); } },
   },
   {
     key: 'nu_supra_rage', name: 'Supra Rage', type: 'special', owner: 'nu13',
@@ -8053,8 +8105,12 @@ const NU13 = [
       hit(ctx) { if (ctx.engine.range(ctx.attacker, ctx.defender) === 4) ctx.powBonus = (ctx.powBonus || 0) + 3; },
       afterStunCheck(ctx, opponentWasStunned) { if (opponentWasStunned) ctx.engine.draw(ctx.attacker, 1); },
     },
-    boost: { force: 0, continuous: false, triggersStrike: true,
-      resolve(ctx) { ctx.engine.retreatSelf(ctx.player, ctx.opponent, 2); } },
+    boost: { force: 0, continuous: false,
+      resolve(ctx) {
+        ctx.engine.retreatSelf(ctx.player, ctx.opponent, 2);
+        const r = ctx.engine.range(ctx.player, ctx.opponent);
+        if (r >= 4 && r <= 5) ctx.grantTriggersStrike = true;
+      } },
   },
   {
     key: 'nu_calamity_sword', name: 'Calamity Sword', type: 'ultra', owner: 'nu13', gaugeCost: 3,
@@ -8067,6 +8123,7 @@ const NU13 = [
         // Shuffling back in is modeled as discard-then-draw would NOT be: the cards
         // genuinely return to the deck, so they can come back later this game.
         ctx.player.deck = ctx.player.deck.concat(ctx.player.hand.splice(0));
+        ctx.engine.shuffleDeck(ctx.player);
         ctx.engine.logMsg(`${ctx.player.name} shuffles ${n} cards from hand into their deck (Calamity Sword).`);
         ctx.engine.draw(ctx.player, 5);
       } },
@@ -8148,6 +8205,7 @@ const BANG = [
       hit(ctx) { ctx.engine.pushAway(ctx.defender, ctx.attacker, 2); ctx.engine.grantAdvantage(ctx.attacker, 'Unstoppable Palm Thrust'); },
       afterStunCheck(ctx, opponentWasStunned) { if (opponentWasStunned) ctx.engine.closeSelf(ctx.attacker, ctx.defender, 2); },
     },
+    // DEFERRED: "After: Advance or Retreat 1" (boost after-move choice).
     boost: { force: 0, continuous: true, resolve(ctx) { ctx.engine.draw(ctx.player, 1); } },
   },
   {
@@ -8175,7 +8233,7 @@ const BANG = [
         ctx.engine.draw(ctx.attacker, 1);
       },
     },
-    boost: { force: 1, continuous: true, grantsBeforeAdvance: 2 },
+    boost: { force: 1, continuous: true, grantsBeforeInteractiveMove: { kind: 'advance_or_retreat', amount: 2 } },
   },
   {
     key: 'bang_hyper_shadowstep', name: 'Hyper Shadowstep Strike', type: 'ultra', owner: 'bang', gaugeCost: 8,
@@ -8208,7 +8266,7 @@ const BANG = [
         }
       },
     },
-    boost: { force: 1, continuous: true, statMods: { spd: 1 }, triggersStrike: true,
+    boost: { force: 1, continuous: true, statMods: { spd: 1 }, triggersStrike: true, returnToHandIfExceeded: true,
       resolve(ctx) { ctx.engine.advanceSelf(ctx.player, ctx.opponent, 2, true); } },
   },
   {
@@ -8218,7 +8276,7 @@ const BANG = [
     text: 'Before: Retreat up to 1.\nHit: +1 POW for each card in your discard.',
     boostText: 'Draw 2. Seal this and take another action.',
     hooks: {
-      before(ctx) { ctx.engine.retreatSelf(ctx.attacker, ctx.defender, 1); },
+      optionalRetreat: 1,
       hit(ctx) { ctx.powBonus = (ctx.powBonus || 0) + ctx.attacker.discard.length; },
     },
     boost: { force: 0, continuous: false, bonusAction: true, sealAfterUse: true, resolve(ctx) { ctx.engine.draw(ctx.player, 2); } },
@@ -8233,7 +8291,7 @@ const PLATINUM = [
     boostText: '[+] Hit, Range 2: +2 POW.',
     hooks: {
       ignoreArmor: true, ignoreGuard: true,
-      before(ctx) { ctx.engine.advanceSelf(ctx.attacker, ctx.defender, 2, true); },
+      beforeInteractiveMove: { kind: 'advance', min: 1, max: 2 },
       // DEFERRED (partial): "you may sustain one of your Continuous Boosts" — boost
       // sustaining exists only as each boost's own sustain clause (sustain_choice),
       // with no path for another card to sustain an arbitrary boost. Advantage lands.
@@ -8258,7 +8316,7 @@ const PLATINUM = [
     },
     // DEFERRED: "return your attack to the top of your deck" — recycleHadoken does
     // exactly this but is hardcoded to Ryu's Hadoken's own interactiveAfter path.
-    boost: { force: 0, continuous: true, resolve(ctx) { ctx.engine.draw(ctx.player, 1); } },
+    boost: { force: 0, continuous: true, onEndOfStrike(engine, player) { engine.draw(player, 1); } },
   },
   {
     key: 'plat_happy_magicka', name: 'Happy Magicka', type: 'special', owner: 'platinum',
@@ -8306,8 +8364,7 @@ const PLATINUM = [
         }
       },
     },
-    boost: { force: 0, continuous: true,
-      resolve(ctx) { ctx.engine.pullTowardWithoutPassing(ctx.opponent, ctx.player, 2); } },
+    boost: { force: 0, continuous: true, grantsBeforePull: 2 },
   },
   {
     key: 'plat_cure_dot_typhoon', name: 'Cure Dot Typhoon', type: 'ultra', owner: 'platinum', gaugeCost: 2,
@@ -8315,7 +8372,7 @@ const PLATINUM = [
     text: 'Before: Advance 1 or 2.\nAfter: You may place a card from your discard pile on top of your deck.',
     boostText: '[+] +1~2 RNG, +1 SPD.',
     hooks: {
-      before(ctx) { ctx.engine.advanceSelf(ctx.attacker, ctx.defender, 2, true); },
+      beforeInteractiveMove: { kind: 'advance', min: 1, max: 2 },
       // "Place a card from your discard on top of your deck" auto-resolves to the most
       // recently discarded card (no discard-pile picker exists — same gap noted on
       // Bang's Infinite Chaos).
@@ -8327,7 +8384,7 @@ const PLATINUM = [
         }
       },
     },
-    boost: { force: 0, continuous: true, rangeMaxBonus: 2, statMods: { spd: 1 } },
+    boost: { force: 0, continuous: true, rangeMinBonus: 1, rangeMaxBonus: 2, statMods: { spd: 1 } },
   },
   {
     key: 'plat_miracle_jeanne', name: 'Miracle Jeanne', type: 'ultra', owner: 'platinum', gaugeCost: 4,
@@ -8338,10 +8395,12 @@ const PLATINUM = [
       // reviveBestContinuousBoostFromDiscard already exists (built for another card's
       // "play a Continuous Boost from your discard"); called twice for "up to 2".
       before(ctx) {
-        ctx.engine.reviveBestContinuousBoostFromDiscard(ctx.attacker, ctx.defender);
-        ctx.engine.reviveBestContinuousBoostFromDiscard(ctx.attacker, ctx.defender);
+        ctx.engine.reviveBestContinuousBoostFromDiscard(ctx.attacker, ctx.defender, 'Miracle Jeanne', { runImmediate: true });
+        ctx.engine.reviveBestContinuousBoostFromDiscard(ctx.attacker, ctx.defender, 'Miracle Jeanne', { runImmediate: true });
       },
-      // DEFERRED: "Sustain all your Boosts" — see Dramatic Sammy's note on sustaining.
+      after(ctx) {
+        for (const b of ctx.attacker.boostsInPlay) b._sustainOnce = true;
+      },
     },
     boost: { force: 0, continuous: true, statMods: { arm: 2 },
       onHit(ctx) {
@@ -8356,7 +8415,7 @@ const PLATINUM = [
     text: 'Before: Push or Pull 2.\nHit: Push 8.',
     boostText: 'Draw 2. Seal this and take another action.',
     hooks: {
-      before(ctx) { ctx.engine.pullTowardWithoutPassing(ctx.defender, ctx.attacker, 2); },
+      beforeInteractiveMove: { kind: 'push_or_pull', amount: 2 },
       hit(ctx) { ctx.engine.pushAway(ctx.defender, ctx.attacker, 8); },
     },
     boost: { force: 0, continuous: false, bonusAction: true, sealAfterUse: true, resolve(ctx) { ctx.engine.draw(ctx.player, 2); } },
@@ -8373,6 +8432,7 @@ const HAKUMEN = [
       // "You MUST spend if able" is mandatory, so it needs no prompt — spend and apply.
       before(ctx) { if (ctx.engine.spendGaugeIfAble(ctx.attacker, 1)) ctx.engine.closeSelf(ctx.attacker, ctx.defender, 1); },
     },
+    // DEFERRED: "Cleanup: If the opponent is at Range 4 or 5, you may spend {1} to sustain this."
     boost: { force: 0, continuous: true, rangeImmuneRanges: [4, 5] },
   },
   {
@@ -8437,6 +8497,7 @@ const HAKUMEN = [
     hooks: {
       hit(ctx) { if (ctx.engine.range(ctx.attacker, ctx.defender) <= 2) ctx.powBonus = (ctx.powBonus || 0) + 4; },
     },
+    // DEFERRED: "Before: If you were hit, +3 POW and add this to your Gauge."
     boost: { force: 1, continuous: true, stunImmune: true },
   },
   {
@@ -8465,9 +8526,7 @@ const HAKUMEN = [
     range: [1, 1], pow: 10, spd: 0, arm: 0, grd: 0,
     text: 'Opponents cannot move. Attacks at Range 1 cannot hit you.\nCleanup: Seal this.',
     boostText: 'Draw 2. Seal this and take another action.',
-    // DEFERRED: the attack's own "Opponents cannot move" (the flag exists as a boost
-    // grant, not a card one).
-    hooks: { rangeImmuneRanges: [1] },
+    hooks: { rangeImmuneRanges: [1], opponentCannotMoveDuringStrike: true },
     boost: { force: 0, continuous: false, bonusAction: true, sealAfterUse: true, resolve(ctx) { ctx.engine.draw(ctx.player, 2); } },
   },
 ];
@@ -8519,6 +8578,7 @@ const CHARACTERS = {
     setTimeOption: {
       text: 'Spend 1 Gauge for "After: Draw 2"',
       cost: { gauge: 1 },
+      available(_engine, player) { return !player.exceeded; },
       apply(engine, player) {
         player.strikeState.setOptionAfter = (eng, p) => eng.draw(p, 2);
       },
@@ -8560,6 +8620,7 @@ const CHARACTERS = {
       text: 'Spend 1 Gauge for +1 SPD',
       cost: { gauge: 1 },
       initiatorOnly: true,
+      available(_engine, player) { return !player.exceeded; },
       apply(engine, player) { player.strikeState.setOptionStatMods = { spd: 1 }; },
     },
     attackStatMods(player, card, info) {
@@ -8575,6 +8636,7 @@ const CHARACTERS = {
   taokaka: {
     key: 'taokaka', name: 'Taokaka', exceedCost: 3, isStreetFighter: false,
     specials: TAOKAKA,
+    persona: { style: 'rushdown', preferredRanges: [1, 2], aggression: 0.80, defensiveHabit: 0.32, signatureKeys: ['tao_cat_spirit_one', 'tao_double_paw_strike', 'tao_imma_beat_the_crap_outta_you'] },
     innateText: 'Innate — When you initiate a Strike with a Wild Swing, your attack has "Before: Advance 2, then you may spend {1} to Retreat 2."',
     exceedText: 'Exceeded — When you initiate a Strike, your attack has "Before: Advance 2, then you may Retreat 2."',
     blurb: 'Chaotic rushdown. Wild Swings lunge in; Exceeding makes every attack lunge.',    overdrive: {
@@ -8630,6 +8692,7 @@ const CHARACTERS = {
       text: 'Spend 1 Gauge to Pull 2',
       cost: { gauge: 1 },
       initiatorOnly: true,
+      available(_engine, player) { return !player.exceeded; },
       apply(engine, player, opponent) { engine.pullTowardWithoutPassing(opponent, player, 2); },
     },
     attackStatMods(player, card) {
@@ -8658,10 +8721,13 @@ const CHARACTERS = {
     setTimeOption: {
       text: 'Spend 1 Force for +3~4 RNG',
       cost: { force: 1 },
+      available(_engine, player) { return !player.exceeded; },
       // "When you set your attack" — offered defending as well as initiating, unlike
-      // Noel's initiator-only option. "+3~4" auto-resolves to the max, per this
-      // file's "up to X" convention.
-      apply(engine, player) { player.strikeState.setOptionRangeBonus = 4; },
+      // Noel's initiator-only option. "+3~4 RNG" shifts both min and max range.
+      apply(engine, player) {
+        player.strikeState.setOptionRangeMinBonus = 3;
+        player.strikeState.setOptionRangeBonus = 4;
+      },
     },
     attackRangeBonus(player) { return player.exceeded ? 4 : 0; },
     *attackHitHook(ctx) {
@@ -8786,6 +8852,7 @@ const CHARACTERS = {
   platinum: {
     key: 'platinum', name: 'Platinum the Trinity', exceedCost: 3, isStreetFighter: false,
     specials: PLATINUM,
+    persona: { style: 'setup', preferredRanges: [1, 3], aggression: 0.56, defensiveHabit: 0.50, signatureKeys: ['plat_dramatic_sammy', 'plat_mystique_momo', 'plat_miracle_jeanne'] },
     overdrivePreference: 'continuous_boost',
     innateText: 'Innate — Cleanup: You may reveal the top card of your deck. If it has a Continuous Boost, play that boost, then sustain it; otherwise, discard it.',
     exceedText: 'Exceeded — Cleanup: You may reveal the top card of your deck. If it has a Continuous Boost, play that boost; otherwise, discard it. In either case, you may sustain one of your Continuous Boosts.',
@@ -8810,7 +8877,7 @@ const CHARACTERS = {
     // adding UI modes; ai.js's fallback for that type takes options[0], so the options
     // are ordered best-first for the AI's benefit.
     *onStrikeCleanup(engine, player, opponent) {
-      const canReveal = player.deck.length > 0 || (!player.reshuffleUsed && player.discard.length > 0);
+      const canReveal = player.deck.length > 0;
       if (canReveal) {
         const wants = yield {
           type: 'named_choice_effect', playerId: player.id,
@@ -8863,6 +8930,7 @@ const CHARACTERS = {
   testament: {
     key: 'testament', name: 'Testament', exceedCost: 2, isStreetFighter: false,
     normals: GG_NORMALS, specials: TESTAMENT,
+    persona: { style: 'zoner', preferredRanges: [3, 6], aggression: 0.50, defensiveHabit: 0.56, signatureKeys: ['grave_reaper', 'arbiter_sign_falling', 'nostrovia'] },
     innateText: 'Innate \u2014 Your Normals have "Hit: You may Push or Pull 1."',
     exceedText: 'Exceeded \u2014 Your Normals have "Hit: Draw 1. You may Push or Pull 1."',
     blurb: 'Zoning specialist. Normals threaten a free reposition on every hit.',
@@ -8902,13 +8970,21 @@ const CHARACTERS = {
   leo: {
     key: 'leo', name: 'Leo Whitefang', exceedCost: 0, canExceedAction: false, isStreetFighter: false,
     normals: GG_NORMALS, specials: LEO,
+    persona: { style: 'rushdown', preferredRanges: [1, 3], aggression: 0.78, defensiveHabit: 0.36, signatureKeys: ['zweites_kaltes_gestöber', 'blitzschlag', 'eisensturm'] },
     revertOnNonStrikeTurn: true,
     wildSwingDeckPurge: true,
     multiCancelBurst: true,
     stunGatedPayoff: 1.35,
     innateText: 'Innate — After: If the opponent is stunned, you may Exceed (at no cost).',
     exceedText: 'Exceeded — Your Wild Swings have +1POW and +1SPD. When you end a turn without Striking, Revert.',
-    blurb: 'Bruiser built around Exceed tempo. Exceed grants mobility on normals.',    wildSwingStatMods(player) {
+    blurb: 'Stance-rushdown bruiser built around free Exceed tempo and empowered Wild Swings.',
+    cardCleanupFor(player, card) {
+      if (player.exceeded && (card.key === 'eisensturm' || card.key === 'gravierte_würde')) {
+        return { draw: 1, revert: true };
+      }
+      return null;
+    },
+    wildSwingStatMods(player) {
       // Exceed: Wild Swings get +1POW and +1SPD
       return { pow: 1, spd: 1 };
     },
@@ -9106,6 +9182,7 @@ const CHARACTERS = {
     innateText: 'Innate — After you resolve a Continuous Boost, you may Strike.',
     exceedText: 'Exceeded — When you Exceed, draw 5.\nAfter you resolve a Continuous Boost, you may Strike. If you do, your attack is Critical.',
     blurb: 'Continuous Boost engine. Play Boosts to unlock follow-up Strikes.',    specials: CVIPER,
+    persona: { style: 'setup', preferredRanges: [1, 3], aggression: 0.62, defensiveHabit: 0.45, signatureKeys: ['burning_kick', 'thunder_knuckle', 'burst_time'] },
     mayStrikeAfterContinuousBoost: true, // Triggers maybeAskMayStrike in ui.js doBoost continuation
     onExceed(engine, player, opponent) { engine.draw(player, 5); },
   },
@@ -9115,6 +9192,7 @@ const CHARACTERS = {
     innateText: 'Innate — If you are at the edge of the arena when you set your attack, your Specials and Ultras have +2 POW.',
     exceedText: 'Exceeded — If you are at the edge of the arena when you set your attack, your Specials and Ultras have +3 POW and +1 SPD.',
     blurb: 'Edge control. Specials gain bonuses at arena edges.',    specials: VEGA,
+    persona: { style: 'mixup', preferredRanges: [1, 3], aggression: 0.72, defensiveHabit: 0.42, signatureKeys: ['flying_barcelona_attack', 'rolling_crystal_flash', 'splendid_claw'] },
     specialsUltrasStatModsIfAtEdge(player) {
       return player.exceeded ? { pow: 3, spd: 1 } : { pow: 2 };
     },
@@ -9172,6 +9250,7 @@ const CHARACTERS = {
     innateText: 'Innate — After you resolve a Boost, you may Retreat 1.\n(If you would Strike, retreat first).',
     exceedText: 'Exceeded — (same)\nFor each Continuous Boost you have in play, your attacks have +0~1 RNG.',
     blurb: 'Boost momentum and Range scaling. Boosts grant positioning choices.',    specials: CHUNLI,
+    persona: { style: 'footsies', preferredRanges: [1, 3], aggression: 0.66, defensiveHabit: 0.46, signatureKeys: ['head_stomp_chunli', 'spinning_bird_kick', 'kikousho'] },
     // "After you resolve a Boost, you may Retreat 1" — implemented 2026-08-16 via
     // ui.js's maybeAskRetreatAfterBoost (human) / AI heuristic in doBoost's AI path.
     mayRetreatAfterBoost: true,
@@ -9186,6 +9265,7 @@ const CHARACTERS = {
     innateText: 'Innate — Your Wild Swings have "Critical: +1 POW and +1 SPD."',
     exceedText: 'Exceeded — (same)\nWhen drawing a card at end of turn, you may draw from the bottom or top of your deck. You may then discard a card.',
     blurb: 'Wild Swing scaling and flexible deck draws. Goofy taunts.',    specials: DAN,
+    persona: { style: 'mixup', preferredRanges: [1, 3], aggression: 0.74, defensiveHabit: 0.38, signatureKeys: ['koryuken', 'dankukyaku', 'shisso_buraiken'] },
     // "Your Wild Swings have 'Critical: +1POW and +1SPD'" — implemented 2026-08-16 via
     // engine.js's liveStats (gated on `fromWildSwing`, the same param Leo's
     // wildSwingStatMods already uses) + ai.js's hasRealCriticalValue/
@@ -9206,6 +9286,7 @@ const CHARACTERS = {
     innateText: 'Innate — Action: Add a card from hand to Gauge and draw.',
     exceedText: 'Exceeded — Action: Add up to 3 cards from hand to Gauge and draw that many cards.\nWhen you Exceed, you may take this action immediately.',
     blurb: 'Custom resource action. Exceed grants immediate hand-to-Gauge conversion.',    specials: MBISON,
+    persona: { style: 'rushdown', preferredRanges: [1, 3], aggression: 0.76, defensiveHabit: 0.40, signatureKeys: ['psycho_crusher', 'somersault_skull_diver', 'psycho_punisher'] },
     // "Add N cards from hand to Gauge, draw N" — a real multi-card-selection choice
     // the generic `action.resolve(engine, player, opponent, direction)` shape can't
     // express (no way to pass in which cards were picked). New `needsHandToGaugeChoice`
@@ -9444,7 +9525,7 @@ const CHARACTERS = {
     exceedText: 'Exceeded — When you Exceed, place 1 Poison Cloud on an empty space at Range 1~3.\nPoisoned is only removed when you are Stunned (instead of when Hit).\nWhile the opponent is Poisoned, your attacks have +1 POW.',
     blurb: 'Shadaloo\'s slippery poison assassin. Blankets the arena in toxic Poison Cloud traps and bleeds Poisoned foes down every turn while evading counter-hits.',
     normals: FANG_NORMALS, specials: FANG,
-    persona: { style: 'zoner', preferredRanges: [2, 3, 4], aggression: 0.56, defensiveHabit: 0.62, signatureKeys: ['fang_nishikyu', 'fang_ryobenda', 'fang_sotoja', 'fang_nishodoku'] },
+    persona: { style: 'zoner', preferredRanges: [2, 4], aggression: 0.56, defensiveHabit: 0.62, signatureKeys: ['fang_nishikyu', 'fang_ryobenda', 'fang_sotoja', 'fang_nishodoku'] },
     onExceed(engine, player, opponent, opts = {}) {
       const valid = engine.getEmptyPoisonCloudSpaces(player, opponent, 1, 3);
       if (valid.length === 0) return {};
@@ -9551,7 +9632,8 @@ const CHARACTERS = {
     },
     // His Innate rides on his own attacks' After step, i.e. once per exchange he
     // was part of — the same slot Millia's and Leo's after-strike hooks use.
-    *onAfterStrike(engine, player, opponent) {
+    *onAfterStrike(engine, player, opponent, strikeContext) {
+      if (strikeContext && strikeContext.wasStunned) return;
       const choice = yield {
         type: 'named_choice_effect', playerId: player.id,
         promptText: "Chipp's Innate — After:",
@@ -9587,6 +9669,7 @@ const CHARACTERS = {
 
   anji: {
     key: 'anji', name: 'Anji Mito', exceedCost: 3, isStreetFighter: false, normals: GG_NORMALS,
+    persona: { style: 'counter', preferredRanges: [1, 3], aggression: 0.52, defensiveHabit: 0.66, signatureKeys: ['anji_fuujin', 'anji_kou', 'anji_kachofuugetsu_kai'] },
     optionalExceedLifeThreshold: 10,
     innateText: 'Innate — After setting your attack, you may spend {1}. If you do, -1 SPD and +2 GRD.',
     exceedText: 'Exceeded — When you Exceed, draw 1 and Strike.\nAfter setting your attack, you may spend {1}. If you do, -1 SPD and +2 ARM.',
@@ -9680,6 +9763,7 @@ const CHARACTERS = {
   // flow needs design work.
   baiken: {
     key: 'baiken', name: 'Baiken', exceedCost: 3, isStreetFighter: false, normals: GG_NORMALS,
+    persona: { style: 'counter', preferredRanges: [1, 3], aggression: 0.66, defensiveHabit: 0.52, signatureKeys: ['baiken_hiiragi', 'baiken_tatami_gaeshi', 'baiken_youzansen'] },
     innateText: 'Innate — {1} Action: Pull 2 without Pulling past yourself. Strike.',
     exceedText: 'Exceeded — {1} Action: Pull 2. Strike. +1 POW.',
     blurb: 'Counter-attacking swordmaster. Drags the opponent into range, and thrives on an empty hand.',    specials: BAIKEN,
@@ -9715,6 +9799,7 @@ const CHARACTERS = {
   // a deck-reveal + forced-boost-play action path. Jack-O has similar issues.
   faust: {
     key: 'faust', name: 'Faust', exceedCost: 2, isStreetFighter: false, normals: GG_NORMALS,
+    persona: { style: 'setup', preferredRanges: [1, 4], aggression: 0.56, defensiveHabit: 0.48, signatureKeys: ['faust_what_could_this_be', 'faust_scarecrow', 'faust_thrust'] },
     prefersRangeDiversity: true,
     innateText: 'Innate — Action: Boost with the top card of your deck (face up, cannot be Canceled). Strike.',
     exceedText: 'Exceeded — Action: Reveal the top 2 cards of your deck. Boost with one of them (cannot be Canceled). Strike.',
@@ -9738,9 +9823,15 @@ const CHARACTERS = {
         // Pick the strongest boost available among the revealed cards, preferring a
         // Continuous one (same shallow heuristic ai.js's scoreBoostCard family uses).
         const chosen = revealed.find(c => c.boost && c.boost.continuous) || revealed[0];
-        for (const c of revealed) if (c.uid !== chosen.uid) player.deck.push(c);
+        for (const c of revealed) {
+          if (c.uid !== chosen.uid) {
+            player.deck.push(c);
+            if (Array.isArray(player.knownDeckTop)) player.knownDeckTop.push(c.key);
+            if (Array.isArray(player.publicKnownDeckTop)) player.publicKnownDeckTop.push(c.key);
+          }
+        }
         engine.logMsg(`${player.name} boosts with ${chosen.name} from the top of their deck (Faust's action).`);
-        engine.playForcedBoost(player, opponent, chosen);
+        engine.playForcedBoost(player, opponent, chosen, { fromZone: 'deck' });
         return { triggersStrike: true };
       },
     },
@@ -9750,6 +9841,7 @@ const CHARACTERS = {
   // free action still requires a new action type.
   giovanna: {
     key: 'giovanna', name: 'Giovanna', exceedCost: 3, isStreetFighter: false, normals: GG_NORMALS,
+    persona: { style: 'rushdown', preferredRanges: [1, 2], aggression: 0.80, defensiveHabit: 0.34, signatureKeys: ['gio_sepultura', 'gio_sol_nascente', 'gio_sol_poente'] },
     optionalExceedLifeThreshold: 10,
     innateText: 'Innate — Action: Strike with "Hit: Draw 1."',
     exceedText: 'Exceeded — When you Exceed, you may add a card from your hand to your Gauge.\n{1} Action: Strike with +1 POW and "Hit: Draw 2."',
@@ -9787,6 +9879,7 @@ const CHARACTERS = {
       if (c) {
         player.hand.shift();
         player.gauge.push(c);
+        engine.consumeKnownHandKey(player, c.key);
         engine.logMsg(`${player.name} adds ${c.name} to Gauge (Giovanna's Exceed).`, 'gauge', player.id);
       }
       return {};
@@ -9821,6 +9914,7 @@ const CHARACTERS = {
 
   jacko: {
     key: 'jacko', name: 'Jack-O', exceedCost: 2, isStreetFighter: false, normals: GG_NORMALS,
+    persona: { style: 'setup', preferredRanges: [1, 3], aggression: 0.58, defensiveHabit: 0.44, signatureKeys: ['jacko_chain_of_chiron', 'jacko_countdown', 'jacko_iron_pumpkin'] },
     innateText: 'Innate — {1} Action: Play a Continuous Boost from your hand (you cannot cancel it). Strike.',
     exceedText: 'Exceeded — When you Exceed, draw 3.\n{1} Action: Play a Continuous Boost from your hand or Gauge (you cannot cancel it). Strike.',
     blurb: 'Puppet master. Sets a servant down and attacks behind it; her cards scale off boosts in play.',    specials: JACKO,
@@ -9844,9 +9938,10 @@ const CHARACTERS = {
           return { triggersStrike: false };
         }
         const handIdx = player.hand.findIndex(c => c.uid === chosen.uid);
+        const fromZone = handIdx !== -1 ? 'hand' : 'gauge';
         if (handIdx !== -1) player.hand.splice(handIdx, 1);
         else player.gauge = player.gauge.filter(c => c.uid !== chosen.uid);
-        const ok = engine.playForcedBoost(player, opponent, chosen);
+        const ok = engine.playForcedBoost(player, opponent, chosen, { fromZone });
         if (!ok) {
           engine.logMsg(`${player.name} can't afford to boost with ${chosen.name}.`);
           if (handIdx !== -1) player.hand.splice(handIdx, 0, chosen); else player.gauge.push(chosen);
@@ -9870,6 +9965,7 @@ const CHARACTERS = {
   // since a character with no specials can't be promoted regardless.
   happychaos: {
     key: 'happychaos', name: 'Happy Chaos', exceedCost: 3, isStreetFighter: false, normals: GG_NORMALS,
+    persona: { style: 'zoner', preferredRanges: [2, 5], aggression: 0.62, defensiveHabit: 0.42, signatureKeys: ['hc_at_the_ready', 'hc_fire', 'hc_gun_down'] },
     sealsUltras: true,
     preferredExceedReserveGauge: 1,
     innateText: 'Innate — Hit: You may seal an Ultra from your hand. If you do, +1 POW and Advantage.',
@@ -9881,6 +9977,7 @@ const CHARACTERS = {
     faceUpStatBonus(player) { return { pow: 2, ignoreArmor: true }; },
     *attackHitHook(ctx) {
       const player = ctx.attacker;
+      if (player.exceeded) return;
       const ultra = player.hand.find(c => c.type === 'ultra');
       if (!ultra) return;
       const choice = yield {
@@ -9991,6 +10088,7 @@ const CHARACTERS = {
   // blocking issues — just needs the max hand size field + starting hand draw (DEFERRED).
   goldlewis: {
     key: 'goldlewis', name: 'Goldlewis Dickinson', exceedCost: 2, isStreetFighter: false, normals: GG_NORMALS,
+    persona: { style: 'rushdown', preferredRanges: [1, 3], aggression: 0.72, defensiveHabit: 0.48, signatureKeys: ['gold_bt_crush', 'gold_bt_spin', 'gold_down_with_the_system'] },
     maxHandSize: 9,
     innateText: 'Innate — Your maximum hand size is 9.\nDraw 2 additional cards in your starting hand (before mulligan).',
     exceedText: 'Exceeded — When you Exceed, draw 2.\nYour maximum hand size is 9.\nYour Specials have "Hit: Draw 2."',
@@ -10240,13 +10338,12 @@ const CHARACTERS = {
     persona: { style: 'zoner', preferredRanges: [2, 5], aggression: 0.48, defensiveHabit: 0.62, signatureKeys: ['rose_soul_spark', 'rose_soul_reflect', 'rose_soul_spiral', 'rose_aura_soul_spark'] },
     preferredExceedReserveGauge: 2,
     attackStatMods(player, card, info = {}) {
-      if (card && card.alwaysMiss) return {};
       const mods = {};
       if (info && info.initiator === false) {
         mods.arm = 1;
         if (player && player.exceeded) mods.grd = 1;
       }
-      if (player && player.exceeded && info && info.dist != null && info.dist >= 3) {
+      if (!(card && card.alwaysMiss) && player && player.exceeded && info && info.dist != null && info.dist >= 3) {
         mods.pow = 1;
       }
       return mods;
@@ -10361,7 +10458,7 @@ const CHARACTERS = {
     preferredExceedReserveGauge: 2,
     attackStatMods(player, card, info = {}) {
       if (card && card.alwaysMiss) return {};
-      const onAdvTurn = !!(player && ((player.turnState && player.turnState.hadAdvantageThisTurn) || player.hadAdvantageThisTurn || player.advantage));
+      const onAdvTurn = !!(player && ((player.turnState && player.turnState.hadAdvantageThisTurn) || player.hadAdvantageThisTurn));
       if (!onAdvTurn || !(info && info.initiator)) return {};
       return player.exceeded ? { pow: 1, spd: 1 } : { spd: 1 };
     },
@@ -10381,13 +10478,21 @@ const CHARACTERS = {
     persona: { style: 'grappler', preferredRanges: [2, 3], aggression: 0.64, defensiveHabit: 0.56, signatureKeys: ['birdie_hanging_chain', 'birdie_bull_head', 'birdie_bull_revenger', 'birdie_killing_head'] },
     preferredExceedReserveGauge: 2,
     attackStatMods(player, card, info = {}) {
-      if (card && card.alwaysMiss) return {};
       if (!info || info.dist == null || info.dist < 2 || info.dist > 3) return {};
+      if (card && card.alwaysMiss) return { arm: 1 };
       return player && player.exceeded ? { pow: 1, arm: 1 } : { arm: 1 };
     },
-    onExceed(engine, player, opponent) {
-      engine.pullTowardWithoutPassing(opponent, player, 2);
+    onExceed(engine, player, opponent, opts = {}) {
       engine.gainLife(player, 2, 'Punk Refresh');
+      if (opts && opts.deferExceedPull) {
+        return { mayExceedPull: 2 };
+      }
+      const dist = engine.range(player, opponent);
+      // Printed "Pull up to 2": preserve Birdie's Range 2–3 Innate/Exceed sweet spot.
+      const pullAmt = dist >= 4 ? Math.min(2, dist - 2) : (dist === 3 ? 0 : 0);
+      if (pullAmt > 0) {
+        engine.pullTowardWithoutPassing(opponent, player, pullAmt);
+      }
       return {};
     },
   },

@@ -198,6 +198,7 @@ export interface StrikeYieldRequest {
   readonly pushAmount?: number;
   readonly effect?: string;
   readonly perGauge?: number;
+  readonly powPerGauge?: number;
   readonly isFatality?: boolean;
 }
 
@@ -248,6 +249,7 @@ export interface Layer2EnginePlayer {
   eddiePos: number | null;
   whirlwindPos?: number | null;
   kunai?: number;
+  poisoned?: boolean;
   poisonClouds?: number[];
   chargedCard?: Layer2CardInstance | null;
   fuhaCards?: Layer2CardInstance[];
@@ -261,6 +263,7 @@ export interface Layer2EnginePlayer {
     canceledThisTurn?: boolean;
     actionStrikeThisTurn?: boolean;
     hadAdvantageThisTurn?: boolean;
+    firstCancelThisTurn?: boolean;
   };
   strikeState: {
     setOptionRangeBonus?: number;
