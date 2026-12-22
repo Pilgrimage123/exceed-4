@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
-import { canCardReachAtDist, getBoostEffectSummary } from '../src/ai/calibration/features.ts';
+import { canCardReachAtDist, getBoostEffectSummary, getCancelBehaviorInfo } from '../src/ai/calibration/features.ts';
 import { buildCardPoolFromRawData } from '../src/ai/layer1/roster-adapter.ts';
 import { resolveCharacterPersona } from '../src/ai/layer3/persona.ts';
 import { evaluatePostStrikeState } from '../src/ai/layer2/evaluator.ts';
@@ -591,4 +591,133 @@ test('Wave 4 Custom SF 72-position reachability parity sweep (Engine vs features
     }
   }
   assert.deepEqual(mismatches, [], `Wave 4 false-negative mismatches:\n${mismatches.join('\n')}`);
+});
+
+test('Wave 5 Custom MK/BB/GGST regressions (B1, B3-B10): Fatality in_hand, Retreat minAmount, boostClose, Scorpion, Sub-Zero, Raiden, Makoto, Slayer', () => {
+  const sb = loadGameContext(false);
+  const { Engine, CHARACTERS, NORMALS, GG_NORMALS } = sb;
+  const g = makeGlobals(sb);
+
+  // B1: In-hand Fatality reads threshold from player.hand (not fallback 8) and gates proactive Strike on reachability
+  const eSub = new Engine('subzero', 'ryu', { silent: true, seed: 201 });
+  const sp1 = eSub.P('p1'); const sp2 = eSub.P('p2');
+  const spineRip = CHARACTERS.subzero.specials.find((c: any) => c.key === 'subzero_spine_rip'); // threshold 6, range [1,2]
+  sp1.fatalityCard = null;
+  sp1.fatalityState = 'in_hand';
+  sp1.hand = [{ ...spineRip, uid: 'fat1' }];
+  sp1.gauge = [{ uid: 'g1', key: 'cross', type: 'normal' }, { uid: 'g2', key: 'cross', type: 'normal' }];
+  sp1.pos = 0; sp2.pos = 7; sp2.life = 8; // over threshold 6 AND out of range!
+  const outOfRangeScore = scoreNeutralActionQuick(eSub, 'p1', { actionId: 'strike', label: 'Strike', forceCost: 0, payload: { type: 'strike' } }, g);
+  assert.equal(outOfRangeScore, -2.6, 'Over-threshold out-of-range in-hand Fatality must NOT score as live Strike');
+
+  // B3: Sonya mandatory Retreat 2 & Sub-Zero Retreat 1 or 2 in Layer 1
+  const sonyaPool = buildCardPoolFromRawData(CHARACTERS.sonya, NORMALS);
+  const tactRoll = sonyaPool.cards.find((c) => c.key === 'sonya_tactical_roll')!;
+  assert.equal(sonyaPool.canReach(tactRoll, 2, { oppPos: 2, ourPos: 0, isInitiating: true }), false);
+
+  const subPool = buildCardPoolFromRawData(CHARACTERS.subzero, NORMALS);
+  const iceKlone = subPool.cards.find((c) => c.key === 'subzero_ice_klone')!;
+  assert.equal(subPool.canReach(iceKlone, 3, { oppPos: 1, ourPos: 4, isInitiating: true }), false);
+
+  // B4: Layer 1 grantsBeforeClose applied on Before: Advance & Before: Retreat (makoto, slayer)
+  const makotoPool = buildCardPoolFromRawData(CHARACTERS.makoto, NORMALS);
+  const asteroid = makotoPool.cards.find((c) => c.key === 'makoto_asteroid_vision')!;
+  assert.equal(makotoPool.canReach(asteroid, 6, { oppPos: 1, ourPos: 7, isInitiating: true, boostMods: { grantsBeforeClose: 2 } }), true);
+  const slayerPool = buildCardPoolFromRawData(CHARACTERS.slayer, GG_NORMALS);
+  const dandy = slayerPool.cards.find((c) => c.key === 'slayer_dandy_step')!;
+  assert.equal(slayerPool.canReach(dandy, 3, { oppPos: 1, ourPos: 4, isInitiating: true, boostMods: { grantsBeforeClose: 1 } }), true);
+  assert.equal(slayerPool.canReach(dandy, 5, { oppPos: 1, ourPos: 6, isInitiating: true, boostMods: { grantsBeforeClose: 1 } }), false);
+
+  // B5: Scorpion Exceed Pull after Before: Advance on scorpion_hellport at (0,1)
+  const eScorp = new Engine('scorpion', 'ryu', { silent: true, seed: 202 });
+  eScorp.P('p1').pos = 0; eScorp.P('p2').pos = 1; eScorp.P('p1').exceeded = true;
+  eScorp.P('p1').hand = [{ ...NORMALS.find((c: any) => c.key === 'cross'), uid: 'h1' }];
+  const hellport = CHARACTERS.scorpion.specials.find((c: any) => c.key === 'scorpion_hellport');
+  assert.equal(canCardReachAtDist(hellport, 1, eScorp.P('p1'), eScorp.P('p2'), CHARACTERS.scorpion, 0, true), true);
+  const scorpPool = buildCardPoolFromRawData(CHARACTERS.scorpion, NORMALS);
+  const scorpSpear = scorpPool.cards.find((c) => c.key === 'scorpion_spear')!;
+  assert.equal(scorpPool.canReach(scorpSpear, 5, { oppExceeded: true, oppPos: 0, ourPos: 5, isInitiating: true }), true);
+
+  // B7: Sub-Zero Ice Klone Boost grantsBeforeRetreat back-wall clamp at (0,3)
+  const eSubWall = new Engine('subzero', 'ryu', { silent: true, seed: 203 });
+  eSubWall.P('p1').pos = 0; eSubWall.P('p2').pos = 3;
+  eSubWall.P('p1').boostsInPlay = [{ card: CHARACTERS.subzero.specials.find((c: any) => c.key === 'subzero_ice_klone') }];
+  const sweep = NORMALS.find((c: any) => c.key === 'sweep');
+  assert.equal(canCardReachAtDist(sweep, 3, eSubWall.P('p1'), eSubWall.P('p2'), CHARACTERS.subzero, 0, true), true);
+
+  // B8: Scorpion Persona style is valid ('footsies', not rejected 'midrange')
+  assert.equal(resolveCharacterPersona(CHARACTERS.scorpion).style, 'footsies');
+
+  // B9: teleport_adjacent scores higher at dist >= 3 than dist <= 2 (raiden_sparkport)
+  const eRaid = new Engine('raiden', 'ryu', { silent: true, seed: 204 });
+  const spark = CHARACTERS.raiden.specials.find((c: any) => c.key === 'raiden_sparkport');
+  const qvFar = estimateQuickBoostValue(spark, eRaid.P('p1'), eRaid.P('p2'), 6, eRaid, CHARACTERS.raiden);
+  const qvNear = estimateQuickBoostValue(spark, eRaid.P('p1'), eRaid.P('p2'), 1, eRaid, CHARACTERS.raiden);
+  assert.ok(qvFar > qvNear, `teleport_adjacent should score higher far (${qvFar}) than near (${qvNear})`);
+
+  // B10: Exceeded Makoto has 0 false Cancel powBonus credit
+  assert.equal(getCancelBehaviorInfo(CHARACTERS.makoto, true).powBonus, 0);
+  assert.ok(getCancelBehaviorInfo(CHARACTERS.slayer, true).powBonus > 0);
+});
+
+test('Wave 5 Custom MK/BB/GGST 72-position reachability parity sweep (Engine vs features.ts)', () => {
+  const sb = loadGameContext(false);
+  const { Engine, CHARACTERS, NORMALS } = sb;
+  const wave5Keys = ['scorpion', 'subzero', 'raiden', 'goro', 'johnnycage', 'sonya', 'liukang', 'baraka', 'makoto', 'slayer'];
+  const blockCard = NORMALS.find((c: any) => c.key === 'block');
+  const mismatches: string[] = [];
+
+  for (const ck of wave5Keys) {
+    const ch = CHARACTERS[ck];
+    assert.ok(ch.persona, `${ck} must have explicit persona`);
+    const resolved = resolveCharacterPersona(ch);
+    assert.equal(resolved.preferredRanges.length, 2, `${ck} persona preferredRanges must have length 2`);
+    const allCards = (ch.specials || []).filter((c: any) => c && !c.alwaysMiss && c.range && !c.isFatality);
+
+    for (const card of allCards) {
+      for (const exceeded of [false, true]) {
+        for (const isInit of [true, false]) {
+          for (let p1Pos = 0; p1Pos <= 8; p1Pos++) {
+            for (let p2Pos = 0; p2Pos <= 8; p2Pos++) {
+              if (p1Pos === p2Pos) continue;
+              const eng = new Engine(ck, 'ryu', { silent: true, seed: 7 });
+              const p1 = eng.P('p1'); const p2 = eng.P('p2');
+              p1.pos = p1Pos; p2.pos = p2Pos; p1.exceeded = exceeded;
+              p1.gauge = [{ uid: 'g1', key: 'cross', type: 'normal' }, { uid: 'g2', key: 'cross', type: 'normal' }, { uid: 'g3', key: 'cross', type: 'normal' }];
+              p1.hand = p1.deck.splice(0, 4);
+              const dist = Math.abs(p1Pos - p2Pos);
+              const featReach = canCardReachAtDist(card, dist, p1, p2, ch, 0, isInit);
+              if (featReach) continue;
+
+              const initId = isInit ? 'p1' : 'p2';
+              const aSel = isInit ? { card, fromWildSwing: false, isEX: false } : { card: blockCard, fromWildSwing: false, isEX: false };
+              const dSel = isInit ? { card: blockCard, fromWildSwing: false, isEX: false } : { card, fromWildSwing: false, isEX: false };
+              const startLife = p2.life;
+              const gen = eng.resolveStrikeSteps({ initiator: initId, attackerSel: aSel, defenderSel: dSel });
+              let step = gen.next();
+              let guard = 0;
+              while (!step.done && guard++ < 40) {
+                const req = step.value;
+                if (req && req.type === 'self_move' && Array.isArray(req.spaces) && req.spaces.length > 0) {
+                  step = gen.next(req.defaultSpace != null ? req.defaultSpace : req.spaces[0]);
+                } else if (req && req.type === 'scorpion_exceed_pull_choice') {
+                  step = gen.next({ uids: p1.hand.length > 0 ? [p1.hand[0].uid] : [] });
+                } else {
+                  step = gen.next({});
+                }
+              }
+              const res = step.value;
+              const myCtx = isInit ? (res && res.ctxA) : (res && res.ctxD);
+              const hitOccurred = !!(myCtx && myCtx.hit) || p2.life < startLife;
+              if (hitOccurred) {
+                mismatches.push(`${ck}.${card.key} ${exceeded ? 'EX' : 'IN'}/${isInit ? 'I' : 'D'}@(${p1Pos},${p2Pos}) eng=true feat=false`);
+                if (mismatches.length >= 20) break;
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  assert.deepEqual(mismatches, [], `Wave 5 false-negative mismatches:\n${mismatches.join('\n')}`);
 });

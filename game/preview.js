@@ -1195,7 +1195,7 @@ const SimulateStrikePreview = (() => {
       }
     }
     if (useOptionalBranch && char.beforeOptionalForceSpendForPull && simMe.exceeded && maxAffordableHandForce(simMe, 1) >= 1) {
-      applyOppHitMove(simOpp, simMe.pos, char.beforeOptionalForceSpendForPull, 'pull_nopass');
+      applyOppHitMove(simOpp, simMe.pos, char.beforeOptionalForceSpendForPull, 'pull_pass');
       effectsSet.add(`Exceed Pull ${char.beforeOptionalForceSpendForPull} (1F)`);
     }
     if (useOptionalBranch && card.hooks && card.hooks.optionalRetreat) {

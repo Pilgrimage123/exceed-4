@@ -898,7 +898,8 @@ export function resolveStrikeYield(
       if (oppImmune) return { uids: [] };
       const pick = selectCheapestForceUids(engine, player, opp, 1, charactersMap);
       if (pick.totalForce < 1 || pick.uids.length === 0) return { uids: [] };
-      const fThresh = (player.fatalityCard && player.fatalityCard.fatalityThreshold) || 8;
+      const fatCard = player.fatalityCard || player.hand.find((c) => c && (c.isFatality || c.type === 'fatality')) || null;
+      const fThresh = (fatCard && fatCard.fatalityThreshold != null) ? fatCard.fatalityThreshold : 8;
       if (req.isFatality || (req.defenderLife != null && req.defenderLife <= fThresh) || pick.opportunityCost <= 2.4) {
         return { uids: pick.uids };
       }
@@ -965,7 +966,8 @@ export function resolveStrikeYield(
           });
         });
         if (stayPhi !== null && pushPhi !== null) {
-          const fThresh = (player.fatalityCard && player.fatalityCard.fatalityThreshold) || 8;
+          const fatCard = player.fatalityCard || player.hand.find((c) => c && (c.isFatality || c.type === 'fatality')) || null;
+      const fThresh = (fatCard && fatCard.fatalityThreshold != null) ? fatCard.fatalityThreshold : 8;
           const fatalityUnlockBonus =
             burnDmg > 0 && player.fatalityState === 'set_aside' && opp.life > fThresh && opp.life - burnDmg <= fThresh
               ? 1.5

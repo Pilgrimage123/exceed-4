@@ -687,6 +687,7 @@ export function scoreNeutralActionQuick(
     }
     for (const c of player.hand) {
       if (!c || isExcluded(c.uid) || c.alwaysMiss || getEffectiveCardGaugeCost(engine, player, c) > gauge || !c.range) continue;
+      if ((c.isFatality || c.type === 'fatality') && opp.life > (c.fatalityThreshold != null ? c.fatalityThreshold : 8)) continue;
       if (charDef && typeof charDef.invalidStrikeCard === 'function' && charDef.invalidStrikeCard(simPlayer, c)) continue;
       const remForce = availForce - cardForceVal(c);
       if (canCardReachAtDistWithSetOption(c, d, simPlayer, opp, charDef, remForce, gauge, true)) {
@@ -738,6 +739,10 @@ export function scoreNeutralActionQuick(
     const bChoice = bCard.boost.choice as Record<string, any> | undefined;
     if (bChoice && bChoice.kind === 'teleport_adjacent') {
       return 1;
+    }
+    if (bCard.key === 'scorpion_hellport') {
+      const behind = opp.pos + (player.pos < opp.pos ? 1 : -1);
+      if (behind >= 0 && behind <= 8) return 1;
     }
     if (bChoice && bChoice.kind === 'teleport_space') {
       const engAny = engine as Record<string, any>;
@@ -796,10 +801,16 @@ export function scoreNeutralActionQuick(
   const mustStrikeToKeepExceed = !!(player.exceeded && charDef && charDef.revertOnNonStrikeTurn);
 
   if (t === 'strike') {
-    const hasLiveFatality =
-      player.fatalityState === 'in_hand' &&
+    const fatCard = player.fatalityState === 'in_hand'
+      ? (player.hand.find((c) => c && (c.isFatality || c.type === 'fatality')) || player.fatalityCard || null)
+      : null;
+    const fatThresh = fatCard && fatCard.fatalityThreshold != null ? fatCard.fatalityThreshold : 8;
+    const hasLiveFatality = !!(
+      fatCard &&
       gauge >= 2 &&
-      opp.life <= ((player.fatalityCard && player.fatalityCard.fatalityThreshold) || 8);
+      opp.life <= fatThresh &&
+      canCardReachAtDist(fatCard, dist, player, opp, charDef, undefined, true)
+    );
     if (curReach.count === 0 && !hasLiveFatality) return -2.6;
     let score = 1.25 + Math.min(1.6, curReach.count * 0.4) + (curReach.hasEx ? 0.9 : 0) + curReach.initBonus;
     if (curReach.maxPow >= opp.life) score += 2.8;

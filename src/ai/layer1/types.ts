@@ -17,6 +17,7 @@ export type PublicZoneName =
 export interface BeforeMoveSpec {
   readonly kind: 'advance' | 'close' | 'retreat' | 'teleport' | 'advance_retreat' | 'adjacent' | 'push_or_pull';
   readonly amount: number;
+  readonly minAmount?: number;
   readonly upTo: boolean;
   readonly minGaugeExtra?: number;
   readonly initiatingOnly?: boolean;
@@ -277,6 +278,7 @@ export class CardPool {
   readonly sideSwapRangeInclude: boolean;
   readonly exceedAttackRangeBonus: number;
   readonly exceedInitiatingBeforeAdvance: number;
+  readonly beforeOptionalForceSpendForPull: number;
   readonly exceedCost: number;
 
   constructor(params: {
@@ -291,6 +293,7 @@ export class CardPool {
     sideSwapRangeInclude?: boolean;
     exceedAttackRangeBonus?: number;
     exceedInitiatingBeforeAdvance?: number;
+    beforeOptionalForceSpendForPull?: number;
     exceedCost?: number;
   }) {
     this.characterKey = params.characterKey;
@@ -303,6 +306,7 @@ export class CardPool {
     this.sideSwapRangeInclude = !!params.sideSwapRangeInclude;
     this.exceedAttackRangeBonus = params.exceedAttackRangeBonus ?? 0;
     this.exceedInitiatingBeforeAdvance = params.exceedInitiatingBeforeAdvance ?? 0;
+    this.beforeOptionalForceSpendForPull = params.beforeOptionalForceSpendForPull ?? 0;
     this.exceedCost = params.exceedCost ?? 3;
 
     const indexed: CardDescriptor[] = [];
@@ -499,40 +503,66 @@ export class CardPool {
       const maxRetreatDist = hasCoords
         ? (atkP < defP ? defP : BOARD_SIZE - 1 - defP)
         : BOARD_SIZE - 1;
-      const startAmt = spec.upTo ? 0 : 1;
+      const closeStartDist = boostClose > 0 ? Math.max(1, effectiveDist - boostClose) : effectiveDist;
+      const startAmt = spec.upTo ? 0 : (spec.minAmount ?? spec.amount);
       for (let a = startAmt; a <= spec.amount; a++) {
-        const landed = Math.min(maxRetreatDist, effectiveDist + a + boostRetreat);
+        const landed = Math.min(maxRetreatDist, closeStartDist + a + boostRetreat);
         if (inBand(landed)) return true;
       }
       return false;
     }
 
     if (!spec && boostAdvance === 0 && boostClose === 0 && boostRetreat === 0) {
-      return inBand(effectiveDist);
+      if (inBand(effectiveDist)) return true;
+      const exceedPull = opts?.oppExceeded ? this.beforeOptionalForceSpendForPull : 0;
+      if (exceedPull > 0 && effectiveDist > 1) {
+        return inBand(Math.max(1, effectiveDist - exceedPull));
+      }
+      return false;
     }
 
     if (!spec && boostAdvance === 0 && boostClose === 0 && boostRetreat > 0) {
-      const retreatedDist = Math.min(BOARD_SIZE - 1, effectiveDist + boostRetreat);
+      const atkP = opts?.attackerPos ?? opts?.oppPos;
+      const defP = opts?.defenderPos ?? opts?.ourPos;
+      const hasCoords = typeof atkP === 'number' && typeof defP === 'number' && atkP !== defP;
+      const maxRetreatDist = hasCoords
+        ? (atkP < defP ? defP : BOARD_SIZE - 1 - defP)
+        : BOARD_SIZE - 1;
+      const retreatedDist = Math.min(maxRetreatDist, effectiveDist + boostRetreat);
       return inBand(retreatedDist);
     }
 
     const kind = spec ? spec.kind : (boostAdvance > 0 ? 'advance' : 'close');
+    const preClose = spec && spec.kind === 'advance' ? boostClose : 0;
+    const preEffDist = preClose > 0 ? Math.max(1, effectiveDist - preClose) : effectiveDist;
     const amount = Math.min(BOARD_SIZE, (spec ? spec.amount : 0) + (kind === 'advance' ? boostAdvance : kind === 'close' ? boostClose : 0));
     const optional = spec ? spec.upTo : false;
     const atkP = opts?.attackerPos ?? opts?.oppPos;
     const defP = opts?.defenderPos ?? opts?.ourPos;
     const hasCoords = typeof atkP === 'number' && typeof defP === 'number' && atkP !== defP;
 
-    if (optional && effectiveDist >= lo && effectiveDist <= hi) {
+    if (optional && inBand(preEffDist)) {
       return true;
     }
-    const startAmt = optional ? 1 : amount;
+    const exceedPull = opts?.oppExceeded ? this.beforeOptionalForceSpendForPull : 0;
+    const startAmt = optional
+      ? 1
+      : (spec && spec.minAmount != null && spec.minAmount > 0 && spec.kind === kind
+          ? Math.min(amount, spec.minAmount + (kind === 'advance' ? boostAdvance : kind === 'close' ? boostClose : 0))
+          : amount);
     for (let a = startAmt; a <= amount; a++) {
       let landedBase: number;
       let swapped: boolean;
       if (hasCoords && kind === 'advance') {
         const dir = atkP < defP ? 1 : -1;
         let pos = atkP;
+        if (preClose > 0) {
+          for (let cs = 0; cs < preClose; cs++) {
+            const next = pos + dir;
+            if (next < 0 || next >= BOARD_SIZE || next === defP) break;
+            pos = next;
+          }
+        }
         swapped = false;
         for (let step = 0; step < a; step++) {
           let next = pos + dir;
@@ -542,13 +572,14 @@ export class CardPool {
         }
         landedBase = Math.abs(pos - defP);
       } else {
-        landedBase = distanceAfterFreeMove(effectiveDist, a, kind);
-        swapped = kind === 'advance' && a > 0 && a >= effectiveDist;
+        landedBase = distanceAfterFreeMove(preEffDist, a, kind);
+        swapped = kind === 'advance' && a > 0 && a >= preEffDist;
       }
       const landed = boostRetreat > 0 ? Math.min(BOARD_SIZE - 1, landedBase + boostRetreat) : landedBase;
       if (card.missOnSideSwap && swapped) continue;
       if ((this.sideSwapRangeInclude || card.rangeIncludeIfSideSwapped) && swapped) return true;
-      if (landed >= lo && landed <= hi) return true;
+      if (inBand(landed)) return true;
+      if (exceedPull > 0 && landed > 1 && inBand(Math.max(1, landed - exceedPull))) return true;
     }
     return false;
   }

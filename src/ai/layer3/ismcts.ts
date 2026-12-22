@@ -457,7 +457,10 @@ function pickFastRolloutStrikeSelection(
     for (const copies of byKey.values()) {
       const c = copies[0];
       if (!c || getEffectiveCardGaugeCost(simEngine, player, c) > gaugeCount) continue;
-      if (!simEngine.isValidStrikeCard(player, c)) continue;
+      if (!simEngine.isValidStrikeCard(player, c, { isInitiator })) continue;
+      const isFat = !!(c.isFatality || c.type === 'fatality');
+      const fatThresh = c.fatalityThreshold != null ? c.fatalityThreshold : 8;
+      if (isFat && (!isInitiator || opp.life > fatThresh)) continue;
       const inRange = canCardReachAtDist(c, dist, player, opp, charDef, undefined, isInitiator);
       let score = inRange
         ? 1.8 + 0.35 * (c.pow || 0) + 0.32 * (c.spd || 0) + 0.2 * (c.arm || 0) + 0.12 * (c.grd || 0)
@@ -467,7 +470,8 @@ function pickFastRolloutStrikeSelection(
         score = Math.max(score, -0.15 + 0.22 * (c.arm || 0) + 0.18 * (c.grd || 0));
       }
       if (c.type === 'ultra' && inRange) score += 0.9;
-      if (inRange && (c.pow || 0) >= opp.life) score += 2.0;
+      if (isFat && isInitiator && inRange && opp.life <= fatThresh) score += 8.0;
+      else if (inRange && (c.pow || 0) >= opp.life) score += 2.0;
       if (score > bestScore) {
         bestScore = score;
         bestChoice = copies.length >= 2 && inRange && score > 3.6
@@ -523,6 +527,18 @@ function pickFastRolloutStrikeSelection(
   }
   sel.criticalPaid = critPaid;
 
+  if (
+    !sel.fromWildSwing &&
+    isInitiator &&
+    charDef &&
+    typeof charDef.canGoFaceUp === 'function' &&
+    sel.card &&
+    !sel.card.alwaysMiss &&
+    charDef.canGoFaceUp(sel.card) &&
+    typeof simEngine.setFaceUpThisStrike === 'function'
+  ) {
+    simEngine.setFaceUpThisStrike(player, true);
+  }
   if (
     !sel.fromWildSwing &&
     charDef &&

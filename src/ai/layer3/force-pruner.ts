@@ -446,7 +446,9 @@ export function estimateQuickBoostValue(
       v += 0.45;
     }
   }
-  if (b.choice && (b.choice.kind === 'teleport_space' || b.choice.kind === 'teleport_adjacent') && !isRequiresEdgeBlocked) {
+  if (b.choice && b.choice.kind === 'teleport_adjacent' && !isRequiresEdgeBlocked) {
+    v += dist >= 3 ? 0.65 : 0.2;
+  } else if (b.choice && b.choice.kind === 'teleport_space' && !isRequiresEdgeBlocked) {
     v += dist <= 2 ? 0.55 : 0.25;
   }
   if (b.toFuhaInstead && (player.fuhaCards ? player.fuhaCards.length : 0) < 3) {
@@ -1208,10 +1210,20 @@ export function enumerateCanonicalNeutralMacros(
   for (let i = 0; i < rawLegal.length; i++) {
     const act = rawLegal[i];
     if (act.type === 'strike') {
+      const fatCardInHand = player.fatalityState === 'in_hand'
+        ? (player.hand.find((c) => c && (c.isFatality || c.type === 'fatality')) || player.fatalityCard || null)
+        : null;
+      const fatThresh = fatCardInHand && fatCardInHand.fatalityThreshold != null ? fatCardInHand.fatalityThreshold : 8;
+      const hasLiveFatInHand = !!(
+        fatCardInHand &&
+        gaugeCount >= 2 &&
+        opp.life <= fatThresh &&
+        canCardReachAtDist(fatCardInHand, Math.abs(player.pos - opp.pos), player, opp, charDef, undefined, true)
+      );
       const allowProactiveStrike =
         curFit > 0 ||
         !!player.chargedCard ||
-        (player.fatalityState === 'in_hand' && gaugeCount >= 2) ||
+        hasLiveFatInHand ||
         player.hand.length === 0 ||
         !!(charDef && (charDef.wildSwingCritical || charDef.wildSwingCriticalStatMods)) ||
         !!(player.exceeded && charDef && charDef.revertOnNonStrikeTurn) ||

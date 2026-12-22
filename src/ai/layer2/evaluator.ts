@@ -132,7 +132,9 @@ function countLivePairsAndRangeFit(
       const affordable = !isInvalid && effectiveCardGaugeCost(player, c, charDef) <= gaugeCount;
       if (c.isFatality || c.type === 'fatality' || c.alwaysMiss) {
         handQuality += cardIntrinsicQuality(c, dist, player, opponent, gaugeCount, charDef);
-        if (affordable && !c.alwaysMiss) {
+        const isFat = !!(c.isFatality || c.type === 'fatality');
+        const fatLive = !isFat || opponent.life <= ((c.fatalityThreshold != null ? c.fatalityThreshold : 8));
+        if (affordable && !c.alwaysMiss && fatLive) {
           validAttackCount++;
           if (canCardReachAtDist(c, dist, player, opponent, charDef)) {
             reachable++;
@@ -184,7 +186,9 @@ function countLivePairsAndRangeFit(
       const affordable = !isInvalid && effectiveCardGaugeCost(player, c, charDef) <= gaugeCount;
       if (c.isFatality || c.type === 'fatality' || c.alwaysMiss) {
         handQuality += cardIntrinsicQuality(c, dist, player, opponent, gaugeCount, charDef);
-        if (affordable && !c.alwaysMiss) {
+        const isFat = !!(c.isFatality || c.type === 'fatality');
+        const fatLive = !isFat || opponent.life <= ((c.fatalityThreshold != null ? c.fatalityThreshold : 8));
+        if (affordable && !c.alwaysMiss && fatLive) {
           validAttackCount++;
           keyCounts.set(c.key, (keyCounts.get(c.key) || 0) + 1);
           if (canCardReachAtDist(c, dist, player, opponent, charDef)) {
@@ -285,14 +289,15 @@ export function evaluateSinglePlayerPotential(
     vRes += weights.exceedReadyBonus;
   }
   if (player.fatalityState === 'in_hand') {
-    const fThresh = (player.fatalityCard && player.fatalityCard.fatalityThreshold) || 8;
+    const fatCard = player.fatalityCard || player.hand.find((c) => c && (c.isFatality || c.type === 'fatality')) || null;
+    const fThresh = (fatCard && fatCard.fatalityThreshold != null) ? fatCard.fatalityThreshold : 8;
     if (opponent.life <= fThresh) {
       vRes += gauge >= 2 ? 3.5 : 1.4;
     } else {
       vRes += 0.35;
     }
   } else if (charDef && charDef.isMortalKombat && player.fatalityState === 'set_aside') {
-    const fThresh = (player.fatalityCard && player.fatalityCard.fatalityThreshold) || 8;
+    const fThresh = (player.fatalityCard && player.fatalityCard.fatalityThreshold != null) ? player.fatalityCard.fatalityThreshold : 8;
     if (opponent.life <= fThresh + 2) {
       vRes += player.exceeded ? 0.65 : 0.25;
     }

@@ -11,6 +11,17 @@ rules. Put new entries at the top. A one- or two-line bullet per change is
 enough; link to `HANDOFF.md`'s relevant section instead of duplicating
 detailed rationale that already lives there.
 
+## 2026-12-22 — Non-Gauntlet Audit Wave 5: Custom MK / BB / GGST (10 fighters) — 51/51 Complete
+
+- **Mechanical, Preview & Comments (`game/preview.js`, `game/engine.js`, `game/cards.js`):**
+  - Switched Scorpion Exceed Pull preview (`game/preview.js:1198`) to `'pull_pass'` (matching `engine.pushToward` at Range 1); added `defenderImmune` to `scorpion_exceed_pull_choice` yield payload; expanded `Engine.activeBoostMods` with range & `Before:`-movement boost fields (`grantsBeforeClose`, `grantsBeforeCloseWithBonus`, `grantsBeforeAdvance`, `grantsNormalsBeforeAdvance`, `grantsBeforeRetreat`, `rangeMaxBonus`, `rangeMinBonus`, `normalsRangeBonus`, `normalsRangeMinBonus`, `wallJumpEdgeBonus`).
+  - Fixed `CHARACTERS.scorpion.persona.style` from invalid `'midrange'` to `'footsies'`; fixed stale header comments on `MAKOTO` (`5+ damage`) and `GORO` (`Shokan Slam`).
+- **Modern Planner, Layer 1 & Tests (`src/ai/*`, `tests/custom-fighters-audit.test.ts`, `native/generated/card-dsl.json`):**
+  - Resolved in-hand Fatality threshold from `player.hand` (when `player.fatalityCard === null`) and gated `hasLiveFatality` / `allowProactiveStrike` / `liveReach` on both `opp.life <= thresh` and `canCardReachAtDist` across `evaluator.ts`, `yield-policy.ts`, `force-pruner.ts`, and `neutral-evaluator.ts`.
+  - Fixed `ismcts.ts` fast rollouts to pass `{ isInitiator }` to `isValidStrikeCard`, gate/score Fatalities, and opt into `setFaceUpThisStrike` for initiating `canGoFaceUp` cards (`johnnycage`).
+  - Added `minAmount` on Layer 1 `BeforeMoveSpec` (`sonya_tactical_roll`, `subzero_ice_klone`, `potemkin.mega_fist`), applied `grantsBeforeClose` sequentially on `Before: Advance`/`Before: Retreat` (`makoto`, `slayer`), added `beforeOptionalForceSpendForPull` to Layer 1 and post-`Before:` Exceed Pull check to `features.ts` (`scorpion_hellport`), fixed `grantsBeforeRetreat` back-wall clamping, handled `scorpion_hellport` Boost `placeSelf` in `applyBoostDistDelta`, inverted `teleport_adjacent` distance valuation (`raiden_sparkport`, `goro_telestomp`), and subtracted uncanceled `attackStatMods` baseline in `getCancelBehaviorInfo` (`makoto`).
+  - Regenerated `native/generated/card-dsl.json` (63 fighters), added Wave 5 regression tests + 72-position parity sweep in `tests/custom-fighters-audit.test.ts`, and verified 10/10 `Modern Champion` smoke matches (`illegal=0`). All **51 / 51** non-gauntlet fighters audited and verified.
+
 ## 2026-12-22 — Non-Gauntlet Audit Wave 4: Custom Street Fighter (12 fighters)
 
 - **Rules Oracle, UI, Cards & Strike Preview (`game/ui.js`, `game/cards.js`, `game/engine.js`, `game/preview.js`):**

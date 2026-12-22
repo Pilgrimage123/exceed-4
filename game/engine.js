@@ -3295,6 +3295,21 @@ class Engine {
       // Ultimate Atomic Buster boost are the current examples of each.
       if (b.card.boost.rangeImmuneRanges) mods.rangeImmuneRanges = mods.rangeImmuneRanges.concat(b.card.boost.rangeImmuneRanges);
       if (b.card.boost.stunImmune) mods.stunImmune = true;
+      if (b.card.boost.grantsBeforeClose) mods.grantsBeforeClose = (mods.grantsBeforeClose || 0) + b.card.boost.grantsBeforeClose;
+      if (b.card.boost.grantsBeforeCloseWithBonus) {
+        const amt = typeof b.card.boost.grantsBeforeCloseWithBonus === 'number'
+          ? b.card.boost.grantsBeforeCloseWithBonus
+          : (b.card.boost.grantsBeforeCloseWithBonus.amount || 0);
+        mods.grantsBeforeClose = (mods.grantsBeforeClose || 0) + amt;
+      }
+      if (b.card.boost.grantsBeforeAdvance) mods.grantsBeforeAdvance = (mods.grantsBeforeAdvance || 0) + b.card.boost.grantsBeforeAdvance;
+      if (b.card.boost.grantsNormalsBeforeAdvance) mods.grantsNormalsBeforeAdvance = (mods.grantsNormalsBeforeAdvance || 0) + b.card.boost.grantsNormalsBeforeAdvance;
+      if (b.card.boost.grantsBeforeRetreat) mods.grantsBeforeRetreat = (mods.grantsBeforeRetreat || 0) + b.card.boost.grantsBeforeRetreat;
+      if (b.card.boost.rangeMaxBonus) mods.rangeMaxBonus = (mods.rangeMaxBonus || 0) + b.card.boost.rangeMaxBonus;
+      if (b.card.boost.rangeMinBonus) mods.rangeMinBonus = (mods.rangeMinBonus || 0) + b.card.boost.rangeMinBonus;
+      if (b.card.boost.normalsRangeBonus) mods.normalsRangeBonus = (mods.normalsRangeBonus || 0) + b.card.boost.normalsRangeBonus;
+      if (b.card.boost.normalsRangeMinBonus) mods.normalsRangeMinBonus = (mods.normalsRangeMinBonus || 0) + b.card.boost.normalsRangeMinBonus;
+      if (b.card.boost.wallJumpEdgeBonus) mods.wallJumpEdgeBonus = true;
       // C. Viper's Burning Dance boost: "[+] Opponent has +3 POW" (see the
       // cross-player oppPowDebuff aggregation in liveStats above for the other
       // half of this field's usage).
@@ -4989,6 +5004,7 @@ class Engine {
             inRange: effPullBand.minR != null && curDist >= effPullBand.minR && curDist <= effPullBand.maxR,
             isFatality: engine.isFatalityCard(attCard),
             defenderLife: defender.life,
+            defenderImmune: !!engine.isPushPullImmune(defender),
             hand: spendableHand.map(c => ({ uid: c.uid, key: c.key, name: c.name, forceValue: engine.forceValueOfCard(c) })),
             gauge: spendableGauge.map(c => ({ uid: c.uid, key: c.key, name: c.name, forceValue: engine.forceValueOfCard(c) })),
           };

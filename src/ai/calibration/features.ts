@@ -942,7 +942,9 @@ function canCardReachCore(
   if (moveAmt > 0) {
     maxR += moveAmt;
   }
-  const effCheckDist = extraBoostRetreat > 0 && moveAmt === 0 ? Math.min(ARENA_MAX_POS, effDist + extraBoostRetreat) : effDist;
+  const maxBackWallDist =
+    player.pos < opponent.pos ? opponent.pos : ARENA_MAX_POS - opponent.pos;
+  const effCheckDist = extraBoostRetreat > 0 && moveAmt === 0 ? Math.min(maxBackWallDist, effDist + extraBoostRetreat) : effDist;
   if (sideSwapPassThrough) {
     const passMaxDist = Math.max(effCheckDist, 1 + moveAmt - effCheckDist);
     if (minR > passMaxDist || maxR < 1) return false;
@@ -968,7 +970,7 @@ export function canCardReachAtDist(
   }
   if (!card || (!card.range && !(card as Record<string, any>).rangeIncludeIfSideSwapped) || card.alwaysMiss) return false;
   const pullAmt = player.exceeded && charDef ? Number(charDef.beforeOptionalForceSpendForPull) || 0 : 0;
-  if (pullAmt > 0 && dist > 1) {
+  if (pullAmt > 0) {
     if (opponent && Array.isArray(opponent.boostsInPlay)) {
       for (let i = 0; i < opponent.boostsInPlay.length; i++) {
         const ob = opponent.boostsInPlay[i] && opponent.boostsInPlay[i].card && opponent.boostsInPlay[i].card.boost;
@@ -976,7 +978,8 @@ export function canCardReachAtDist(
       }
     }
     const availGauge = Array.isArray(player.gauge) ? player.gauge.length : 0;
-    let spareForce = Math.max(0, availGauge - (card.gaugeCost || 0));
+    const effCost = effectiveGaugeCostForCard(card, player, charDef);
+    let spareForce = Math.max(0, availGauge - effCost);
     if (spareForce < 1 && Array.isArray(player.hand)) {
       for (let i = 0; i < player.hand.length; i++) {
         const hc = player.hand[i];
@@ -986,11 +989,32 @@ export function canCardReachAtDist(
       }
     }
     if (spareForce >= 1) {
-      const pulledDist = Math.max(1, dist - pullAmt);
-      if (pulledDist !== dist) {
-        const oppStep = opponent.pos > player.pos ? -1 : 1;
-        const pulledOpp = { ...opponent, pos: opponent.pos + oppStep * (dist - pulledDist) };
-        return canCardReachCore(card, pulledDist, player, pulledOpp, charDef, boostRangeMaxBonus, isInitiating, boostRangeMinBonus);
+      if (dist > 1) {
+        const pulledDist = Math.max(1, dist - pullAmt);
+        if (pulledDist !== dist) {
+          const oppStep = opponent.pos > player.pos ? -1 : 1;
+          const pulledOpp = { ...opponent, pos: opponent.pos + oppStep * (dist - pulledDist) };
+          if (canCardReachCore(card, pulledDist, player, pulledOpp, charDef, boostRangeMaxBonus, isInitiating, boostRangeMinBonus)) {
+            return true;
+          }
+        }
+      }
+      // Also check Exceed Pull AFTER card Before: movement (e.g. scorpion_hellport Advance 3 from d=1 -> d=3 -> Pull 1 -> d=2).
+      const beforeSpec = parseCardBeforeReachSpec(card);
+      if (beforeSpec.kind === 'advance' && !beforeSpec.onlyWhenHit && beforeSpec.amount > 0) {
+        const dir = player.pos < opponent.pos ? 1 : -1;
+        let pos = player.pos;
+        for (let st = 0; st < beforeSpec.amount; st++) {
+          let next = pos + dir;
+          if (next === opponent.pos) next += dir;
+          if (next < 0 || next > ARENA_MAX_POS || next === opponent.pos) break;
+          pos = next;
+        }
+        const postBeforeDist = Math.abs(pos - opponent.pos);
+        const postPullDist = postBeforeDist > 1 ? Math.max(1, postBeforeDist - pullAmt) : postBeforeDist;
+        const minR = card.range ? card.range[0] + (boostRangeMinBonus || 0) : 99;
+        const maxR = card.range ? card.range[1] + (boostRangeMaxBonus || 0) : -1;
+        if (postPullDist >= minR && postPullDist <= maxR) return true;
       }
     }
   }
@@ -1059,13 +1083,22 @@ export function getCancelBehaviorInfo(
   }
   if (powBonus === 0 && typeof charDef.attackStatMods === 'function') {
     try {
+      const dummyUncanceled: Record<string, any> = {
+        ...dummyPlayer,
+        canceledThisTurn: false,
+        turnState: { canceledThisTurn: false },
+      };
       const dummyCanceled: Record<string, any> = {
         ...dummyPlayer,
         canceledThisTurn: true,
         turnState: { canceledThisTurn: true },
       };
+      const baseMods = charDef.attackStatMods(dummyUncanceled, { type: 'special', pow: 4, spd: 4 }, { initiator: true, dist: 1 }) || {};
       const mods = charDef.attackStatMods(dummyCanceled, { type: 'special', pow: 4, spd: 4 }, { initiator: true, dist: 1 }) || {};
-      const effPow = (Number(mods.pow) || 0) + (Number(mods.spd) || 0) * 0.75 + (mods.ignoreArmor ? 0.5 : 0);
+      const dPow = (Number(mods.pow) || 0) - (Number(baseMods.pow) || 0);
+      const dSpd = (Number(mods.spd) || 0) - (Number(baseMods.spd) || 0);
+      const dIgn = (mods.ignoreArmor && !baseMods.ignoreArmor) ? 0.5 : 0;
+      const effPow = dPow + dSpd * 0.75 + dIgn;
       if (effPow > 0) powBonus = effPow;
     } catch {
       // ignore

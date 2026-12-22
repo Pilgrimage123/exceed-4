@@ -191,12 +191,12 @@ function toCardDescriptorWithoutIndex(
       if (bim.kind === 'retreat') {
         const minAmt = Number(bim.min) || 0;
         const maxAmt = Number(bim.max) || 2;
-        return { kind: 'retreat' as const, amount: maxAmt, upTo: minAmt === 0 || maxAmt > minAmt };
+        return { kind: 'retreat' as const, amount: maxAmt, minAmount: minAmt, upTo: minAmt === 0 };
       }
       if (bim.kind === 'advance') {
         const minAmt = Number(bim.min) || 0;
         const maxAmt = Number(bim.max) || 2;
-        return { kind: 'advance' as const, amount: maxAmt, upTo: minAmt === 0 || maxAmt > minAmt };
+        return { kind: 'advance' as const, amount: maxAmt, minAmount: minAmt, upTo: minAmt === 0 };
       }
       return parseBeforeMoveSpec(raw.text);
     })(),
@@ -303,6 +303,7 @@ export function buildCardPoolFromRawData(
     sideSwapRangeInclude: !!charAny.sideSwapRangeInclude,
     exceedAttackRangeBonus,
     exceedInitiatingBeforeAdvance,
+    beforeOptionalForceSpendForPull: Number(charAny.beforeOptionalForceSpendForPull) || 0,
     exceedCost: charDef.exceedCost ?? 3,
   });
 }

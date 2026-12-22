@@ -3768,7 +3768,7 @@ const RAIDEN = [
 // === GORO (owner: 'goro') ===
 // Prince of the Shokan: four-armed heavyweight grappler with +1 ARM Normals,
 // 1-Force Close 2 + Strike action (+1 POW in Exceed), armor-breaking throws,
-// Stun-immune Leaping Stomp, and the Mortal Kombat season FINISH HIM! Fatality ("Torso Rip").
+// Stun-immune Shokan Slam, and the Mortal Kombat season FINISH HIM! Fatality ("Torso Rip").
 const GORO = [
   {
     key: 'goro_shokan_grab', name: 'Shokan Grab', type: 'special', owner: 'goro',
@@ -4972,7 +4972,7 @@ const SLAYER = [
 
 // === MAKOTO NANAYA (owner: 'makoto') — Custom BlazBlue Season Fighter ===
 // High-energy beastkin squirrel brawler armed with heavy brass tonfas.
-// Converts heavy 4+ damage Strikes into rapid Gauge acceleration (+1 Life & +1 Gauge in Exceed
+// Converts heavy 5+ damage Strikes into rapid Gauge acceleration (+1 Life & +1 Gauge in Exceed
 // alongside +1 POW Specials/Ultras), dual-choice Overdrive, and Planet Crusher Astral Heat.
 const MAKOTO = [
   {
@@ -10110,7 +10110,7 @@ const CHARACTERS = {
     exceedText: 'Exceeded — Before: You may spend {1} to Pull 1.',
     blurb: 'Netherrealm spectre. Yanks foes into lethal range with chains, teleports behind their guard, and finishes weakened rivals with Toasty!.',
     specials: SCORPION,
-    persona: { style: 'midrange', preferredRanges: [2, 4], aggression: 0.62, defensiveHabit: 0.38, signatureKeys: ['scorpion_spear', 'scorpion_hellport', 'scorpion_netherrealm_chains'] },
+    persona: { style: 'footsies', preferredRanges: [2, 4], aggression: 0.62, defensiveHabit: 0.38, signatureKeys: ['scorpion_spear', 'scorpion_hellport', 'scorpion_netherrealm_chains'] },
     preferredExceedReserveGauge: 2,
     beforeOptionalForceSpendForPull: 1,
     onPullOpponent(engine, source, target) {

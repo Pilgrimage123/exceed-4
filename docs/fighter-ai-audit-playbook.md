@@ -273,3 +273,18 @@ Never check `(c.gaugeCost || 0) <= gaugeCount` directly in Layer 1 (`CardPool.is
    - `persona.ts` enforces `preferredRanges.length === 2`; length-3 arrays like `[2, 3, 4]` are silently rejected and fall back to `[1, 2]`. Verify `resolveCharacterPersona(char).preferredRanges.length === 2` in audit tests.
 7. **Charged-card rollout early return & `applyBoostDistDelta` choice order (`balrog`, `blanka`, `dhalsim`, `juri`):**
    - Let `player.chargedCard` fall through to paid-Critical evaluation in `ismcts.ts`, gate `liveReach` charged cards on Gauge affordability, restrict `chargedStatBonus` POW to `special`/`ultra`, and handle `self_advance` (`retreatFirst` order + `chosenSteps`) and `self_move_up_to` (`steps === 0`) in `applyBoostDistDelta`.
+
+---
+
+## 7. Additional Failure Classes from Non-Gauntlet Wave 5 (Custom MK / BB / GGST)
+
+1. **In-hand Fatality threshold fallback & missing reachability gate (all 8 MK fighters):**
+   - `game/engine.js` clears `player.fatalityCard = null` when moving a Fatality into `player.hand`. Always resolve `fatCard` from `player.hand.find(c => c.isFatality || c.type === 'fatality') || player.fatalityCard` to read its true `fatalityThreshold` (`6`/`7` instead of fallback `8`), and gate `hasLiveFatality` / `allowProactiveStrike` on `canCardReachAtDist`.
+2. **ISMCTS rollout `{ isInitiator }` validation & `canGoFaceUp` opt-in (`johnnycage`, MK):**
+   - Always pass `{ isInitiator }` to `simEngine.isValidStrikeCard(player, c, { isInitiator })` so defending Fatalities are not selected in rollouts. Opt into `simEngine.setFaceUpThisStrike(player, true)` for initiating `canGoFaceUp` cards.
+3. **Layer 1 `Before: Retreat/Advance` `minAmount` & `boostClose` sequencing (`sonya`, `subzero`, `potemkin`, `makoto`, `slayer`):**
+   - Set `upTo: minAmt === 0` and store `minAmount: minAmt` on `BeforeMoveSpec` so `"Retreat 1 or 2"` (`subzero_ice_klone`) doesn't allow `0`, mandatory `"Retreat 2"` (`sonya_tactical_roll`) tests `2`, and `"Advance 1 or 2"` (`potemkin.mega_fist`) tests `1` and `2`. Apply `grantsBeforeClose` sequentially before `spec` on `Before: Advance` and `Before: Retreat` cards, and populate all range/movement boost fields in `engine.activeBoostMods`.
+4. **Persona `style` validity & `getCancelBehaviorInfo` baseline diff (`scorpion`, `makoto`):**
+   - Verify `resolveCharacterPersona(charDef).style` matches the declared style (e.g., `'midrange'` silently fell back to `'rushdown'`). In `getCancelBehaviorInfo`, subtract uncanceled `attackStatMods` from canceled `attackStatMods` so Exceed-only bonuses (`makoto`) do not get false Cancel credit.
+5. **Back-wall clamp on `grantsBeforeRetreat`, `teleport_adjacent` distance polarity, & `beforeOptionalForceSpendForPull`:**
+   - Clamp `grantsBeforeRetreat` to the actual back wall (`oppPos` / `ARENA_MAX_POS - oppPos`), score gap-closing `teleport_adjacent` higher at `dist >= 3` than `dist <= 2`, and simulate Scorpion Exceed Pull both before and after `Before:` movement (and in Layer 1 `CardPool.canReach`).
