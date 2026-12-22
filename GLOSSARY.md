@@ -219,3 +219,7 @@ _Avoid_: Formatted log string, translated event
 **Board Token**:
 An arena-bound non-fighter entity (such as Zato-1's Eddie or Rashid's Whirlwind) occupying an **Arena Space** that does not block movement, may share a space with either fighter, and is placed or moved solely by character or card rules.
 _Avoid_: Puppet slot, hazard tile
+
+**Public Threat Profile**:
+A **Range**-indexed model of an opponent's reachable threats and deadzones derived strictly from the **Information Set** (remaining unseen card pool, affordable **Ultras**, active continuous boosts, and passive range modifiers).
+_Avoid_: Threat band, danger zone, enemy range
