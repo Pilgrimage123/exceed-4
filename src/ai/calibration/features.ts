@@ -94,7 +94,7 @@ export function scoreContinuousBoostCard(card: Layer2CardInstance, dist?: number
   if (b.drawIfOpponentStunnedThisStrike) v += 0.35 * (Number(b.drawIfOpponentStunnedThisStrike) || 1);
   if (b.drawOnPassThrough) v += 0.35 * (Number(b.drawOnPassThrough) || 1);
   if (b.liveStatModsVsOpponentAttack) v += 0.45;
-  if (b.onWasHitAtRange1) v += 0.45;
+  if (b.onWasHitAtRange1) v += dist !== undefined ? (dist === 1 ? 0.75 : 0.2) : 0.45;
   if (b.wallJumpEdgeBonus) v += 0.5;
   if (b.blocksOpponentPassThrough) v += 0.3;
   if (
@@ -1758,7 +1758,7 @@ export function extractPostStrikeSideFeatures(
 
   let boostSum = 0;
   for (let i = 0; i < player.boostsInPlay.length; i++) {
-    boostSum += scoreContinuousBoostCard(player.boostsInPlay[i].card);
+    boostSum += scoreContinuousBoostCard(player.boostsInPlay[i].card, dist);
   }
 
   const prefersEdge = !!(charDef && charDef.specialsUltrasStatModsIfAtEdge);
@@ -1857,7 +1857,7 @@ export function extractNeutralLeafSideFeatures(
 
   let boostSum = 0;
   for (let i = 0; i < player.boostsInPlay.length; i++) {
-    boostSum += scoreContinuousBoostCard(player.boostsInPlay[i].card);
+    boostSum += scoreContinuousBoostCard(player.boostsInPlay[i].card, dist);
   }
 
   const prefersEdge = !!(charDef && charDef.specialsUltrasStatModsIfAtEdge);

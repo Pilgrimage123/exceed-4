@@ -37,7 +37,7 @@ import {
   selectCanonicalForce,
 } from './force-pruner.ts';
 import { planNeutralTurn } from './ismcts.ts';
-import { getPublicOptimalThreatBand } from './neutral-evaluator.ts';
+import { getPublicThreatProfile } from './neutral-evaluator.ts';
 import { type DifficultyTier, resolveTierConfig } from './types.ts';
 
 export interface ModernPolicyOptions {
@@ -640,8 +640,8 @@ export function createModernAiPolicy(
     ): boolean {
       if (willStrike) return false;
       const dist = Math.abs(player.pos - opp.pos);
-      const oppBand = getPublicOptimalThreatBand(opp, globals.CHARACTERS);
-      return dist <= oppBand.optimalMax;
+      const oppProfile = getPublicThreatProfile(opp, globals.CHARACTERS, _engine, player);
+      return !oppProfile.deadzoneByRange[dist] && (dist <= oppProfile.optimalMax || oppProfile.affordableUltraByRange[dist]);
     },
 
     shouldCancel(

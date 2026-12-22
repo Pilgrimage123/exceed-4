@@ -347,9 +347,10 @@ export function evaluateSinglePlayerPotential(
   }
 
   // 4. Tempo, Initiative, Surviving Continuous Boosts, and Exceeded / Overdrive state
+  const distPost = Math.abs(player.pos - opponent.pos);
   let vTempo = nextActiveId === player.id ? weights.wAdvantage : 0;
   for (let i = 0; i < player.boostsInPlay.length; i++) {
-    vTempo += scoreContinuousBoostCard(player.boostsInPlay[i].card);
+    vTempo += scoreContinuousBoostCard(player.boostsInPlay[i].card, distPost);
   }
   if (player.exceeded) {
     const exceedBaseScale =
