@@ -586,6 +586,8 @@ const SimulateStrikePreview = (() => {
       printedMaxRange: rangeInfo.printedMaxRange,
       ignoreArmor: !!(card.hooks && card.hooks.ignoreArmor) || !!mods.ignoreArmor || !!fub.ignoreArmor || !!asm.ignoreArmor || !!(criticalActive && card.critical && card.critical.ignoreArmor) || !!(fuhaActive && card.fuha && card.fuha.ignoreArmor),
       ignoreGuard: !!(card.hooks && card.hooks.ignoreGuard) || !!mods.ignoreGuard || normalsBoostIgnoreGuard || !!asm.ignoreGuard || !!(criticalActive && card.critical && card.critical.ignoreGuard),
+      _nonCharIgnoreArmor: !!(card.hooks && card.hooks.ignoreArmor) || !!mods.ignoreArmor || !!fub.ignoreArmor || !!(criticalActive && card.critical && card.critical.ignoreArmor) || !!(fuhaActive && card.fuha && card.fuha.ignoreArmor),
+      _nonCharIgnoreGuard: !!(card.hooks && card.hooks.ignoreGuard) || !!mods.ignoreGuard || normalsBoostIgnoreGuard || !!(criticalActive && card.critical && card.critical.ignoreGuard),
       oppVisibleArm: oppMods.arm || 0,
       oppVisibleGrd: oppMods.grd || 0,
       oppStunImmune: !!oppMods.stunImmune,
@@ -662,6 +664,34 @@ const SimulateStrikePreview = (() => {
     if (hooks.optionalForceSpendPow) {
       forceSpecs.push({ max: hooks.optionalForceSpendPow.force || 1, powPerForce: hooks.optionalForceSpendPow.pow || 1 });
     }
+    if (hooks.beforeOptionalForceSpend) {
+      const bofs = hooks.beforeOptionalForceSpend;
+      forceSpecs.push({
+        max: bofs.max || 1,
+        min: bofs.min || 1,
+        powPerForce: bofs.powBonus ? (bofs.powBonus / (bofs.max || 1)) : 0,
+        rangeMaxPerForce: bofs.rangeMaxPerForce || 0,
+        ignoreArmor: !!bofs.ignoreArmor,
+      });
+    }
+    if (hooks.hitOptionalForceSpend) {
+      const hofs = hooks.hitOptionalForceSpend;
+      forceSpecs.push({
+        max: hofs.max || 1,
+        min: hofs.min || 1,
+        powPerForce: hofs.powBonus ? (hofs.powBonus / (hofs.max || 1)) : 0,
+        drawPerForce: hofs.drawBonus ? (hofs.drawBonus / (hofs.max || 1)) : 0,
+        ignoreGuard: !!hofs.ignoreGuard,
+      });
+    }
+    if (hooks.afterOptionalForceSpend) {
+      const aofs = hooks.afterOptionalForceSpend;
+      forceSpecs.push({
+        max: aofs.max || 1,
+        min: aofs.min || 1,
+        armBonus: aofs.armBonus || 0,
+      });
+    }
     for (const b of (simMe.boostsInPlay || [])) {
       if (b.card && b.card.boost && b.card.boost.optionalForceSpendForPowOnHit) {
         forceSpecs.push(b.card.boost.optionalForceSpendForPowOnHit);
@@ -672,17 +702,29 @@ const SimulateStrikePreview = (() => {
       let totalPow = 0;
       let totalPush = 0;
       let totalDraw = 0;
+      let totalArm = 0;
+      let hasIgnoreArmor = false;
+      let hasIgnoreGuard = false;
       for (const spec of forceSpecs) {
+        const minReq = spec.min || 1;
         const spendable = maxAffordableHandForce(simMe, spec.max || 1);
+        if (spendable < minReq) continue;
         totalForce += spendable;
-        totalPow += spendable * (spec.powPerForce || 1);
+        totalPow += spendable * (spec.powPerForce || 0);
         totalPush += spendable * (spec.pushPerForce || 0);
         totalDraw += spendable * (spec.drawPerForce || 0);
+        totalArm += spendable * (spec.armBonus ? (spec.armBonus / (spec.max || 1)) : 0);
+        if (spec.ignoreArmor) hasIgnoreArmor = true;
+        if (spec.ignoreGuard) hasIgnoreGuard = true;
       }
       if (totalForce > 0) {
-        const parts = [`+${totalPow} POW`];
+        const parts = [];
+        if (totalPow > 0) parts.push(`+${totalPow} POW`);
         if (totalPush > 0) parts.push(`+${totalPush} Push`);
         if (totalDraw > 0) parts.push(`+${totalDraw} Draw`);
+        if (totalArm > 0) parts.push(`+${totalArm} ARM`);
+        if (hasIgnoreArmor) parts.push('Ignore ARM');
+        if (hasIgnoreGuard) parts.push('Ignore GRD');
         branches.push({
           id: 'optionalForceSpendForPow',
           type: 'hit',
@@ -691,6 +733,9 @@ const SimulateStrikePreview = (() => {
           pow: totalPow,
           push: totalPush,
           draw: totalDraw,
+          arm: totalArm,
+          ignoreArmor: hasIgnoreArmor,
+          ignoreGuard: hasIgnoreGuard,
         });
       }
     }
@@ -922,6 +967,8 @@ const SimulateStrikePreview = (() => {
     let edgePushBonusLoss = 0;
     let shortPushTriggered = false;
     let shortPushBonusLoss = 0;
+    let pushPullBoostTriggered = false;
+    let pushPullBoostBonusLoss = 0;
 
     const effectsSet = new Set();
     let totalDraws = 0;
@@ -1019,6 +1066,14 @@ const SimulateStrikePreview = (() => {
       } else {
         // Pull toward sourcePos: 'pull_pass' (pushToward) or 'pull_nopass' (pullTowardWithoutPassing)
         res = Engine.simulateMovementPath(target.pos, sourcePos, amount, mode === 'pull_pass' ? 'advance' : 'close', {});
+      }
+      if (amount > 0 && !pushPullBoostTriggered && Array.isArray(simMe.boostsInPlay) && simMe.boostsInPlay.length > 0 && char.pushPullBoostLifeLoss) {
+        const ppLoss = typeof char.pushPullBoostLifeLoss === 'function' ? char.pushPullBoostLifeLoss(simMe) : Number(char.pushPullBoostLifeLoss) || 0;
+        if (ppLoss > 0) {
+          pushPullBoostTriggered = true;
+          pushPullBoostBonusLoss += ppLoss;
+          effectsSet.add(`Aegis Bounce (−${ppLoss} Life)`);
+        }
       }
       target.pos = res.endSpace;
       if (!oppHitMovePath) oppHitMovePath = [oppStartPos];
@@ -1489,7 +1544,9 @@ const SimulateStrikePreview = (() => {
         stats.arm += (newM.arm || 0) - (oldM.arm || 0);
         stats.grd += (newM.grd || 0) - (oldM.grd || 0);
         if (newM.ignoreArmor && !oldM.ignoreArmor) stats.ignoreArmor = true;
+        else if (!newM.ignoreArmor && oldM.ignoreArmor && !stats._nonCharIgnoreArmor) stats.ignoreArmor = false;
         if (newM.ignoreGuard && !oldM.ignoreGuard) stats.ignoreGuard = true;
+        else if (!newM.ignoreGuard && oldM.ignoreGuard && !stats._nonCharIgnoreGuard) stats.ignoreGuard = false;
       }
     }
     if (simMe.strikeState.unhittable) effectsSet.add('Unhittable (Cross-Up)');
@@ -1590,6 +1647,18 @@ const SimulateStrikePreview = (() => {
         pull: (amt) => applyOppHitMove(simOpp, simMe.pos, amt, 'pull_pass'),
       };
 
+      if (card.hooks && card.hooks.hitSelfMove) {
+        const hm = card.hooks.hitSelfMove;
+        if (hm.mode === 'close_or_retreat') {
+          effectsSet.add(`Hit: Close/Retreat ${hm.amount || 1}`);
+        } else if (hm.amount && !hm.max) {
+          effectsSet.add(`Hit: Move ${hm.amount}`);
+        } else if (hm.min != null && hm.min > 0) {
+          effectsSet.add(`Hit: Move ${hm.min}–${hm.max || hm.min}`);
+        } else {
+          effectsSet.add(`Hit: Move up to ${hm.max || 2}`);
+        }
+      }
       if (card.hooks && card.hooks.interactiveHit === 'grasp_move') {
         const mMin = card.hooks.moveMin != null ? card.hooks.moveMin : 1;
         const mMax = card.hooks.moveMax != null ? card.hooks.moveMax : 2;
@@ -1664,7 +1733,12 @@ const SimulateStrikePreview = (() => {
       // Optional Hit branches (when toggled on)
       if (useOptionalBranch) {
         const forceBranch = optionalBranches.find((b) => b.id === 'optionalForceSpendForPow');
-        if (forceBranch) powBonus += forceBranch.pow || 0;
+        if (forceBranch) {
+          powBonus += forceBranch.pow || 0;
+          if (forceBranch.arm) stats.arm += forceBranch.arm;
+          if (forceBranch.ignoreArmor) stats.ignoreArmor = true;
+          if (forceBranch.ignoreGuard) stats.ignoreGuard = true;
+        }
         const gaugeBranch = optionalBranches.find((b) => b.id === 'optionalGaugeSpend');
         if (gaugeBranch && gaugeBranch.grantsAdvantage) effectsSet.add('+Advantage (Gauge)');
         const raidenPushBranch = optionalBranches.find((b) => b.id === 'raidenExceedPush');
@@ -1725,18 +1799,32 @@ const SimulateStrikePreview = (() => {
     if (stats.ignoreGuard) effectsSet.add('Ignores GRD');
 
     // 7. Projected damage, Life Loss, Guard Break, & Public-State Lethal
-    const effectiveOppArmor = stats.ignoreArmor ? 0 : stats.oppVisibleArm;
+    const oppCard = opts.oppCard || simOpp.strikeCard || (simOpp.strikeState && simOpp.strikeState.card) || oppPub.faceUpStrikeCard || null;
+    let extraOppArm = 0;
+    if (oppCard && oppCard.hooks && oppCard.hooks.reactiveArmPerGauge) {
+      extraOppArm += (simOpp.gauge ? simOpp.gauge.length : 0) * oppCard.hooks.reactiveArmPerGauge;
+    }
+    const effectiveOppArmor = stats.ignoreArmor ? 0 : (stats.oppVisibleArm + extraOppArm);
     const effectiveOppGuard = stats.ignoreGuard ? 0 : stats.oppVisibleGrd;
     const projectedDamage = willWhiff ? 0 : Math.max(0, stats.pow - effectiveOppArmor);
     const oppLifeBefore = oppPub.life;
     const passThroughLifeLoss = (simMe.exceeded && didCrossUp && char.onPassThroughOpponent) ? 1 : 0;
     const overchargeBoost = simMe.boostsInPlay.find(b => b.card && b.card.boost && b.card.boost.onEndOfStrike && (b.card.boost.onEndOfStrikeMaxRange != null || /lose\s+\d+\s+life/i.test(b.card.boostText || '')));
     const hasOverchargeBoost = !!overchargeBoost;
+    const overchargeRangeMin = overchargeBoost && overchargeBoost.card.boost.onEndOfStrikeMinRange != null
+      ? overchargeBoost.card.boost.onEndOfStrikeMinRange
+      : 1;
     const overchargeRangeCap = overchargeBoost
       ? (overchargeBoost.card.boost.onEndOfStrikeMaxRange || 2)
       : 0;
-    let totalOppLoss = (willWhiff ? 0 : (projectedDamage + edgePushBonusLoss + shortPushBonusLoss + directOppLifeLoss)) + passThroughLifeLoss;
-    let oppLifeAfter = Math.max(0, oppLifeBefore - totalOppLoss);
+    const overchargeLifeLoss = overchargeBoost && overchargeBoost.card.boost.onEndOfStrikeLifeLoss != null
+      ? overchargeBoost.card.boost.onEndOfStrikeLifeLoss
+      : 2;
+    let totalOppLoss = (willWhiff ? 0 : (projectedDamage + edgePushBonusLoss + shortPushBonusLoss + pushPullBoostBonusLoss + directOppLifeLoss)) + passThroughLifeLoss;
+    const oppLifeFloor = (oppCard && oppCard.hooks && oppCard.hooks.lifeFloor != null)
+      ? oppCard.hooks.lifeFloor
+      : ((simOpp && simOpp.strikeState && simOpp.strikeState.lifeFloor != null) ? simOpp.strikeState.lifeFloor : 0);
+    let oppLifeAfter = Math.max(oppLifeFloor, oppLifeBefore - totalOppLoss);
     let oppLifeLoss = oppLifeBefore - oppLifeAfter;
     const isFatalityInstantWin = !!(isFatality && isInitiator && card.hooks && !willWhiff && !hasStochasticVariance && oppLifeBefore <= (card.fatalityThreshold != null ? card.fatalityThreshold : 8) && (card.hooks.winOnHit || (card.hooks.winIfDealsDamage && projectedDamage > 0)));
     if (isFatalityInstantWin) {
@@ -1817,7 +1905,17 @@ const SimulateStrikePreview = (() => {
       }
       if (card.hooks && card.hooks.afterSelfMove) {
         const am = card.hooks.afterSelfMove;
-        effectsSet.add(`After: Move up to ${am.max || 2}`);
+        if (am.mode === 'close_or_retreat') {
+          effectsSet.add(`After: Close/Retreat ${am.amount || 1}`);
+        } else if (am.mode === 'advance_up_to') {
+          effectsSet.add(`After: Advance up to ${am.max || 2}`);
+        } else if (am.amount && !am.max) {
+          effectsSet.add(`After: Move ${am.amount}`);
+        } else if (am.min != null && am.min > 0) {
+          effectsSet.add(`After: Move ${am.min}–${am.max || am.min}`);
+        } else {
+          effectsSet.add(`After: Move up to ${am.max || 2}`);
+        }
       }
       for (const b of (simMe.boostsInPlay || [])) {
         const bo = b.card && b.card.boost;
@@ -1846,8 +1944,9 @@ const SimulateStrikePreview = (() => {
       simMe.pos = savedPos;
     }
     const endOfStrikePos = postAfterSpace != null ? postAfterSpace : simMe.pos;
-    if (hasOverchargeBoost && Math.abs(endOfStrikePos - simOpp.pos) <= overchargeRangeCap) {
-      totalOppLoss += 2;
+    const endOfStrikeDist = Math.abs(endOfStrikePos - simOpp.pos);
+    if (hasOverchargeBoost && endOfStrikeDist >= overchargeRangeMin && endOfStrikeDist <= overchargeRangeCap) {
+      totalOppLoss += overchargeLifeLoss;
       oppLifeAfter = Math.max(0, oppLifeBefore - totalOppLoss);
       oppLifeLoss = oppLifeBefore - oppLifeAfter;
       isPublicStateLethal = !hasStochasticVariance && totalOppLoss >= oppLifeBefore && oppLifeBefore > 0;

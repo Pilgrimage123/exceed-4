@@ -1,0 +1,54 @@
+{
+  "sourcePath": "assets/portraits/raw/mai.jpg",
+  "status": "approved",
+  "locked": false,
+  "backdrop": {
+    "mode": "black-matte",
+    "removeInteriorPockets": true,
+    "edgeDecontam": true,
+    "protectRects": [],
+    "seedBgPoints": [
+      [
+        0.05,
+        0.05
+      ],
+      [
+        0.95,
+        0.05
+      ],
+      [
+        0.05,
+        0.95
+      ],
+      [
+        0.95,
+        0.95
+      ]
+    ],
+    "unmultGlowRegions": []
+  },
+  "fullCrop": null,
+  "crop": {
+    "x": 304,
+    "y": 112,
+    "w": 384,
+    "h": 480
+  },
+  "popout": {
+    "enabled": true,
+    "panX": "-1%",
+    "zoomHeight": "114%",
+    "overhangMask": {
+      "maxY": 0.88,
+      "featherPx": 18,
+      "organicFade": true,
+      "edgeFeather": {
+        "leftPx": 10,
+        "rightPx": 10,
+        "topPx": 0
+      },
+      "excludePolys": []
+    }
+  },
+  "notes": "BlazBlue season custom fighter: Mai Natsume, violet-haired lancer in white-and-cobalt hooded tunic lunging with Gallia Sphyra spear and crimson-gold Variable Arts energy streaks"
+}

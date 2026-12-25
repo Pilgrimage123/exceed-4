@@ -2905,6 +2905,16 @@ function resolveAIStrikeRequest(request, rng, randomness = 0, ctx = null) {
       const valid = Array.isArray(request.validSpaces) ? request.validSpaces : [];
       return valid.length ? valid[Math.floor(rng() * valid.length)] : 0;
     }
+    if (request.type === 'zone_card_pick') {
+      const pool = Array.isArray(request.cards) ? request.cards : [];
+      if (pool.length === 0) return [];
+      const count = Math.max(1, request.count || 1);
+      return pool.slice(0, count).map(c => c.uid);
+    }
+    if (request.type === 'nested_attack_select') {
+      const cands = Array.isArray(request.cards) ? request.cards : [];
+      return cands.length ? cands[Math.floor(rng() * cands.length)].uid : null;
+    }
     return null;
   }
   if (request.type === 'grasp_move') {
@@ -3270,7 +3280,7 @@ function resolveAIStrikeRequest(request, rng, randomness = 0, ctx = null) {
       if (request.timing === 'before' && range) {
         if (d >= range[0] && d <= range[1]) sc += 100;
         else sc -= Math.abs(d - range[0]) * 10;
-      } else if (request.timing === 'after') {
+      } else if (request.timing === 'after' || request.timing === 'hit') {
         const isZoner = ctx && ctx.characterKey === 'dhalsim';
         sc += isZoner ? d * 4 : -Math.abs(d - 2) * 3;
       }
@@ -3383,6 +3393,22 @@ function resolveAIStrikeRequest(request, rng, randomness = 0, ctx = null) {
   }
   if (request.type === 'place_eddie') {
     return chooseEddieSpace({ ...request, rng, randomness: 0 });
+  }
+  if (request.type === 'zone_card_pick') {
+    const pool = Array.isArray(request.cards) ? request.cards : [];
+    if (pool.length === 0) return [];
+    const count = Math.max(1, request.count || 1);
+    if (request.allowDecline && request.fromZone === 'hand' && pool.length <= 2) return [];
+    return pool.slice(0, count).map(c => c.uid);
+  }
+  if (request.type === 'nested_attack_select') {
+    const cands = Array.isArray(request.cards) ? request.cards : [];
+    if (cands.length === 0) return null;
+    const dist = ctx && ctx.dist != null ? ctx.dist : 2;
+    const inRange = cands.filter(c => c.range && dist >= c.range[0] && dist <= c.range[1]);
+    if (inRange.length === 0) return null;
+    inRange.sort((a, b) => ((b.pow || 0) - (a.pow || 0)) || ((b.spd || 0) - (a.spd || 0)));
+    return inRange[0].uid;
   }
   return null;
 }

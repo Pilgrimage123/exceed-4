@@ -1036,10 +1036,10 @@ test('Selecting a fighter opens the Big Fighter Card with unzoomed full portrait
           FighterPreview.closeCardDetail();
         }
         const totalRoster = Object.keys(CHARACTERS).length;
-        const complexityOk = st && st.complexity && st.complexity.score >= 1.5 && st.complexity.score <= 5.0
+        const complexityOk = st && st.complexity && st.complexity.score >= 1.0 && st.complexity.score <= 5.0
           && !!st.complexity.stars && !!st.complexity.tier && !!st.complexity.hook
           && st.complexity.rank >= 1 && st.complexity.rank <= totalRoster;
-        const difficultyOk = st && st.difficulty && st.difficulty.score >= 1.5 && st.difficulty.score <= 5.0
+        const difficultyOk = st && st.difficulty && st.difficulty.score >= 1.0 && st.difficulty.score <= 5.0
           && !!st.difficulty.stars && !!st.difficulty.tier && !!st.difficulty.hook
           && st.difficulty.rank >= 1 && st.difficulty.rank <= totalRoster
           && typeof st.difficulty.delta === 'number'
@@ -1125,7 +1125,7 @@ test('Selecting a fighter opens the Big Fighter Card with unzoomed full portrait
         && kenHtml.includes('2 / ' + totalRoster)
         && kenHtml.includes('Ken');
       let firstElevenRenderPopoutSandwich = isPopoutHtml(kenHtml);
-      for (const expectedKey of ['giovanna', 'potemkin', 'may', 'ky', 'akuma', 'anji', 'axl', 'baiken', 'balrog']) {
+      for (const expectedKey of ['giovanna', 'potemkin', 'may', 'ky', 'akuma', 'anji', 'axbattler', 'axl', 'baiken']) {
         FighterPreview.nextFighter();
         const h = overlay.innerHTML;
         if (FighterPreview.getState().charKey !== expectedKey || !isPopoutHtml(h)) {

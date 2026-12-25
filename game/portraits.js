@@ -66,6 +66,16 @@ const FIGHTER_PHOTOS = {
   baraka: '/assets/portraits/photos/baraka.jpg',
   laura: '/assets/portraits/photos/laura.jpg',
   birdie: '/assets/portraits/photos/birdie.jpg',
+  gouken: '/assets/portraits/photos/gouken.jpg',
+  kenshi: '/assets/portraits/photos/kenshi.jpg',
+  kitana: '/assets/portraits/photos/kitana.jpg',
+  mai: '/assets/portraits/photos/mai.jpg',
+  urien: '/assets/portraits/photos/urien.jpg',
+  rachel: '/assets/portraits/photos/rachel.jpg',
+  axbattler: '/assets/portraits/photos/axbattler.jpg',
+  tyris: '/assets/portraits/photos/tyris.jpg',
+  gilius: '/assets/portraits/photos/gilius.jpg',
+  deathadder: '/assets/portraits/photos/deathadder.jpg',
 };
 
 const FIGHTER_HEADSHOTS = {
@@ -132,6 +142,16 @@ const FIGHTER_HEADSHOTS = {
   baraka: '/assets/portraits/headshots/baraka.jpg',
   laura: '/assets/portraits/headshots/laura.jpg',
   birdie: '/assets/portraits/headshots/birdie.jpg',
+  gouken: '/assets/portraits/headshots/gouken.jpg',
+  kenshi: '/assets/portraits/headshots/kenshi.jpg',
+  kitana: '/assets/portraits/headshots/kitana.jpg',
+  mai: '/assets/portraits/headshots/mai.jpg',
+  urien: '/assets/portraits/headshots/urien.jpg',
+  rachel: '/assets/portraits/headshots/rachel.jpg',
+  axbattler: '/assets/portraits/headshots/axbattler.jpg',
+  tyris: '/assets/portraits/headshots/tyris.jpg',
+  gilius: '/assets/portraits/headshots/gilius.jpg',
+  deathadder: '/assets/portraits/headshots/deathadder.jpg',
 };
 
 // FIGHTER_POPOUTS: two-layer transparent alpha-WebP cutout sets (base + overhang)
@@ -200,4 +220,14 @@ const FIGHTER_POPOUTS = {
   baraka: { base: '/assets/portraits/popouts/baraka_base.webp', overhang: '/assets/portraits/popouts/baraka_overhang.webp', panX: '-1%', zoomHeight: '114%' },
   laura: { base: '/assets/portraits/popouts/laura_base.webp', overhang: '/assets/portraits/popouts/laura_overhang.webp', panX: '-1%', zoomHeight: '114%' },
   birdie: { base: '/assets/portraits/popouts/birdie_base.webp', overhang: '/assets/portraits/popouts/birdie_overhang.webp', panX: '-1%', zoomHeight: '114%' },
+  gouken: { base: '/assets/portraits/popouts/gouken_base.webp', overhang: '/assets/portraits/popouts/gouken_overhang.webp', panX: '-1%', zoomHeight: '114%' },
+  kenshi: { base: '/assets/portraits/popouts/kenshi_base.webp', overhang: '/assets/portraits/popouts/kenshi_overhang.webp', panX: '-1%', zoomHeight: '114%' },
+  kitana: { base: '/assets/portraits/popouts/kitana_base.webp', overhang: '/assets/portraits/popouts/kitana_overhang.webp', panX: '-1%', zoomHeight: '114%' },
+  mai: { base: '/assets/portraits/popouts/mai_base.webp', overhang: '/assets/portraits/popouts/mai_overhang.webp', panX: '-1%', zoomHeight: '114%' },
+  urien: { base: '/assets/portraits/popouts/urien_base.webp', overhang: '/assets/portraits/popouts/urien_overhang.webp', panX: '-1%', zoomHeight: '114%' },
+  rachel: { base: '/assets/portraits/popouts/rachel_base.webp', overhang: '/assets/portraits/popouts/rachel_overhang.webp', panX: '-1%', zoomHeight: '114%' },
+  axbattler: { base: '/assets/portraits/popouts/axbattler_base.webp', overhang: '/assets/portraits/popouts/axbattler_overhang.webp', panX: '-1%', zoomHeight: '114%' },
+  tyris: { base: '/assets/portraits/popouts/tyris_base.webp', overhang: '/assets/portraits/popouts/tyris_overhang.webp', panX: '-1%', zoomHeight: '114%' },
+  gilius: { base: '/assets/portraits/popouts/gilius_base.webp', overhang: '/assets/portraits/popouts/gilius_overhang.webp', panX: '-1%', zoomHeight: '114%' },
+  deathadder: { base: '/assets/portraits/popouts/deathadder_base.webp', overhang: '/assets/portraits/popouts/deathadder_overhang.webp', panX: '-1%', zoomHeight: '114%' },
 };

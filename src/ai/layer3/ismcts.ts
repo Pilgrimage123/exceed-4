@@ -463,12 +463,20 @@ function pickFastRolloutStrikeSelection(
       const fatThresh = c.fatalityThreshold != null ? c.fatalityThreshold : 8;
       if (isFat && (!isInitiator || opp.life > fatThresh)) continue;
       const inRange = canCardReachAtDist(c, dist, player, opp, charDef, undefined, isInitiator);
+      const hooks = (c.hooks || {}) as Record<string, any>;
+      const defSpdBonus = !isInitiator && hooks.spdBonusIfDefending ? Number(hooks.spdBonusIfDefending) || 0 : 0;
+      const isWasHitCounter =
+        typeof c.text === 'string' && /Before:\s*If\s+you\s+were\s+hit\b/i.test(c.text) && (c.pow || 0) <= 2;
       let score = inRange
-        ? 1.8 + 0.35 * (c.pow || 0) + 0.32 * (c.spd || 0) + 0.2 * (c.arm || 0) + 0.12 * (c.grd || 0)
+        ? 1.8 + 0.35 * (c.pow || 0) + 0.32 * ((c.spd || 0) + defSpdBonus) + 0.2 * (c.arm || 0) + 0.12 * (c.grd || 0)
         : -0.6 + 0.15 * (c.arm || 0) + 0.1 * (c.grd || 0);
       if (c.alwaysMiss && !isInitiator) {
         // Defensive Block/Guard cards are viable only when holding solid ARM/GRD.
         score = Math.max(score, -0.15 + 0.22 * (c.arm || 0) + 0.18 * (c.grd || 0));
+      }
+      if (isWasHitCounter) {
+        if (isInitiator) score -= 2.2;
+        else if (inRange && (hooks.stunImmune || (c as Record<string, any>).stunImmune)) score += 2.2;
       }
       if (c.type === 'ultra' && inRange) score += 0.9;
       if (isFat && isInitiator && inRange && opp.life <= fatThresh) score += 8.0;
@@ -500,7 +508,7 @@ function pickFastRolloutStrikeSelection(
   if (!freeCrit && simEngine.canPayCritical(player) && sel.card && !sel.card.alwaysMiss) {
     const cardCost = getEffectiveCardGaugeCost(simEngine, player, sel.card);
     const remGauge = simEngine.gaugeCount(player) - cardCost;
-    const inRangeSel = !sel.fromWildSwing && canCardReachAtDist(sel.card, dist, player, opp, charDef, undefined, isInitiator);
+    const inRangeSel = canCardReachAtDist(sel.card, dist, player, opp, charDef, undefined, isInitiator);
     const critObj = sel.card.critical as Record<string, any> | undefined;
     const hasCritBefore = !!(critObj && typeof critObj.before === 'function');
     const baseRange = Array.isArray(sel.card.range) ? sel.card.range : null;
@@ -514,20 +522,62 @@ function pickFastRolloutStrikeSelection(
       dist >= baseRange[0] + critMinBonus &&
       dist <= baseRange[1] + critMaxBonus
     );
+    const isMutualCritChar = !!(charDef && charDef.grantsMutualCriticalPow);
     const hasCharCrit = !!(
-      (charDef && charDef.grantsMutualCriticalPow) ||
+      isMutualCritChar ||
       (charDef && charDef.extraCriticalStatsIfOpponentAtRange1 && dist === 1) ||
       (sel.fromWildSwing && charDef && charDef.wildSwingCriticalStatMods)
     );
     const hasCardCrit = !!sel.card.critical;
-    if (!wouldSelfWhiffCrit && remGauge >= 1 && (hasCharCrit || hasCardCrit) && (inRangeSel || sel.fromWildSwing)) {
+    if (!wouldSelfWhiffCrit && remGauge >= 1 && (hasCharCrit || hasCardCrit) && (inRangeSel || (!isMutualCritChar && sel.fromWildSwing))) {
       const exceedCost = typeof simEngine.exceedCostFor === 'function' ? simEngine.exceedCostFor(player) : 3;
-      const hasPowSynergyBoost = player.boostsInPlay.some(
-        (b) => b.card && b.card.boost && (b.card.boost.spdBonusIfBonusPowAtLeast || b.card.boost.doublePositivePowBonuses),
-      );
+      let activeSpdBoosts = 0;
+      let posPowBoosts = 0;
+      let hasSpdThresholdInPlay = false;
+      let spdThresh = 3;
+      let spdBonus = 0;
+      let hasDoublePowInPlay = !!(sel.card.hooks && (sel.card.hooks as Record<string, any>).doublePositivePowBonuses);
+      for (const b of player.boostsInPlay) {
+        const bb = b && b.card && b.card.boost;
+        if (!bb) continue;
+        activeSpdBoosts += ((bb.statMods && bb.statMods.spd) || bb.spd || 0);
+        const pMod = ((bb.statMods && bb.statMods.pow) || bb.pow || 0);
+        if (pMod > 0) posPowBoosts += pMod;
+        if (bb.doublePositivePowBonuses) hasDoublePowInPlay = true;
+        if (bb.spdBonusIfBonusPowAtLeast) {
+          hasSpdThresholdInPlay = true;
+          spdThresh = Number((bb.spdBonusIfBonusPowAtLeast as Record<string, any>).threshold) || 3;
+          spdBonus = Math.max(spdBonus, Number((bb.spdBonusIfBonusPowAtLeast as Record<string, any>).spd) || 3);
+        }
+      }
+      const hasPowSynergyBoost = hasSpdThresholdInPlay || hasDoublePowInPlay;
+      const critPow = player.exceeded ? 3 : 2;
+      const willTriggerIHM = hasSpdThresholdInPlay && (posPowBoosts + (sel.card.isEX ? 1 : 0) + critPow) * (hasDoublePowInPlay ? 2 : 1) >= spdThresh;
+      const effSpd = (sel.card.spd || 0) + (sel.card.isEX ? 1 : 0) + activeSpdBoosts + (willTriggerIHM ? spdBonus : 0);
+      const isNegativePowCardCrit = !!(critObj && critObj.statMods && Number(critObj.statMods.pow) < 0);
+      const negativePowCritJustified =
+        !isNegativePowCardCrit ||
+        willTriggerIHM ||
+        opp.life <= 6;
+      const mutualSpeedJustified =
+        !isMutualCritChar ||
+        willTriggerIHM ||
+        effSpd >= (isInitiator ? 4 : 5) ||
+        (opp.life <= 6 && effSpd >= 3);
       const canSpendWithoutBreakingExceed =
-        player.exceeded || exceedCost <= 0 || remGauge > exceedCost || opp.life <= 10 || hasPowSynergyBoost || hasCritBefore || needsCritForRange;
-      if (canSpendWithoutBreakingExceed && (hasCharCrit || hasCritBefore || needsCritForRange || hasPowSynergyBoost || opp.life <= 10 || isInitiator)) {
+        player.exceeded ||
+        exceedCost <= 0 ||
+        remGauge > exceedCost ||
+        opp.life <= 10 ||
+        (hasPowSynergyBoost && (player.exceeded || (hasDoublePowInPlay && opp.life <= 14))) ||
+        hasCritBefore ||
+        needsCritForRange;
+      if (
+        negativePowCritJustified &&
+        mutualSpeedJustified &&
+        canSpendWithoutBreakingExceed &&
+        (hasCharCrit || hasCritBefore || needsCritForRange || (hasPowSynergyBoost && player.exceeded) || opp.life <= 10 || isInitiator)
+      ) {
         const spent = simEngine.spendGauge(player, 1);
         player.discard.push(...spent);
         critPaid = true;

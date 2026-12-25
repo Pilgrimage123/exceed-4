@@ -1025,7 +1025,13 @@
           "grd": 0,
           "text": "Before: Close 1.\nHit: You may spend {1}. If you do, Ignore Guard.",
           "boostText": "Draw 3 and Strike.",
-          "hooks": {},
+          "hooks": {
+            "hitOptionalForceSpend": {
+              "max": 1,
+              "min": 1,
+              "ignoreGuard": true
+            }
+          },
           "boost": {
             "force": 1,
             "continuous": false,
@@ -1052,7 +1058,13 @@
           "grd": 4,
           "text": "Before: You may spend {1} for +1~2 RNG.\nAfter: You may Advance 2.",
           "boostText": "[+] +1 POW.\nNow: Strike.",
-          "hooks": {},
+          "hooks": {
+            "beforeOptionalForceSpend": {
+              "max": 1,
+              "min": 1,
+              "rangeMaxPerForce": 2
+            }
+          },
           "boost": {
             "force": 0,
             "continuous": true,
@@ -1337,7 +1349,13 @@
           },
           "boost": {
             "force": 0,
-            "continuous": false
+            "continuous": false,
+            "choice": {
+              "kind": "deck_peek_choice",
+              "mayDiscard": true
+            },
+            "forcedWildSwing": true,
+            "triggersStrike": true
           },
           "beforeMove": null
         },
@@ -1385,6 +1403,10 @@
           "boost": {
             "force": 1,
             "continuous": true,
+            "choice": {
+              "kind": "hand_to_deck_top",
+              "forcedWildSwing": true
+            },
             "triggersStrike": true
           },
           "beforeMove": null
@@ -1691,8 +1713,14 @@
           "arm": 0,
           "grd": 3,
           "text": "When you are hit, after Hit effects, +3 ARM for each card in your Gauge.\nBefore: Pull 1 or 2.",
-          "boostText": "Draw 2. Seal this and take another action.",
-          "hooks": {},
+          "hooks": {
+            "reactiveArmPerGauge": 3,
+            "beforeInteractiveMove": {
+              "kind": "self_pull",
+              "min": 1,
+              "max": 2
+            }
+          },
           "boost": {
             "force": 0,
             "continuous": false,
@@ -1778,7 +1806,12 @@
           "grd": 0,
           "text": "Before: Spend up to {3} for +0~1 RNG each.\nAfter: Retreat 2.",
           "boostText": "[+] -2~0 RNG.\nNow: Draw 1.",
-          "hooks": {},
+          "hooks": {
+            "beforeOptionalForceSpend": {
+              "max": 3,
+              "rangeMaxPerForce": 1
+            }
+          },
           "boost": {
             "force": 0,
             "continuous": true,
@@ -1996,10 +2029,16 @@
           "grd": 0,
           "text": "Before: Draw 1, then you may play a Boost from hand, ignoring cost (don't Strike or take additional actions).",
           "boostText": "Return a Continuous Boost from play to its owner's hand.\nDraw 1 or take another action.",
-          "hooks": {},
+          "hooks": {
+            "beforeOptionalFreeBoost": true
+          },
           "boost": {
             "force": 0,
-            "continuous": false
+            "continuous": false,
+            "choice": {
+              "kind": "boost_target_bounce",
+              "drawOrAction": true
+            }
           },
           "beforeMove": null
         },
@@ -2047,7 +2086,11 @@
           "hooks": {},
           "boost": {
             "force": 0,
-            "continuous": true
+            "continuous": true,
+            "nowDraw": 1,
+            "afterSelfMove": {
+              "amount": 1
+            }
           },
           "beforeMove": null
         },
@@ -2151,7 +2194,14 @@
           "grd": 0,
           "text": "Hit: You may add any card from your discard pile to Gauge.",
           "boostText": "[+] +1 SPD.\nNow: Advance 2, then Strike.\nAfter, Exceed: Return this to your hand.",
-          "hooks": {},
+          "hooks": {
+            "hitZonePick": {
+              "from": "discard",
+              "to": "gauge",
+              "count": 1,
+              "optional": true
+            }
+          },
           "boost": {
             "force": 1,
             "continuous": true,
@@ -2243,7 +2293,12 @@
             "rangeImmuneRanges": [
               4,
               5
-            ]
+            ],
+            "sustainAtRangeIfCost": {
+              "minRange": 4,
+              "maxRange": 5,
+              "cost": 1
+            }
           },
           "beforeMove": null
         },
@@ -2265,7 +2320,11 @@
           "hooks": {},
           "boost": {
             "force": 0,
-            "continuous": true
+            "continuous": true,
+            "beforeOptionalGaugeSpend": {
+              "max": 3,
+              "powPerGauge": 1
+            }
           },
           "beforeMove": null
         },
@@ -2358,7 +2417,9 @@
           "boost": {
             "force": 1,
             "continuous": true,
-            "stunImmune": true
+            "stunImmune": true,
+            "beforeIfWasHitPow": 3,
+            "beforeIfWasHitToGauge": true
           },
           "beforeMove": null
         },
@@ -2379,7 +2440,8 @@
           "text": "Stun Immunity. Your life cannot be reduced below 1 during this Strike.\nBefore: If you were hit, +6 POW and Close 8.\nHit: Advance 2.",
           "boostText": "[+] +0~1 RNG, +2 ARM, +2 GRD.",
           "hooks": {
-            "stunImmune": true
+            "stunImmune": true,
+            "lifeFloor": 1
           },
           "boost": {
             "force": 0,
@@ -2478,7 +2540,8 @@
               "kind": "advance",
               "min": 1,
               "max": 2
-            }
+            },
+            "hitOptionalSustainBoost": true
           },
           "boost": {
             "force": 0,
@@ -2508,7 +2571,8 @@
           "hooks": {},
           "boost": {
             "force": 0,
-            "continuous": true
+            "continuous": true,
+            "onEndOfStrikeReturnAttackToDeckTop": true
           },
           "beforeMove": null
         },
@@ -2583,7 +2647,11 @@
           "grd": 0,
           "text": "Before: You may discard one of your Continuous Boosts from play for +2 POW.",
           "boostText": "[+] Before: Pull 2.",
-          "hooks": {},
+          "hooks": {
+            "beforeOptionalDiscardOwnBoost": {
+              "powBonus": 2
+            }
+          },
           "boost": {
             "force": 0,
             "continuous": true,
@@ -2612,6 +2680,12 @@
               "kind": "advance",
               "min": 1,
               "max": 2
+            },
+            "afterZonePick": {
+              "from": "discard",
+              "to": "deck_top",
+              "count": 1,
+              "optional": true
             }
           },
           "boost": {
@@ -2775,7 +2849,8 @@
           "boost": {
             "cancelable": true,
             "force": 0,
-            "continuous": true
+            "continuous": true,
+            "onCleanupReturnAttackToHandAndGauge": true
           },
           "beforeMove": null
         },
@@ -2831,6 +2906,10 @@
             "continuous": true,
             "statMods": {
               "spd": 1
+            },
+            "choice": {
+              "kind": "opp_deck_peek",
+              "mayDiscard": true
             }
           },
           "beforeMove": null
@@ -2854,7 +2933,13 @@
           "boost": {
             "cancelable": true,
             "force": 0,
-            "continuous": false
+            "continuous": false,
+            "choice": {
+              "kind": "zone_to_hand",
+              "zone": "gauge",
+              "count": 1
+            },
+            "toGaugeInstead": true
           },
           "beforeMove": null
         },
@@ -2874,10 +2959,19 @@
           "grd": 4,
           "text": "Before: You may return a card from your Gauge to your hand. If you do, +2 POW.",
           "boostText": "Strike; after the opponent sets their attack (but before reveal), you may draw 1 or Advance 2.",
-          "hooks": {},
+          "hooks": {
+            "beforeZonePick": {
+              "from": "gauge",
+              "to": "hand",
+              "count": 1,
+              "optional": true,
+              "powBonusIfMoved": 2
+            }
+          },
           "boost": {
             "force": 0,
-            "continuous": false
+            "continuous": false,
+            "triggersStrike": true
           },
           "beforeMove": null
         },
@@ -2974,7 +3068,8 @@
             "cancelable": true,
             "force": 0,
             "continuous": true,
-            "rangeMaxBonus": 1
+            "rangeMaxBonus": 1,
+            "onHitChoice": "push_pull_1"
           },
           "beforeMove": {
             "kind": "close",
@@ -3244,7 +3339,12 @@
           "boost": {
             "cancelable": true,
             "force": 0,
-            "continuous": false
+            "continuous": false,
+            "nowDraw": 2,
+            "choice": {
+              "kind": "hand_to_deck_top",
+              "optional": true
+            }
           },
           "beforeMove": null
         },
@@ -3444,7 +3544,12 @@
             "cancelable": true,
             "force": 0,
             "continuous": true,
-            "nowDraw": 1
+            "nowDraw": 1,
+            "optionalForceSpendForPowOnHit": {
+              "max": 3,
+              "powPerForce": 1,
+              "pushPerForce": 1
+            }
           },
           "beforeMove": {
             "kind": "advance",
@@ -3551,7 +3656,12 @@
           "grd": 4,
           "text": "Hit: Draw 2.\nAfter: You may Advance or Retreat 2.",
           "boostText": "Advance or Retreat 2. If you Advanced past the opponent, draw 1 and return this to your hand.",
-          "hooks": {},
+          "hooks": {
+            "afterSelfMove": {
+              "mode": "advance_or_retreat",
+              "amount": 2
+            }
+          },
           "boost": {
             "cancelable": true,
             "force": 0,
@@ -3586,7 +3696,8 @@
             "continuous": true,
             "statMods": {
               "spd": 1
-            }
+            },
+            "hitChoice": "draw_or_advantage"
           },
           "beforeMove": null
         },
@@ -3606,7 +3717,11 @@
           "grd": 0,
           "text": "Hit: Push or Pull 1. Draw 1. The opponent must discard a random card.",
           "boostText": "[+] +1 POW.\nHit: Push or Pull 1. The opponent must discard a random card.",
-          "hooks": {},
+          "hooks": {
+            "interactiveHit": "grasp_move",
+            "moveMin": 1,
+            "moveMax": 1
+          },
           "boost": {
             "cancelable": true,
             "force": 0,
@@ -5556,7 +5671,12 @@
           "grd": 0,
           "text": "Before: If 3+ spaces behind opponent, +3 POW.\nHit: Move up to 8.",
           "boostText": "[+] +0~1 RNG and your attacks are Critical.\nCleanup: If not stunned, spend {1} to sustain.",
-          "hooks": {},
+          "hooks": {
+            "hitSelfMove": {
+              "min": 0,
+              "max": 8
+            }
+          },
           "boost": {
             "force": 1,
             "continuous": true,
@@ -5919,7 +6039,11 @@
               "pow": 2
             }
           },
-          "hooks": {},
+          "hooks": {
+            "afterSelfMove": {
+              "amount": 1
+            }
+          },
           "boost": {
             "force": 0,
             "continuous": true,
@@ -5982,6 +6106,12 @@
               "pow": 2
             }
           },
+          "hooks": {
+            "afterSelfMove": {
+              "min": 1,
+              "max": 2
+            }
+          },
           "boost": {
             "force": 0,
             "continuous": true,
@@ -6013,7 +6143,11 @@
               "pow": 2
             }
           },
-          "hooks": {},
+          "hooks": {
+            "hitSelfMove": {
+              "amount": 1
+            }
+          },
           "boost": {
             "force": 0,
             "continuous": false
@@ -6036,7 +6170,11 @@
           "grd": 5,
           "text": "Hit: Push 3.\nAfter: Move 2.",
           "boostText": "[+] +2 GRD and your attacks are Critical.\nCleanup: If you were not stunned, you may sustain this boost.",
-          "hooks": {},
+          "hooks": {
+            "afterSelfMove": {
+              "amount": 2
+            }
+          },
           "boost": {
             "force": 0,
             "continuous": true,
@@ -6188,6 +6326,9 @@
               "arm": 4
             }
           },
+          "hooks": {
+            "afterLoseAllArmor": true
+          },
           "boost": {
             "force": 0,
             "continuous": true,
@@ -6213,10 +6354,14 @@
           "text": "",
           "criticalText": "Critical, After: If you hit, you may return this card to the top of your deck. If you do, sustain one of your Boosts.",
           "boostText": "[+] After: If you hit, return your attack to the top of your deck and add this card to your Gauge.",
-          "critical": {},
+          "critical": {
+            "onHitReturnAttackToDeckTop": true,
+            "sustainBoostIfReturned": true
+          },
           "boost": {
             "force": 0,
-            "continuous": true
+            "continuous": true,
+            "onHitReturnAttackToDeckTopAndSelfToGauge": true
           },
           "beforeMove": null
         },
@@ -6279,7 +6424,11 @@
           "hooks": {},
           "boost": {
             "force": 2,
-            "continuous": false
+            "continuous": false,
+            "choice": {
+              "kind": "opp_hand_normals_discard",
+              "count": 3
+            }
           },
           "beforeMove": {
             "kind": "close",
@@ -6363,13 +6512,20 @@
           "grd": 0,
           "text": "Before: Advance 3. If you moved past the opponent during this movement, this attack does not hit.\nAfter: Place a card from your hand on top of your deck.",
           "boostText": "Move 3, then add a card from hand to Gauge.",
-          "hooks": {},
+          "hooks": {
+            "afterZonePick": {
+              "from": "hand",
+              "to": "deck_top",
+              "count": 1
+            }
+          },
           "boost": {
             "force": 1,
             "continuous": false,
             "choice": {
               "kind": "direction",
-              "amount": 3
+              "amount": 3,
+              "thenHandToGauge": true
             }
           },
           "beforeMove": {
@@ -6393,9 +6549,21 @@
           "grd": 0,
           "text": "After: If you hit, you may return this card to the top of your deck. If you do, add a card from hand to Gauge.",
           "boostText": "Look at the opponent's hand. Discard any number of cards from your hand, then Strike.",
+          "hooks": {
+            "onHitReturnAttackToDeckTop": true,
+            "hitZonePick": {
+              "zone": "hand",
+              "targetZone": "gauge"
+            }
+          },
           "boost": {
             "force": 1,
-            "continuous": false
+            "continuous": false,
+            "choice": {
+              "kind": "hand_multi_discard",
+              "revealOppHand": true
+            },
+            "triggersStrike": true
           },
           "beforeMove": null
         },
@@ -6441,7 +6609,11 @@
           "hooks": {},
           "boost": {
             "force": 0,
-            "continuous": false
+            "continuous": false,
+            "choice": {
+              "kind": "deck_peek_choice",
+              "mayStrikeOrGauge": true
+            }
           },
           "beforeMove": null
         },
@@ -6459,10 +6631,23 @@
           "alwaysMiss": true,
           "text": "Before: Advance up to 3. You may draw a card. Then, you may play and execute another attack from your hand (carrying out all its Before, Hit, and After triggers).",
           "boostText": "Search your deck for any card and add it to your hand. Discard until you have one card in hand. You may skip your draw step this turn.",
-          "hooks": {},
+          "hooks": {
+            "beforeInteractiveMove": {
+              "kind": "advance",
+              "min": 0,
+              "max": 3
+            },
+            "beforeInteractiveDraw": true,
+            "beforePlayNestedAttack": true
+          },
           "boost": {
             "force": 0,
-            "continuous": false
+            "continuous": false,
+            "choice": {
+              "kind": "deck_search",
+              "discardDownTo": 1,
+              "maySkipDraw": true
+            }
           },
           "beforeMove": {
             "kind": "advance",
@@ -6522,7 +6707,11 @@
           "hooks": {},
           "boost": {
             "force": 0,
-            "continuous": false
+            "continuous": false,
+            "choice": {
+              "kind": "hand_to_deck_top",
+              "maySkipDraw": true
+            }
           },
           "beforeMove": {
             "kind": "close",
@@ -6545,6 +6734,7 @@
           "shisso_buraiken"
         ]
       },
+      "endOfTurnDrawChoice": true,
       "normalsPool": "standard"
     },
     "mbison": {
@@ -6573,7 +6763,11 @@
           "criticalText": "Critical, Hit: Advance or Retreat 3.",
           "boostText": "If the opponent has more cards in hand than you, draw 3. Add this card to your Gauge.",
           "notes": "It's called Bison Dollars.",
-          "critical": {},
+          "critical": {
+            "hitSelfMove": {
+              "amount": 3
+            }
+          },
           "hooks": {},
           "boost": {
             "force": 0,
@@ -6604,7 +6798,12 @@
               "spd": 1
             }
           },
-          "hooks": {},
+          "hooks": {
+            "afterStunPushPull": {
+              "min": 0,
+              "max": 2
+            }
+          },
           "boost": {
             "force": 1,
             "continuous": true,
@@ -6630,7 +6829,12 @@
           "criticalText": "Critical, Hit: Advance or Retreat 3, then draw.",
           "boostText": "[+] +1 POW for each card in your Gauge (max 5)",
           "hooks": {},
-          "critical": {},
+          "critical": {
+            "hitSelfMove": {
+              "amount": 3,
+              "drawAfter": 1
+            }
+          },
           "boost": {
             "force": 1,
             "continuous": true,
@@ -10116,7 +10320,9 @@
           "boost": {
             "force": 0,
             "continuous": false,
-            "triggersStrike": true
+            "choice": {
+              "kind": "draw_or_strike"
+            }
           },
           "beforeMove": null
         },
@@ -10205,6 +10411,10 @@
             "cancelable": true,
             "force": 0,
             "continuous": true,
+            "choice": {
+              "kind": "opp_deck_peek",
+              "peekOnly": true
+            },
             "toGaugeIfHitThisStrike": true
           },
           "beforeMove": null
@@ -10691,6 +10901,10 @@
             "continuous": true,
             "statMods": {
               "spd": 1
+            },
+            "choice": {
+              "kind": "discard_continuous_boost",
+              "payCost": 1
             }
           },
           "beforeMove": null
@@ -10736,7 +10950,14 @@
           "grd": 0,
           "text": "Before: You may spend {2}. If you do, +3 POW and Ignore Armor.",
           "boostText": "[+] +1 POW and +1 ARM.\nNow: Strike; set your attack face-up.",
-          "hooks": {},
+          "hooks": {
+            "beforeOptionalForceSpend": {
+              "max": 2,
+              "min": 2,
+              "powBonus": 3,
+              "ignoreArmor": true
+            }
+          },
           "boost": {
             "force": 0,
             "continuous": true,
@@ -10744,7 +10965,8 @@
               "pow": 1,
               "arm": 1
             },
-            "triggersStrike": true
+            "triggersStrike": true,
+            "forcedFaceUp": true
           },
           "beforeMove": null
         },
@@ -10763,7 +10985,14 @@
           "grd": 5,
           "text": "Hit: You may spend {2}. If you do, +3 POW and draw 2.",
           "boostText": "Advance or Retreat 2. Draw 2. Discard a card.",
-          "hooks": {},
+          "hooks": {
+            "hitOptionalForceSpend": {
+              "max": 2,
+              "min": 2,
+              "powBonus": 3,
+              "drawBonus": 2
+            }
+          },
           "boost": {
             "cancelable": true,
             "force": 0,
@@ -10790,7 +11019,14 @@
           "grd": 6,
           "text": "After: You may spend {2}. If you do, +3 ARM and Close 2.",
           "boostText": "[+] +0~2 RNG, -2 SPD.\nHit: Draw 1.",
-          "hooks": {},
+          "hooks": {
+            "afterOptionalForceSpend": {
+              "max": 2,
+              "min": 2,
+              "armBonus": 3,
+              "closeBonus": 2
+            }
+          },
           "boost": {
             "cancelable": true,
             "force": 0,
@@ -11052,7 +11288,8 @@
           "boost": {
             "force": 0,
             "continuous": true,
-            "stunImmune": true
+            "stunImmune": true,
+            "powPerDamageTakenThisStrike": 1
           },
           "beforeMove": null
         },
@@ -11144,7 +11381,11 @@
           "grd": 0,
           "text": "Before: You may discard a Boost from your Boost area. If you do, +2 POW.\nAfter: Retreat 1.",
           "boostText": "[+] Your attack is EX.\nNow: The opponent may spend {2}. If they do, discard this (it is still Cancellable).",
-          "hooks": {},
+          "hooks": {
+            "beforeOptionalDiscardOwnBoost": {
+              "powBonus": 2
+            }
+          },
           "boost": {
             "cancelable": true,
             "force": 0,
@@ -11154,7 +11395,8 @@
               "spd": 1,
               "arm": 1,
               "grd": 1
-            }
+            },
+            "oppSpendForceToDiscard": 2
           },
           "beforeMove": null
         },
@@ -11184,7 +11426,8 @@
           },
           "boost": {
             "force": 0,
-            "continuous": true
+            "continuous": true,
+            "sharedAfterDamageAndDiscard": 3
           },
           "beforeMove": null
         },
@@ -11240,7 +11483,8 @@
             "statMods": {
               "grd": -6
             },
-            "nowDraw": 2
+            "nowDraw": 2,
+            "targetPlayer": "opponent"
           },
           "beforeMove": null
         },
@@ -11263,7 +11507,9 @@
           "boost": {
             "cancelable": true,
             "force": 0,
-            "continuous": true
+            "continuous": true,
+            "sharedBeforeAdvance": 1,
+            "sharedAfterDiscard": true
           },
           "beforeMove": null
         },
@@ -11612,7 +11858,12 @@
           "grd": 0,
           "text": "Before: If you initiated after moving 2 or more spaces, +2 POW.\nHit: Retreat 1. Advantage.",
           "boostText": "[+] +4 GRD.\nHit: Advantage.",
-          "hooks": {},
+          "hooks": {
+            "beforeIfInitiatorMovedMinSpacesPow": {
+              "minSpaces": 2,
+              "powBonus": 2
+            }
+          },
           "boost": {
             "cancelable": true,
             "force": 0,
@@ -11698,7 +11949,8 @@
             "continuous": true,
             "statMods": {
               "pow": 2
-            }
+            },
+            "discardOppRandomIfOppStunnedThisStrike": 2
           },
           "beforeMove": {
             "kind": "close",
@@ -12092,6 +12344,10 @@
             "continuous": true,
             "statMods": {
               "pow": 1
+            },
+            "choice": {
+              "kind": "discard_continuous_boost",
+              "payCost": 1
             }
           },
           "beforeMove": null
@@ -12574,7 +12830,8 @@
               6,
               7,
               8
-            ]
+            ],
+            "startOfTurnCloseAndDiscard": 2
           },
           "beforeMove": null
         },
@@ -15439,8 +15696,8 @@
       "isStreetFighter": false,
       "isMortalKombat": true,
       "isCustom": true,
-      "innateText": "Innate — When you initiate a Strike at Range 1, your attack has Ignore Armor.\nFINISH HIM! — Begins with Blade Impale (Fatality) set aside. Unlock it to hand when Exceeded and the opponent is at 7 or less Life.",
-      "exceedText": "Exceeded — When you Exceed, Advance 2 and draw 1 card. When you initiate a Strike at Range 1–2, your attack has +1 POW and Ignore Armor.\nFINISH HIM! — Unlock Blade Impale to hand when the opponent is at 7 or less Life.",
+      "innateText": "Innate — When you initiate a Strike at Range 1, your attack has Ignore Armor.",
+      "exceedText": "Exceeded — When you Exceed, Advance 2 and draw 1 card. When you initiate a Strike at Range 1–2, your attack has +1 POW and Ignore Armor.",
       "blurb": "Ferocious Tarkatan warlord wielding twin retractable forearm blades. Shreds armored defenses at close range, inflicts direct bleed with Gutted, and finishes rivals with Blade Impale.",
       "specials": [
         {
@@ -16199,6 +16456,2480 @@
       },
       "preferredExceedReserveGauge": 2,
       "normalsPool": "standard"
+    },
+    "gouken": {
+      "key": "gouken",
+      "name": "Gouken",
+      "exceedCost": 3,
+      "isStreetFighter": true,
+      "isCustom": true,
+      "innateText": "Innate — After a Strike in which you were defending, if you were hit and not Stunned, add the top card of your deck to your Gauge and the opponent loses 1 Life.",
+      "exceedText": "Exceeded — When you Exceed, gain 2 Life and draw 1 card. While defending in a Strike, your attacks have +1 ARM. After a Strike in which you were defending, if you were hit and not Stunned, add the top card of your deck to your Gauge and the opponent loses 2 Life.",
+      "blurb": "Grandmaster of the Fist of Nothingness. Absorbs hits on defense without flinching, turning every survived blow into Gauge and counter-chi Life Loss before unleashing Kongoshin and Denjin Hadoken.",
+      "specials": [
+        {
+          "key": "gouken_gohadoken",
+          "name": "Gohadoken",
+          "type": "special",
+          "owner": "gouken",
+          "range": [
+            2,
+            5
+          ],
+          "pow": 3,
+          "spd": 4,
+          "arm": 0,
+          "grd": 0,
+          "text": "Hit: Push 1.",
+          "criticalText": "+1 POW, +1 SPD.",
+          "boostText": "[+] +0~1 RNG, +1 ARM.",
+          "hooks": {},
+          "critical": {
+            "statMods": {
+              "pow": 1,
+              "spd": 1
+            }
+          },
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "rangeMaxBonus": 1,
+            "statMods": {
+              "arm": 1
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "gouken_kongoshin",
+          "name": "Kongoshin",
+          "type": "special",
+          "owner": "gouken",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 4,
+          "spd": 2,
+          "arm": 2,
+          "grd": 5,
+          "text": "Before: If you were hit this Strike, +2 POW and Ignore Guard.\nHit: Push 2.",
+          "criticalText": "+1 ARM, +2 GRD.",
+          "boostText": "[+] +1 ARM, +2 GRD. When defending, +1 POW.",
+          "hooks": {},
+          "critical": {
+            "statMods": {
+              "arm": 1,
+              "grd": 2
+            }
+          },
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "arm": 1,
+              "grd": 2
+            },
+            "defenderStatMods": {
+              "pow": 1
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "gouken_tatsumaki_gorasen",
+          "name": "Tatsumaki Gorasen",
+          "type": "special",
+          "owner": "gouken",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 4,
+          "spd": 4,
+          "arm": 1,
+          "grd": 3,
+          "text": "Hit: Push 2. Draw 1.",
+          "criticalText": "+1 POW, +1 ARM.",
+          "boostText": "[+] +1 POW, +1 ARM. Stun Immunity.",
+          "hooks": {},
+          "critical": {
+            "statMods": {
+              "pow": 1,
+              "arm": 1
+            }
+          },
+          "boost": {
+            "force": 1,
+            "continuous": true,
+            "statMods": {
+              "pow": 1,
+              "arm": 1
+            },
+            "stunImmune": true
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "gouken_senkugoshoha",
+          "name": "Senkugoshoha",
+          "type": "special",
+          "owner": "gouken",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 5,
+          "spd": 3,
+          "arm": 1,
+          "grd": 3,
+          "text": "Before: Close 2.\nHit: Push 2.",
+          "criticalText": "+2 POW.",
+          "boostText": "Close 2, then Strike.",
+          "hooks": {},
+          "critical": {
+            "statMods": {
+              "pow": 2
+            }
+          },
+          "boost": {
+            "force": 0,
+            "continuous": false,
+            "triggersStrike": true
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 2,
+            "upTo": false
+          }
+        },
+        {
+          "key": "gouken_hyakkishu",
+          "name": "Hyakkishu",
+          "type": "special",
+          "owner": "gouken",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 4,
+          "spd": 5,
+          "arm": 0,
+          "grd": 2,
+          "text": "Before: Advance 2. Ignore Armor.",
+          "criticalText": "Hit: Gain Advantage.",
+          "boostText": "Retreat 2. Gain 1 Life.",
+          "hooks": {
+            "ignoreArmor": true
+          },
+          "critical": {},
+          "boost": {
+            "force": 0,
+            "continuous": false
+          },
+          "beforeMove": {
+            "kind": "advance",
+            "amount": 2,
+            "upTo": false
+          }
+        },
+        {
+          "key": "gouken_forbidden_shoryuken",
+          "name": "Forbidden Shoryuken",
+          "type": "ultra",
+          "owner": "gouken",
+          "gaugeCost": 2,
+          "range": [
+            1,
+            2
+          ],
+          "pow": 6,
+          "spd": 4,
+          "arm": 1,
+          "grd": 4,
+          "text": "When defending, +2 SPD and +1 ARM.\nHit: Push 2.",
+          "criticalText": "+2 POW. Ignore Guard.",
+          "boostText": "Gain 2 Life. Draw 1.",
+          "hooks": {
+            "spdBonusIfDefending": 2,
+            "armBonusIfDefending": 1
+          },
+          "critical": {
+            "statMods": {
+              "pow": 2
+            },
+            "ignoreGuard": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": false
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "gouken_denjin_hadoken",
+          "name": "Denjin Hadoken",
+          "type": "ultra",
+          "owner": "gouken",
+          "gaugeCost": 3,
+          "range": [
+            2,
+            6
+          ],
+          "pow": 6,
+          "spd": 5,
+          "arm": 0,
+          "grd": 2,
+          "text": "Ignore Guard.\nHit: Push 3.",
+          "criticalText": "+2 POW. Ignore Armor.",
+          "boostText": "[+] +2 POW, +1 ARM.",
+          "hooks": {
+            "ignoreGuard": true
+          },
+          "critical": {
+            "statMods": {
+              "pow": 2
+            },
+            "ignoreArmor": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "pow": 2,
+              "arm": 1
+            }
+          },
+          "beforeMove": null
+        }
+      ],
+      "silhouettePose": "grounded_guard",
+      "persona": {
+        "style": "counter",
+        "preferredRanges": [
+          2,
+          4
+        ],
+        "aggression": 0.44,
+        "defensiveHabit": 0.72,
+        "signatureKeys": [
+          "gouken_kongoshin",
+          "gouken_gohadoken",
+          "gouken_forbidden_shoryuken",
+          "gouken_denjin_hadoken"
+        ]
+      },
+      "preferredExceedReserveGauge": 2,
+      "normalsPool": "standard"
+    },
+    "kenshi": {
+      "key": "kenshi",
+      "name": "Kenshi",
+      "exceedCost": 3,
+      "isStreetFighter": false,
+      "isMortalKombat": true,
+      "isCustom": true,
+      "innateText": "Innate — While defending in a Strike at Range 2-4, your attacks have +1 SPD and +1 ARM.",
+      "exceedText": "Exceeded — When you Exceed, draw 1 card and Retreat 1. While defending in a Strike at Range 2-4, your attacks have +1 POW, +1 SPD, and +1 ARM. Hit (Defending): Push 1.",
+      "blurb": "Blind telekinetic swordsman wielding the ancestral blade Sento. Commands midrange defense at Range 2–4, reflects projectiles into Gauge and Life Loss with Blade Reflect, and finishes foes with Telekinetic Shred.",
+      "specials": [
+        {
+          "key": "kenshi_spirit_charge",
+          "name": "Spirit Charge",
+          "type": "special",
+          "owner": "kenshi",
+          "range": [
+            2,
+            4
+          ],
+          "pow": 4,
+          "spd": 4,
+          "arm": 0,
+          "grd": 2,
+          "text": "Hit: Push 2.",
+          "boostText": "[+] +1 SPD, +0~1 RNG.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "spd": 1
+            },
+            "rangeMaxBonus": 1
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "kenshi_blade_reflect",
+          "name": "Blade Reflect",
+          "type": "special",
+          "owner": "kenshi",
+          "range": [
+            1,
+            3
+          ],
+          "pow": 3,
+          "spd": 3,
+          "arm": 1,
+          "grd": 4,
+          "text": "Attacks at Range 3 or greater do not hit you. When the opponent's attack misses, they lose 1 Life and add the top card of your deck to your Gauge.",
+          "boostText": "[+] +1 ARM, +2 GRD.",
+          "hooks": {
+            "rangeImmuneRanges": [
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ]
+          },
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "arm": 1,
+              "grd": 2
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "kenshi_tele_flurry",
+          "name": "Tele-Flurry",
+          "type": "special",
+          "owner": "kenshi",
+          "range": [
+            2,
+            4
+          ],
+          "pow": 4,
+          "spd": 5,
+          "arm": 0,
+          "grd": 0,
+          "text": "Ignore Armor.\nHit: Push 1.",
+          "boostText": "[+] +2 POW.",
+          "hooks": {
+            "ignoreArmor": true
+          },
+          "boost": {
+            "force": 1,
+            "continuous": true,
+            "statMods": {
+              "pow": 2
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "kenshi_rising_karma",
+          "name": "Rising Karma",
+          "type": "special",
+          "owner": "kenshi",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 4,
+          "spd": 3,
+          "arm": 1,
+          "grd": 3,
+          "text": "When defending, +2 SPD.\nHit: Push 2. Gain Advantage.",
+          "boostText": "[+] When defending, +1 POW, +1 SPD, +1 ARM.",
+          "hooks": {
+            "spdBonusIfDefending": 2
+          },
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "defenderStatMods": {
+              "pow": 1,
+              "spd": 1,
+              "arm": 1
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "kenshi_telekinetic_push",
+          "name": "Telekinetic Push",
+          "type": "special",
+          "owner": "kenshi",
+          "range": [
+            2,
+            5
+          ],
+          "pow": 3,
+          "spd": 4,
+          "arm": 0,
+          "grd": 2,
+          "text": "Hit: Push 3. Draw 1.",
+          "boostText": "Retreat 1, then Strike.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": false,
+            "triggersStrike": true
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "kenshi_sento_slash",
+          "name": "Sento Slash",
+          "type": "ultra",
+          "owner": "kenshi",
+          "gaugeCost": 2,
+          "range": [
+            2,
+            4
+          ],
+          "pow": 5,
+          "spd": 5,
+          "arm": 1,
+          "grd": 3,
+          "text": "Ignore Guard.\nHit: Push 2. Gain Advantage.",
+          "boostText": "Retreat 2. Draw 1.",
+          "hooks": {
+            "ignoreGuard": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": false
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "kenshi_spectral_tempest",
+          "name": "Spectral Tempest",
+          "type": "ultra",
+          "owner": "kenshi",
+          "gaugeCost": 3,
+          "range": [
+            2,
+            5
+          ],
+          "pow": 7,
+          "spd": 5,
+          "arm": 1,
+          "grd": 2,
+          "text": "Ignore Armor.\nHit: Push 3.",
+          "boostText": "[+] +2 POW, +1 SPD.",
+          "hooks": {
+            "ignoreArmor": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "pow": 2,
+              "spd": 1
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "kenshi_telekinetic_shred",
+          "name": "Telekinetic Shred",
+          "type": "fatality",
+          "owner": "kenshi",
+          "copies": 1,
+          "isFatality": true,
+          "fatalityThreshold": 7,
+          "gaugeCost": 2,
+          "range": [
+            2,
+            4
+          ],
+          "pow": 5,
+          "spd": 5,
+          "arm": 0,
+          "grd": 0,
+          "text": "FINISH HIM! (Unlock when Exceeded and opponent is at 7 or less Life. Initiate only.)\nIgnore Armor.\nHit: If this deals damage, you win the game.\nCleanup: Remove this card from the game.",
+          "boostText": "Fatality: Cannot be played as a Boost, spent for Force, or discarded.",
+          "hooks": {
+            "ignoreArmor": true,
+            "winIfDealsDamage": true
+          },
+          "beforeMove": null
+        }
+      ],
+      "silhouettePose": "grounded_guard",
+      "persona": {
+        "style": "counter",
+        "preferredRanges": [
+          2,
+          4
+        ],
+        "aggression": 0.46,
+        "defensiveHabit": 0.7,
+        "signatureKeys": [
+          "kenshi_blade_reflect",
+          "kenshi_spirit_charge",
+          "kenshi_sento_slash",
+          "kenshi_spectral_tempest"
+        ]
+      },
+      "preferredExceedReserveGauge": 2,
+      "normalsPool": "standard"
+    },
+    "kitana": {
+      "key": "kitana",
+      "name": "Kitana",
+      "exceedCost": 3,
+      "isStreetFighter": false,
+      "isMortalKombat": true,
+      "isCustom": true,
+      "innateText": "Innate — When you initiate a Strike at Range 3 or greater, your attack has +1 SPD.",
+      "exceedText": "Exceeded — When you Exceed, Retreat 2 and draw 1 card. When you initiate a Strike at Range 3 or greater, your attack has +1 POW and +1 SPD. Hit (Range 3+): You may Retreat 1.",
+      "blurb": "Princess of Edenia wielding twin razor-edged war fans. Keeps rivals locked at Range 3–6 with blistering Fan Toss speed, traps approaches inside Fan Lift, and executes with Royal Decapitation.",
+      "specials": [
+        {
+          "key": "kitana_fan_toss",
+          "name": "Fan Toss",
+          "type": "special",
+          "owner": "kitana",
+          "range": [
+            2,
+            6
+          ],
+          "pow": 3,
+          "spd": 5,
+          "arm": 0,
+          "grd": 0,
+          "text": "Hit: Push 1. Draw 1.",
+          "boostText": "[+] +0~1 RNG, +1 SPD.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "rangeMaxBonus": 1,
+            "statMods": {
+              "spd": 1
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "kitana_fan_lift",
+          "name": "Fan Lift",
+          "type": "special",
+          "owner": "kitana",
+          "range": [
+            2,
+            4
+          ],
+          "pow": 3,
+          "spd": 4,
+          "arm": 0,
+          "grd": 2,
+          "text": "Opponent cannot move during this Strike.\nHit: Gain Advantage.",
+          "boostText": "[+] Opponent cannot move during this Strike. +1 POW.",
+          "hooks": {
+            "opponentCannotMoveDuringStrike": true
+          },
+          "boost": {
+            "force": 1,
+            "continuous": true,
+            "opponentCannotMove": true,
+            "statMods": {
+              "pow": 1
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "kitana_square_boost",
+          "name": "Square Boost",
+          "type": "special",
+          "owner": "kitana",
+          "range": [
+            1,
+            3
+          ],
+          "pow": 4,
+          "spd": 4,
+          "arm": 0,
+          "grd": 2,
+          "text": "Before: Retreat 1 or 2.\nHit: Push 2.",
+          "boostText": "Retreat 2, then Strike.",
+          "hooks": {
+            "beforeInteractiveMove": {
+              "kind": "self_retreat",
+              "min": 1,
+              "max": 2
+            }
+          },
+          "boost": {
+            "force": 0,
+            "continuous": false,
+            "triggersStrike": true
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "kitana_throat_slice",
+          "name": "Throat Slice",
+          "type": "special",
+          "owner": "kitana",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 4,
+          "spd": 5,
+          "arm": 0,
+          "grd": 0,
+          "text": "Before: Advance 2. Ignore Armor.\nAfter: Retreat 2.",
+          "boostText": "[+] +2 POW.",
+          "hooks": {
+            "ignoreArmor": true
+          },
+          "boost": {
+            "force": 1,
+            "continuous": true,
+            "statMods": {
+              "pow": 2
+            }
+          },
+          "beforeMove": {
+            "kind": "advance",
+            "amount": 2,
+            "upTo": false
+          }
+        },
+        {
+          "key": "kitana_edenian_razors",
+          "name": "Edenian Razors",
+          "type": "special",
+          "owner": "kitana",
+          "range": [
+            1,
+            3
+          ],
+          "pow": 3,
+          "spd": 3,
+          "arm": 1,
+          "grd": 4,
+          "text": "Hit: Push 2.\nAfter: Retreat 1.",
+          "boostText": "[+] +1 ARM, +2 GRD. Sustain: If you were not Stunned.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "arm": 1,
+              "grd": 2
+            },
+            "sustainIfNotStunned": true
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "kitana_fan_nado",
+          "name": "Fan-Nado",
+          "type": "ultra",
+          "owner": "kitana",
+          "gaugeCost": 2,
+          "range": [
+            2,
+            5
+          ],
+          "pow": 5,
+          "spd": 5,
+          "arm": 0,
+          "grd": 2,
+          "text": "Hit: Push 2. Gain Advantage.",
+          "boostText": "Retreat 2. Draw 1.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": false
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "kitana_royal_storm",
+          "name": "Royal Storm",
+          "type": "ultra",
+          "owner": "kitana",
+          "gaugeCost": 3,
+          "range": [
+            3,
+            6
+          ],
+          "pow": 7,
+          "spd": 5,
+          "arm": 0,
+          "grd": 2,
+          "text": "Ignore Guard.\nHit: Push 3.",
+          "boostText": "[+] +2 POW, +0~1 RNG.",
+          "hooks": {
+            "ignoreGuard": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "pow": 2
+            },
+            "rangeMaxBonus": 1
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "kitana_royal_decapitation",
+          "name": "Royal Decapitation",
+          "type": "fatality",
+          "owner": "kitana",
+          "copies": 1,
+          "isFatality": true,
+          "fatalityThreshold": 7,
+          "gaugeCost": 2,
+          "range": [
+            2,
+            5
+          ],
+          "pow": 5,
+          "spd": 5,
+          "arm": 0,
+          "grd": 0,
+          "text": "FINISH HIM! (Unlock when Exceeded and opponent is at 7 or less Life. Initiate only.)\nIgnore Armor.\nHit: If this deals damage, you win the game.\nCleanup: Remove this card from the game.",
+          "boostText": "Fatality: Cannot be played as a Boost, spent for Force, or discarded.",
+          "hooks": {
+            "ignoreArmor": true,
+            "winIfDealsDamage": true
+          },
+          "beforeMove": null
+        }
+      ],
+      "silhouettePose": "leaning_chamber",
+      "persona": {
+        "style": "zoner",
+        "preferredRanges": [
+          3,
+          6
+        ],
+        "aggression": 0.54,
+        "defensiveHabit": 0.58,
+        "signatureKeys": [
+          "kitana_fan_toss",
+          "kitana_fan_lift",
+          "kitana_fan_nado",
+          "kitana_royal_storm"
+        ]
+      },
+      "preferredExceedReserveGauge": 2,
+      "normalsPool": "standard"
+    },
+    "mai": {
+      "key": "mai",
+      "name": "Mai Natsume",
+      "exceedCost": 3,
+      "isStreetFighter": false,
+      "isCustom": true,
+      "innateText": "Innate — When you initiate a Strike at Range 2 or 3, your attack has +1 POW.",
+      "exceedText": "Exceeded — When you Exceed, draw 1 card. When you initiate a Strike at Range 2 or 3, your attack has +1 POW and +1 SPD. Hit (Range 2-3): You may Push 1 or Pull 1.",
+      "blurb": "Precision BlazBlue lancer wielding Gallia Sphyra. Slices through midrange footsies at exact Range 2–3, glides into spear-tip sweet spots with Tsukihana and Suzuran, and controls spacing with Overdrive.",
+      "specials": [
+        {
+          "key": "mai_outseal",
+          "name": "Outseal",
+          "type": "special",
+          "owner": "mai",
+          "range": [
+            2,
+            4
+          ],
+          "pow": 4,
+          "spd": 4,
+          "arm": 0,
+          "grd": 0,
+          "text": "Hit: Push 1.\nAfter: Retreat 1.",
+          "boostText": "[+] +1 SPD, +0~1 RNG.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "spd": 1
+            },
+            "rangeMaxBonus": 1
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "mai_suzuran",
+          "name": "Suzuran",
+          "type": "special",
+          "owner": "mai",
+          "range": [
+            2,
+            3
+          ],
+          "pow": 4,
+          "spd": 5,
+          "arm": 0,
+          "grd": 2,
+          "text": "Before: Close 1.\nHit: Gain Advantage.",
+          "boostText": "Move up to 2, then Strike.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": false,
+            "triggersStrike": true,
+            "choice": {
+              "kind": "self_move_up_to",
+              "max": 2
+            }
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 1,
+            "upTo": false
+          }
+        },
+        {
+          "key": "mai_gallia_sphyra",
+          "name": "Gallia Sphyra",
+          "type": "special",
+          "owner": "mai",
+          "range": [
+            2,
+            5
+          ],
+          "pow": 4,
+          "spd": 4,
+          "arm": 0,
+          "grd": 0,
+          "text": "Ignore Armor.\nHit: Pull 2. Draw 1.",
+          "boostText": "[+] +2 POW.",
+          "hooks": {
+            "ignoreArmor": true
+          },
+          "boost": {
+            "force": 1,
+            "continuous": true,
+            "statMods": {
+              "pow": 2
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "mai_tsukihana",
+          "name": "Tsukihana",
+          "type": "special",
+          "owner": "mai",
+          "range": [
+            1,
+            3
+          ],
+          "pow": 4,
+          "spd": 4,
+          "arm": 0,
+          "grd": 2,
+          "text": "Before: Retreat 1.\nHit: Push 1.",
+          "boostText": "[+] +1 POW, +1 SPD.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "pow": 1,
+              "spd": 1
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "mai_kagetsu",
+          "name": "Kagetsu",
+          "type": "special",
+          "owner": "mai",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 4,
+          "spd": 3,
+          "arm": 1,
+          "grd": 3,
+          "text": "Hit: Push 2.\nAfter: Retreat 1.",
+          "boostText": "[+] +1 ARM, +2 GRD.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "arm": 1,
+              "grd": 2
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "mai_shikizakura",
+          "name": "Shikizakura",
+          "type": "ultra",
+          "owner": "mai",
+          "gaugeCost": 2,
+          "range": [
+            2,
+            4
+          ],
+          "pow": 6,
+          "spd": 5,
+          "arm": 0,
+          "grd": 2,
+          "text": "Ignore Guard.\nHit: Push 2. Gain Advantage.",
+          "boostText": "Move up to 2. Draw 1.",
+          "hooks": {
+            "ignoreGuard": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": false,
+            "choice": {
+              "kind": "self_move_up_to",
+              "max": 2
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "mai_senhime",
+          "name": "Senhime",
+          "type": "ultra",
+          "owner": "mai",
+          "gaugeCost": 3,
+          "range": [
+            2,
+            4
+          ],
+          "pow": 7,
+          "spd": 5,
+          "arm": 1,
+          "grd": 3,
+          "text": "Before: Close 1. Ignore Armor.\nHit: Push 2.",
+          "boostText": "[+] +2 POW, +1 SPD.",
+          "hooks": {
+            "ignoreArmor": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "pow": 2,
+              "spd": 1
+            }
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 1,
+            "upTo": false
+          }
+        },
+        {
+          "key": "mai_himeyuri",
+          "name": "Himeyuri",
+          "type": "ultra",
+          "owner": "mai",
+          "gaugeCost": 4,
+          "isAstral": true,
+          "copies": 1,
+          "range": [
+            2,
+            4
+          ],
+          "pow": 10,
+          "spd": 6,
+          "arm": 1,
+          "grd": 4,
+          "text": "Ignore Armor and Ignore Guard.\nHit: Push 3.",
+          "boostText": "Move up to 2. Draw 2. Seal this card and take another action.",
+          "hooks": {
+            "ignoreArmor": true,
+            "ignoreGuard": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": false,
+            "bonusAction": true,
+            "sealAfterUse": true,
+            "choice": {
+              "kind": "self_move_up_to",
+              "max": 2
+            }
+          },
+          "beforeMove": null
+        }
+      ],
+      "silhouettePose": "leaning_chamber",
+      "persona": {
+        "style": "footsies",
+        "preferredRanges": [
+          2,
+          3
+        ],
+        "aggression": 0.62,
+        "defensiveHabit": 0.48,
+        "signatureKeys": [
+          "mai_gallia_sphyra",
+          "mai_suzuran",
+          "mai_shikizakura",
+          "mai_senhime"
+        ]
+      },
+      "preferredExceedReserveGauge": 2,
+      "overdrive": {
+        "text": "Choose one: Advance 1, Retreat 1, or Draw 1."
+      },
+      "normalsPool": "standard"
+    },
+    "urien": {
+      "key": "urien",
+      "name": "Urien",
+      "exceedCost": 4,
+      "isStreetFighter": true,
+      "isCustom": true,
+      "innateText": "Innate — While you have a Continuous Boost in play, your attacks have +1 POW. Once per Strike, when you Push or Pull the opponent while you have a Continuous Boost in play, they lose 1 Life.",
+      "exceedText": "Exceeded — When you Exceed, draw 1 card and Push 2. While you have a Continuous Boost in play, your attacks have +1 POW and +1 ARM, and once per Strike when you Push or Pull the opponent, they lose 2 Life.",
+      "blurb": "Illuminati powerhouse and Aegis Reflector setup bruiser. Plants sustained barriers that supercharge every Push and Pull into extra mirror-bounce Life Loss while locking rivals down.",
+      "specials": [
+        {
+          "key": "urien_metallic_sphere",
+          "name": "Metallic Sphere",
+          "type": "special",
+          "owner": "urien",
+          "range": [
+            2,
+            5
+          ],
+          "pow": 3,
+          "spd": 4,
+          "arm": 0,
+          "grd": 0,
+          "text": "Hit: Push 1.",
+          "criticalText": "+1 POW, +1 SPD.",
+          "boostText": "[+] +0~1 RNG, +1 SPD. Sustain: If you were not Stunned.",
+          "hooks": {},
+          "critical": {
+            "statMods": {
+              "pow": 1,
+              "spd": 1
+            }
+          },
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "rangeMaxBonus": 1,
+            "statMods": {
+              "spd": 1
+            },
+            "sustainIfNotStunned": true
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "urien_chariot_tackle",
+          "name": "Chariot Tackle",
+          "type": "special",
+          "owner": "urien",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 5,
+          "spd": 4,
+          "arm": 0,
+          "grd": 2,
+          "text": "Before: Close 2.\nHit: Push 2.",
+          "criticalText": "Ignore Guard.",
+          "boostText": "Close 2, then Strike.",
+          "hooks": {},
+          "critical": {
+            "ignoreGuard": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": false,
+            "triggersStrike": true
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 2,
+            "upTo": false
+          }
+        },
+        {
+          "key": "urien_dangerous_headbutt",
+          "name": "Dangerous Headbutt",
+          "type": "special",
+          "owner": "urien",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 4,
+          "spd": 4,
+          "arm": 1,
+          "grd": 4,
+          "text": "Hit: Push 2. Gain Advantage.",
+          "criticalText": "+2 POW.",
+          "boostText": "[+] +1 ARM, +2 GRD. Sustain: If you were not Stunned.",
+          "hooks": {},
+          "critical": {
+            "statMods": {
+              "pow": 2
+            }
+          },
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "arm": 1,
+              "grd": 2
+            },
+            "sustainIfNotStunned": true
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "urien_violence_knee_drop",
+          "name": "Violence Knee Drop",
+          "type": "special",
+          "owner": "urien",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 4,
+          "spd": 5,
+          "arm": 0,
+          "grd": 2,
+          "text": "Before: Advance 1 or 2. Ignore Armor.\nHit: Push 1.",
+          "criticalText": "+1 POW, +1 SPD.",
+          "boostText": "[+] +2 POW.",
+          "hooks": {
+            "ignoreArmor": true,
+            "beforeInteractiveMove": {
+              "kind": "self_advance",
+              "min": 1,
+              "max": 2
+            }
+          },
+          "critical": {
+            "statMods": {
+              "pow": 1,
+              "spd": 1
+            }
+          },
+          "boost": {
+            "force": 1,
+            "continuous": true,
+            "statMods": {
+              "pow": 2
+            }
+          },
+          "beforeMove": {
+            "kind": "advance",
+            "amount": 2,
+            "upTo": true
+          }
+        },
+        {
+          "key": "urien_temporal_thunder",
+          "name": "Temporal Thunder",
+          "type": "special",
+          "owner": "urien",
+          "range": [
+            2,
+            4
+          ],
+          "pow": 4,
+          "spd": 3,
+          "arm": 1,
+          "grd": 2,
+          "text": "Hit: Pull 2.",
+          "criticalText": "Ignore Armor.",
+          "boostText": "Draw 1. Add the top card of your deck to your Gauge.",
+          "hooks": {},
+          "critical": {
+            "ignoreArmor": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": false
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "urien_aegis_reflector",
+          "name": "Aegis Reflector",
+          "type": "ultra",
+          "owner": "urien",
+          "gaugeCost": 2,
+          "range": [
+            1,
+            3
+          ],
+          "pow": 5,
+          "spd": 4,
+          "arm": 1,
+          "grd": 4,
+          "text": "Opponent cannot move during this Strike.\nHit: Push 2. Gain Advantage.",
+          "criticalText": "+2 POW.",
+          "boostText": "[+] Opponent cannot move during this Strike. +1 POW, +1 ARM. Sustain: If you were not Stunned.",
+          "hooks": {
+            "opponentCannotMoveDuringStrike": true
+          },
+          "critical": {
+            "statMods": {
+              "pow": 2
+            }
+          },
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "opponentCannotMove": true,
+            "statMods": {
+              "pow": 1,
+              "arm": 1
+            },
+            "sustainIfNotStunned": true
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "urien_tyrant_slaughter",
+          "name": "Tyrant Slaughter",
+          "type": "ultra",
+          "owner": "urien",
+          "gaugeCost": 3,
+          "range": [
+            1,
+            2
+          ],
+          "pow": 7,
+          "spd": 5,
+          "arm": 1,
+          "grd": 3,
+          "text": "Before: Close 2. Ignore Guard.\nHit: Push 3.",
+          "criticalText": "+2 POW. Ignore Armor.",
+          "boostText": "Close 2. Draw 1.",
+          "hooks": {
+            "ignoreGuard": true
+          },
+          "critical": {
+            "statMods": {
+              "pow": 2
+            },
+            "ignoreArmor": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": false
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 2,
+            "upTo": false
+          }
+        }
+      ],
+      "silhouettePose": "grounded_guard",
+      "persona": {
+        "style": "setup",
+        "preferredRanges": [
+          1,
+          4
+        ],
+        "aggression": 0.62,
+        "defensiveHabit": 0.5,
+        "signatureKeys": [
+          "urien_aegis_reflector",
+          "urien_metallic_sphere",
+          "urien_chariot_tackle",
+          "urien_tyrant_slaughter"
+        ]
+      },
+      "preferredExceedReserveGauge": 2,
+      "normalsPool": "standard"
+    },
+    "rachel": {
+      "key": "rachel",
+      "name": "Rachel Alucard",
+      "exceedCost": 3,
+      "isStreetFighter": false,
+      "isCustom": true,
+      "innateText": "Innate — Action: Push 1 or Pull 1.",
+      "exceedText": "Exceeded — When you Exceed, draw 1 card and Push 2. Action: Push 1 or Pull 1 and draw 1. While you have a Continuous Boost in play, your attacks have +1 SPD and +0~1 RNG.",
+      "blurb": "Aristocratic BlazBlue vampire mistress of Silpheed wind and lightning-rod traps. Shifts rivals every turn with wind currents, sustains Tiny Lobelia shock zones at Range 2–4, and freezes escapes with George XIII.",
+      "specials": [
+        {
+          "key": "rachel_tiny_lobelia",
+          "name": "Tiny Lobelia",
+          "type": "special",
+          "owner": "rachel",
+          "range": [
+            2,
+            5
+          ],
+          "pow": 3,
+          "spd": 4,
+          "arm": 0,
+          "grd": 0,
+          "text": "Hit: Push 1.",
+          "boostText": "[+] End of Strike: If the opponent is at Range 2-4, they lose 1 Life. Sustain: If you were not Stunned.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "onEndOfStrikeMinRange": 2,
+            "onEndOfStrikeMaxRange": 4,
+            "onEndOfStrikeLifeLoss": 1,
+            "sustainIfNotStunned": true
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "rachel_george_xiii",
+          "name": "George XIII",
+          "type": "special",
+          "owner": "rachel",
+          "range": [
+            2,
+            4
+          ],
+          "pow": 4,
+          "spd": 3,
+          "arm": 1,
+          "grd": 3,
+          "text": "Opponent cannot move during this Strike.\nHit: Push 1.",
+          "boostText": "[+] Opponent cannot move during this Strike. +1 ARM. Sustain: If you were not Stunned.",
+          "hooks": {
+            "opponentCannotMoveDuringStrike": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "opponentCannotMove": true,
+            "statMods": {
+              "arm": 1
+            },
+            "sustainIfNotStunned": true
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "rachel_sword_iris",
+          "name": "Sword Iris",
+          "type": "special",
+          "owner": "rachel",
+          "range": [
+            2,
+            5
+          ],
+          "pow": 4,
+          "spd": 5,
+          "arm": 0,
+          "grd": 0,
+          "text": "Ignore Armor.\nHit: Push 1.",
+          "boostText": "[+] +2 POW.",
+          "hooks": {
+            "ignoreArmor": true
+          },
+          "boost": {
+            "force": 1,
+            "continuous": true,
+            "statMods": {
+              "pow": 2
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "rachel_impish_gypsophila",
+          "name": "Impish Gypsophila",
+          "type": "special",
+          "owner": "rachel",
+          "range": [
+            1,
+            3
+          ],
+          "pow": 4,
+          "spd": 4,
+          "arm": 0,
+          "grd": 2,
+          "text": "Hit: Push 2. Gain Advantage.",
+          "boostText": "Retreat 1, then Strike.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": false,
+            "triggersStrike": true
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "rachel_pumpkin",
+          "name": "Pumpkin",
+          "type": "special",
+          "owner": "rachel",
+          "range": [
+            2,
+            4
+          ],
+          "pow": 4,
+          "spd": 4,
+          "arm": 0,
+          "grd": 2,
+          "text": "Hit: Pull 2. Draw 1.",
+          "boostText": "[+] +1 POW, +1 SPD. Sustain: If you were not Stunned.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "pow": 1,
+              "spd": 1
+            },
+            "sustainIfNotStunned": true
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "rachel_baden_baden_lily",
+          "name": "Baden-Baden Lily",
+          "type": "ultra",
+          "owner": "rachel",
+          "gaugeCost": 2,
+          "range": [
+            2,
+            5
+          ],
+          "pow": 5,
+          "spd": 5,
+          "arm": 0,
+          "grd": 2,
+          "text": "Ignore Guard.\nHit: Push 2. Gain Advantage.",
+          "boostText": "Push 2. Draw 1.",
+          "hooks": {
+            "ignoreGuard": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": false
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "rachel_tempest_dahlia",
+          "name": "Tempest Dahlia",
+          "type": "ultra",
+          "owner": "rachel",
+          "gaugeCost": 3,
+          "range": [
+            2,
+            6
+          ],
+          "pow": 7,
+          "spd": 5,
+          "arm": 1,
+          "grd": 2,
+          "text": "Ignore Armor.\nHit: Push 3.",
+          "boostText": "[+] +2 POW, +1 SPD.",
+          "hooks": {
+            "ignoreArmor": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "pow": 2,
+              "spd": 1
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "rachel_clownish_calendula",
+          "name": "Clownish Calendula",
+          "type": "ultra",
+          "owner": "rachel",
+          "gaugeCost": 4,
+          "isAstral": true,
+          "copies": 1,
+          "range": [
+            2,
+            5
+          ],
+          "pow": 10,
+          "spd": 5,
+          "arm": 1,
+          "grd": 4,
+          "text": "Ignore Armor and Ignore Guard.\nHit: Push 4.",
+          "boostText": "Push 2. Draw 2. Seal this card and take another action.",
+          "hooks": {
+            "ignoreArmor": true,
+            "ignoreGuard": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": false,
+            "bonusAction": true,
+            "sealAfterUse": true
+          },
+          "beforeMove": null
+        }
+      ],
+      "silhouettePose": "leaning_chamber",
+      "persona": {
+        "style": "setup",
+        "preferredRanges": [
+          2,
+          5
+        ],
+        "aggression": 0.5,
+        "defensiveHabit": 0.62,
+        "signatureKeys": [
+          "rachel_tiny_lobelia",
+          "rachel_george_xiii",
+          "rachel_baden_baden_lily",
+          "rachel_tempest_dahlia"
+        ]
+      },
+      "preferredExceedReserveGauge": 2,
+      "overdrive": {
+        "text": "Choose one: Push 1, Pull 1, or Draw 1."
+      },
+      "action": {
+        "needsDirection": true,
+        "directionPrompt": "Push 1 or Pull 1",
+        "directionLabels": {
+          "advance": "Pull 1",
+          "retreat": "Push 1"
+        },
+        "planning": {
+          "base": 0.35,
+          "wantsOutOfRange": true,
+          "exceededBonus": 0.2,
+          "moveAmount": 1,
+          "exceededDraws": 1
+        }
+      },
+      "normalsPool": "standard"
+    },
+    "axbattler": {
+      "key": "axbattler",
+      "name": "Ax Battler",
+      "exceedCost": 3,
+      "isStreetFighter": false,
+      "isMortalKombat": false,
+      "isGoldenAxe": true,
+      "isCustom": true,
+      "innateText": "Innate — Once per Strike, when your attack Pushes the opponent (even against the edge of the arena), draw 1 card.",
+      "exceedText": "Exceeded — When you Exceed, Push 1 and draw 1 card. Your Special and Ultra Attacks at Range 2-4 have +1 POW and +1 GRD. Once per Strike, when your attack Pushes the opponent, draw 1 card.",
+      "blurb": "Barbarian broadsword champion from Golden Axe. Turns every knockback Push into card draw and dominates midrange footsies at Range 2–4 once Exceeded.",
+      "specials": [
+        {
+          "key": "ax_broadsword_slash",
+          "name": "Broadsword Slash",
+          "type": "special",
+          "owner": "axbattler",
+          "range": [
+            2,
+            3
+          ],
+          "pow": 4,
+          "spd": 4,
+          "arm": 0,
+          "grd": 3,
+          "text": "Hit: Push 1.",
+          "boostText": "[+] +1 POW, +1 SPD.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "pow": 1,
+              "spd": 1
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "ax_flying_tackle",
+          "name": "Flying Tackle",
+          "type": "special",
+          "owner": "axbattler",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 4,
+          "spd": 5,
+          "arm": 0,
+          "grd": 1,
+          "text": "Before: Close 2.\nHit: Push 1.",
+          "boostText": "Advance 1 or Retreat 1. Draw 1.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": false,
+            "nowDraw": 1,
+            "choice": {
+              "kind": "direction",
+              "amount": 1
+            }
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 2,
+            "upTo": false
+          }
+        },
+        {
+          "key": "ax_chicken_leg_bizarrian",
+          "name": "Chicken Leg Bizarrian",
+          "type": "special",
+          "owner": "axbattler",
+          "range": [
+            1,
+            3
+          ],
+          "pow": 5,
+          "spd": 3,
+          "arm": 1,
+          "grd": 3,
+          "text": "Before: Close 1.\nHit: Push 2.",
+          "boostText": "[+] Now: Retreat 2. +1 POW.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "pow": 1
+            }
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 1,
+            "upTo": false
+          }
+        },
+        {
+          "key": "ax_earth_tremor",
+          "name": "Earth Tremor",
+          "type": "special",
+          "owner": "axbattler",
+          "range": [
+            2,
+            4
+          ],
+          "pow": 3,
+          "spd": 4,
+          "arm": 0,
+          "grd": 2,
+          "text": "Ignore Armor.\nHit: Push 1.",
+          "boostText": "[+] +0~1 RNG, +1 SPD.",
+          "hooks": {
+            "ignoreArmor": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "rangeMaxBonus": 1,
+            "statMods": {
+              "spd": 1
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "ax_barbarian_parry",
+          "name": "Barbarian Parry",
+          "type": "special",
+          "owner": "axbattler",
+          "range": [
+            1,
+            3
+          ],
+          "pow": 4,
+          "spd": 3,
+          "arm": 1,
+          "grd": 4,
+          "text": "If the opponent initiated, +2 SPD.\nHit: Push 1.",
+          "boostText": "Retreat 1. Add this card to your Gauge.",
+          "hooks": {
+            "spdBonusIfDefending": 2
+          },
+          "boost": {
+            "force": 0,
+            "continuous": false,
+            "toGaugeInstead": true
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "ax_volcano_eruption",
+          "name": "Volcano Eruption",
+          "type": "ultra",
+          "owner": "axbattler",
+          "gaugeCost": 2,
+          "range": [
+            2,
+            4
+          ],
+          "pow": 5,
+          "spd": 4,
+          "arm": 0,
+          "grd": 2,
+          "text": "Hit: Push 2.",
+          "boostText": "Push 2. Draw 1.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": false,
+            "nowDraw": 1
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "ax_earthshaker",
+          "name": "Earthshaker",
+          "type": "ultra",
+          "owner": "axbattler",
+          "gaugeCost": 3,
+          "range": [
+            1,
+            3
+          ],
+          "pow": 6,
+          "spd": 4,
+          "arm": 1,
+          "grd": 4,
+          "text": "Ignore Guard.\nHit: Push 2.",
+          "boostText": "[+] +2 POW, +2 SPD.",
+          "hooks": {
+            "ignoreGuard": true
+          },
+          "boost": {
+            "force": 1,
+            "continuous": true,
+            "statMods": {
+              "pow": 2,
+              "spd": 2
+            }
+          },
+          "beforeMove": null
+        }
+      ],
+      "silhouettePose": "leaning_chamber",
+      "persona": {
+        "style": "footsies",
+        "preferredRanges": [
+          2,
+          3
+        ],
+        "aggression": 0.56,
+        "defensiveHabit": 0.52,
+        "signatureKeys": [
+          "ax_broadsword_slash",
+          "ax_chicken_leg_bizarrian",
+          "ax_earth_tremor",
+          "ax_earthshaker"
+        ]
+      },
+      "preferredExceedReserveGauge": 2,
+      "pushDrawCards": 1,
+      "normalsPool": "standard"
+    },
+    "tyris": {
+      "key": "tyris",
+      "name": "Tyris Flare",
+      "exceedCost": 3,
+      "isStreetFighter": false,
+      "isMortalKombat": false,
+      "isGoldenAxe": true,
+      "isCustom": true,
+      "innateText": "Innate — At Cleanup, if you still have at least 1 Continuous Boost in play and were not Stunned this Strike, add the top card of your deck to your Gauge.",
+      "exceedText": "Exceeded — When you Exceed, draw 1 card and Retreat 1. While you have at least 1 Continuous Boost in play, your Special and Ultra Attacks have +1 POW and +1 SPD. At Cleanup, if you still have at least 1 Continuous Boost in play and were not Stunned, add the top card of your deck to your Gauge.",
+      "blurb": "Crimson-armored Amazon flame warrior holding supreme nine-potion fire magic. Sustains wards and Magic Potions through Cleanup to brew Gauge toward Dragon's Breath.",
+      "specials": [
+        {
+          "key": "tyris_amazon_saber",
+          "name": "Amazon Saber",
+          "type": "special",
+          "owner": "tyris",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 4,
+          "spd": 4,
+          "arm": 0,
+          "grd": 1,
+          "text": "Before: Close 1.\nHit: Gain Advantage.",
+          "boostText": "[+] +1 POW. Sustain: If you were not Stunned.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "pow": 1
+            },
+            "sustainIfNotStunned": true
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 1,
+            "upTo": false
+          }
+        },
+        {
+          "key": "tyris_red_dragon_mount",
+          "name": "Red Dragon Mount",
+          "type": "special",
+          "owner": "tyris",
+          "range": [
+            1,
+            3
+          ],
+          "pow": 4,
+          "spd": 4,
+          "arm": 0,
+          "grd": 2,
+          "text": "Before: Advance 2.\nHit: Push 1.",
+          "boostText": "[+] Now: Advance 2 or Retreat 2. +1 POW.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "pow": 1
+            },
+            "choice": {
+              "kind": "direction",
+              "amount": 2
+            }
+          },
+          "beforeMove": {
+            "kind": "advance",
+            "amount": 2,
+            "upTo": false
+          }
+        },
+        {
+          "key": "tyris_ember_bolt",
+          "name": "Ember Bolt",
+          "type": "special",
+          "owner": "tyris",
+          "range": [
+            2,
+            5
+          ],
+          "pow": 3,
+          "spd": 4,
+          "arm": 0,
+          "grd": 0,
+          "text": "Hit: Push 1.",
+          "boostText": "[+] +0~1 RNG, +1 POW. Sustain: If you were not Stunned.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "rangeMaxBonus": 1,
+            "statMods": {
+              "pow": 1
+            },
+            "sustainIfNotStunned": true
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "tyris_flame_ward",
+          "name": "Flame Ward",
+          "type": "special",
+          "owner": "tyris",
+          "range": [
+            1,
+            3
+          ],
+          "pow": 3,
+          "spd": 3,
+          "arm": 1,
+          "grd": 4,
+          "text": "Hit: Draw 1.",
+          "boostText": "[+] +1 ARM, +2 GRD. Sustain: If you were not Stunned.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "arm": 1,
+              "grd": 2
+            },
+            "sustainIfNotStunned": true
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "tyris_magic_potion",
+          "name": "Magic Potion",
+          "type": "special",
+          "owner": "tyris",
+          "range": [
+            2,
+            4
+          ],
+          "pow": 3,
+          "spd": 3,
+          "arm": 0,
+          "grd": 2,
+          "text": "Ignore Armor.\nHit: Add the top card of your deck to your Gauge.",
+          "boostText": "[+] +1 SPD. At the start of your next turn, add this to your Gauge.",
+          "hooks": {
+            "ignoreArmor": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "spd": 1
+            },
+            "expireToGaugeAtStartOfNextTurn": true
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "tyris_fire_pillars",
+          "name": "Fire Pillars",
+          "type": "ultra",
+          "owner": "tyris",
+          "gaugeCost": 2,
+          "range": [
+            2,
+            4
+          ],
+          "pow": 5,
+          "spd": 4,
+          "arm": 0,
+          "grd": 2,
+          "text": "Hit: Push 2.",
+          "boostText": "[+] Now: Draw 1. +1 POW, +1 SPD.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "nowDraw": 1,
+            "statMods": {
+              "pow": 1,
+              "spd": 1
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "tyris_dragons_breath",
+          "name": "Dragon's Breath",
+          "type": "ultra",
+          "owner": "tyris",
+          "gaugeCost": 4,
+          "range": [
+            1,
+            5
+          ],
+          "pow": 7,
+          "spd": 3,
+          "arm": 0,
+          "grd": 3,
+          "text": "Ignore Guard.\nHit: Push 3.",
+          "boostText": "[+] +3 POW.",
+          "hooks": {
+            "ignoreGuard": true
+          },
+          "boost": {
+            "force": 1,
+            "continuous": true,
+            "statMods": {
+              "pow": 3
+            }
+          },
+          "beforeMove": null
+        }
+      ],
+      "silhouettePose": "leaning_chamber",
+      "persona": {
+        "style": "setup",
+        "preferredRanges": [
+          2,
+          4
+        ],
+        "aggression": 0.54,
+        "defensiveHabit": 0.48,
+        "signatureKeys": [
+          "tyris_ember_bolt",
+          "tyris_flame_ward",
+          "tyris_magic_potion",
+          "tyris_dragons_breath"
+        ]
+      },
+      "preferredExceedReserveGauge": 2,
+      "normalsPool": "standard"
+    },
+    "gilius": {
+      "key": "gilius",
+      "name": "Gilius Thunderhead",
+      "exceedCost": 3,
+      "isStreetFighter": false,
+      "isMortalKombat": false,
+      "isGoldenAxe": true,
+      "isCustom": true,
+      "innateText": "Innate — When you defend with a Special or Ultra Attack, it has +1 GRD. Whenever you are hit by an attack and not Stunned, your Special or Ultra Attack has +2 POW.",
+      "exceedText": "Exceeded — When you Exceed, Close 2 and draw 1 card. When you defend with a Special or Ultra Attack, it has +1 ARM and +1 GRD. Whenever you are hit by an attack and not Stunned, your Special or Ultra Attack has +3 POW.",
+      "blurb": "Stubborn veteran dwarf wielding his double-headed battle-axe and snapping thunderbolts. Fortifies defending Specials and Ultras with Guard and answers every survived blow with brutal counter-swings.",
+      "specials": [
+        {
+          "key": "gilius_battle_axe_cleave",
+          "name": "Battle-Axe Cleave",
+          "type": "special",
+          "owner": "gilius",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 4,
+          "spd": 2,
+          "arm": 1,
+          "grd": 5,
+          "text": "You cannot be Pushed or Pulled.",
+          "boostText": "[+] +2 ARM, +1 GRD.",
+          "hooks": {
+            "movementImmune": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "arm": 2,
+              "grd": 1
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "gilius_dwarven_headbutt",
+          "name": "Dwarven Headbutt",
+          "type": "special",
+          "owner": "gilius",
+          "range": [
+            1,
+            1
+          ],
+          "pow": 4,
+          "spd": 4,
+          "arm": 1,
+          "grd": 3,
+          "text": "Before: Close 2.\nHit: Push 1.",
+          "boostText": "Close 2, then Strike.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": false,
+            "nowClose": 2,
+            "triggersStrike": true
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 2,
+            "upTo": false
+          }
+        },
+        {
+          "key": "gilius_iron_beard_overhead",
+          "name": "Iron-Beard Overhead",
+          "type": "special",
+          "owner": "gilius",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 4,
+          "spd": 3,
+          "arm": 0,
+          "grd": 4,
+          "text": "Ignore Armor.\nHit: Push 2.",
+          "boostText": "[+] +1 POW, +2 GRD.",
+          "hooks": {
+            "ignoreArmor": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "pow": 1,
+              "grd": 2
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "gilius_dwarven_tackle",
+          "name": "Dwarven Tackle",
+          "type": "special",
+          "owner": "gilius",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 4,
+          "spd": 4,
+          "arm": 0,
+          "grd": 3,
+          "text": "Before: Advance 1.\nHit: Gain Advantage.",
+          "boostText": "[+] +1 SPD, +2 GRD.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "spd": 1,
+              "grd": 2
+            }
+          },
+          "beforeMove": {
+            "kind": "advance",
+            "amount": 1,
+            "upTo": false
+          }
+        },
+        {
+          "key": "gilius_storm_brace",
+          "name": "Storm Brace",
+          "type": "special",
+          "owner": "gilius",
+          "range": [
+            1,
+            3
+          ],
+          "pow": 3,
+          "spd": 2,
+          "arm": 2,
+          "grd": 4,
+          "text": "Hit: Draw 1.",
+          "boostText": "[+] +2 ARM. If you were hit this Strike, add this to your Gauge.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "arm": 2
+            },
+            "toGaugeIfWasHitThisStrike": true
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "gilius_thunder_bolt",
+          "name": "Thunder Bolt",
+          "type": "ultra",
+          "owner": "gilius",
+          "gaugeCost": 1,
+          "range": [
+            1,
+            3
+          ],
+          "pow": 4,
+          "spd": 4,
+          "arm": 0,
+          "grd": 4,
+          "text": "Hit: Push 1. Gain Advantage.",
+          "boostText": "[+] +1 POW, +1 ARM, +2 GRD.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "pow": 1,
+              "arm": 1,
+              "grd": 2
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "gilius_thunderheads_wrath",
+          "name": "Thunderhead's Wrath",
+          "type": "ultra",
+          "owner": "gilius",
+          "gaugeCost": 2,
+          "range": [
+            1,
+            2
+          ],
+          "pow": 5,
+          "spd": 3,
+          "arm": 2,
+          "grd": 5,
+          "text": "Ignore Guard.\nHit: Push 2.",
+          "boostText": "[+] +2 POW, +2 ARM.",
+          "hooks": {
+            "ignoreGuard": true
+          },
+          "boost": {
+            "force": 1,
+            "continuous": true,
+            "statMods": {
+              "pow": 2,
+              "arm": 2
+            }
+          },
+          "beforeMove": null
+        }
+      ],
+      "silhouettePose": "grounded_guard",
+      "persona": {
+        "style": "counter",
+        "preferredRanges": [
+          1,
+          2
+        ],
+        "aggression": 0.48,
+        "defensiveHabit": 0.68,
+        "signatureKeys": [
+          "gilius_battle_axe_cleave",
+          "gilius_storm_brace",
+          "gilius_thunder_bolt",
+          "gilius_thunderheads_wrath"
+        ]
+      },
+      "preferredExceedReserveGauge": 2,
+      "normalsPool": "standard"
+    },
+    "deathadder": {
+      "key": "deathadder",
+      "name": "Death Adder",
+      "exceedCost": 4,
+      "isStreetFighter": false,
+      "isMortalKombat": false,
+      "isGoldenAxe": true,
+      "isCustom": true,
+      "innateText": "Innate — Your Special and Ultra Attacks at Range 1 have Ignore Armor.",
+      "exceedText": "Exceeded — When you Exceed, Pull 2 (without pulling past you) and draw 1 card. Your Special and Ultra Attacks at Range 1 have Ignore Armor and +2 POW.",
+      "blurb": "Obsidian-armored conqueror wielding the stolen Golden Axe. Reels foes into Range 1 where Specials and Ultras shear straight through Armor before bringing down Wrath of the Golden Axe.",
+      "specials": [
+        {
+          "key": "deathadder_golden_axe_overhead",
+          "name": "Golden Axe Overhead",
+          "type": "special",
+          "owner": "deathadder",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 6,
+          "spd": 2,
+          "arm": 1,
+          "grd": 4,
+          "text": "Hit: Pull 1 (not past you).",
+          "boostText": "[+] +1 POW, +1 ARM.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "pow": 1,
+              "arm": 1
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "deathadder_tyrants_choke_slam",
+          "name": "Tyrant's Choke Slam",
+          "type": "special",
+          "owner": "deathadder",
+          "range": [
+            1,
+            1
+          ],
+          "pow": 5,
+          "spd": 4,
+          "arm": 0,
+          "grd": 2,
+          "text": "Hit: Gain Advantage.",
+          "boostText": "Pull 2 (not past you).",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": false
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "deathadder_axe_shoulder_charge",
+          "name": "Axe Shoulder Charge",
+          "type": "special",
+          "owner": "deathadder",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 4,
+          "spd": 3,
+          "arm": 2,
+          "grd": 4,
+          "text": "Before: Close 2.",
+          "boostText": "[+] Now: Close 1. +1 ARM, +2 GRD.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "nowClose": 1,
+            "statMods": {
+              "arm": 1,
+              "grd": 2
+            }
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 2,
+            "upTo": false
+          }
+        },
+        {
+          "key": "deathadder_golden_axe_shockwave",
+          "name": "Golden Axe Shockwave",
+          "type": "special",
+          "owner": "deathadder",
+          "range": [
+            2,
+            5
+          ],
+          "pow": 4,
+          "spd": 3,
+          "arm": 0,
+          "grd": 0,
+          "text": "Hit: Pull 2 (not past you).",
+          "boostText": "[+] Now: Pull 1 (not past you). +1 POW.",
+          "hooks": {},
+          "boost": {
+            "force": 0,
+            "continuous": true,
+            "statMods": {
+              "pow": 1
+            }
+          },
+          "beforeMove": null
+        },
+        {
+          "key": "deathadder_iron_march",
+          "name": "Iron March",
+          "type": "special",
+          "owner": "deathadder",
+          "range": [
+            1,
+            2
+          ],
+          "pow": 5,
+          "spd": 2,
+          "arm": 1,
+          "grd": 5,
+          "text": "Before: Close 2. You cannot be Pushed or Pulled.",
+          "boostText": "Close 1. Add this card to your Gauge.",
+          "hooks": {
+            "movementImmune": true
+          },
+          "boost": {
+            "force": 0,
+            "continuous": false,
+            "toGaugeInstead": true,
+            "nowClose": 1
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 2,
+            "upTo": false
+          }
+        },
+        {
+          "key": "deathadder_crushing_judgment",
+          "name": "Crushing Judgment",
+          "type": "ultra",
+          "owner": "deathadder",
+          "gaugeCost": 2,
+          "range": [
+            1,
+            2
+          ],
+          "pow": 6,
+          "spd": 3,
+          "arm": 1,
+          "grd": 4,
+          "text": "Before: Close 2.\nHit: Pull 1 (not past you).",
+          "boostText": "Close 2, then Strike.",
+          "hooks": {},
+          "boost": {
+            "force": 1,
+            "continuous": false,
+            "nowClose": 2,
+            "triggersStrike": true
+          },
+          "beforeMove": {
+            "kind": "close",
+            "amount": 2,
+            "upTo": false
+          }
+        },
+        {
+          "key": "deathadder_wrath_of_the_golden_axe",
+          "name": "Wrath of the Golden Axe",
+          "type": "ultra",
+          "owner": "deathadder",
+          "gaugeCost": 4,
+          "range": [
+            1,
+            1
+          ],
+          "pow": 9,
+          "spd": 2,
+          "arm": 2,
+          "grd": 6,
+          "text": "Ignore Guard.",
+          "boostText": "[+] +3 POW, +1 ARM.",
+          "hooks": {
+            "ignoreGuard": true
+          },
+          "boost": {
+            "force": 1,
+            "continuous": true,
+            "statMods": {
+              "pow": 3,
+              "arm": 1
+            }
+          },
+          "beforeMove": null
+        }
+      ],
+      "silhouettePose": "grounded_guard",
+      "persona": {
+        "style": "grappler",
+        "preferredRanges": [
+          1,
+          1
+        ],
+        "aggression": 0.68,
+        "defensiveHabit": 0.5,
+        "signatureKeys": [
+          "deathadder_tyrants_choke_slam",
+          "deathadder_golden_axe_overhead",
+          "deathadder_golden_axe_shockwave",
+          "deathadder_wrath_of_the_golden_axe"
+        ]
+      },
+      "preferredExceedReserveGauge": 2,
+      "normalsPool": "standard"
     }
   },
   "parity": {
@@ -16389,6 +19120,36 @@
       "dslParity": "partial"
     },
     "birdie": {
+      "dslParity": "partial"
+    },
+    "gouken": {
+      "dslParity": "partial"
+    },
+    "kenshi": {
+      "dslParity": "partial"
+    },
+    "kitana": {
+      "dslParity": "partial"
+    },
+    "mai": {
+      "dslParity": "partial"
+    },
+    "urien": {
+      "dslParity": "partial"
+    },
+    "rachel": {
+      "dslParity": "partial"
+    },
+    "axbattler": {
+      "dslParity": "partial"
+    },
+    "tyris": {
+      "dslParity": "partial"
+    },
+    "gilius": {
+      "dslParity": "partial"
+    },
+    "deathadder": {
       "dslParity": "partial"
     }
   }

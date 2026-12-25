@@ -1,0 +1,62 @@
+{
+  "sourcePath": "assets/portraits/raw/gilius.jpg",
+  "status": "draft",
+  "locked": false,
+  "backdrop": {
+    "mode": "black-matte",
+    "removeInteriorPockets": true,
+    "edgeDecontam": true,
+    "protectRects": [],
+    "seedBgPoints": [
+      [
+        0.05,
+        0.05
+      ],
+      [
+        0.95,
+        0.05
+      ],
+      [
+        0.05,
+        0.95
+      ],
+      [
+        0.95,
+        0.95
+      ],
+      [
+        0.55,
+        0.72
+      ],
+      [
+        0.58,
+        0.14
+      ]
+    ],
+    "unmultGlowRegions": []
+  },
+  "fullCrop": null,
+  "crop": {
+    "x": 296,
+    "y": 52,
+    "w": 456,
+    "h": 570
+  },
+  "popout": {
+    "enabled": true,
+    "panX": "-1%",
+    "zoomHeight": "114%",
+    "overhangMask": {
+      "maxY": 0.87,
+      "featherPx": 18,
+      "organicFade": true,
+      "edgeFeather": {
+        "leftPx": 8,
+        "rightPx": 8,
+        "topPx": 0
+      },
+      "excludePolys": []
+    }
+  },
+  "notes": "Golden Axe fighter: Gilius Thunderhead, veteran horned-helmet dwarf swinging notched double battle-axe amid electric cyan thunderbolts"
+}

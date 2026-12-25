@@ -62,6 +62,7 @@ export function resolveCharacterPersona(charDef: Record<string, any> | undefined
   let longCount = 0;
   let highArmGrd = 0;
   let highSpd = 0;
+  let beforeCloseCount = 0;
   const inferredSigs: string[] = [];
 
   for (const s of specials) {
@@ -71,6 +72,7 @@ export function resolveCharacterPersona(charDef: Record<string, any> | undefined
     }
     if ((s.spd || 0) >= 5) highSpd++;
     if ((s.arm || 0) >= 2 || (s.grd || 0) >= 5) highArmGrd++;
+    if (typeof s.text === 'string' && /Before:\s*Close\s+\d/i.test(s.text)) beforeCloseCount++;
     if (Array.isArray(s.range) && s.range.length === 2) {
       const [lo, hi] = s.range;
       if (lo <= 1) closeCount++;
@@ -99,12 +101,12 @@ export function resolveCharacterPersona(charDef: Record<string, any> | undefined
     inferredRanges = [3, 6];
     inferredAgg = 0.5;
     inferredDef = 0.55;
-  } else if (highArmGrd >= 2 && highSpd <= 2) {
+  } else if (highArmGrd >= 2 && highSpd <= 2 && beforeCloseCount < 2) {
     inferredStyle = 'counter';
     inferredRanges = [1, 3];
     inferredAgg = 0.45;
     inferredDef = 0.7;
-  } else if (closeCount >= 4 && highSpd >= 3) {
+  } else if ((closeCount >= 4 && highSpd >= 3) || (closeCount >= 4 && beforeCloseCount >= 2)) {
     inferredStyle = 'rushdown';
     inferredRanges = [1, 2];
     inferredAgg = 0.78;

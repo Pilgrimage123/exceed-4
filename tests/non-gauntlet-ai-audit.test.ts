@@ -860,7 +860,7 @@ test('Wave 3 (B1–B10): GGST AI, personas, fake-credit cleanup, and parity', ()
     giovanna: 'rushdown',
     jacko: 'setup',
     happychaos: 'zoner',
-    goldlewis: 'rushdown',
+    goldlewis: 'grappler',
   };
   for (const [fk, style] of Object.entries(expected)) {
     assert.ok(CHARACTERS[fk].persona, `${fk} must define explicit persona`);

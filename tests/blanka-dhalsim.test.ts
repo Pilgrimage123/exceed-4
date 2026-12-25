@@ -631,9 +631,10 @@ test('Custom fighter differentiation, Fighter Select ordering (Set/Difficulty/Co
       customKeys,
       bIsCustom: bStats.isCustom,
       modalHasCustomBadge: modalHTML.includes('fp-portrait-custom-badge') && modalHTML.includes('CUSTOM'),
-      setHtmlAllHasSF24: setHtmlAll.includes('Street Fighter (24)'),
+      setHtmlAllHasSF26: setHtmlAll.includes('Street Fighter (26)'),
       setHtmlAllHasGG21: setHtmlAll.includes('Guilty Gear Strive (21)'),
-      setHtmlAllHasBB10: setHtmlAll.includes('BlazBlue (10)'),
+      setHtmlAllHasBB12: setHtmlAll.includes('BlazBlue (12)'),
+      setHtmlAllHasGA4: setHtmlAll.includes('Golden Axe (4)'),
       setHtmlAllHasCustomCard: setHtmlAll.includes('fighter-card-custom-badge'),
       hideFlag,
       setHtmlHiddenHasSF12: setHtmlHidden.includes('Street Fighter (12)'),
@@ -646,12 +647,13 @@ test('Custom fighter differentiation, Fighter Select ordering (Set/Difficulty/Co
     };
   })()`);
 
-  assert.deepEqual(JSON.parse(JSON.stringify(res.customKeys)), ['balrog', 'baraka', 'birdie', 'blanka', 'dhalsim', 'ehonda', 'fang', 'goro', 'ibuki', 'johnnycage', 'juri', 'kimberly', 'laura', 'liukang', 'makoto', 'raiden', 'rashid', 'rose', 'scorpion', 'slayer', 'sonya', 'subzero']);
+  assert.deepEqual(JSON.parse(JSON.stringify(res.customKeys)), ['axbattler', 'balrog', 'baraka', 'birdie', 'blanka', 'deathadder', 'dhalsim', 'ehonda', 'fang', 'gilius', 'goro', 'gouken', 'ibuki', 'johnnycage', 'juri', 'kenshi', 'kimberly', 'kitana', 'laura', 'liukang', 'mai', 'makoto', 'rachel', 'raiden', 'rashid', 'rose', 'scorpion', 'slayer', 'sonya', 'subzero', 'tyris', 'urien']);
   assert.equal(res.bIsCustom, true);
   assert.equal(res.modalHasCustomBadge, true);
-  assert.equal(res.setHtmlAllHasSF24, true);
+  assert.equal(res.setHtmlAllHasSF26, true);
   assert.equal(res.setHtmlAllHasGG21, true);
-  assert.equal(res.setHtmlAllHasBB10, true);
+  assert.equal(res.setHtmlAllHasBB12, true);
+  assert.equal(res.setHtmlAllHasGA4, true);
   assert.equal(res.setHtmlAllHasCustomCard, true);
   assert.equal(res.hideFlag, true);
   assert.equal(res.setHtmlHiddenHasSF12, true);

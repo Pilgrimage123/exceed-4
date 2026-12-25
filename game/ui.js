@@ -2025,9 +2025,10 @@ class GameController {
     if (!roundAlreadyStarted) this.engine.startRound();
     const res = char.action.resolve(this.engine, player, opp, direction) || {};
     const actionLbl = (typeof charActionLabel === 'function' ? charActionLabel(player) : 'Character Action').replace(/\.$/, '').toUpperCase();
+    const dirLabels = char.action && char.action.directionLabels;
     const dirLabel = typeof direction === 'number'
       ? (char.action && char.action.needsAdjacentSpace ? `Space ${direction + 1}` : `Advance ${direction}`)
-      : (direction ? String(direction) : '');
+      : (direction ? ((dirLabels && dirLabels[direction]) || String(direction)) : '');
     this.log(`You use ${player.exceeded ? 'Exceeded' : 'Innate'} action: ${charActionLabel(player)}${dirLabel ? ` (${dirLabel})` : ''}`);
     if (res.mayStrike) {
       this.mode = 'char_exceed_strike_choice';
@@ -2609,6 +2610,44 @@ class GameController {
       }
       return this.finishBoostContinuation(res);
     }
+    if (choiceKind === 'discard_continuous_boost' || choiceKind === 'boost_target_bounce') {
+      const opp = this.ai();
+      const targets = [
+        ...opp.boostsInPlay.map(b => ({ uid: b.card.uid, name: b.card.name, owner: 'opponent' })),
+        ...player.boostsInPlay.map(b => ({ uid: b.card.uid, name: `${b.card.name} (Yours)`, owner: 'self' })),
+      ];
+      if (targets.length > 1) {
+        this.mode = 'boost_target_choice';
+        this.sel = { ...this.sel, includeSelf: true, boostTargets: targets };
+        return render();
+      }
+      const targetUid = targets[0] ? targets[0].uid : null;
+      return this.doBoost(this.sel.cardUid, this.sel.chosen, null, null, targetUid);
+    }
+    if (choiceKind === 'discard_boost') {
+      const contInDiscard = player.discard.filter(c => c && c.boost && c.boost.continuous && !this.engine.isFatalityCard(c));
+      if (contInDiscard.length > 1) {
+        this.mode = 'boost_target_choice';
+        this.sel = { ...this.sel, includeSelf: true, boostTargets: contInDiscard.map(c => ({ uid: c.uid, name: `${c.name} (Discard)`, owner: 'self' })) };
+        return render();
+      }
+      const targetUid = contInDiscard[0] ? contInDiscard[0].uid : null;
+      return this.doBoost(this.sel.cardUid, this.sel.chosen, null, null, targetUid);
+    }
+    if (choiceKind === 'draw_or_strike') {
+      return this.doBoost(this.sel.cardUid, this.sel.chosen, null, null, null, null, null, null, null, undefined, { drawOrStrikeChoice: 'strike' });
+    }
+    if (
+      choiceKind === 'deck_peek_choice' ||
+      choiceKind === 'opp_deck_peek' ||
+      choiceKind === 'hand_to_deck_top' ||
+      choiceKind === 'hand_multi_discard' ||
+      choiceKind === 'opp_hand_normals_discard' ||
+      choiceKind === 'deck_search' ||
+      choiceKind === 'zone_to_hand'
+    ) {
+      return this.doBoost(this.sel.cardUid, this.sel.chosen, null);
+    }
     this.doBoost(this.sel.cardUid, this.sel.chosen, null);
   }
   pickBoostSelfMoveUpTo(dir, steps) {
@@ -3064,8 +3103,13 @@ class GameController {
       onOppSet(this.aiChooseDefense(ai, human, null));
       return;
     }
+    if (human.turnState && human.turnState.forcedWildSwing) {
+      this.doHumanStrike({ type: 'wildswing' });
+      return;
+    }
+    const forcedKey = (human.turnState && human.turnState.forcedStrikeCardKey) || null;
     this.mode = 'strike_select';
-    this.sel = {};
+    this.sel = forcedKey ? { forcedKey } : {};
     if (this.autoCoach) this.suggestStrike(false, { background: true, noRender: true });
     render();
   }
@@ -3512,6 +3556,8 @@ class GameController {
           : req.type === 'scorpion_exceed_pull_choice' ? 'scorpion_exceed_pull_choice'
           : req.type === 'raiden_exceed_push_choice' ? 'raiden_exceed_push_choice'
           : req.type === 'self_move' ? 'self_move_choice'
+          : req.type === 'zone_card_pick' ? 'zone_card_pick_choice'
+          : req.type === 'nested_attack_select' ? 'nested_attack_select_choice'
           : (() => { throw new Error('driveStrikeGen: unhandled yield type ' + req.type); })();
         render();
         return;
@@ -3766,6 +3812,8 @@ class GameController {
   resolveWindEnhanced(wants) { this.driveStrikeGen(this.pendingGen, !!wants); }
   resolveAltairConsumeWhirlwind(wants) { this.driveStrikeGen(this.pendingGen, !!wants); }
   resolveSelfMoveChoice(pos) { this.driveStrikeGen(this.pendingGen, pos == null ? null : Number(pos)); }
+  resolveZoneCardPick(uid) { this.driveStrikeGen(this.pendingGen, uid ? [uid] : []); }
+  resolveNestedAttackSelect(uid) { this.driveStrikeGen(this.pendingGen, uid || null); }
   aiChooseSelfMoveSpace(req, aiP, oppP) {
     const spaces = Array.isArray(req.spaces) ? req.spaces : [];
     if (spaces.length === 0) return req.defaultSpace != null ? req.defaultSpace : aiP.pos;
@@ -4681,6 +4729,24 @@ class GameController {
         } else if (choiceKind === 'deck_look') {
           this.aiHandleDeckLook(card, uids);
           return;
+        } else if (choiceKind === 'discard_continuous_boost' || choiceKind === 'boost_target_bounce') {
+          if (bc && (bc.targetBoostUid || bc.targetBoostKey)) {
+            const match = [...opp.boostsInPlay, ...player.boostsInPlay].find(b => b.card && (b.card.uid === bc.targetBoostUid || b.card.key === bc.targetBoostKey));
+            if (match) targetBoostUid = match.card.uid;
+          }
+          if (!targetBoostUid) {
+            const fallback = opp.boostsInPlay[0] || player.boostsInPlay[0];
+            if (fallback) targetBoostUid = fallback.card.uid;
+          }
+        } else if (choiceKind === 'discard_boost') {
+          const contInDiscard = player.discard.filter(c => c && c.boost && c.boost.continuous && !this.engine.isFatalityCard(c));
+          if (bc && (bc.targetBoostUid || bc.targetBoostKey)) {
+            const match = contInDiscard.find(c => c.uid === bc.targetBoostUid || c.key === bc.targetBoostKey);
+            if (match) targetBoostUid = match.uid;
+          }
+          if (!targetBoostUid && contInDiscard.length > 0) {
+            targetBoostUid = contInDiscard[contInDiscard.length - 1].uid;
+          }
         }
         if (card.boost.optionalForceSpend) {
           if (action.boostChoice && Array.isArray(action.boostChoice.bonusForceKeys)) {
@@ -4703,7 +4769,12 @@ class GameController {
           }
         }
         this.engine.startRound();
-        const extra = { namedCardKey: namedKey, namedRange, targetBoostUid, pushPullDirection, moveDirection, bonusForceUids, eddieSpace, handToGaugeUid, advanceSteps, teleportSpace, oppDiscardUid, whirlwindChoice, whirlwindDelta, poisonCloudSpaces, lifeSpendForDraw, gaugeOrMoveChoice };
+        const extra = {
+          ...(bc || {}),
+          namedCardKey: namedKey, namedRange, targetBoostUid, pushPullDirection, moveDirection,
+          bonusForceUids, eddieSpace, handToGaugeUid, advanceSteps, teleportSpace, oppDiscardUid,
+          whirlwindChoice, whirlwindDelta, poisonCloudSpaces, lifeSpendForDraw, gaugeOrMoveChoice,
+        };
         const res = this.engine.playBoost(player, opp, card.uid, uids, extra);
         if (!res.ok) { this.engine.cancelRound(); this.aiFinishNonStrike(); return; }
         if (namedKey) this.log(`CPU's ${card.name} names ${cardNameForKey(namedKey)}.`);
@@ -5032,7 +5103,15 @@ class GameController {
     };
     const runLocalInitStrike = () => {
       let aSel;
-      if (player.chargedCard) {
+      if (player.turnState && player.turnState.forcedWildSwing) {
+        aSel = this.engine.resolveStrikeCardSelection(player, { type: 'wildswing' });
+      } else if (player.turnState && player.turnState.forcedStrikeCardKey) {
+        const fk = player.turnState.forcedStrikeCardKey;
+        const fCard = player.hand.find(c => c.key === fk);
+        aSel = fCard
+          ? this.engine.resolveStrikeCardSelection(player, { type: 'hand', uid: fCard.uid })
+          : this.engine.resolveStrikeCardSelection(player, { type: 'wildswing' });
+      } else if (player.chargedCard) {
         const match = player.hand.find(c => c.key === player.chargedCard.key);
         if (match && player.hand.length >= 3 && (player.chargedCard.type !== 'ultra' || this.engine.canPayUltra(player, player.chargedCard))) {
           aSel = this.engine.resolveStrikeCardSelection(player, { type: 'ex_charged', uid2: match.uid });

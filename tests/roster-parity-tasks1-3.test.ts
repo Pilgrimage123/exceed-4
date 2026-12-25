@@ -372,7 +372,7 @@ test('Task 2: Mid-strike yield parity across resolveStrikeYield, resolveAIStrike
   }
 });
 
-test('Task 3: All 63 fighters pass Layer 1 CardPool.canReach vs Layer 2 canCardReachAtDist parity, Dan EX, MK/Astral beliefs, and solveStrike antisymmetry', () => {
+test('Task 3: All 73 fighters pass Layer 1 CardPool.canReach vs Layer 2 canCardReachAtDist parity, Dan EX, MK/Astral beliefs, and solveStrike antisymmetry', () => {
   const G = loadFullGameSandbox();
   const globals: EngineGlobals = {
     Engine: G.Engine,
@@ -381,7 +381,7 @@ test('Task 3: All 63 fighters pass Layer 1 CardPool.canReach vs Layer 2 canCardR
     GG_NORMALS: G.GG_NORMALS,
   };
   const charKeys = Object.keys(G.CHARACTERS);
-  assert.equal(charKeys.length, 63, 'Expected full 63-fighter roster');
+  assert.equal(charKeys.length, 73, 'Expected full 73-fighter roster');
 
   const gaugeValues = [0, 1, 3];
   for (const ck of charKeys) {

@@ -37,6 +37,7 @@ function loadI18nAndCards() {
     'game/locales/cs-cards-gg.js',
     'game/locales/cs-cards-bb.js',
     'game/locales/cs-cards-mk.js',
+    'game/locales/cs-cards-ga.js',
   ]) {
     vm.runInContext(fs.readFileSync(path.join(ROOT, rel), 'utf8'), ctx, { filename: rel });
   }

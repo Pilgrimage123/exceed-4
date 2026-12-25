@@ -18,6 +18,7 @@ import {
   StrikeTranspositionCache,
   canCardReachAtDist,
   canCardReachAtDistWithSetOption,
+  getBoostEffectSummary,
   resolveStrikeYield,
   solveStrike,
 } from '../layer2/index.ts';
@@ -74,6 +75,9 @@ export function chooseModernMulliganKeys(
     oppCharDef.specials.filter((s: any) => s && s.range && s.range[1] >= 4).length >= 3;
 
   const setAsideUids: string[] = [];
+  let keptFreeSynergyUltras = 0;
+  // Prefer keeping spdBonusIfBonusPowAtLeast over doublePositivePowBonuses if opening with multiple synergy Ultras
+  const hasSpdSynergyUltra = hand.some((hc) => (hc.gaugeCost || 0) >= 3 && hc.boost?.spdBonusIfBonusPowAtLeast);
   for (const c of hand) {
     if (c.isAstral || c.isFatality || c.type === 'fatality') continue; // Keep Astral Heat and Fatality cards
     const copies = keyCounts.get(c.key) || 1;
@@ -83,6 +87,15 @@ export function chooseModernMulliganKeys(
     let score = 0;
     const gCost = c.gaugeCost || 0;
     const freeSynergyBoost = isHighValueFreeContinuousBoost(c);
+    if (gCost >= 3 && freeSynergyBoost) {
+      // Keep at most 1 synergy-boost Ultra on Turn 1 so opening hand stays active and avoids Wild Swings
+      const deferToSpdUltra = hasSpdSynergyUltra && !c.boost?.spdBonusIfBonusPowAtLeast && keptFreeSynergyUltras === 0;
+      if (keptFreeSynergyUltras >= 1 || deferToSpdUltra) {
+        setAsideUids.push(c.uid);
+        continue;
+      }
+      keptFreeSynergyUltras++;
+    }
     if (gCost >= 3) score -= freeSynergyBoost ? 0.35 : 2.4; // Keep Ultras with high-impact 0-Force synergy boosts
     else if (gCost >= 2) score -= freeSynergyBoost ? 0.15 : 1.3;
     if (freeSynergyBoost) score += 0.85;
@@ -97,8 +110,14 @@ export function chooseModernMulliganKeys(
 
     if (c.range) {
       const [lo, hi] = c.range;
+      let t1Hi = hi;
+      if (hi < 4 && typeof c.text === 'string' && c.text.includes('Before:')) {
+        const bm = /Before:\s*(?:Close|Advance)\s+(\d+)/i.exec(c.text);
+        if (bm) t1Hi += parseInt(bm[1], 10) || 0;
+      }
       // Turn-1 Range 4 / Range 3 reachability or strong Range 2 mobility
       if (lo <= 4 && hi >= 4) score += 1.4;
+      else if (lo <= 4 && t1Hi >= 4) score += 0.9;
       else if (lo <= 3 && hi >= 3) score += 0.9;
       else if (lo <= 2 && hi >= 2) score += 0.65;
       else if (lo === 1 && hi === 1) score += oppIsZoner ? -0.4 : 0.25;
@@ -118,6 +137,14 @@ export function chooseModernMulliganKeys(
         score += 0.7;
       }
       if ((c.boost.force ?? 0) === 0) score += 0.35;
+      if (
+        gCost <= 2 &&
+        c.boost.continuous &&
+        (c.boost.force ?? 0) === 0 &&
+        ((((c.boost.statMods && c.boost.statMods.pow) || c.boost.pow || 0) >= 2) || c.boost.triggersStrike)
+      ) {
+        score += 0.25;
+      }
     }
 
     if (score < 0.15) {
@@ -464,7 +491,8 @@ export function createModernAiPolicy(
       if (pendingFollowupStrikeDecision && pendingFollowupStrikeDecision.playerId === player.id) {
         const wants = pendingFollowupStrikeDecision.wantsStrike;
         pendingFollowupStrikeDecision = null;
-        return wants;
+        if (!wants) return false;
+        return hasInRangeFollowup(engine, player, opp);
       }
       if (!hasInRangeFollowup(engine, player, opp)) return false;
       return quickStrikeDelta(engine, player, opp, true) > -2.5;
@@ -474,7 +502,8 @@ export function createModernAiPolicy(
       if (pendingFollowupStrikeDecision && pendingFollowupStrikeDecision.playerId === player.id) {
         const wants = pendingFollowupStrikeDecision.wantsStrike;
         pendingFollowupStrikeDecision = null;
-        return wants;
+        if (!wants || !hasInRangeFollowup(engine, player, opp)) return false;
+        return quickStrikeDelta(engine, player, opp, true) > -2.5;
       }
       if (!hasInRangeFollowup(engine, player, opp)) return false;
       return quickStrikeDelta(engine, player, opp, true) > -2.5;
@@ -484,7 +513,8 @@ export function createModernAiPolicy(
       if (pendingFollowupStrikeDecision && pendingFollowupStrikeDecision.playerId === player.id) {
         const wants = pendingFollowupStrikeDecision.wantsStrike;
         pendingFollowupStrikeDecision = null;
-        return wants;
+        if (!wants) return false;
+        return hasInRangeFollowup(engine, player, opp);
       }
       if (!hasInRangeFollowup(engine, player, opp)) return false;
       const delta = quickStrikeDelta(engine, player, opp, true);
@@ -548,7 +578,9 @@ export function createModernAiPolicy(
       const charDef = globals.CHARACTERS[player.characterKey] as Record<string, any> | undefined;
       const dist = Math.abs(player.pos - opp.pos);
       const gauge = engine.gaugeCount(player);
-      // Prefer in-range high-POW strike if strong, else best boost, else legally discard all (never 'draw' for Sickle Storm).
+      const hasBurstInPlay = player.boostsInPlay.some((be) => !!(be && be.card && be.card.boost && be.card.boost.grantsBurstAction));
+      const hasDoublePowInPlay = player.boostsInPlay.some((be) => !!(be && be.card && be.card.boost && be.card.boost.doublePositivePowBonuses));
+      // Prefer in-range high-POW strike if strong, else valid non-duplicate boost, else legally discard all.
       let bestStrike: Layer2CardInstance | null = null;
       let bestStrikeScore = -1e9;
       let bestBoost: Layer2CardInstance | null = null;
@@ -562,15 +594,19 @@ export function createModernAiPolicy(
             : getEffectiveCardGaugeCost(engine, player, c) <= gauge) &&
           canCardReachAtDist(c, dist, player, opp, charDef, undefined, true);
         if (canStrike) {
-          const s = (c.pow || 0) + (c.spd || 0) * 0.5;
+          const s = (c.pow || 0) + (c.spd || 0) * 0.45;
           if (s > bestStrikeScore) {
             bestStrikeScore = s;
             bestStrike = c;
           }
         }
         if (c.boost && (c.boost.force || 0) === 0) {
+          if (c.boost.grantsBurstAction && hasBurstInPlay) continue;
+          if (c.boost.doublePositivePowBonuses && hasDoublePowInPlay) continue;
+          const bSum = getBoostEffectSummary(c, dist);
+          if (player.reshuffleUsed && player.deck.length <= 3 && (bSum.draw || 0) > 0) continue;
           const b = estimateQuickBoostValue(c, player, opp, dist, engine, charDef);
-          if (b > bestBoostScore) {
+          if (b > bestBoostScore && b > 0.1) {
             bestBoostScore = b;
             bestBoost = c;
           }
@@ -579,11 +615,14 @@ export function createModernAiPolicy(
       if (bestStrike && bestStrikeScore >= 5.0) {
         return { chosenUid: bestStrike.uid, mode: 'strike' };
       }
-      if (bestBoost && bestBoostScore >= 0.4) {
+      if (bestBoost && bestBoostScore >= 0.45) {
         return { chosenUid: bestBoost.uid, mode: 'boost' };
       }
       if (bestStrike) {
         return { chosenUid: bestStrike.uid, mode: 'strike' };
+      }
+      if (bestBoost) {
+        return { chosenUid: bestBoost.uid, mode: 'boost' };
       }
       return { chosenUid: null, mode: null };
     },
@@ -871,17 +910,99 @@ export function createModernAiPolicy(
     chooseCritical(
       engine: Layer2EngineInstance,
       player: Layer2EnginePlayer,
-      _opp: Layer2EnginePlayer,
+      opp: Layer2EnginePlayer,
       card: Layer2CardInstance,
-      _fromWildSwing: boolean,
-      _isInitiator: boolean,
+      fromWildSwing: boolean,
+      isInitiator: boolean,
       pendingFreeCritical: boolean,
     ): { pay: boolean; free: boolean } {
+      const charDef = globals.CHARACTERS[player.characterKey] as Record<string, any> | undefined;
+      const isMutualCrit = !!(charDef && charDef.grantsMutualCriticalPow);
       if (pendingFreeCritical || engine.hasFreeCriticalBoost(player, card)) {
+        if (isMutualCrit && (!card || card.alwaysMiss)) {
+          return { pay: false, free: false };
+        }
         return { pay: true, free: true };
       }
       const commit = pendingStrikeCommit && pendingStrikeCommit.playerId === player.id ? pendingStrikeCommit.action : null;
-      if (commit && commit.spendCrit && engine.canPayCritical(player)) {
+      if (!engine.canPayCritical(player) || !card || card.alwaysMiss) {
+        return { pay: false, free: false };
+      }
+      if (fromWildSwing && isMutualCrit) {
+        const dist = Math.abs(player.pos - opp.pos);
+        const inRange = canCardReachAtDist(card, dist, player, opp, charDef, undefined, isInitiator);
+        if (!inRange) {
+          return { pay: false, free: false };
+        }
+        let activeSpdBoosts = 0;
+        let posPowBoosts = 0;
+        let hasDoublePow = !!(card.hooks && (card.hooks as Record<string, any>).doublePositivePowBonuses);
+        let spdThresh = 0;
+        let spdBonus = 0;
+        for (const be of player.boostsInPlay || []) {
+          const bb = be && be.card && be.card.boost;
+          if (!bb) continue;
+          activeSpdBoosts += ((bb.statMods && bb.statMods.spd) || bb.spd || 0);
+          const pMod = ((bb.statMods && bb.statMods.pow) || bb.pow || 0);
+          if (pMod > 0) posPowBoosts += pMod;
+          if (bb.doublePositivePowBonuses) hasDoublePow = true;
+          if (bb.spdBonusIfBonusPowAtLeast) {
+            spdThresh = Number((bb.spdBonusIfBonusPowAtLeast as Record<string, any>).threshold) || 3;
+            spdBonus = Math.max(spdBonus, Number((bb.spdBonusIfBonusPowAtLeast as Record<string, any>).spd) || 3);
+          }
+        }
+        const critPow = player.exceeded ? 3 : 2;
+        const willTriggerIHM = spdBonus > 0 && (posPowBoosts + critPow) * (hasDoublePow ? 2 : 1) >= spdThresh;
+        const effSpd = (card.spd || 0) + activeSpdBoosts + (willTriggerIHM ? spdBonus : 0);
+        const critObj = card.critical as Record<string, any> | undefined;
+        const isNegPowCrit = !!(critObj && critObj.statMods && Number(critObj.statMods.pow) < 0);
+        if (isNegPowCrit && !willTriggerIHM && opp.life > 6) {
+          return { pay: false, free: false };
+        }
+        if (effSpd <= 3 && !willTriggerIHM) {
+          return { pay: false, free: false };
+        }
+        if (commit && commit.spendCrit) {
+          return { pay: true, free: false };
+        }
+        const exceedCost = typeof engine.exceedCostFor === 'function' ? engine.exceedCostFor(player) : 3;
+        const gaugeNow = typeof engine.gaugeCount === 'function' ? engine.gaugeCount(player) : player.gauge.length;
+        const safeToSpend = player.exceeded || gaugeNow > exceedCost || opp.life <= 6;
+        if (safeToSpend && (willTriggerIHM || effSpd >= (isInitiator ? 4 : 5))) {
+          return { pay: true, free: false };
+        }
+        return { pay: false, free: false };
+      }
+      if (fromWildSwing && !isMutualCrit) {
+        const dist = Math.abs(player.pos - opp.pos);
+        const inRange = canCardReachAtDist(card, dist, player, opp, charDef, undefined, isInitiator);
+        if (!inRange) {
+          return { pay: false, free: false };
+        }
+        const exceedCost = typeof engine.exceedCostFor === 'function' ? engine.exceedCostFor(player) : 3;
+        const gaugeNow = typeof engine.gaugeCount === 'function' ? engine.gaugeCount(player) : player.gauge.length;
+        const critObj = card.critical as Record<string, any> | undefined;
+        const hasExtraR1 = !!(charDef && charDef.extraCriticalStatsIfOpponentAtRange1 && dist === 1);
+        const hasWildCrit = !!(charDef && charDef.wildSwingCriticalStatMods);
+        if (!critObj && !hasExtraR1 && !hasWildCrit) {
+          return { pay: false, free: false };
+        }
+        const safeToSpend = player.exceeded || exceedCost <= 0 || gaugeNow > exceedCost || opp.life <= 8;
+        const critMods = (critObj && critObj.statMods ? critObj.statMods : null) as Record<string, number> | null;
+        const effSpd = (card.spd || 0) + (critMods && typeof critMods.spd === 'number' ? critMods.spd : 0);
+        const highImpact =
+          (card.pow || 0) >= 3 ||
+          opp.life <= 8 ||
+          (critMods && (critMods.spd || 0) > 0) ||
+          (critObj && typeof critObj.before === 'function') ||
+          hasExtraR1 ||
+          hasWildCrit;
+        if (safeToSpend && highImpact && (effSpd >= 2 || isInitiator)) {
+          return { pay: true, free: false };
+        }
+        return { pay: false, free: false };
+      }
+      if (commit && commit.spendCrit) {
         return { pay: true, free: false };
       }
       return { pay: false, free: false };

@@ -129,6 +129,16 @@
         innateText: 'Základní — Na Dosahu 2 nebo 3 mají tvé útoky +1 Zbroj.',
         exceedText: 'Exceed — Při aktivaci Exceedu Přitáhni až o 2 a získej 2 životy. Na Dosahu 2 nebo 3 mají tvé útoky +1 Síla a +1 Zbroj.',
       },
+      gouken: {
+        blurb: 'Velmistr Pěsti nicoty. V obraně pohlcuje rány bez omráčení, přetváří přežité zásahy v Ukazatel a ztrátu životů soupeře a trestá protiúdery Kongoshin a Denjin Hadoken.',
+        innateText: 'Základní — Po Úderu, ve kterém ses bránil, pokud jsi byl zasažen a nebyl Omráčen, přidej vrchní kartu Balíčku do Ukazatele a soupeř ztratí 1 život.',
+        exceedText: 'Exceed — Při aktivaci Exceedu získej 2 životy a dober 1 kartu. Když se bráníš v Úderu, tvé útoky mají +1 Zbroj. Po Úderu, ve kterém ses bránil, pokud jsi byl zasažen a nebyl Omráčen, přidej vrchní kartu Balíčku do Ukazatele a soupeř ztratí 2 životy.',
+      },
+      urien: {
+        blurb: 'Místopředseda Iluminátů a mistr bariér Aegis Reflector. Rozmisťuje Trvalá posílení, která z každého Odtlačení či Přitažení dělají zrcadlovou ztrátu životů a uzamykají soupeře na místě.',
+        innateText: 'Základní — Dokud máš ve hře Trvalé posílení, tvé útoky mají +1 Síla. Jednou za Úder, když Odtlačíš nebo Přitáhneš soupeře a máš ve hře Trvalé posílení, soupeř ztratí 1 život.',
+        exceedText: 'Exceed — Při aktivaci Exceedu dober 1 kartu a Odtlačení 2. Dokud máš ve hře Trvalé posílení, tvé útoky mají +1 Síla a +1 Zbroj a jednou za Úder při Odtlačení nebo Přitažení soupeř ztratí 2 životy.',
+      },
     },
     cards: {
       // Ryu
@@ -953,6 +963,78 @@
       birdie_skip_to_my_chain: {
         text: 'Zásah: Přitažení 2. Získej 2 životy.',
         boostText: '[+] +1 Síla, +1 Rychlost, +1 Zbroj. Udrž: Pokud jsi nebyl Omráčen.',
+      },
+      // Gouken
+      gouken_gohadoken: {
+        text: 'Zásah: Odtlačení 1.',
+        criticalText: 'Kritický: +1 Síla, +1 Rychlost.',
+        boostText: '[+] +0~1 Dosah, +1 Zbroj.',
+      },
+      gouken_kongoshin: {
+        text: 'Před: Pokud jsi byl během tohoto Úderu zasažen, +2 Síla a Ignoruje Obranu.\nZásah: Odtlačení 2.',
+        criticalText: 'Kritický: +1 Zbroj, +2 Obrana.',
+        boostText: '[+] +1 Zbroj, +2 Obrana. V obraně +1 Síla.',
+      },
+      gouken_tatsumaki_gorasen: {
+        text: 'Zásah: Odtlačení 2. Dober 1.',
+        criticalText: 'Kritický: +1 Síla, +1 Zbroj.',
+        boostText: '[+] +1 Síla, +1 Zbroj. Imunita vůči Omráčení.',
+      },
+      gouken_senkugoshoha: {
+        text: 'Před: Přiblížení 2.\nZásah: Odtlačení 2.',
+        criticalText: 'Kritický: +2 Síla.',
+        boostText: 'Přiblížení 2, poté proveď Úder.',
+      },
+      gouken_hyakkishu: {
+        text: 'Před: Postup 2. Ignoruje Zbroj.',
+        criticalText: 'Kritický: Zásah: Získej Výhodu.',
+        boostText: 'Ústup 2. Získej 1 život.',
+      },
+      gouken_forbidden_shoryuken: {
+        text: 'V obraně +2 Rychlost a +1 Zbroj.\nZásah: Odtlačení 2.',
+        criticalText: 'Kritický: +2 Síla. Ignoruje Obranu.',
+        boostText: 'Získej 2 životy. Dober 1.',
+      },
+      gouken_denjin_hadoken: {
+        text: 'Ignoruje Obranu.\nZásah: Odtlačení 3.',
+        criticalText: 'Kritický: +2 Síla. Ignoruje Zbroj.',
+        boostText: '[+] +2 Síla, +1 Zbroj.',
+      },
+      // Urien
+      urien_metallic_sphere: {
+        text: 'Zásah: Odtlačení 1.',
+        criticalText: 'Kritický: +1 Síla, +1 Rychlost.',
+        boostText: '[+] +0~1 Dosah, +1 Rychlost. Udrž: Pokud jsi nebyl Omráčen.',
+      },
+      urien_chariot_tackle: {
+        text: 'Před: Přiblížení 2.\nZásah: Odtlačení 2.',
+        criticalText: 'Kritický: Ignoruje Obranu.',
+        boostText: 'Přiblížení 2, poté proveď Úder.',
+      },
+      urien_dangerous_headbutt: {
+        text: 'Zásah: Odtlačení 2. Získej Výhodu.',
+        criticalText: 'Kritický: +2 Síla.',
+        boostText: '[+] +1 Zbroj, +2 Obrana. Udrž: Pokud jsi nebyl Omráčen.',
+      },
+      urien_violence_knee_drop: {
+        text: 'Před: Postup 1 nebo 2. Ignoruje Zbroj.\nZásah: Odtlačení 1.',
+        criticalText: 'Kritický: +1 Síla, +1 Rychlost.',
+        boostText: '[+] +2 Síla.',
+      },
+      urien_temporal_thunder: {
+        text: 'Zásah: Přitažení 2.',
+        criticalText: 'Kritický: Ignoruje Zbroj.',
+        boostText: 'Dober 1. Přidej vrchní kartu Balíčku do Ukazatele.',
+      },
+      urien_aegis_reflector: {
+        text: 'Soupeř se během tohoto Úderu nemůže pohybovat.\nZásah: Odtlačení 2. Získej Výhodu.',
+        criticalText: 'Kritický: +2 Síla.',
+        boostText: '[+] Soupeř se během tohoto Úderu nemůže pohybovat. +1 Síla, +1 Zbroj. Udrž: Pokud jsi nebyl Omráčen.',
+      },
+      urien_tyrant_slaughter: {
+        text: 'Před: Přiblížení 2. Ignoruje Obranu.\nZásah: Odtlačení 3.',
+        criticalText: 'Kritický: +2 Síla. Ignoruje Zbroj.',
+        boostText: 'Přiblížení 2. Dober 1.',
       },
     },
   });

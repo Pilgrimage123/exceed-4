@@ -64,6 +64,19 @@
         exceedText: 'Exceed — Při aktivaci Exceedu Přiblížení 2 a dober 1 kartu. Tvé Speciální a Ultra karty mají +1 Síla. Po: Pokud tvůj útok způsobil 5 nebo více poškození, získej 1 život a přidej vrchní kartu Balíčku do Ukazatele.',
         overdriveText: 'Vyber: Přiblížení 1 nebo Dober 1.',
       },
+      mai: {
+        blurb: 'Přesná kopinice s magickým kopím Gallia Sphyra. Ovládá střední boj přesně na Dosahu 2–3, vklouzne do ideální vzdálenosti útoky Tsukihana a Suzuran a ladí rozestup Přetížením.',
+        innateText: 'Základní — Když zahájíš Úder na Dosahu 2 nebo 3, tvůj útok má +1 Síla.',
+        exceedText: 'Exceed — Při aktivaci Exceedu dober 1 kartu. Když zahájíš Úder na Dosahu 2 nebo 3, tvůj útok má +1 Síla a +1 Rychlost. Zásah (Dosah 2–3): Můžeš Odtlačit 1 nebo Přitáhnout 1.',
+        overdriveText: 'Vyber jednu možnost: Postup 1, Ústup 1 nebo Dober 1.',
+      },
+      rachel: {
+        blurb: 'Aristokratická upírka ovládající vítr Silpheed a hromosvodné pasti. Každý tah posouvá soupeře větrem, udržuje bleskové zóny Tiny Lobelia na Dosahu 2–4 a znehybňuje útěky žabákem George XIII.',
+        innateText: 'Základní — Akce: Odtlačení 1 nebo Přitažení 1.',
+        exceedText: 'Exceed — Při aktivaci Exceedu dober 1 kartu a Odtlačení 2. Akce: Odtlačení 1 nebo Přitažení 1 a dober 1. Dokud máš ve hře Trvalé posílení, tvé útoky mají +1 Rychlost a +0~1 Dosah.',
+        overdriveText: 'Vyber jednu možnost: Odtlačení 1, Přitažení 1 nebo Dober 1.',
+        actionLabel: 'Odtlačení 1 nebo Přitažení 1',
+      },
     },
     cards: {
       // Ragna
@@ -403,6 +416,72 @@
       makoto_planet_crusher: {
         text: 'Před: Přiblížení 2. Ignoruje Zbroj a Ignoruje Obranu.\nZásah: Odtlačení 4.',
         boostText: 'Přiblížení 3. Dober 2. Zapečeť tuto kartu a proveď další akci.',
+      },
+      // Mai Natsume
+      mai_outseal: {
+        text: 'Zásah: Odtlačení 1.\nPo: Ústup 1.',
+        boostText: '[+] +1 Rychlost, +0~1 Dosah.',
+      },
+      mai_suzuran: {
+        text: 'Před: Přiblížení 1.\nZásah: Získej Výhodu.',
+        boostText: 'Pohyb až o 2, poté proveď Úder.',
+      },
+      mai_gallia_sphyra: {
+        text: 'Ignoruje Zbroj.\nZásah: Přitažení 2. Dober 1.',
+        boostText: '[+] +2 Síla.',
+      },
+      mai_tsukihana: {
+        text: 'Před: Ústup 1.\nZásah: Odtlačení 1.',
+        boostText: '[+] +1 Síla, +1 Rychlost.',
+      },
+      mai_kagetsu: {
+        text: 'Zásah: Odtlačení 2.\nPo: Ústup 1.',
+        boostText: '[+] +1 Zbroj, +2 Obrana.',
+      },
+      mai_shikizakura: {
+        text: 'Ignoruje Obranu.\nZásah: Odtlačení 2. Získej Výhodu.',
+        boostText: 'Pohyb až o 2. Dober 1.',
+      },
+      mai_senhime: {
+        text: 'Před: Přiblížení 1. Ignoruje Zbroj.\nZásah: Odtlačení 2.',
+        boostText: '[+] +2 Síla, +1 Rychlost.',
+      },
+      mai_himeyuri: {
+        text: 'Ignoruje Zbroj a Ignoruje Obranu.\nZásah: Odtlačení 3.',
+        boostText: 'Pohyb až o 2. Dober 2. Zapečeť tuto kartu a proveď další akci.',
+      },
+      // Rachel Alucard
+      rachel_tiny_lobelia: {
+        text: 'Zásah: Odtlačení 1.',
+        boostText: '[+] Konec Úderu: Pokud je soupeř na Dosahu 2–4, ztratí 1 život. Udrž: Pokud jsi nebyl Omráčen.',
+      },
+      rachel_george_xiii: {
+        text: 'Soupeř se během tohoto Úderu nemůže pohybovat.\nZásah: Odtlačení 1.',
+        boostText: '[+] Soupeř se během tohoto Úderu nemůže pohybovat. +1 Zbroj. Udrž: Pokud jsi nebyl Omráčen.',
+      },
+      rachel_sword_iris: {
+        text: 'Ignoruje Zbroj.\nZásah: Odtlačení 1.',
+        boostText: '[+] +2 Síla.',
+      },
+      rachel_impish_gypsophila: {
+        text: 'Zásah: Odtlačení 2. Získej Výhodu.',
+        boostText: 'Ústup 1, poté proveď Úder.',
+      },
+      rachel_pumpkin: {
+        text: 'Zásah: Přitažení 2. Dober 1.',
+        boostText: '[+] +1 Síla, +1 Rychlost. Udrž: Pokud jsi nebyl Omráčen.',
+      },
+      rachel_baden_baden_lily: {
+        text: 'Ignoruje Obranu.\nZásah: Odtlačení 2. Získej Výhodu.',
+        boostText: 'Odtlačení 2. Dober 1.',
+      },
+      rachel_tempest_dahlia: {
+        text: 'Ignoruje Zbroj.\nZásah: Odtlačení 3.',
+        boostText: '[+] +2 Síla, +1 Rychlost.',
+      },
+      rachel_clownish_calendula: {
+        text: 'Ignoruje Zbroj a Ignoruje Obranu.\nZásah: Odtlačení 4.',
+        boostText: 'Odtlačení 2. Dober 2. Zapečeť tuto kartu a proveď další akci.',
       },
     },
   });

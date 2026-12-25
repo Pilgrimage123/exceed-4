@@ -13,9 +13,11 @@ var FighterPreview = (() => {
     deckFilter: 'all', // 'all' | 'special' | 'ultra' | 'normal'
     inspectedCardKey: null,
     inspectedDeckFilter: null,
+    portraitZoomOpen: false,
+    portraitZoomScaled: false,
   };
 
-  // Canonical Mechanical Complexity ratings for all 63 playable fighters (Section 1 of fighter_rating.md)
+  // Canonical Mechanical Complexity ratings for all 73 playable fighters (Section 1 of fighter_rating.md)
   // Measures rules machinery, extra zones/tokens, non-standard deck rules, and interactive engine prompts.
   const FIGHTER_COMPLEXITY = {
     zato1:      { score: 5.0, stars: '★★★★★', rank: 1,  tier: 'Master',       hook: 'Eddie (eddiePos) — third board token with two space pickers, Eddie-origin range math, and post-Special removal' },
@@ -50,6 +52,12 @@ var FighterPreview = (() => {
     baraka:     { score: 2.0, stars: '★★',    rank: 61, tier: 'Moderate',     hook: 'Set-Aside Fatality (FINISH HIM! at ≤7 opp Life in Exceed), Tarkatan Blades armor-piercing initiation (Range 1; Range 1–2 with +1 POW in Exceed), and direct bleed/shredding close specials' },
     laura:      { score: 2.5, stars: '★★½',   rank: 62, tier: 'Moderate',     hook: 'Advantage-turn initiator bonus (+1 SPD; +1 POW/+1 SPD in Exceed), slow Thunder Clap Pull/Advantage setup, and armor-breaking Sunset Wheel command throws' },
     birdie:     { score: 2.0, stars: '★★',    rank: 63, tier: 'Moderate',     hook: 'Mid-range Range 2–3 Armor pocket (+1 ARM; +1 POW/+1 ARM in Exceed), forged-chain Pull throws, and stamina-restoring snack boosts' },
+    gouken:     { score: 2.5, stars: '★★½',   rank: 64, tier: 'Moderate',     hook: 'Defensive after-Strike counter trigger (survived hit on defense adds top deck to Gauge and inflicts 1/2 Life Loss), Kongoshin wasHit retaliation, and defensive Exceed Armor' },
+    kenshi:     { score: 2.5, stars: '★★½',   rank: 65, tier: 'Moderate',     hook: 'Set-Aside Fatality (FINISH HIM! at ≤7 opp Life in Exceed), Range 2–4 defensive stat aura (+1 SPD/+1 ARM, +1 POW & Hit Push 1 in Exceed), and Blade Reflect miss punishment' },
+    kitana:     { score: 2.5, stars: '★★½',   rank: 66, tier: 'Moderate',     hook: 'Set-Aside Fatality (FINISH HIM! at ≤7 opp Life in Exceed), Range 3+ initiator speed/power scaling, Exceed optional Retreat 1 prompt, Fan Lift movement lock, and Square Boost retreat choice' },
+    mai:        { score: 3.0, stars: '★★★',   rank: 67, tier: 'Intermediate', hook: 'Range 2–3 spear-tip initiator scaling, Exceed Hit Push/Pull 1 prompt, 3-option Overdrive (Advance 1 / Retreat 1 / Draw 1), self-spacing Tsukihana/Suzuran, and Himeyuri Astral Heat' },
+    urien:      { score: 3.0, stars: '★★★',   rank: 68, tier: 'Intermediate', hook: 'Continuous-Boost setup aura (+1 POW, +1 ARM in Exceed) paired with once-per-Strike Aegis mirror-bounce Life Loss (1/2 Life) on every Push or Pull, plus sustained Aegis Reflector lock' },
+    rachel:     { score: 3.5, stars: '★★★½',  rank: 69, tier: 'High',         hook: 'Silpheed Wind directional Character Action (Push 1 or Pull 1, +Draw 1 in Exceed), 3-option Overdrive, sustained Range 2–4 Tiny Lobelia shock trap, Exceed Boost range/speed scaling, and Astral Heat' },
     jin:        { score: 3.0, stars: '★★★',   rank: 16, tier: 'Intermediate', hook: 'Set-time 1-Gauge prompt for After: Draw 2, Exceed on-hit forced discard, Overdrive draw loop, and five strike boosts' },
     mbison:     { score: 3.0, stars: '★★★',   rank: 17, tier: 'Intermediate', hook: 'Bespoke multi-card hand-to-Gauge selection mode (1–3 cards) with replacement draws and immediate Exceed Action prompt' },
     testament:  { score: 3.0, stars: '★★★',   rank: 18, tier: 'Intermediate', hook: 'Character-level normalsHitHook prompting for optional Push or Pull 1 on every connecting Normal (+Draw 1 in Exceed)' },
@@ -81,9 +89,13 @@ var FighterPreview = (() => {
     ryu:        { score: 1.5, stars: '★½',    rank: 44, tier: 'Low',          hook: 'Baseline shoto template: Action: Move 1 (+Draw 1 in Exceed), standard SF Criticals, and one Hadoken recycle prompt' },
     potemkin:   { score: 1.5, stars: '★½',    rank: 45, tier: 'Low',          hook: 'Zero character prompts or custom actions; a single automatic +1/+2 POW & ARM bonus when initiating at Range 1' },
     giovanna:   { score: 1.5, stars: '★½',    rank: 46, tier: 'Low',          hook: 'Direct rushdown Action: initiate a Strike with automatic Hit: Draw 1 (+1 POW & Draw 2 in Exceed)' },
+    tyris:      { score: 1.25, stars: '★',    rank: 70, tier: 'Low',          hook: 'Standalone Sustained-Boost Potion engine: holding any Continuous Boost through Cleanup brews +1 top-deck Gauge (plus Exceed +1 POW/+1 SPD)' },
+    axbattler:  { score: 1.0, stars: '★',     rank: 71, tier: 'Low',          hook: 'Zero custom actions or prompts; automatic once-per-Strike Push Draw 1 and Exceeded Range 2–4 +1 POW/+1 GRD pocket' },
+    gilius:     { score: 1.0, stars: '★',     rank: 72, tier: 'Low',          hook: 'Zero custom actions or prompts; defending Specials/Ultras gain +1 GRD (+1 ARM/+1 GRD in Exceed) and survived hits trigger +2/+3 POW counter-swings' },
+    deathadder: { score: 1.0, stars: '★',     rank: 73, tier: 'Low',          hook: 'Zero custom actions or prompts; pure Range 1 Ignore Armor on Specials/Ultras (+2 POW in Exceed) paired with Pull setup' },
   };
 
-  // Canonical Play Difficulty (Náročnost hraní / Pilot Difficulty) ratings for all 63 fighters (Section 2 of fighter_rating.md)
+  // Canonical Play Difficulty (Náročnost hraní / Pilot Difficulty) ratings for all 73 fighters (Section 2 of fighter_rating.md)
   // Measures tactical execution demand, spacing/resource error margins, self-bricking risk, and multi-turn setup pressure.
   const FIGHTER_DIFFICULTY = {
     zato1:      { score: 5.0, stars: '★★★★★', rank: 1,  tier: 'Master',       hook: 'Must choreograph a two-step plant-with-Normals / spend-with-Specials cycle while protecting Zato on two spatial fronts' },
@@ -125,6 +137,12 @@ var FighterPreview = (() => {
     baraka:     { score: 2.5, stars: '★★½',   rank: 61, tier: 'Moderate',     hook: 'Relentless Tarkatan shredder whose Range 1–2 armor-piercing slashes tear through defensive hands, trading defensive Block/Focus copies for direct damage toward Blade Impale' },
     laura:      { score: 3.0, stars: '★★★',   rank: 62, tier: 'Intermediate', hook: 'Fragile Zero-Armor grappler who must convert Thunder Clap and Bolt Charge hits into Advantage turns to flip Sunset Wheel and Inazuma Spin Hold above opposing Speed checks' },
     birdie:     { score: 2.5, stars: '★★½',   rank: 63, tier: 'Moderate',     hook: 'Heavyweight chain bully who thrives inside the Range 2–3 sweet spot for free Armor and Pulls, trading slow Speed for durable trades and timely Banana Break healing' },
+    gouken:     { score: 3.0, stars: '★★★',   rank: 64, tier: 'Intermediate', hook: 'Patient defensive grandmaster who must judge guard thresholds precisely so he absorbs hits without getting Stunned, cashing in Power of Nothingness Gauge and Life Loss before countering with Kongoshin' },
+    kenshi:     { score: 3.0, stars: '★★★',   rank: 65, tier: 'Intermediate', hook: 'Midrange telekinetic counter-fighter who must hold the Range 2–4 defensive pocket, time Blade Reflect against ranged pokes, and convert defensive Push spacing into Telekinetic Shred' },
+    kitana:     { score: 2.5, stars: '★★½',   rank: 66, tier: 'Moderate',     hook: 'Agile Edenian zoner whose Range 3+ Speed edge and Fan Lift lockdowns punish reckless gap-closers, though fragile close defense demands disciplined Square Boost retreats' },
+    mai:        { score: 3.0, stars: '★★★',   rank: 67, tier: 'Intermediate', hook: 'Precision spear-tip footsies specialist who must land exact Range 2–3 spacing using Before-Strike shifts, Overdrive micro-steps, and Exceed Push/Pull confirms' },
+    urien:      { score: 3.0, stars: '★★★',   rank: 68, tier: 'Intermediate', hook: 'Setup powerhouse whose 4-Gauge Exceed and Continuous-Boost dependency demand planting sustained barriers like Aegis Reflector before chaining Push/Pull mirror-bounce burst' },
+    rachel:     { score: 3.5, stars: '★★★½',  rank: 69, tier: 'High',         hook: 'Tactical wind-and-trap controller who choreographs Silpheed Push/Pull turns and sustained Tiny Lobelia shock zones at Range 2–4 while protecting her board from fast rushdown' },
     balrog:     { score: 3.0, stars: '★★★',   rank: 23, tier: 'Intermediate', hook: 'Telegraphing a face-down Charged card locks in your next Strike; choosing the right punch to commit without getting spaced out or bricking an unpaid Ultra defines his high-low pressure' },
     testament:  { score: 3.0, stars: '★★★',   rank: 24, tier: 'Intermediate', hook: 'Rewards methodical midrange spacing, using every Normal hit’s Push or Pull 1 to nudge foes outside their sweet spot' },
     chunli:     { score: 3.0, stars: '★★★',   rank: 25, tier: 'Intermediate', hook: 'Modest single-hit damage requires weaving post-boost 1-space retreats and Continuous Boost stacks to win by spacing' },
@@ -149,6 +167,10 @@ var FighterPreview = (() => {
     ryu:        { score: 1.5, stars: '★½',    rank: 44, tier: 'Low',          hook: 'Textbook shoto fundamentals with clean range coverage, reliable Criticals, and zero self-punishing mechanics or blind spots' },
     potemkin:   { score: 1.5, stars: '★½',    rank: 45, tier: 'Low',          hook: 'Promptless +1/+2 POW & ARM at Range 1 paired with massive base toughness lets him trade and win close brawls effortlessly' },
     giovanna:   { score: 1.5, stars: '★½',    rank: 46, tier: 'Low',          hook: 'Self-refueling rushdown: Action: Strike draws cards on every hit, maintaining full hand economy and tempo automatically' },
+    deathadder: { score: 1.5, stars: '★½',    rank: 70, tier: 'Low',          hook: 'Lumbering Speed 2–3 heavyweight whose 4-Gauge Exceed and strict Range 1 Ignore Armor demand steady Pulls to crack zoners cleanly' },
+    tyris:      { score: 1.25, stars: '★',    rank: 71, tier: 'Low',          hook: 'Beginner-friendly setup mage who only asks to protect Sustained Boosts and Magic Potion through Cleanup without getting Stunned' },
+    axbattler:  { score: 1.0, stars: '★',     rank: 72, tier: 'Low',          hook: 'Accessible spacing bruiser where every Push yields fresh cards and holding Range 2–4 in Exceed turns midrange trades automatic' },
+    gilius:     { score: 1.0, stars: '★',     rank: 73, tier: 'Low',          hook: 'Forgiving armored counter tank whose high Special/Ultra Guard and cheap 1G/2G Thunder Ultras make absorbing pokes and striking back intuitive' },
   };
 
   function resolveComplexity(charKey, char) {
@@ -280,12 +302,14 @@ var FighterPreview = (() => {
     const normalsPool = char.normals || NORMALS;
     const specials = (char.specials || []).filter(c => c.type === 'special');
     const fatalities = (char.specials || []).filter(c => c.isFatality || c.type === 'fatality');
-    const uniques = (char.specials || []).filter(c => c.type !== 'special' && c.type !== 'ultra' && !c.isFatality && c.type !== 'fatality');
-    const ultras = (char.specials || []).filter(c => c.type === 'ultra' && !c.isFatality);
+    const astrals = (char.specials || []).filter(c => c.isAstral && !c.isFatality && c.type !== 'fatality');
+    const uniques = (char.specials || []).filter(c => c.type !== 'special' && c.type !== 'ultra' && !c.isAstral && !c.isFatality && c.type !== 'fatality');
+    const ultras = (char.specials || []).filter(c => c.type === 'ultra' && !c.isAstral && !c.isFatality);
     return [
       ...uniques.map(c => ({ card: c, category: 'unique' })),
       ...specials.map(c => ({ card: c, category: 'special' })),
       ...ultras.map(c => ({ card: c, category: 'ultra' })),
+      ...astrals.map(c => ({ card: c, category: 'astral' })),
       ...fatalities.map(c => ({ card: c, category: 'fatality' })),
       ...normalsPool.map(c => ({ card: c, category: 'normal' })),
     ];
@@ -305,8 +329,9 @@ var FighterPreview = (() => {
     const kit = char.specials || [];
     const specials = kit.filter(c => c.type === 'special');
     const fatalities = kit.filter(c => c.isFatality || c.type === 'fatality');
-    const uniques = kit.filter(c => c.type !== 'special' && c.type !== 'ultra' && !c.isFatality && c.type !== 'fatality');
-    const ultras = kit.filter(c => c.type === 'ultra' && !c.isFatality);
+    const astrals = kit.filter(c => c.isAstral && !c.isFatality && c.type !== 'fatality');
+    const uniques = kit.filter(c => c.type !== 'special' && c.type !== 'ultra' && !c.isAstral && !c.isFatality && c.type !== 'fatality');
+    const ultras = kit.filter(c => c.type === 'ultra' && !c.isAstral && !c.isFatality);
     const allCards = [...normalsPool, ...kit];
 
     const sumCopies = (list) => list.reduce((acc, c) => acc + cardCopies(c), 0);
@@ -314,10 +339,11 @@ var FighterPreview = (() => {
     const specialsCopies = sumCopies(specials);
     const uniquesCopies = sumCopies(uniques);
     const ultrasCopies = sumCopies(ultras);
+    const astralsCopies = sumCopies(astrals);
     const fatalitiesCopies = sumCopies(fatalities);
-    const totalCards = normalsCopies + specialsCopies + uniquesCopies + ultrasCopies;
+    const totalCards = normalsCopies + specialsCopies + uniquesCopies + ultrasCopies + astralsCopies;
     const startsInPlay = kit.filter(c => cardCopies(c) === 0).length;
-    const hasAstral = ultras.some(c => c.isAstral);
+    const hasAstral = astrals.length > 0;
     const hasFatality = fatalities.length > 0;
 
     let season = 'Street Fighter';
@@ -327,6 +353,10 @@ var FighterPreview = (() => {
       season = 'Mortal Kombat';
       seasonMechanic = 'FINISH HIM! (Fatalities)';
       seasonKey = 'mk';
+    } else if (char.isGoldenAxe) {
+      season = 'Golden Axe';
+      seasonMechanic = 'Core Rules (No Season Mechanic)';
+      seasonKey = 'ga';
     } else if (char.overdrive) {
       season = 'BlazBlue';
       seasonMechanic = 'Overdrive & Astral Heat';
@@ -403,7 +433,7 @@ var FighterPreview = (() => {
     if (continuousBoostCount > 0) traits.push(`${continuousBoostCount} Continuous Boosts`);
     if (cancelableBoostCount > 0) traits.push(`${cancelableBoostCount} Cancelable Boosts`);
     if (criticalCardCount > 0) traits.push(`${criticalCardCount} Critical Kit Cards`);
-    if (hasAstral) traits.push('Astral Heat Ultra');
+    if (hasAstral) traits.push('Astral Heat');
     if (hasFatality) traits.push('Set-Aside Fatality (FINISH HIM!)');
     if (startsInPlay > 0) traits.push(`${startsInPlay} Card Starts in Play`);
 
@@ -430,11 +460,13 @@ var FighterPreview = (() => {
       normalsPool,
       specials,
       ultras,
+      astrals,
       fatalities,
       kit,
       normalsCopies,
       specialsCopies,
       ultrasCopies,
+      astralsCopies,
       fatalitiesCopies,
       totalCards,
       startsInPlay,
@@ -546,16 +578,16 @@ var FighterPreview = (() => {
           <span class="fp-portrait-delta delta-${esc(diff.deltaType)}" title="${esc(diff.divergenceLabel)}">Δ ${esc(diff.deltaFormatted)}</span>
         </div>
         <div class="fp-portrait-meters">
-          <div class="fp-portrait-meter-col" title="Mechanical Complexity: ${cplx.scoreFormatted} / 5.0 (${esc(cplx.tier)})">
+          <div class="fp-portrait-meter-col" title="${esc(_fpT('fp.mechanical_complexity', {}, 'Mechanical Complexity'))}: ${cplx.scoreFormatted} / 5.0 (${esc(_fpTier(cplx.tier))})">
             <div class="fp-portrait-meter-top">
-              <span class="fp-portrait-meter-lbl">Complexity</span>
+              <span class="fp-portrait-meter-lbl">${esc(_fpT('roster.sort_complexity', {}, 'Complexity'))}</span>
               <span class="fp-portrait-cplx level-${cplx.level}">${cplx.scoreFormatted}<span class="fp-portrait-unit">/5</span></span>
             </div>
             ${complexitySegmentsHTML(cplx.score, cplx.level)}
           </div>
-          <div class="fp-portrait-meter-col" title="Play Difficulty: ${diff.scoreFormatted} / 5.0 (${esc(diff.tier)})">
+          <div class="fp-portrait-meter-col" title="${esc(_fpT('fp.play_difficulty', {}, 'Play Difficulty'))}: ${diff.scoreFormatted} / 5.0 (${esc(_fpTier(diff.tier))})">
             <div class="fp-portrait-meter-top">
-              <span class="fp-portrait-meter-lbl">Difficulty</span>
+              <span class="fp-portrait-meter-lbl">${esc(_fpT('roster.sort_difficulty', {}, 'Difficulty'))}</span>
               <span class="fp-portrait-cplx level-${diff.level}">${diff.scoreFormatted}<span class="fp-portrait-unit">/5</span></span>
             </div>
             ${complexitySegmentsHTML(diff.score, diff.level)}
@@ -564,9 +596,22 @@ var FighterPreview = (() => {
       </div>
     `;
 
+    const zoomAria = _fpT('fp.zoom_portrait_aria', { name: c.name }, `Zoom ${c.name} portrait`);
+    const zoomTitle = _fpT('fp.zoom_portrait_title', {}, 'Zoom portrait');
+    const zoomBtnHTML = `
+      <button type="button" class="fp-portrait-zoom-btn" onclick="event.stopPropagation(); FighterPreview.openPortraitZoom()" aria-label="${esc(zoomAria)}" title="${esc(zoomTitle)}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          <line x1="11" y1="8" x2="11" y2="14"></line>
+          <line x1="8" y1="11" x2="14" y2="11"></line>
+        </svg>
+      </button>
+    `;
+
     if (popout) {
       return `
-        <div class="fp-portrait-stage has-popout" style="--fp-pop-pan-x:${esc(popout.panX)};--fp-pop-zoom:${esc(popout.zoomHeight)};">
+        <div class="fp-portrait-stage has-popout is-zoomable" style="--fp-pop-pan-x:${esc(popout.panX)};--fp-pop-zoom:${esc(popout.zoomHeight)};" onclick="FighterPreview.openPortraitZoom()">
           <div class="fp-portrait-frame fp-portrait-frame-clip">
             <div class="fp-vfx-aura" aria-hidden="true"></div>
             <div class="fp-vfx-grid" aria-hidden="true"></div>
@@ -585,13 +630,14 @@ var FighterPreview = (() => {
             <img class="fp-full-portrait fp-popout-art fp-popout-base" data-portrait-kind="full" data-portrait-layer="base" data-fighter-key="${esc(c.key)}" src="${popout.baseSrc}" alt="" aria-hidden="true" referrerpolicy="no-referrer" decoding="async" fetchpriority="high"/>
           </div>
           <img class="fp-popout-art fp-popout-overhang" data-portrait-kind="full" data-portrait-layer="overhang" data-fighter-key="${esc(c.key)}" src="${popout.overhangSrc}" alt="${esc(c.name)} out-of-bounds portrait" referrerpolicy="no-referrer" decoding="async" fetchpriority="high"/>
+          ${zoomBtnHTML}
           ${hudHTML}
         </div>
       `;
     }
 
     return `
-      <div class="fp-portrait-frame">
+      <div class="fp-portrait-frame is-zoomable" onclick="FighterPreview.openPortraitZoom()">
         <div class="fp-vfx-aura" aria-hidden="true"></div>
         <div class="fp-vfx-grid" aria-hidden="true"></div>
         <div class="fp-vfx-sparks" aria-hidden="true">
@@ -607,6 +653,7 @@ var FighterPreview = (() => {
         <span class="fp-corner-bracket bl" aria-hidden="true"></span>
         <span class="fp-corner-bracket br" aria-hidden="true"></span>
         ${portraitMarkup(c.key, c.name)}
+        ${zoomBtnHTML}
         ${hudHTML}
       </div>
     `;
@@ -616,17 +663,22 @@ var FighterPreview = (() => {
     const c = stats.char;
     const cplx = stats.complexity;
     const diff = stats.difficulty;
-    const deckSub = `${stats.normalsCopies}N · ${stats.specialsCopies}S · ${stats.ultrasCopies}U${stats.fatalitiesCopies ? ` + ${stats.fatalitiesCopies}F` : ''}`;
+    const deckSub = `${stats.normalsCopies}N · ${stats.specialsCopies}S · ${stats.ultrasCopies}U${stats.astralsCopies ? ` + ${stats.astralsCopies}A` : ''}${stats.fatalitiesCopies ? ` + ${stats.fatalitiesCopies}F` : ''}`;
     const signatureRows = stats.kit.map((card) => {
       const isFat = !!(card.isFatality || card.type === 'fatality');
+      const isAst = !!(card.isAstral && !isFat);
+      const rowCategory = isFat ? 'fatality' : (isAst ? 'astral' : (card.type || 'special'));
       const typeLabel = isFat
         ? _fpT('card.type_fatality', {}, 'Fatality')
-        : (card.type === 'ultra' ? _fpT('card.type_ultra', {}, 'Ultra') : _fpT('card.type_special', {}, 'Special'));
-      const costText = (card.type === 'ultra' || isFat) && card.gaugeCost != null ? `${card.gaugeCost}${_fpT('badge.gauge_short', {}, 'G')}` : '';
-      return `<button type="button" class="fp-sig-row type-${esc(isFat ? 'fatality' : (card.type || 'special'))}" onclick="FighterPreview.inspectCard('${esc(card.key)}', 'all')">
+        : (isAst
+          ? _fpT('card.type_astral', {}, 'Astral Heat')
+          : (card.type === 'ultra' ? _fpT('card.type_ultra', {}, 'Ultra') : _fpT('card.type_special', {}, 'Special')));
+      const costText = (card.type === 'ultra' || isFat || isAst) && card.gaugeCost != null ? `${card.gaugeCost}${_fpT('badge.gauge_short', {}, 'G')}` : '';
+      const copyMeta = isAst ? `×${cardCopies(card)}` : cardCopyLabel(card);
+      return `<button type="button" class="fp-sig-row type-${esc(rowCategory)}" onclick="FighterPreview.inspectCard('${esc(card.key)}', 'all')">
         <span class="fp-sig-left">
           <span class="fp-sig-name">${esc(_fpCardName(card, card.name))}</span>
-          <span class="fp-sig-meta">${esc(typeLabel)} · ${esc(cardCopyLabel(card))}${costText ? ` · ${esc(costText)}` : ''}</span>
+          <span class="fp-sig-meta">${esc(typeLabel)} · ${esc(copyMeta)}${costText ? ` · ${esc(costText)}` : ''}</span>
         </span>
         <span class="fp-sig-stats">
           ${statPillHTML('rng', formatRangeValue(card), { extraClass: 'stat-inline' })}
@@ -651,6 +703,20 @@ var FighterPreview = (() => {
     const innateTxt = _fpCharField(c.key, 'innateText', c.innateText || '');
     const exceedTxt = _fpCharField(c.key, 'exceedText', c.exceedText || '');
     const overdriveTxt = c.overdrive ? _fpCharField(c.key, 'overdriveText', c.overdrive.text || '') : '';
+    const fatCard = stats.fatalities && stats.fatalities.length > 0 ? stats.fatalities[0] : null;
+    const fatName = fatCard ? _fpCardName(fatCard, fatCard.name) : '';
+    const fatThreshold = fatCard && fatCard.fatalityThreshold != null ? fatCard.fatalityThreshold : 8;
+    const fatCost = fatCard && fatCard.gaugeCost != null ? _fpT('badge.gauge_cost', { count: fatCard.gaugeCost }, `${fatCard.gaugeCost} Gauge`) : '';
+    const fatSub = fatCost
+      ? `${_fpT('fp.fatality_sub', {}, 'Set Aside')} · ${fatCost}`
+      : _fpT('fp.fatality_sub', {}, 'Set Aside');
+    const fatBody = fatCard
+      ? _fpT(
+        'fp.fatality_unlock_body',
+        { name: fatName, threshold: fatThreshold },
+        `${fatName} — Starts set aside. Unlocks to hand when Exceeded and the opponent is at ${fatThreshold} or less Life.`
+      )
+      : '';
     const exceedCostDisplay = c.canExceedAction === false ? '—' : _fpT('badge.gauge_cost', { count: c.exceedCost || 3 }, `${c.exceedCost || 3} Gauge`);
 
     return `
@@ -682,6 +748,14 @@ var FighterPreview = (() => {
               <span class="fp-ability-sub">${esc(_fpT('fp.start_exceeded_turn', {}, 'Start of Exceeded Turn'))}</span>
             </div>
             <div class="fp-ability-text">${formatAbilityText(overdriveTxt)}</div>
+          </div>` : ''}
+          ${fatCard ? `
+          <div class="fp-ability-card is-fatality">
+            <div class="fp-ability-head">
+              <span class="fp-ability-label">${esc(_fpT('card.type_fatality', {}, 'Fatality'))}</span>
+              <span class="fp-ability-sub">${esc(fatSub)}</span>
+            </div>
+            <div class="fp-ability-text">${formatAbilityText(fatBody)}</div>
           </div>` : ''}
         </div>
       </section>
@@ -816,22 +890,25 @@ var FighterPreview = (() => {
       { key: 'all', label: _fpT('fp.filter_all', { count: stats.totalCards }, `All (${stats.totalCards})`) },
       { key: 'special', label: _fpT('fp.filter_special', { count: stats.specialsCopies }, `Specials (${stats.specialsCopies})`) },
       { key: 'ultra', label: _fpT('fp.filter_ultra', { count: stats.ultrasCopies }, `Ultras (${stats.ultrasCopies})`) },
+      ...(stats.astralsCopies > 0 ? [{ key: 'astral', label: _fpT('fp.filter_astral', { count: stats.astralsCopies }, `Astral Heat (${stats.astralsCopies})`) }] : []),
       ...(stats.fatalitiesCopies > 0 ? [{ key: 'fatality', label: _fpT('fp.filter_fatality', { count: stats.fatalitiesCopies }, `Fatality (${stats.fatalitiesCopies})`) }] : []),
       { key: 'normal', label: _fpT('fp.filter_normal', { count: stats.normalsCopies }, `Normals (${stats.normalsCopies})`) },
     ];
 
     const filterButtons = filters.map(f => `
-      <button type="button" class="fp-filter-btn${filter === f.key ? ' active' : ''}" aria-pressed="${filter === f.key ? 'true' : 'false'}" onclick="FighterPreview.setDeckFilter('${f.key}')">${esc(f.label)}</button>
+      <button type="button" class="fp-filter-btn${filter === f.key ? ' active' : ''}" data-filter="${esc(f.key)}" aria-pressed="${filter === f.key ? 'true' : 'false'}" onclick="FighterPreview.setDeckFilter('${f.key}')">${esc(f.label)}</button>
     `).join('');
 
     const cardsHTML = entries.map(({ card, category }) => {
       const typeLabel = category === 'fatality'
         ? _fpT('card.type_fatality', {}, 'Fatality')
-        : (category === 'ultra'
-          ? _fpT('card.type_ultra', {}, 'Ultra')
-          : (category === 'special'
-            ? _fpT('card.type_special', {}, 'Special')
-            : (category === 'unique' ? _fpT('card.type_unique', {}, 'Unique') : _fpT('card.type_normal', {}, 'Normal'))));
+        : (category === 'astral'
+          ? _fpT('card.type_astral', {}, 'Astral Heat')
+          : (category === 'ultra'
+            ? _fpT('card.type_ultra', {}, 'Ultra')
+            : (category === 'special'
+              ? _fpT('card.type_special', {}, 'Special')
+              : (category === 'unique' ? _fpT('card.type_unique', {}, 'Unique') : _fpT('card.type_normal', {}, 'Normal')))));
       const boostSummary = card.boost
         ? _fpCardBoostText(card, typeof boostEffectSummary === 'function' ? boostEffectSummary(card, { full: true }) : (card.boostText || ''))
         : _fpT('card.no_boost', {}, 'No Boost');
@@ -846,7 +923,7 @@ var FighterPreview = (() => {
         <div class="fp-deck-card-head">
           <div class="fp-deck-card-title-wrap">
             <span class="fp-deck-card-name">${esc(_fpCardName(card, card.name))}</span>
-            <span class="fp-deck-card-meta">${esc(typeLabel)} · ${esc(cardCopyLabel(card))}${(card.type === 'ultra' || card.isFatality || card.type === 'fatality') && card.gaugeCost != null ? ` · ${esc(_fpT('badge.gauge_cost', { count: card.gaugeCost }, `${card.gaugeCost} Gauge`))}` : ''}${card.forceCost ? ` · ${esc(_fpT('badge.force_cost', { count: card.forceCost }, `${card.forceCost} Force`))}` : ''}</span>
+            <span class="fp-deck-card-meta">${esc(typeLabel)} · ${esc(category === 'astral' ? `×${cardCopies(card)}` : cardCopyLabel(card))}${(card.type === 'ultra' || card.isFatality || card.type === 'fatality') && card.gaugeCost != null ? ` · ${esc(_fpT('badge.gauge_cost', { count: card.gaugeCost }, `${card.gaugeCost} Gauge`))}` : ''}${card.forceCost ? ` · ${esc(_fpT('badge.force_cost', { count: card.forceCost }, `${card.forceCost} Force`))}` : ''}</span>
           </div>
           <span class="fp-deck-inspect-cue">${esc(_fpT('fp.full_card', {}, 'Full card ›'))}</span>
         </div>
@@ -879,8 +956,10 @@ var FighterPreview = (() => {
     if (idx === -1) return '';
     const entry = entries[idx];
     const c = entry.card;
-    const typeKey = c.type || entry.category || 'normal';
-    const typeLabel = _fpT(`card.type_${typeKey}`, {}, typeKey).toUpperCase();
+    const typeKey = c.isFatality || c.type === 'fatality'
+      ? 'fatality'
+      : (c.isAstral ? 'astral' : (c.type || entry.category || 'normal'));
+    const typeLabel = _fpT(`card.type_${typeKey}`, {}, typeKey === 'astral' ? 'Astral Heat' : typeKey).toUpperCase();
     const charName = CHARACTERS[state.charKey] ? CHARACTERS[state.charKey].name : '';
     const hasPrev = entries.length > 1;
     const hasNext = entries.length > 1;
@@ -935,6 +1014,51 @@ var FighterPreview = (() => {
         </div>
       </div>
     </div>`;
+  }
+
+  function resolveFullPortraitSrc(charKey, popout) {
+    const fullSrc = typeof fighterPhotoSrc === 'function'
+      ? fighterPhotoSrc(charKey, { forceFull: true })
+      : (typeof FIGHTER_PHOTOS !== 'undefined' ? FIGHTER_PHOTOS[charKey] : null);
+    if (fullSrc) return fullSrc;
+    if (popout && popout.baseSrc) return popout.baseSrc;
+    return null;
+  }
+
+  function portraitZoomLightboxHTML(stats, popout) {
+    if (!state.portraitZoomOpen || !state.charKey || !stats) return '';
+    const c = stats.char;
+    const src = resolveFullPortraitSrc(c.key, popout);
+    const scaled = !!state.portraitZoomScaled;
+    const scaleLabel = scaled
+      ? _fpT('fp.zoom_out', {}, 'Fit 1×')
+      : _fpT('fp.zoom_in', {}, 'Zoom 1.45×');
+    const closeAria = _fpT('fp.zoom_close_aria', {}, 'Close portrait zoom');
+    const zoomHint = _fpT('fp.zoom_hint', {}, 'Tap portrait to toggle zoom · Esc to return');
+    const artMarkup = src
+      ? `<img class="fp-portrait-zoom-img" src="${src}" alt="${esc(c.name)} full portrait" referrerpolicy="no-referrer" decoding="async" onclick="event.stopPropagation(); FighterPreview.togglePortraitZoomScale()"/>`
+      : `<div class="fp-portrait-fallback">${typeof fighterSilhouette === 'function' ? fighterSilhouette(c.key) : ''}</div>`;
+
+    return `
+      <div class="fp-portrait-zoom-backdrop" role="dialog" aria-modal="true" aria-label="${esc(_fpT('fp.zoom_portrait_aria', { name: c.name }, `Zoom ${c.name} portrait`))}" onclick="if(event.target===this) FighterPreview.closePortraitZoom()">
+        <div class="fp-portrait-zoom-topbar">
+          <div class="fp-portrait-zoom-title-wrap">
+            <span class="fp-portrait-zoom-name">${esc(c.name)}</span>
+            <span class="fp-portrait-zoom-meta">${esc(stats.season)}</span>
+          </div>
+          <div class="fp-portrait-zoom-actions">
+            <button type="button" class="fp-portrait-zoom-ctrl" onclick="FighterPreview.prevFighter()" aria-label="${esc(_fpT('fp.prev_card', {}, '← Prev'))}">${esc(_fpT('fp.prev_card', {}, '← Prev'))}</button>
+            <button type="button" class="fp-portrait-zoom-ctrl" onclick="FighterPreview.nextFighter()" aria-label="${esc(_fpT('fp.next_card', {}, 'Next →'))}">${esc(_fpT('fp.next_card', {}, 'Next →'))}</button>
+            <button type="button" class="fp-portrait-zoom-ctrl${scaled ? ' active' : ''}" aria-pressed="${scaled ? 'true' : 'false'}" onclick="FighterPreview.togglePortraitZoomScale()">${esc(scaleLabel)}</button>
+            <button type="button" class="fp-portrait-zoom-close" onclick="FighterPreview.closePortraitZoom()" aria-label="${esc(closeAria)}">✕</button>
+          </div>
+        </div>
+        <div class="fp-portrait-zoom-stage${scaled ? ' is-scaled' : ''}" onclick="if(event.target===this) FighterPreview.closePortraitZoom()">
+          ${artMarkup}
+        </div>
+        <div class="fp-portrait-zoom-hint">${esc(zoomHint)}</div>
+      </div>
+    `;
   }
 
   function getOrderedRosterKeys() {
@@ -1017,9 +1141,9 @@ var FighterPreview = (() => {
             </div>
             <div class="fp-header-actions">
               <div class="fp-fighter-stepper" role="group" aria-label="${esc(_fpT('fp.browse_fighters', {}, 'Browse fighters'))}">
-                <button type="button" class="fp-step-fighter-btn fp-prev-fighter-btn" data-action="prev-fighter" onclick="FighterPreview.prevFighter()" aria-label="${esc(_fpT('fp.prev_fighter_aria', { name: prevFighterName }, `Previous Fighter: ${prevFighterName}`))}" title="${esc(_fpT('fp.prev_fighter_title', { name: prevFighterName }, `Previous Fighter: ${prevFighterName} (←)`))}">${esc(_fpT('fp.prev_fighter', {}, '← Previous Fighter'))}</button>
+                <button type="button" class="fp-step-fighter-btn fp-prev-fighter-btn" data-action="prev-fighter" onclick="FighterPreview.prevFighter()" aria-label="${esc(_fpT('fp.prev_fighter_aria', { name: prevFighterName }, `Previous Fighter: ${prevFighterName}`))}" title="${esc(_fpT('fp.prev_fighter_title', { name: prevFighterName }, `Previous Fighter: ${prevFighterName} (←)`))}"><span class="fp-step-full">${esc(_fpT('fp.prev_fighter', {}, '← Previous Fighter'))}</span><span class="fp-step-short" aria-hidden="true">${esc(_fpT('fp.prev_card', {}, '← Prev'))}</span></button>
                 <span class="fp-roster-counter" aria-label="${esc(_fpT('fp.roster_counter_aria', { current: rosterIdx + 1, total: rosterOrder.length }, `Fighter ${rosterIdx + 1} of ${rosterOrder.length}`))}">${rosterIdx + 1} / ${rosterOrder.length}</span>
-                <button type="button" class="fp-step-fighter-btn fp-next-fighter-btn" data-action="next-fighter" onclick="FighterPreview.nextFighter()" aria-label="${esc(_fpT('fp.next_fighter_aria', { name: nextFighterName }, `Next Fighter: ${nextFighterName}`))}" title="${esc(_fpT('fp.next_fighter_title', { name: nextFighterName }, `Next Fighter: ${nextFighterName} (→)`))}">${esc(_fpT('fp.next_fighter', {}, 'Next Fighter →'))}</button>
+                <button type="button" class="fp-step-fighter-btn fp-next-fighter-btn" data-action="next-fighter" onclick="FighterPreview.nextFighter()" aria-label="${esc(_fpT('fp.next_fighter_aria', { name: nextFighterName }, `Next Fighter: ${nextFighterName}`))}" title="${esc(_fpT('fp.next_fighter_title', { name: nextFighterName }, `Next Fighter: ${nextFighterName} (→)`))}"><span class="fp-step-full">${esc(_fpT('fp.next_fighter', {}, 'Next Fighter →'))}</span><span class="fp-step-short" aria-hidden="true">${esc(_fpT('fp.next_card', {}, 'Next →'))}</span></button>
               </div>
               <button type="button" class="fp-close-btn" onclick="FighterPreview.close()" aria-label="${esc(_fpT('fp.close_modal', {}, 'Close fighter card'))}">✕</button>
             </div>
@@ -1046,6 +1170,7 @@ var FighterPreview = (() => {
         </div>
       </div>
       ${cardDetailLightboxHTML()}
+      ${portraitZoomLightboxHTML(stats, popout)}
     `;
 
     overlay.style.display = 'flex';
@@ -1069,6 +1194,8 @@ var FighterPreview = (() => {
     state.deckFilter = 'all';
     state.inspectedCardKey = null;
     state.inspectedDeckFilter = null;
+    state.portraitZoomOpen = false;
+    state.portraitZoomScaled = false;
     renderPreview();
     scheduleStandeeWarmup(charKey);
     return true;
@@ -1085,6 +1212,7 @@ var FighterPreview = (() => {
     state.charKey = nextKey;
     state.inspectedCardKey = null;
     state.inspectedDeckFilter = null;
+    state.portraitZoomScaled = false;
     renderPreview();
     scheduleStandeeWarmup(nextKey);
     if (typeof document !== 'undefined') {
@@ -1106,6 +1234,8 @@ var FighterPreview = (() => {
     state.isOpen = false;
     state.inspectedCardKey = null;
     state.inspectedDeckFilter = null;
+    state.portraitZoomOpen = false;
+    state.portraitZoomScaled = false;
     renderPreview();
   }
 
@@ -1120,7 +1250,7 @@ var FighterPreview = (() => {
   }
 
   function setDeckFilter(filter) {
-    const valid = ['all', 'special', 'ultra', 'fatality', 'normal'];
+    const valid = ['all', 'special', 'ultra', 'astral', 'fatality', 'normal'];
     state.deckFilter = valid.includes(filter) ? filter : 'all';
     state.inspectedCardKey = null;
     renderPreview();
@@ -1164,8 +1294,32 @@ var FighterPreview = (() => {
     }
   }
 
+  function openPortraitZoom() {
+    if (!state.isOpen || !state.charKey) return false;
+    state.portraitZoomOpen = true;
+    state.portraitZoomScaled = false;
+    renderPreview();
+    return true;
+  }
+
+  function closePortraitZoom() {
+    if (!state.portraitZoomOpen) return false;
+    state.portraitZoomOpen = false;
+    state.portraitZoomScaled = false;
+    renderPreview();
+    return true;
+  }
+
+  function togglePortraitZoomScale() {
+    if (!state.portraitZoomOpen) return false;
+    state.portraitZoomScaled = !state.portraitZoomScaled;
+    renderPreview();
+    return state.portraitZoomScaled;
+  }
+
   function isOpen() { return !!state.isOpen; }
   function isCardDetailOpen() { return !!(state.isOpen && state.inspectedCardKey); }
+  function isPortraitZoomOpen() { return !!(state.isOpen && state.portraitZoomOpen); }
   function rerenderIfOpen() { if (state.isOpen) renderPreview(); }
   function getState() { return { ...state }; }
 
@@ -1183,8 +1337,12 @@ var FighterPreview = (() => {
     inspectCard,
     closeCardDetail,
     stepCardDetail,
+    openPortraitZoom,
+    closePortraitZoom,
+    togglePortraitZoomScale,
     isOpen,
     isCardDetailOpen,
+    isPortraitZoomOpen,
     rerenderIfOpen,
     getState,
     computeFighterStats,

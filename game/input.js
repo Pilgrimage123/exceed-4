@@ -51,7 +51,9 @@ const InputManager = (() => {
         return;
       }
       if (fpOpen && typeof FighterPreview !== 'undefined') {
-        if (FighterPreview.isCardDetailOpen && FighterPreview.isCardDetailOpen()) {
+        if (FighterPreview.isPortraitZoomOpen && FighterPreview.isPortraitZoomOpen()) {
+          FighterPreview.closePortraitZoom();
+        } else if (FighterPreview.isCardDetailOpen && FighterPreview.isCardDetailOpen()) {
           FighterPreview.closeCardDetail();
         } else {
           FighterPreview.close();

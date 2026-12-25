@@ -1064,37 +1064,71 @@ export function evaluateSinglePlayerNeutralEquity(
 
   let boostTerm = 0;
   let hasSpdPowThreshold = false;
-  let hasPowMultiplierOrBonus = false;
+  let doublePowCount = 0;
+  let posPowBoostSum = 0;
   for (let i = 0; i < player.boostsInPlay.length; i++) {
     const bCard = player.boostsInPlay[i].card;
     boostTerm += scoreContinuousBoostCard(bCard, dist);
     if (bCard && bCard.boost) {
       if (bCard.boost.spdBonusIfBonusPowAtLeast) hasSpdPowThreshold = true;
-      if (bCard.boost.doublePositivePowBonuses || ((bCard.boost.statMods && bCard.boost.statMods.pow) || bCard.boost.pow || 0) > 0) hasPowMultiplierOrBonus = true;
+      if (bCard.boost.doublePositivePowBonuses) doublePowCount++;
+      const pMod = ((bCard.boost.statMods && bCard.boost.statMods.pow) || bCard.boost.pow || 0);
+      if (pMod > 0) posPowBoostSum += pMod;
     }
   }
-  if (hasSpdPowThreshold && (hasPowMultiplierOrBonus || (charDef && charDef.grantsMutualCriticalPow && gauge >= 1))) {
-    boostTerm += 0.75;
+  const hasDoublePow = doublePowCount > 0;
+  if (doublePowCount > 1) {
+    // Extra doublePositivePowBonuses copies are mechanical no-ops
+    boostTerm -= 1.15 * (doublePowCount - 1);
+  }
+  const hasExPairNow = phiEx > 0;
+  const critPowAmt = (charDef && charDef.grantsMutualCriticalPow && gauge >= 1) ? (player.exceeded ? 3 : 2) : 0;
+  const rawPosPowNow = posPowBoostSum + critPowAmt + (hasExPairNow ? 1 : 0);
+  const maxReachPosPow = rawPosPowNow * (hasDoublePow ? 2 : 1);
+  if (hasDoublePow) {
+    if (rawPosPowNow === 0) {
+      // Discount dormant doublePositivePowBonuses (0 Gauge, 0 +POW boosts, 0 EX pairs)
+      boostTerm -= 0.95;
+    } else if (rawPosPowNow === 1 && !hasSpdPowThreshold) {
+      // Doubling a lone +1 POW at 0 Gauge without IHM rarely justifies spending a turn
+      boostTerm -= 0.55;
+    }
+  }
+  if (hasSpdPowThreshold) {
+    if (maxReachPosPow >= 3) {
+      boostTerm += 0.75 + (player.exceeded && critPowAmt >= 3 ? 0.35 : 0);
+    } else {
+      // Discount dormant spdBonusIfBonusPowAtLeast so MCTS stops farming static leaf score without trigger
+      boostTerm -= 0.75;
+    }
   }
 
   let gaugeTerm = 0.55 * gauge;
-  if (!player.exceeded && exceedCost > 0 && gauge >= exceedCost) {
-    gaugeTerm += 0.85;
-    if (myKitMeta && !myKitMeta.exceedIsPenalty) {
-      if (myKitMeta.hasGaugeCostsFree) gaugeTerm += 0.85;
-      if (myKitMeta.onExceedMayStrike && dist <= 4) gaugeTerm += 0.5;
-      if (myKitMeta.onExceedDraws > 0) gaugeTerm += 0.18 * Math.min(3, myKitMeta.onExceedDraws);
-      if (myKitMeta.onExceedCloses > 0 && dist > 1 && dist <= myKitMeta.onExceedCloses + 2) gaugeTerm += 0.45;
-      if (myKitMeta.freeCriticalMinRange > 0 && dist >= myKitMeta.freeCriticalMinRange) gaugeTerm += 0.45;
-      if (myKitMeta.hasOverdrive) gaugeTerm += 0.4;
-      if (
-        myKitMeta.fatalityThreshold > 0 &&
-        player.fatalityState === 'set_aside' &&
-        opponent.life <= myKitMeta.fatalityThreshold &&
-        gauge >= exceedCost + 2
-      ) {
-        gaugeTerm += 0.95;
+  if (!player.exceeded && exceedCost > 0) {
+    if (gauge >= exceedCost) {
+      gaugeTerm += 0.85;
+      if (myKitMeta && !myKitMeta.exceedIsPenalty) {
+        if (myKitMeta.hasGaugeCostsFree) gaugeTerm += 0.85;
+        if (myKitMeta.onExceedMayStrike && dist <= 4) gaugeTerm += 0.5;
+        if (myKitMeta.onExceedDraws > 0) gaugeTerm += 0.18 * Math.min(3, myKitMeta.onExceedDraws);
+        if (myKitMeta.onExceedCloses > 0 && dist > 1 && dist <= myKitMeta.onExceedCloses + 2) gaugeTerm += 0.45;
+        if (myKitMeta.freeCriticalMinRange > 0 && dist >= myKitMeta.freeCriticalMinRange) gaugeTerm += 0.45;
+        if (myKitMeta.hasOverdrive) gaugeTerm += 0.4;
+        if (
+          myKitMeta.fatalityThreshold > 0 &&
+          player.fatalityState === 'set_aside' &&
+          opponent.life <= myKitMeta.fatalityThreshold &&
+          gauge >= exceedCost + 2
+        ) {
+          gaugeTerm += 0.95;
+        }
       }
+    } else if (exceedCost === 2 && gauge === 1) {
+      gaugeTerm += 0.45;
+    } else if (exceedCost > 2 && gauge >= Math.ceil(exceedCost * 0.5)) {
+      const progress = gauge / exceedCost;
+      const freeGaugeMult = myKitMeta && myKitMeta.hasGaugeCostsFree ? 1.35 : 1.0;
+      gaugeTerm += 0.85 * 0.42 * progress * freeGaugeMult;
     }
   }
   let exceedTerm = 0;
@@ -1111,7 +1145,7 @@ export function evaluateSinglePlayerNeutralEquity(
       exceedTerm = exceedSign * 2.2 * exceedBaseScale;
     }
     if (charDef && charDef.grantsMutualCriticalPow) {
-      exceedTerm += 0.65;
+      exceedTerm += 0.9;
     }
     if (myKitMeta && !myKitMeta.exceedIsPenalty) {
       if (myKitMeta.freeCriticalMinRange > 0 && dist >= myKitMeta.freeCriticalMinRange) {
@@ -1345,8 +1379,9 @@ export function scoreOpponentBoostCounterplay(
       penalty -= 1.45;
     }
     if (typeof b.onEndOfStrike === 'function') {
+      const minR = typeof b.onEndOfStrikeMinRange === 'number' ? b.onEndOfStrikeMinRange : 1;
       const maxR = typeof b.onEndOfStrikeMaxRange === 'number' ? b.onEndOfStrikeMaxRange : 8;
-      if (dist <= maxR) {
+      if (dist >= minR && dist <= maxR) {
         penalty -= isInitiatingStrike ? 0.8 : 0.55;
       }
     }
@@ -1462,6 +1497,24 @@ export function scoreNeutralActionQuick(
       }
       return { count, maxPow, hasEx, initBonus };
     }
+    let simPosPowBoosts = 0;
+    let simHasDoublePow = false;
+    let simHasSpdThresh = false;
+    for (const be of simPlayer.boostsInPlay) {
+      const bb = be && be.card && be.card.boost;
+      if (!bb) continue;
+      const pMod = ((bb.statMods && bb.statMods.pow) || bb.pow || 0);
+      if (pMod > 0) simPosPowBoosts += pMod;
+      if (bb.doublePositivePowBonuses) simHasDoublePow = true;
+      if (bb.spdBonusIfBonusPowAtLeast) simHasSpdThresh = true;
+    }
+    const simCritPow =
+      charDef &&
+      charDef.grantsMutualCriticalPow &&
+      gauge >= 1 &&
+      (player.exceeded || opp.life <= 9 || simHasDoublePow || simHasSpdThresh)
+        ? (player.exceeded ? 3 : 2)
+        : 0;
     for (const c of player.hand) {
       if (!c || isExcluded(c.uid) || c.alwaysMiss || getEffectiveCardGaugeCost(engine, player, c) > gauge || !c.range) continue;
       if ((c.isFatality || c.type === 'fatality') && opp.life > (c.fatalityThreshold != null ? c.fatalityThreshold : 8)) continue;
@@ -1475,19 +1528,34 @@ export function scoreNeutralActionQuick(
         const rcb = (d === 1 && charDef && typeof charDef.rangeConditionalStatBonus === 'function')
           ? (charDef.rangeConditionalStatBonus(simPlayer) as Record<string, number> | null | undefined)
           : null;
-        const effPow = (c.pow || 0) + (mods?.pow || 0) + (rcb?.pow || 0);
-        if (effPow > maxPow) maxPow = effPow;
-        if (mods) {
-          const cardInitBonus = 0.22 * (mods.pow || 0) + 0.28 * (mods.spd || 0) + 0.14 * (mods.arm || 0);
-          if (cardInitBonus > initBonus) initBonus = cardInitBonus;
-        }
-        if (rcb) {
-          const rcbBonus = 0.22 * (rcb.pow || 0) + 0.28 * (rcb.spd || 0) + 0.14 * (rcb.arm || 0);
-          if (rcbBonus > initBonus) initBonus = rcbBonus;
-        }
         const next = (counts.get(c.key) || 0) + 1;
         counts.set(c.key, next);
         if (next >= 2) hasEx = true;
+        const cHooks = c.hooks as Record<string, any> | undefined;
+        const cCritMods = (c.critical && typeof c.critical === 'object' ? (c.critical as Record<string, any>).statMods : null) as Record<string, number> | null;
+        const cardCritNegPow = cCritMods && typeof cCritMods.pow === 'number' && cCritMods.pow < 0 ? cCritMods.pow : 0;
+        const canUseCritForCard = simCritPow > 0 && getEffectiveCardGaugeCost(engine, player, c) + 1 <= gauge;
+        const effCritPosPow = canUseCritForCard ? simCritPow : 0;
+        const cardPosPowBonus =
+          simPosPowBoosts +
+          effCritPosPow +
+          (next >= 2 ? 1 : 0) +
+          Math.max(0, mods?.pow || 0) +
+          Math.max(0, rcb?.pow || 0);
+        const doubledPosPow = (simHasDoublePow || !!(cHooks && cHooks.doublePositivePowBonuses))
+          ? cardPosPowBonus * 2
+          : cardPosPowBonus;
+        const netPowBonus = doubledPosPow + (canUseCritForCard ? cardCritNegPow : 0) + Math.min(0, mods?.pow || 0) + Math.min(0, rcb?.pow || 0);
+        const effPow = (c.pow || 0) + netPowBonus;
+        if (effPow > maxPow) maxPow = effPow;
+        let cardInitBonus = 0;
+        if (mods) {
+          cardInitBonus += 0.22 * (mods.pow || 0) + 0.28 * (mods.spd || 0) + 0.14 * (mods.arm || 0);
+        }
+        if (rcb) {
+          cardInitBonus += 0.22 * (rcb.pow || 0) + 0.28 * (rcb.spd || 0) + 0.14 * (rcb.arm || 0);
+        }
+        if (cardInitBonus > initBonus) initBonus = cardInitBonus;
       }
     }
     return { count, maxPow, hasEx, initBonus };
@@ -1636,11 +1704,11 @@ export function scoreNeutralActionQuick(
       score += 0.45;
     }
     if (charDef && charDef.grantsMutualCriticalPow) {
-      score += 0.55;
+      score += 0.95;
       const hasPowSpdBoost =
         player.boostsInPlay.some((be) => be.card.boost?.spdBonusIfBonusPowAtLeast || be.card.boost?.doublePositivePowBonuses) ||
         player.hand.some((hc) => hc.boost?.spdBonusIfBonusPowAtLeast || hc.boost?.doublePositivePowBonuses);
-      if (hasPowSpdBoost) score += 0.35;
+      if (hasPowSpdBoost) score += 0.4;
     }
     if (charDef && charDef.onExceed) {
       const exMeta = probeOnExceedMeta(charDef);
@@ -1666,7 +1734,14 @@ export function scoreNeutralActionQuick(
   }
 
   if (t === 'burst') {
-    return 2.15;
+    if ((player.extraActionsRemaining || 0) > 0) return -2.0;
+    if (curReach.maxPow >= opp.life) return -1.2;
+    if (mustStrikeToKeepExceed) return -1.4;
+    let score = 0.55 + Math.min(1.85, Math.max(0, player.hand.length - 1) * 0.45);
+    if (player.hand.length <= 2) score -= 0.75;
+    if (curReach.count > 0 && player.hand.length >= 4) score += 0.25;
+    if (isOppLethalAt(dist) && curReach.count === 0) score += 0.45;
+    return score;
   }
 
   if (t === 'boost' && macro.cardKey) {
@@ -1678,8 +1753,57 @@ export function scoreNeutralActionQuick(
     if (bVal < 0 && opp.life > 8) {
       score -= 0.7; // Strongly discourage playing opponent-buffing boosts outside lethal windows
     }
-
     const boostObj = card && card.boost ? (card.boost as Record<string, any>) : undefined;
+    if (card && card.type === 'ultra' && boostObj && (boostObj.spdBonusIfBonusPowAtLeast || boostObj.doublePositivePowBonuses)) {
+      let posPowInPlay = 0;
+      let hasDoubleInPlay = false;
+      for (const be of player.boostsInPlay) {
+        const bb = be && be.card && be.card.boost;
+        if (!bb) continue;
+        if (bb.doublePositivePowBonuses) hasDoubleInPlay = true;
+        const pMod = ((bb.statMods && bb.statMods.pow) || bb.pow || 0);
+        if (pMod > 0) posPowInPlay += pMod;
+      }
+      const handKeyCounts = new Map<string, number>();
+      for (const hc of player.hand) {
+        if (hc.uid !== card.uid && !hc.alwaysMiss && getEffectiveCardGaugeCost(engine, player, hc) <= gauge) {
+          handKeyCounts.set(hc.key, (handKeyCounts.get(hc.key) || 0) + 1);
+        }
+      }
+      let hasExPairAvail = false;
+      for (const cnt of handKeyCounts.values()) {
+        if (cnt >= 2) { hasExPairAvail = true; break; }
+      }
+      const critPow = (charDef && charDef.grantsMutualCriticalPow && gauge >= 1 && (player.exceeded || gauge > exceedCost || posPowInPlay >= 1 || hasDoubleInPlay || hasExPairAvail))
+        ? (player.exceeded ? 3 : 2)
+        : 0;
+      if (player.hand.length <= 4) {
+        score -= 0.65;
+      }
+      if (boostObj.spdBonusIfBonusPowAtLeast) {
+        const maxPosPow = (posPowInPlay + critPow + (hasExPairAvail ? 1 : 0)) * (hasDoubleInPlay ? 2 : 1);
+        const thresh = Number(boostObj.spdBonusIfBonusPowAtLeast.threshold) || 3;
+        if (maxPosPow < thresh) {
+          score -= 1.35;
+        } else if (player.hand.length >= 4) {
+          score += 0.45;
+        }
+      }
+      if (boostObj.doublePositivePowBonuses) {
+        const hasSpdInPlay = player.boostsInPlay.some((be) => be.card.boost?.spdBonusIfBonusPowAtLeast);
+        const rawPosPowBoost = posPowInPlay + critPow + (hasExPairAvail ? 1 : 0);
+        if (hasDoubleInPlay) {
+          score -= 3.0;
+        } else if (rawPosPowBoost === 0) {
+          score -= 1.25;
+        } else if (rawPosPowBoost === 1 && !hasSpdInPlay) {
+          score -= 0.75;
+        }
+      }
+    } else if (card && card.type === 'ultra' && player.hand.length <= 4) {
+      score -= 0.65;
+    }
+
     const boostSummary = card ? getBoostEffectSummary(card, dist) : null;
     const isContinuous = !!(boostObj && boostObj.continuous);
     const excluded = buildExcludedSet(card ? card.uid : undefined);
@@ -1718,7 +1842,6 @@ export function scoreNeutralActionQuick(
       }
     }
 
-    // Mandatory triggersStrike boosts (e.g., Focus, GG Focus, Dash Low if Charged, or optionalForceSpend.triggersStrike when spending bonus Force)
     const optSpendObj = boostObj && boostObj.optionalForceSpend ? (boostObj.optionalForceSpend as Record<string, any>) : null;
     const bonusForcePlanned = Array.isArray((macro.payload.boostChoice as Record<string, any> | undefined)?.bonusForceUids)
       ? ((macro.payload.boostChoice as Record<string, any>).bonusForceUids as unknown[]).length
@@ -1730,6 +1853,54 @@ export function scoreNeutralActionQuick(
         (boostObj.conditionalTriggersStrikeIfCharged && player.chargedCard) ||
         triggersOptSpendStrike)
     );
+    if (optSpendObj && optSpendObj.triggersStrike && bonusForcePlanned === 0) {
+      score -= 1.35; // Discarding a Strike-trigger boost card without paying to Strike just passes turn
+    } else if (optSpendObj && !optSpendObj.triggersStrike && bonusForcePlanned > 0 && boostSummary) {
+      const estDraw = bonusForcePlanned * 2;
+      if (player.reshuffleUsed && player.deck.length <= estDraw + 2) {
+        score -= 1.25;
+      } else if (player.hand.length + estDraw > maxHand + 2) {
+        score -= 0.85;
+      } else if (player.hand.length <= 4) {
+        score += 0.22 * bonusForcePlanned;
+      }
+    }
+    if (
+      boostSummary &&
+      boostSummary.resetHandTarget &&
+      boostSummary.resetHandTarget > 0
+    ) {
+      const handAfterBase = Math.max(0, player.hand.length - 1 - macro.forceCost);
+      const netLoss = handAfterBase - boostSummary.resetHandTarget;
+      if (netLoss > 0) {
+        score -= 0.55 * netLoss + (curReach.hasEx ? 0.5 : 0);
+      }
+    }
+    if (
+      boostObj &&
+      boostObj.choice &&
+      boostObj.choice.kind === 'direction' &&
+      card &&
+      typeof (card as Record<string, any>).boostText === 'string' &&
+      /if\s+you\s+Advanced\s+past\s+the\s+opponent/i.test((card as Record<string, any>).boostText)
+    ) {
+      const moveDir = (macro.payload.boostChoice as Record<string, any> | undefined)?.moveDirection;
+      const amt = Number(boostObj.choice.amount) || 2;
+      const engAny = engine as Record<string, any>;
+      const advPos =
+        typeof engAny.simulateAdvance === 'function'
+          ? engAny.simulateAdvance(player.pos, opp.pos, amt, player).pos
+          : player.pos;
+      const crossed = moveDir === 'advance' && (player.pos < opp.pos) !== (advPos < opp.pos);
+      const phantomDraw = boostSummary ? (boostSummary.draw || 0) * 0.35 * 0.78 : 0;
+      if (moveDir === 'retreat') {
+        score -= phantomDraw;
+      } else if (crossed) {
+        score += player.hand.length < maxHand ? 0.75 : 0.25;
+      } else {
+        score -= phantomDraw + 0.25;
+      }
+    }
     if (triggersStrikeNow) {
       const postReach = liveReach(postDist, excluded, simBoostParam);
       const drawCount = boostSummary ? boostSummary.draw : (boostObj.draw || 0) + (boostObj.nowDraw || 0);
@@ -1737,6 +1908,14 @@ export function scoreNeutralActionQuick(
         score -= 2.4;
       } else if (postReach.count > 0) {
         score += 0.45 + (postReach.maxPow >= opp.life ? 1.2 : 0);
+        if (boostObj.toGaugeAfterStrike) {
+          score += (!player.exceeded && gauge < exceedCost) ? 0.55 : 0.35;
+        }
+        if (boostObj.opponentSetsFirst) {
+          if (postReach.count >= 2) score += 0.50;
+          else score += 0.20;
+          if (player.boostsInPlay.length >= 1) score += 0.40;
+        }
       }
       score += scoreOpponentBoostCounterplay(opp, postDist, true);
     } else if (mayFollowupStrike && macro.payload.followUpStrike) {
@@ -1792,10 +1971,15 @@ export function scoreNeutralActionQuick(
       const hasPowSpdEngineInPlay = player.boostsInPlay.some(
         (be) => be && be.card && be.card.boost && (be.card.boost.spdBonusIfBonusPowAtLeast || be.card.boost.doublePositivePowBonuses),
       );
+      const hasDoublePowInPlay = player.boostsInPlay.some((be) => be && be.card && be.card.boost && be.card.boost.doublePositivePowBonuses);
+      const hasPosPowBoostInPlay = player.boostsInPlay.some((be) => {
+        const bb = be && be.card && be.card.boost;
+        return !!bb && (((bb.statMods && bb.statMods.pow) || bb.pow || 0) > 0);
+      });
       const isComplementaryPowSpdBoost = !!(
         boostObj &&
         player.boostsInPlay.length < 2 &&
-        ((boostObj.spdBonusIfBonusPowAtLeast && !player.boostsInPlay.some((be) => be.card.boost?.spdBonusIfBonusPowAtLeast)) ||
+        ((boostObj.spdBonusIfBonusPowAtLeast && !player.boostsInPlay.some((be) => be.card.boost?.spdBonusIfBonusPowAtLeast) && (player.exceeded || hasDoublePowInPlay || hasPosPowBoostInPlay)) ||
           (boostObj.doublePositivePowBonuses && !player.boostsInPlay.some((be) => be.card.boost?.doublePositivePowBonuses)) ||
           (((boostObj.statMods && boostObj.statMods.pow) || boostObj.pow || 0) > 0 && hasPowSpdEngineInPlay))
       );
@@ -1806,10 +1990,74 @@ export function scoreNeutralActionQuick(
         Number((macro.payload.boostChoice as Record<string, any> | undefined)?.lifeSpendForDraw) > 0
       );
       if (curReach.count === 0 && postReach.count === 0) {
-        score -= (isComplementaryPowSpdBoost || isActiveLifeDraw) ? 0.25 : 1.1; // Out-of-range passive boost without movement or strike gives free tempo to opp
+        score -= isActiveLifeDraw ? 0.25 : 1.1; // Out-of-range passive boost without movement or strike gives free tempo to opp
       }
       if (curReach.count > 0 && player.boostsInPlay.length >= 1) {
-        score -= (isComplementaryPowSpdBoost || isActiveLifeDraw) ? 0.1 : 0.65; // Prefer striking with live in-range attacks over stacking duplicate passive boosts
+        const stackPenalty = player.boostsInPlay.length >= 2 ? 1.55 : 1.05;
+        score -= (isComplementaryPowSpdBoost || isActiveLifeDraw) ? 0.2 : stackPenalty; // Prefer striking with live in-range attacks over stacking duplicate passive boosts
+      }
+    } else if (!isContinuous && !keepsTurnOrStrikes && curReach.count > 0) {
+      const postReach = liveReach(postDist, excluded, simBoostParam);
+      const escapesLethal = isOppLethalAt(dist) && !isOppLethalAt(postDist);
+      const isDisruptBoost = !!(boostObj && (boostObj.discardsOppBoost || boostObj.discardsAllContinuousBoosts || boostObj.choice?.kind === 'opp_hand_discard'));
+      if (!escapesLethal && !isDisruptBoost && postReach.maxPow <= curReach.maxPow && !(boostSummary && boostSummary.gainGauge > 0 && !player.exceeded && gauge < exceedCost)) {
+        score -= 0.55;
+      }
+    }
+    if (
+      !keepsTurnOrStrikes &&
+      curReach.count > 0 &&
+      player.deck.length <= 5 &&
+      boostSummary &&
+      (boostSummary.draw || 0) > 0
+    ) {
+      score -= player.reshuffleUsed ? 1.45 : 0.75; // Avoid drawing into reshuffle/deckout when live Strikes exist
+    }
+
+    if (boostObj && boostObj.choice && boostObj.choice.kind === 'life_for_draw') {
+      const spend = Number((macro.payload.boostChoice as Record<string, any> | undefined)?.lifeSpendForDraw) || 0;
+      const lifePerDraw = Number(boostObj.choice.lifePerDraw) || 1;
+      const drawn = spend * lifePerDraw;
+      if (spend === 0) {
+        const hasBaseValue = !!(
+          isContinuous ||
+          (boostSummary && (boostSummary.advance > 0 || boostSummary.close > 0 || boostSummary.retreat > 0)) ||
+          boostObj.bonusAction
+        );
+        if (!hasBaseValue) {
+          score -= 2.5; // Discarding a non-continuous card to draw 0 cards is strictly wasteful
+        }
+      } else if (player.life - spend <= 8 || (player.reshuffleUsed && player.deck.length <= drawn + 2)) {
+        score -= 0.95;
+      } else if (player.hand.length + drawn > maxHand + 1) {
+        score -= 0.55;
+      } else {
+        score += drawn * (player.hand.length <= 4 && player.life >= 18 ? 0.45 : 0.22);
+      }
+    }
+    if (boostObj && boostObj.choice && boostObj.choice.kind === 'gauge_or_move') {
+      const gmChoice = String((macro.payload.boostChoice as Record<string, any> | undefined)?.gaugeOrMoveChoice || 'gauge');
+      if (gmChoice === 'gauge') {
+        if (!player.exceeded && exceedCost > 0 && gauge + 1 === exceedCost) {
+          score += 1.15; // Immediately completes Exceed on the same turn via bonusAction
+        } else if (!player.exceeded && exceedCost > 0 && gauge < exceedCost) {
+          score += 0.65;
+        } else if (!player.exceeded && exceedCost > 0 && gauge >= exceedCost && player.hand.length <= 4) {
+          score -= 0.85; // Already have enough Gauge to Exceed; don't burn 2 cards at low hand size
+        } else if (charDef && charDef.grantsMutualCriticalPow && gauge < 2) {
+          score += 0.5;
+        }
+      } else {
+        const curWithoutSelf = liveReach(dist, excluded);
+        const postReachGm = liveReach(postDist, excluded);
+        const isZeroDeltaAdv = gmChoice === 'advance' && postDist === dist && player.pos > 0 && player.pos < 8;
+        if (isZeroDeltaAdv) {
+          score -= 0.95; // Crossing over at Distance 1 without escaping corner changes nothing and wastes 2 cards
+        } else if (curWithoutSelf.count === 0 && postReachGm.count > 0) {
+          score += 0.65; // Unlocks an immediate follow-up Strike via bonusAction
+        } else if (postReachGm.count <= curWithoutSelf.count && !(gmChoice === 'retreat' && player.life <= 12)) {
+          score -= gmChoice === 'retreat' ? 0.85 : 0.7; // Avoid spending 2 cards just to shift 1 space without improving range
+        }
       }
     }
 
@@ -1821,7 +2069,7 @@ export function scoreNeutralActionQuick(
       !macro.cancelPlan?.cancel &&
       !(mayFollowupStrike && macro.payload.followUpStrike)
     ) {
-      score -= 1.1; // Hard boost-stacking ceiling
+      score -= 1.25; // Hard boost-stacking ceiling
     }
     if (macro.payload.retreatAfterBoost && charDef && charDef.mayRetreatAfterBoost && !triggersStrikeNow) {
       const postReach = liveReach(postDist, excluded, simBoostParam);
@@ -2023,11 +2271,21 @@ export function scoreNeutralActionQuick(
       Array.isArray(macro.payload.forceCardKeys) &&
       macro.payload.forceCardKeys.some((e: any) => typeof e === 'object' && e && e.zone === 'gauge');
     const hasCcBonus = !!(usesGauge && charDef && charDef.changeCardsForceBonus);
-    let score = -0.1 - cnt * 0.25;
+    const exceedCost = typeof engine.exceedCostFor === 'function' ? engine.exceedCostFor(player) : 2;
+    const gaugeCount = typeof engine.gaugeCount === 'function' ? engine.gaugeCount(player) : player.gauge.length;
+    const gaugeReadyForCc = player.exceeded || gaugeCount > exceedCost || player.hand.length <= 2;
+    let score = hasCcBonus
+      ? (player.hand.length + cnt <= maxHand + 2 ? (player.hand.length <= 4 ? 0.35 : 0.05) : -0.65)
+      : (-0.1 - cnt * 0.25);
     if (hasCcBonus) {
-      score += 1.65;
-      if (charDef && typeof charDef.mayStrikeAfterChangeCards === 'function' && charDef.mayStrikeAfterChangeCards(player)) {
-        score += 1.15;
+      score += gaugeReadyForCc ? 1.65 : 0.2;
+      if (
+        gaugeReadyForCc &&
+        charDef &&
+        typeof charDef.mayStrikeAfterChangeCards === 'function' &&
+        charDef.mayStrikeAfterChangeCards(player)
+      ) {
+        score += macro.payload.followUpStrike ? 1.15 : 0.35;
       }
     }
     if (!macro.payload.followUpStrike) {
@@ -2076,6 +2334,9 @@ export function scoreNeutralActionQuick(
       if (mustStrikeToKeepExceed) score -= 1.8;
     } else if (planning) {
       const excluded = buildExcludedSet();
+      const resolveSrc = charDef && charDef.action && typeof charDef.action.resolve === 'function' ? String(charDef.action.resolve) : '';
+      const isAdvanceAction = resolveSrc.includes('advanceSelf');
+      const isPullAction = resolveSrc.includes('pushToward') || resolveSrc.includes('pullTowardWithoutPassing');
       if (planning.crossesUpToStrike) {
         const steps = macro.payload.steps != null ? macro.payload.steps : (dist === 1 ? 1 : 2);
         const engAny = engine as Record<string, any>;
@@ -2100,21 +2361,43 @@ export function scoreNeutralActionQuick(
         }
       } else if (planning.closes) {
         const oppMoveImmune = opp.boostsInPlay.some((b) => !!(b && b.card && b.card.boost && b.card.boost.movementImmune));
-        const postDist = oppMoveImmune
-          ? dist
-          : (player.exceeded && dist === 1 && planning.closes >= 2 ? 2 : Math.max(1, dist - planning.closes));
+        const engAny = engine as Record<string, any>;
+        const postDist = isAdvanceAction
+          ? (typeof engAny.simulateAdvance === 'function'
+              ? Math.abs(engAny.simulateAdvance(player.pos, opp.pos, planning.closes, player).pos - opp.pos)
+              : (dist <= planning.closes ? (dist === 1 && planning.closes >= 2 ? 2 : 1) : Math.max(1, dist - planning.closes)))
+          : (oppMoveImmune && isPullAction ? dist : Math.max(1, dist - planning.closes));
         const postReach = liveReach(postDist, excluded);
-        if (postReach.count === 0) {
-          score -= 1.8; // Avoid spending Force to dive into a whiff-Strike (Baiken / I-No)
-        } else {
-          score += 0.55 + Math.min(1.0, postReach.count * 0.35);
-          if (curReach.count === 0) score += 0.85;
-          const actPow = Number(planning.exceededPowBonus || (charDef && charDef.actionStrikePowBonus) || 0);
-          if (player.exceeded && actPow > 0) {
-            score += 0.35 * actPow;
-            if (postReach.maxPow + actPow >= opp.life) score += 1.4;
+        const willStrike = !!(planning.alwaysStrikes || (planning.mayStrike && player.exceeded && macro.payload.followUpStrike));
+        if (willStrike) {
+          if (postReach.count === 0) {
+            score -= 1.8; // Avoid diving/spending Force into a whiff-Strike
+          } else {
+            score += 0.65 + Math.min(1.0, postReach.count * 0.35);
+            if (curReach.count === 0) score += 0.85;
+            if (planning.draws) score += player.hand.length <= 4 ? 0.45 : 0.15;
+            const actPow = Number(planning.exceededPowBonus || (charDef && charDef.actionStrikePowBonus) || 0);
+            if (player.exceeded && actPow > 0) {
+              score += 0.35 * actPow;
+              if (postReach.maxPow + actPow >= opp.life) score += 1.4;
+            }
+            if (postReach.maxPow >= opp.life) score += 1.6;
+            score += scoreOpponentBoostCounterplay(opp, postDist, true);
           }
-          if (planning.alwaysStrikes) score += scoreOpponentBoostCounterplay(opp, postDist, true);
+        } else {
+          // Non-striking Close (+ Draw) action (e.g., Innate Close 1 + Draw 1, or Exceeded Close 1 + Draw 1 without Strike)
+          if (player.reshuffleUsed && player.deck.length <= (planning.draws || 0) + 2) {
+            score -= 2.4;
+          } else if (curReach.maxPow >= opp.life || (planning.mayStrike && player.exceeded && postReach.maxPow >= opp.life)) {
+            score -= 1.9; // Do not forfeit lethal Strike
+          } else {
+            if (planning.draws) score += player.hand.length <= 4 ? 0.55 : 0.15;
+            score += (postReach.count - curReach.count) * 0.38;
+            if (curReach.count === 0 && postDist < dist) score += 0.45;
+            if (isOppLethalAt(postDist)) score -= 1.75;
+            else if (postDist <= oppBand.optimalMax && dist > oppBand.optimalMax && postReach.count === 0) score -= 0.75;
+            if (planning.mayStrike && player.exceeded && postReach.count > 0) score -= 0.45;
+          }
         }
       } else if (planning.wantsInRange) {
         if (curReach.count === 0) {
@@ -2163,12 +2446,26 @@ export function scoreNeutralActionQuick(
           - (player.hand.length <= 2 ? 0.75 : 0)
           - (dist <= oppBand.optimalMax && player.life <= 10 ? 0.55 : 0)
           - (isOppLethalAt(dist) ? 1.6 : 0);
+      } else if (planning.draws > 0) {
+        if (planning.needsDeck && player.deck.length === 0) return -3.0;
+        if (player.reshuffleUsed && player.deck.length <= planning.draws + 2) {
+          score -= 2.4;
+        } else if (player.hand.length >= maxHand) {
+          score -= 0.75;
+        } else {
+          const thinBonus = planning.wantsThinHand
+            ? (player.hand.length <= 3 ? 0.65 : player.hand.length <= 5 ? 0.25 : -0.25)
+            : 0.25 * planning.draws;
+          score += thinBonus + (curReach.count === 0 ? 0.45 : 0);
+          if (isOppLethalAt(dist)) score -= 1.75;
+          if (curReach.maxPow >= opp.life) score -= 2.0;
+        }
       } else if (planning.alwaysStrikes && curReach.count === 0) {
         score -= 1.5;
       } else if (planning.alwaysStrikes) {
         score += scoreOpponentBoostCounterplay(opp, dist, true);
       }
-      if (mustStrikeToKeepExceed && !planning.alwaysStrikes) score -= 1.8;
+      if (mustStrikeToKeepExceed && !(planning.alwaysStrikes || (planning.mayStrike && player.exceeded && macro.payload.followUpStrike))) score -= 1.8;
     } else if (macro.payload.targetSpace != null) {
       const ts = macro.payload.targetSpace;
       const postDist = Math.abs(ts - opp.pos);

@@ -142,9 +142,9 @@ test('Roster registration, seasons, 30-card main decks, 3/1 Normal splits, and u
     };
   })()`);
 
-  assert.equal(res.totalFighters, 63);
-  assert.equal(res.uniqueCplxRanks, 63);
-  assert.equal(res.uniqueDiffRanks, 63);
+  assert.equal(res.totalFighters, 73);
+  assert.equal(res.uniqueCplxRanks, 73);
+  assert.equal(res.uniqueDiffRanks, 73);
 
   assert.equal(res.info.rose.seasonKey, 'sf');
   assert.equal(res.info.rose.mainDeckSize, 30);

@@ -285,8 +285,17 @@ export function evaluateSinglePlayerPotential(
   if ((player as Record<string, any>).poisoned) {
     vRes -= opponent.exceeded ? 2.1 : 1.55;
   }
-  if (!player.exceeded && exceedCost > 0 && gauge >= exceedCost) {
-    vRes += weights.exceedReadyBonus;
+  if (!player.exceeded && exceedCost > 0) {
+    const isLowCostMutualCrit = !!(charDef && charDef.grantsMutualCriticalPow && exceedCost <= 2);
+    if (gauge >= exceedCost) {
+      vRes += isLowCostMutualCrit ? 1.45 : weights.exceedReadyBonus;
+    } else if (exceedCost === 2 && gauge === 1) {
+      vRes += isLowCostMutualCrit ? 0.85 : weights.exceedReadyBonus * 0.55;
+    } else if (exceedCost > 2 && gauge >= Math.ceil(exceedCost * 0.5)) {
+      const progress = gauge / exceedCost;
+      const freeGaugeMult = charDef && typeof charDef.gaugeCostsFree === 'function' ? 1.35 : 1.0;
+      vRes += weights.exceedReadyBonus * 0.42 * progress * freeGaugeMult;
+    }
   }
   if (player.fatalityState === 'in_hand') {
     const fatCard = player.fatalityCard || player.hand.find((c) => c && (c.isFatality || c.type === 'fatality')) || null;

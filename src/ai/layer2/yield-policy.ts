@@ -1012,6 +1012,26 @@ export function resolveStrikeYield(
         : { uids: [] };
     }
 
+    case 'zone_card_pick': {
+      const pool = Array.isArray((req as any).cards) ? (req as any).cards : [];
+      if (pool.length === 0) return [];
+      const count = Math.max(1, Number((req as any).count) || 1);
+      if ((req as any).allowDecline && (req as any).fromZone === 'hand' && pool.length <= 2) {
+        return [];
+      }
+      return pool.slice(0, count).map((c: any) => c.uid);
+    }
+
+    case 'nested_attack_select': {
+      const cands = Array.isArray((req as any).cards) ? (req as any).cards : [];
+      if (cands.length === 0) return null;
+      const dist = Math.abs(player.pos - opp.pos);
+      const inRange = cands.filter((c: any) => c.range && dist >= c.range[0] && dist <= c.range[1]);
+      if (inRange.length === 0) return null;
+      inRange.sort((a: any, b: any) => ((b.pow || 0) - (a.pow || 0)) || ((b.spd || 0) - (a.spd || 0)));
+      return inRange[0].uid;
+    }
+
     default:
       return false;
   }

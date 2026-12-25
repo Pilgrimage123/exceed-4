@@ -1,0 +1,83 @@
+{
+  "sourcePath": "assets/portraits/raw/deathadder.jpg",
+  "status": "draft",
+  "locked": false,
+  "backdrop": {
+    "mode": "black-matte",
+    "removeInteriorPockets": true,
+    "edgeDecontam": true,
+    "protectRects": [
+      {
+        "x": 0.28,
+        "y": 0.34,
+        "w": 0.45,
+        "h": 0.66
+      },
+      {
+        "x": 0.11,
+        "y": 0.58,
+        "w": 0.22,
+        "h": 0.36
+      },
+      {
+        "x": 0.66,
+        "y": 0.44,
+        "w": 0.24,
+        "h": 0.4
+      },
+      {
+        "x": 0.36,
+        "y": 0.2,
+        "w": 0.26,
+        "h": 0.18
+      }
+    ],
+    "seedBgPoints": [
+      [
+        0.05,
+        0.05
+      ],
+      [
+        0.95,
+        0.05
+      ],
+      [
+        0.05,
+        0.95
+      ],
+      [
+        0.95,
+        0.95
+      ],
+      [
+        0.24,
+        0.88
+      ]
+    ],
+    "unmultGlowRegions": []
+  },
+  "fullCrop": null,
+  "crop": {
+    "x": 276,
+    "y": 116,
+    "w": 424,
+    "h": 530
+  },
+  "popout": {
+    "enabled": true,
+    "panX": "-1%",
+    "zoomHeight": "114%",
+    "overhangMask": {
+      "maxY": 0.87,
+      "featherPx": 18,
+      "organicFade": true,
+      "edgeFeather": {
+        "leftPx": 8,
+        "rightPx": 8,
+        "topPx": 0
+      },
+      "excludePolys": []
+    }
+  },
+  "notes": "Golden Axe fighter: Death Adder, towering dark-armored warlord raising the blazing Golden Axe amid violet-crimson dark flames"
+}

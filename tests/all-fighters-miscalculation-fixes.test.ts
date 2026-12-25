@@ -456,9 +456,9 @@ test('policy.chooseAction forwards followUpStrike and game/ui.js + game/engine.j
   assert.ok(scNoSpend > scStrike, 'Gun Down :nospend should outscore blind +optstrike when only Range-1 Grasp is held');
 });
 
-test('All 63 playable fighters enumerate clean legal neutral macros and execute cleanly in Modern AI policy', () => {
+test('All 73 playable fighters enumerate clean legal neutral macros and execute cleanly in Modern AI policy', () => {
   const allKeys = Object.keys(G.CHARACTERS);
-  assert.equal(allKeys.length, 63, 'Expected full 63-fighter roster');
+  assert.equal(allKeys.length, 73, 'Expected full 73-fighter roster');
   for (let i = 0; i < allKeys.length; i++) {
     const key = allKeys[i];
     const oppKey = allKeys[(i + 1) % allKeys.length];

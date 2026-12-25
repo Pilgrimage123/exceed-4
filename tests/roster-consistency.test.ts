@@ -132,8 +132,8 @@ test('Every boost.choice.kind and mid-strike yield type is handled across UI, En
   const prunerSrc = readModernAiModuleSource('src/ai/layer3/force-pruner.ts', 'layer3/force-pruner.js');
   const yieldPolicySrc = readModernAiModuleSource('src/ai/layer2/yield-policy.ts', 'layer2/yield-policy.js');
 
-  // Deferred stubs explicitly allowlisted (Q5)
-  const deferredChoiceCards = new Set(['cviper:temple_massage']);
+  // All boost.choice.kinds are now implemented across UI, Engine, and Modern Planner.
+  const deferredChoiceCards = new Set<string>([]);
   const kinds: { kind: string; card: string }[] = evalExpr(`(() => {
     const all = [...NORMALS, ...GG_NORMALS];
     for (const ch of Object.values(CHARACTERS)) all.push(...(ch.specials || []));
@@ -341,3 +341,57 @@ test('Schema validator catches em-dash boostText, invalid fuha keys, invalid boo
   assert.ok(joined.includes('without charDef.hasFuha'), 'catches Fuha without hasFuha');
   assert.ok(joined.includes('without charDef.hasChargeZone'), 'catches Charge without hasChargeZone');
 });
+
+test('Every fighter defines a valid explicit persona with real signatureKeys and balanced roster archetype distribution', () => {
+  const { evalExpr } = loadModularGame();
+  const res = evalExpr(`(() => {
+    const validStyles = ['rushdown', 'zoner', 'mixup', 'grappler', 'footsies', 'setup', 'counter'];
+    const validSet = new Set(validStyles);
+    const counts = Object.fromEntries(validStyles.map(s => [s, 0]));
+    const issues = [];
+    const keys = Object.keys(CHARACTERS);
+    for (const k of keys) {
+      const ch = CHARACTERS[k];
+      const p = ch.persona;
+      if (!p || typeof p !== 'object') {
+        issues.push(k + ': missing explicit persona');
+        continue;
+      }
+      if (!validSet.has(p.style)) {
+        issues.push(k + ': invalid persona.style "' + p.style + '"');
+      } else {
+        counts[p.style]++;
+      }
+      if (!Array.isArray(p.preferredRanges) || p.preferredRanges.length !== 2 || p.preferredRanges[0] < 1 || p.preferredRanges[1] > 8 || p.preferredRanges[0] > p.preferredRanges[1]) {
+        issues.push(k + ': invalid preferredRanges ' + JSON.stringify(p.preferredRanges));
+      }
+      if (typeof p.aggression !== 'number' || p.aggression < 0 || p.aggression > 1) {
+        issues.push(k + ': invalid aggression ' + p.aggression);
+      }
+      if (typeof p.defensiveHabit !== 'number' || p.defensiveHabit < 0 || p.defensiveHabit > 1) {
+        issues.push(k + ': invalid defensiveHabit ' + p.defensiveHabit);
+      }
+      const specKeys = new Set((ch.specials || []).map(s => s.key));
+      if (!Array.isArray(p.signatureKeys) || p.signatureKeys.length === 0) {
+        issues.push(k + ': missing signatureKeys');
+      } else {
+        for (const sk of p.signatureKeys) {
+          if (!specKeys.has(sk)) issues.push(k + ': unknown signatureKey "' + sk + '"');
+        }
+      }
+    }
+    const n = keys.length;
+    const exp = n / validStyles.length;
+    const chi2 = validStyles.reduce((acc, s) => acc + Math.pow(counts[s] - exp, 2) / exp, 0);
+    return { n, counts, chi2, issues };
+  })()`);
+
+  assert.deepEqual(JSON.parse(JSON.stringify(res.issues)), []);
+  assert.ok(res.chi2 < 12.59, `Roster archetype distribution must remain balanced (chi2=${res.chi2.toFixed(2)} >= 12.59; counts=${JSON.stringify(res.counts)})`);
+  for (const [style, count] of Object.entries(res.counts as Record<string, number>)) {
+    const share = count / res.n;
+    assert.ok(share >= 0.09, `Archetype "${style}" is under-represented (${count}/${res.n} = ${(share * 100).toFixed(1)}% < 9%)`);
+    assert.ok(share <= 0.26, `Archetype "${style}" is over-represented (${count}/${res.n} = ${(share * 100).toFixed(1)}% > 26%)`);
+  }
+});
+

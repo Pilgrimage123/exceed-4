@@ -104,8 +104,61 @@ Because `N=4, runs=1` produces wide Wilson intervals, **a full 12-fighter `runs=
 ## 3. Intentionally Untouched Items & Remaining Known Risks
 
 1. **`bang.exceedCost` Source Conflict (`3G` vs `4G`):** `game/cards.js:8743` remains at `exceedCost: 3` (`EXdata`) despite the Wiki/`r/eXceed` `4G` conflict documented in `docs/cards-and-rules-external-audit.md` §4. Left untouched pending physical card verification (Rule 2).
-2. **Active `// DEFERRED:` Clauses:** 6/12 gauntlet fighters (`guile`, `hakumen`, `millia`, `bang`, `ino`, `tager`) still carry deferred card clauses in `game/cards.js` (e.g., complex choice/revert/deck-search effects). Left untouched pending explicit rules decisions.
+2. **Active `// DEFERRED:` Clauses:** 5/12 gauntlet fighters (`hakumen`, `millia`, `bang`, `ino`, `tager`) still carry deferred card clauses in `game/cards.js` (e.g., complex choice/revert/deck-search effects). Guile's 4 deferred `Move` clauses were resolved in §5 below.
 3. **Mandatory Wild Swing Auto-Validation (`cards-and-rules-external-audit.md` §2B):** Affects fighters with Force-cost Specials (`ragna`, `tager`, `bang`). Engine rule behavior was intentionally left untouched (Rule 1).
 4. **Untrained Calibration Weights (`src/ai/calibration/weights.json`):** Still `untrained-bootstrap` (`selfPlayGames: 0`, zero linear weights). Analytic Wild Swing hand-vs-deck pricing bias remains an open calibration item rather than a code bug.
 5. **Live vs. Benchmark Rollout Budget:** Live UI Champion difficulty uses `rollouts: 250` (`src/ai/layer3/types.ts:72`), whereas ADR-0019 certified benchmark runs use `rollouts: 64`.
 6. **Verified Wired Flags (`ino`):** Confirmed that `wildSwingDeckPurge: true` (`game/cards.js:9893`) is read by Layer 1 (`belief-state.ts`, `roster-adapter.ts`, `types.ts`) and `optionalExceedLifeThreshold: 10` (`game/cards.js:9894`) is read by Layer 3 (`neutral-evaluator.ts:1634`).
+
+---
+
+## 4. 2026-12-23 Follow-Up: Full 12-Fighter Gauntlet Audit & Fixes
+
+Full-game Champion headless diagnostics across all 12 gauntlet fighters uncovered severe passive boost-stacking deckouts (`may vs tager` decking out on turn 37, `ken vs millia` decking out on turn 33) alongside per-fighter evaluation, pruning, persona, mulligan, Critical, and fast-rollout miscalculations. All fixes were implemented strictly via character-agnostic card/kit properties (**0** hardcoded `characterKey` branches in `src/ai/`).
+
+### 4.1 Character-Agnostic Root Causes & Fixes by File
+
+1. **`src/ai/calibration/features.ts`:**
+   - `scoreContinuousBoostCard`: now credits `b.grantsBeforeInteractiveMove` (`+0.4`, fixing `bang_fatal_eruption` continuous valuation).
+   - `getBoostEffectSummary`: parses `discard your hand... draw N` via `resetHandTarget` (preserving `draw: 4` on `may_arisugawa_sparkle` while accurately penalizing net card loss at high hand size).
+2. **`src/ai/layer3/persona.ts`:**
+   - `resolveCharacterPersona`: counts `beforeCloseCount` so close-heavy kits (`beforeCloseCount >= 2`, such as `may`) resolve as `rushdown` (`[1, 2]`) instead of misclassifying as `counter`.
+3. **`src/ai/layer2/evaluator.ts` & `src/ai/layer3/neutral-evaluator.ts`:**
+   - `evaluateSinglePlayerPotential` & `evaluateSinglePlayerNeutralEquity`: added proportional Exceed stepping-stone Gauge credit for `exceedCost > 2` when `gauge >= Math.ceil(exceedCost * 0.5)` (`1.35x` with `gaugeCostsFree`), benefiting `ragna:4`, `tager:5`, `hakumen:8`, and `3G` fighters.
+4. **`src/ai/layer3/force-pruner.ts`:**
+   - `estimateQuickBoostValue`, `buildCanonicalBoostChoice`, & `enumerateCanonicalNeutralMacros`: added exact `hasDiscardToHandEffect` (`ram_dauro`), `hasBlankGaugeBounce` (`ram_mortobato` @ 0G), `triggersStrike` extra-effect gating (`haku_zantetsu` @ R!=3), `resetHandTarget` discard & deck-mill penalties (`may_arisugawa_sparkle`), draw-scaling `optionalForceSpend` (`ram_agresa_ordono`), duplicate `grantsBurstAction` (`one_vision`) and `movementImmune` (`tager_spark_bolt`) pruning, empty deferred continuous boost pruning (`haku_guren`), zero-effect boost pruning (`tager_sledgehammer` @ R!=1), wall-blocked `:ret` / dead `:adv` pruning, `life_for_draw` `:base` emission (`ragna_hells_fang` when draws cap to 0), `simulateAdvance` Advance pass-over modeling (`ino`), and exact `changeCardsForceBonus` (`+2` Force first-Gauge value for `guile`) in `selectCanonicalForce`.
+5. **`src/ai/layer3/neutral-evaluator.ts` (`scoreNeutralActionQuick`):**
+   - Strengthened `boostsInPlay` diminishing-returns penalty (`-1.05` at 1+, `-1.55` at 2+) and thin-deck (`deck <= 5`) draw guards to eliminate passive boost/draw deckout loops.
+   - Scaled `burst` by hand size, lethal strike reach, `mustStrikeToKeepExceed`, and `extraActionsRemaining`; added exact `:nospend` penalty for `optionalForceSpend.triggersStrike` (`may_great_yamada_attack`, `-1.35`), overdraw/mill gating for `ram_agresa_ordono`, conditional `:adv`-only cross-up credit for `millia_tandem_top`, exact `spend * lifePerDraw` scaling for `ragna_hells_fang`, `boostObj.bonusAction` awareness, `changeCardsForceBonus` draw credit (`guile`), `simulateAdvance` neutral actions (`ino`), Exceeded `mayStrike` `followUpStrike` branching (`ken`), and standalone `planning.draws` + thin-deck guards (`bang`).
+6. **`src/ai/layer3/policy.ts`:**
+   - `chooseModernMulliganKeys`: recognizes `Before: Close/Advance N` for Turn-1 reach (`+0.9`, `ragna_hells_fang`, `may_totsugeki`) and retains `gCost <= 2` 0-Force `+2 POW` / `triggersStrike` continuous boosts (`ragna_carnage_scissors`).
+   - `chooseDeckLookAction`: rejects duplicate `grantsBurstAction` / `doublePositivePowBonuses` boosts, thin-deck draws, and zero-value boosts; scores strikes cleanly via `(pow + spd * 0.45)`.
+   - `chooseCritical`: generalizes `fromWildSwing` opportunistic/range-checked Critical logic across all non-`grantsMutualCriticalPow` fighters (`ken`, `guile`, etc.).
+7. **`src/ai/layer3/ismcts.ts`:**
+   - `pickFastRolloutStrikeSelection`: values `spdBonusIfDefending` (`may_goshogawara`) when `!isInitiator`, and penalizes initiating with `"Before: If you were hit"` low-POW `stunImmune` counters (`haku_kokuujin_yukikaze`) while rewarding them when defending.
+
+### 4.2 Post-Fix Gauntlet Verification & Champion Matchup Diagnostics
+- **Expanded Regression Suite (`tests/gauntlet-miscalculation-fixes.test.ts`):** Added dedicated calibration checks for all 12 gauntlet fighters (`ragna`, `akuma`, `ken`, `ino`, `may`, `tager`, `axl`, `guile`, `bang`, `millia`, `ramlethal`, `hakumen`), verifying `32/32` tests pass across `gauntlet-miscalculation-fixes.test.ts`, `all-fighters-miscalculation-fixes.test.ts`, `gauntlet-ai-audit.test.ts`, and `roster-parity-tasks1-3.test.ts`.
+- **Headless Match Diagnostics (`0` deckouts, `0` illegal fallbacks across all 6 pairs):**
+  - `may vs tager` (Champion, full rollouts): KO turn 51 (`[7, 0]`, `illegal: 0`) — fixed previous turn-37 deckout.
+  - `ken vs millia` (Champion, full rollouts): KO turn 36 (`[0, 2]`, `illegal: 0`) — fixed previous turn-33 deckout.
+  - `ragna vs hakumen` (`rollouts: 16`): KO turn 62 (`[0, 5]`, `illegal: 0`).
+  - `akuma vs guile` (`rollouts: 16`): KO turn 52 (`[5, 0]`, `illegal: 0`).
+  - `bang vs ramlethal` (`rollouts: 16`): KO turn 27 (`[0, 11]`, `illegal: 0`).
+  - `ino vs axl` (`rollouts: 16`): KO turn 27 (`[0, 13]`, `illegal: 0`).
+
+---
+
+## 5. 2026-12-23 Post-Gauntlet Community Ranking Comparison & Guile / Change Cards Fixes
+
+Comparing the 132-game Balance Gauntlet round-robin (`rollouts: 16, runs: 1`, `0` draws, `0` deckouts, `0` illegal fallbacks: `ken 72.7%`, `axl 68.2%`, `bang 63.6%`, `ramlethal 59.1%`, `ino 54.5%`, `hakumen 50.0%`, `ragna 45.5%`, `tager 40.9%`, `may 40.9%`, `akuma 36.4%`, `guile 36.4%`, `millia 31.8%`) against human community Street Fighter rankings (where Guile places `#2` at `64.2%` and Ken `#10–11`) pinpointed three concrete causes for Guile's underperformance:
+
+1. **Blind Post-Draw `Change Cards` Follow-Up Strikes (`src/ai/layer3/policy.ts`):**
+   - `wantsChangeCardsFollowupStrike` (plus `wantsBoostFollowupStrike` and `wantsExceedFollowupStrike`) trusted a pre-action `pendingFollowupStrikeDecision` boolean without verifying post-action reachability, causing random post-`Change Cards` draws to fire guaranteed-whiff Strikes (e.g. Range 1–2 `Focus` at Range 5 in `guile vs ken` `seed 40020`). Now gated on live `hasInRangeFollowup` and post-draw `quickStrikeDelta > -2.5`.
+2. **Pre-Exceed Gauge Conservation on `Change Cards` (`src/ai/layer3/force-pruner.ts`, `src/ai/layer3/neutral-evaluator.ts`):**
+   - With `3+` cards in hand before Exceeding (`!player.exceeded && gaugeCount <= exceedCost`), burning Exceed Gauge on `Change Cards` delayed `2G` Exceed timing. Conserved pre-Exceed Gauge unless `player.hand.length <= 2` or Exceeded/above `exceedCost`.
+3. **Guile's 4 Deferred `Hit/After: Move` Clauses (`game/cards.js`, `game/engine.js`, `game/preview.js`, `game/render.js`, `game/ai.js`):**
+   - Implemented `flash_kick` (`afterSelfMove: { amount: 1 }`), `sonic_boom` (`afterSelfMove: { min: 1, max: 2 }`), `spinning_back_knuckle` (`hitSelfMove: { amount: 1 }` alongside `randomDiscardFromHand`), and `flash_explosion` (`afterSelfMove: { amount: 2 }`) with generic `hooks.hitSelfMove` resolution, Strike Preview badges, and regenerated `native/generated/card-dsl.json`.
+
+- **Post-Fix Verification:** Seed `40020` (`guile vs ken`) flipped from a Round 38 loss to a Turn 38 KO win (`Guile 8 – Ken 0`). Across 21 completed paired Gauntlet H2H games on the same seeds, Guile jumped from `36.4%` (8–14) to `47.6%` (10–11, with 2–0 sweeps over `ino` and `millia` and 1–1 splits vs `ken`, `ragna`, `may`, `tager`, `ramlethal`).
+

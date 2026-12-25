@@ -1,0 +1,65 @@
+{
+  "sourcePath": "assets/portraits/raw/axbattler.jpg",
+  "status": "draft",
+  "locked": false,
+  "backdrop": {
+    "mode": "black-matte",
+    "removeInteriorPockets": true,
+    "edgeDecontam": true,
+    "protectRects": [
+      {
+        "x": 0.34,
+        "y": 0.4,
+        "w": 0.32,
+        "h": 0.58
+      }
+    ],
+    "seedBgPoints": [
+      [
+        0.05,
+        0.05
+      ],
+      [
+        0.95,
+        0.05
+      ],
+      [
+        0.05,
+        0.95
+      ],
+      [
+        0.95,
+        0.95
+      ],
+      [
+        0.34,
+        0.72
+      ]
+    ],
+    "unmultGlowRegions": []
+  },
+  "fullCrop": null,
+  "crop": {
+    "x": 288,
+    "y": 144,
+    "w": 400,
+    "h": 500
+  },
+  "popout": {
+    "enabled": true,
+    "panX": "-1%",
+    "zoomHeight": "114%",
+    "overhangMask": {
+      "maxY": 0.87,
+      "featherPx": 18,
+      "organicFade": true,
+      "edgeFeather": {
+        "leftPx": 8,
+        "rightPx": 8,
+        "topPx": 0
+      },
+      "excludePolys": []
+    }
+  },
+  "notes": "Golden Axe fighter: Ax Battler, sun-tanned barbarian charging with steel broadsword across volcano ember arcs"
+}

@@ -21,6 +21,7 @@ function loadGameContext(includeUi = false) {
     'game/i18n.js',
     'game/locales/cs-ui.js',
     'game/locales/cs-cards-mk.js',
+    'game/locales/cs-cards-ga.js',
     ...(includeUi ? ['game/portraits.js', 'game/render.js'] : []),
   ];
   const code = files.map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n;\n');
@@ -734,6 +735,7 @@ test('All custom fighters specify an explicit Gauge source (EN & CS) and addTopD
     'game/locales/cs-cards-gg.js',
     'game/locales/cs-cards-bb.js',
     'game/locales/cs-cards-mk.js',
+    'game/locales/cs-cards-ga.js',
   ];
   const code = files.map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n;\n');
   const sb: Record<string, any> = {

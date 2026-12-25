@@ -5409,6 +5409,646 @@
       "notes": "Street Fighter season custom fighter: Birdie, massive British punk heavyweight with tall golden-blond donut-hole mohawk, studded leather vest, and swinging forged steel Hanging Chain with amber impact sparks",
       "fullHash": "b3370a9a06f60a1c8e4f8d3b3fc6119abc4087df493392bfd0df2d7e32993f2d",
       "headshotHash": "ce2152a02959a127f5a24323de14f0032cb4ebbf7115a6d2ed4b29e7269a4338"
+    },
+    "gouken": {
+      "sourcePath": "assets/portraits/raw/gouken.jpg",
+      "status": "approved",
+      "locked": true,
+      "backdrop": {
+        "mode": "black-matte",
+        "removeInteriorPockets": true,
+        "edgeDecontam": true,
+        "protectRects": [],
+        "seedBgPoints": [
+          [
+            0.05,
+            0.05
+          ],
+          [
+            0.95,
+            0.05
+          ],
+          [
+            0.05,
+            0.95
+          ],
+          [
+            0.95,
+            0.95
+          ]
+        ],
+        "unmultGlowRegions": []
+      },
+      "fullCrop": null,
+      "crop": {
+        "x": 292,
+        "y": 80,
+        "w": 368,
+        "h": 460
+      },
+      "popout": {
+        "enabled": true,
+        "panX": "-1%",
+        "zoomHeight": "114%",
+        "overhangMask": {
+          "maxY": 0.88,
+          "featherPx": 18,
+          "organicFade": true,
+          "edgeFeather": {
+            "leftPx": 10,
+            "rightPx": 10,
+            "topPx": 0
+          },
+          "excludePolys": []
+        },
+        "baseHash": "c0995278f72d425c930acd5bd052cb02ea949c670f22bcec4e50e23216fc59a7",
+        "overhangHash": "802209ca83489aa2611c2c346792688500c71de8358aa035a435eaf1973c70dd"
+      },
+      "notes": "Street Fighter season custom fighter: Gouken, grandmaster of the Fist of Nothingness with flowing white beard, oversized wooden prayer beads, and azure Denjin Hadoken palm-thrust lightning",
+      "fullHash": "25513b4ab74e90f1c758b50627fcecd8e2fdd61ff5ad1ded8a5a985a8dadda4d",
+      "headshotHash": "7fa46de67a379b1d997d2110ac6c6cf686946878a958559d1b31c922ebe333ab"
+    },
+    "kenshi": {
+      "sourcePath": "assets/portraits/raw/kenshi.jpg",
+      "status": "approved",
+      "locked": true,
+      "backdrop": {
+        "mode": "black-matte",
+        "removeInteriorPockets": true,
+        "edgeDecontam": true,
+        "protectRects": [],
+        "seedBgPoints": [
+          [
+            0.05,
+            0.05
+          ],
+          [
+            0.95,
+            0.05
+          ],
+          [
+            0.05,
+            0.95
+          ],
+          [
+            0.95,
+            0.95
+          ]
+        ],
+        "unmultGlowRegions": []
+      },
+      "fullCrop": null,
+      "crop": {
+        "x": 304,
+        "y": 68,
+        "w": 384,
+        "h": 480
+      },
+      "popout": {
+        "enabled": true,
+        "panX": "-1%",
+        "zoomHeight": "114%",
+        "overhangMask": {
+          "maxY": 0.88,
+          "featherPx": 18,
+          "organicFade": true,
+          "edgeFeather": {
+            "leftPx": 10,
+            "rightPx": 10,
+            "topPx": 0
+          },
+          "excludePolys": []
+        },
+        "baseHash": "dc047f565409643d8d7de2d5de392df19aa424f43f81125f3f02373640957c48",
+        "overhangHash": "0e103de5107c7602fd07a8783d9126b041ca0bf42dcefb009e99cb46aa1eabf1"
+      },
+      "notes": "Mortal Kombat season custom fighter: Kenshi, blindfolded telekinetic samurai swordsman with crimson blindfold tails, tactical black-and-crimson armor, and spectral cyan Sento katana waves",
+      "fullHash": "dee72405ab757086d5d9458f1a3459ee88da3ffd9e14d5a703e6302778eb655e",
+      "headshotHash": "63eeb45f33cc50612a1f510a85077a7f552cd8a9bc6da323955bed594540b23f"
+    },
+    "kitana": {
+      "sourcePath": "assets/portraits/raw/kitana.jpg",
+      "status": "approved",
+      "locked": true,
+      "backdrop": {
+        "mode": "black-matte",
+        "removeInteriorPockets": true,
+        "edgeDecontam": true,
+        "protectRects": [],
+        "seedBgPoints": [
+          [
+            0.05,
+            0.05
+          ],
+          [
+            0.95,
+            0.05
+          ],
+          [
+            0.05,
+            0.95
+          ],
+          [
+            0.95,
+            0.95
+          ]
+        ],
+        "unmultGlowRegions": []
+      },
+      "fullCrop": null,
+      "crop": {
+        "x": 336,
+        "y": 120,
+        "w": 384,
+        "h": 480
+      },
+      "popout": {
+        "enabled": true,
+        "panX": "-1%",
+        "zoomHeight": "114%",
+        "overhangMask": {
+          "maxY": 0.88,
+          "featherPx": 18,
+          "organicFade": true,
+          "edgeFeather": {
+            "leftPx": 10,
+            "rightPx": 10,
+            "topPx": 0
+          },
+          "excludePolys": []
+        },
+        "baseHash": "32fe1bfd9bed251b2a1242387af2cb929c0828df29b24b3971142876625cb5c1",
+        "overhangHash": "29a892e4a8f8195313a26b43f40b66d4d6ec284a50e039159c945fae5e5ef487"
+      },
+      "notes": "Mortal Kombat season custom fighter: Kitana, Edenian princess in royal cobalt-blue and silver armor wielding twin razor-edged steel war fans with swirling cyan-silver wind blades",
+      "fullHash": "42499194e44225bb44b1160a448fa38c08b9bef16eea7a500ffa7bcb16d02185",
+      "headshotHash": "cb29add6c427abe31382399a594e13b5da85bd3f1cf94980527854880f915512"
+    },
+    "mai": {
+      "sourcePath": "assets/portraits/raw/mai.jpg",
+      "status": "approved",
+      "locked": true,
+      "backdrop": {
+        "mode": "black-matte",
+        "removeInteriorPockets": true,
+        "edgeDecontam": true,
+        "protectRects": [],
+        "seedBgPoints": [
+          [
+            0.05,
+            0.05
+          ],
+          [
+            0.95,
+            0.05
+          ],
+          [
+            0.05,
+            0.95
+          ],
+          [
+            0.95,
+            0.95
+          ]
+        ],
+        "unmultGlowRegions": []
+      },
+      "fullCrop": null,
+      "crop": {
+        "x": 304,
+        "y": 112,
+        "w": 384,
+        "h": 480
+      },
+      "popout": {
+        "enabled": true,
+        "panX": "-1%",
+        "zoomHeight": "114%",
+        "overhangMask": {
+          "maxY": 0.88,
+          "featherPx": 18,
+          "organicFade": true,
+          "edgeFeather": {
+            "leftPx": 10,
+            "rightPx": 10,
+            "topPx": 0
+          },
+          "excludePolys": []
+        },
+        "baseHash": "8c4267292dfa9d2c92ec77e60d4c1c8d53c033ee8e2f1fbedeb148fbfe2ea465",
+        "overhangHash": "c5d3ed9fc42126f89cf90185a40d76b78cdeb41f58b22749fb10d4281d7343ba"
+      },
+      "notes": "BlazBlue season custom fighter: Mai Natsume, violet-haired lancer in white-and-cobalt hooded tunic lunging with Gallia Sphyra spear and crimson-gold Variable Arts energy streaks",
+      "fullHash": "494a2411b15abb47a5f109612a8ae8c739a3b8abddb68cc398ed781f082b589f",
+      "headshotHash": "6e9b25aace3abd42548574cff4722d6a56bc3589e64351b669af9c2dc7a8ea13"
+    },
+    "urien": {
+      "sourcePath": "assets/portraits/raw/urien.jpg",
+      "status": "approved",
+      "locked": true,
+      "backdrop": {
+        "mode": "black-matte",
+        "removeInteriorPockets": true,
+        "edgeDecontam": true,
+        "protectRects": [],
+        "seedBgPoints": [
+          [
+            0.05,
+            0.05
+          ],
+          [
+            0.95,
+            0.05
+          ],
+          [
+            0.05,
+            0.95
+          ],
+          [
+            0.95,
+            0.95
+          ]
+        ],
+        "unmultGlowRegions": []
+      },
+      "fullCrop": null,
+      "crop": {
+        "x": 308,
+        "y": 92,
+        "w": 384,
+        "h": 480
+      },
+      "popout": {
+        "enabled": true,
+        "panX": "-1%",
+        "zoomHeight": "114%",
+        "overhangMask": {
+          "maxY": 0.88,
+          "featherPx": 18,
+          "organicFade": true,
+          "edgeFeather": {
+            "leftPx": 10,
+            "rightPx": 10,
+            "topPx": 0
+          },
+          "excludePolys": []
+        },
+        "baseHash": "1f2e3d726f5c803fa43001ae3e2d481e051e9719661c3d7cf52f591dd7803ff6",
+        "overhangHash": "c28732a564a84c8f0a65ba9dcbab856f463162dc44f0d805dacfb22c6498fb36"
+      },
+      "notes": "Street Fighter season custom fighter: Urien, towering bronze-skinned titan summoning a blazing translucent golden Aegis Reflector geometric barrier and golden lightning arcs",
+      "fullHash": "cbb75100420b527faf1860968444c3e0b3299875a538d562e6c0514d789c74eb",
+      "headshotHash": "7e9877fa1d1b240d2a2e0f4e39c06a447483474eca98464838dfdf6a4470c397"
+    },
+    "rachel": {
+      "sourcePath": "assets/portraits/raw/rachel.jpg",
+      "status": "approved",
+      "locked": true,
+      "backdrop": {
+        "mode": "black-matte",
+        "removeInteriorPockets": true,
+        "edgeDecontam": true,
+        "protectRects": [],
+        "seedBgPoints": [
+          [
+            0.05,
+            0.05
+          ],
+          [
+            0.95,
+            0.05
+          ],
+          [
+            0.05,
+            0.95
+          ],
+          [
+            0.95,
+            0.95
+          ]
+        ],
+        "unmultGlowRegions": []
+      },
+      "fullCrop": null,
+      "crop": {
+        "x": 320,
+        "y": 168,
+        "w": 384,
+        "h": 480
+      },
+      "popout": {
+        "enabled": true,
+        "panX": "-1%",
+        "zoomHeight": "114%",
+        "overhangMask": {
+          "maxY": 0.88,
+          "featherPx": 18,
+          "organicFade": true,
+          "edgeFeather": {
+            "leftPx": 10,
+            "rightPx": 10,
+            "topPx": 0
+          },
+          "excludePolys": []
+        },
+        "baseHash": "4fefcb56b0e7fd2c54f7dc50ba553e59184eb019e5a623c756d798e74fd71531",
+        "overhangHash": "cefb917a41ba465de276db1439a2bf03360509dde597aeb79eab244c13c1d168"
+      },
+      "notes": "BlazBlue season custom fighter: Rachel Alucard, gothic blonde twin-tail vampire noblewoman wielding parasol Nago amidst Silpheed wind gusts and violet lightning arcs",
+      "fullHash": "82f5f59a0911c355f18b2d4ecbead6d6b9253f3b7c0979ea7a530aa9d379f533",
+      "headshotHash": "8f68e0deecd29ed5e967405a2857170ed26792dd84aba099d9f873683eb41132"
+    },
+    "axbattler": {
+      "sourcePath": "assets/portraits/raw/axbattler.jpg",
+      "status": "approved",
+      "locked": true,
+      "backdrop": {
+        "mode": "black-matte",
+        "removeInteriorPockets": true,
+        "edgeDecontam": true,
+        "protectRects": [
+          {
+            "x": 0.34,
+            "y": 0.4,
+            "w": 0.32,
+            "h": 0.58
+          }
+        ],
+        "seedBgPoints": [
+          [
+            0.05,
+            0.05
+          ],
+          [
+            0.95,
+            0.05
+          ],
+          [
+            0.05,
+            0.95
+          ],
+          [
+            0.95,
+            0.95
+          ],
+          [
+            0.34,
+            0.72
+          ]
+        ],
+        "unmultGlowRegions": []
+      },
+      "fullCrop": null,
+      "crop": {
+        "x": 288,
+        "y": 144,
+        "w": 400,
+        "h": 500
+      },
+      "popout": {
+        "enabled": true,
+        "panX": "-1%",
+        "zoomHeight": "114%",
+        "overhangMask": {
+          "maxY": 0.87,
+          "featherPx": 18,
+          "organicFade": true,
+          "edgeFeather": {
+            "leftPx": 8,
+            "rightPx": 8,
+            "topPx": 0
+          },
+          "excludePolys": []
+        },
+        "baseHash": "19bc50bcc8d388637381f20569131b2ec968d35399b91607ea891b464e9bcdf3",
+        "overhangHash": "6bfcf878050db578805e8657a0185e4cabec6bc60af09a55987eccfadb50dc55"
+      },
+      "notes": "Golden Axe fighter: Ax Battler, sun-tanned barbarian charging with steel broadsword across volcano ember arcs",
+      "fullHash": "93c59ef38bbe81d47decef7e234fb733ad689226de8cdc0abaf5e5760add43c7",
+      "headshotHash": "9d912452872b2826153fe932e2645393a09159e3ec241b3d532014e17bd59f28"
+    },
+    "tyris": {
+      "sourcePath": "assets/portraits/raw/tyris.jpg",
+      "status": "approved",
+      "locked": true,
+      "backdrop": {
+        "mode": "black-matte",
+        "removeInteriorPockets": true,
+        "edgeDecontam": true,
+        "protectRects": [],
+        "seedBgPoints": [
+          [
+            0.05,
+            0.05
+          ],
+          [
+            0.95,
+            0.05
+          ],
+          [
+            0.05,
+            0.95
+          ],
+          [
+            0.95,
+            0.95
+          ],
+          [
+            0.2,
+            0.5
+          ],
+          [
+            0.23,
+            0.67
+          ],
+          [
+            0.85,
+            0.36
+          ]
+        ],
+        "unmultGlowRegions": []
+      },
+      "fullCrop": null,
+      "crop": {
+        "x": 292,
+        "y": 108,
+        "w": 440,
+        "h": 550
+      },
+      "popout": {
+        "enabled": true,
+        "panX": "-1%",
+        "zoomHeight": "114%",
+        "overhangMask": {
+          "maxY": 0.87,
+          "featherPx": 18,
+          "organicFade": true,
+          "edgeFeather": {
+            "leftPx": 8,
+            "rightPx": 8,
+            "topPx": 0
+          },
+          "excludePolys": []
+        },
+        "baseHash": "2f88711aad6ea76a418f078bc9c34dc932f3ecb790777944bea5de6791a324ba",
+        "overhangHash": "ee3b33be52bc640900b8bbf6cd323568f73363385bbe709f6d6f6067062d34ed"
+      },
+      "notes": "Golden Axe fighter: Tyris Flare, fiery crimson-armored Amazon lunging with steel saber and blazing fire dragon flame plume",
+      "fullHash": "9a6e3003f108b787999a5ba37188600ed12f85ae7db8a9f6b4b596980e373fea",
+      "headshotHash": "45956421faaa04476f2374b5eb391c85c14e2a6af4d3e6010b3f68accd8d4e8b"
+    },
+    "gilius": {
+      "sourcePath": "assets/portraits/raw/gilius.jpg",
+      "status": "approved",
+      "locked": true,
+      "backdrop": {
+        "mode": "black-matte",
+        "removeInteriorPockets": true,
+        "edgeDecontam": true,
+        "protectRects": [],
+        "seedBgPoints": [
+          [
+            0.05,
+            0.05
+          ],
+          [
+            0.95,
+            0.05
+          ],
+          [
+            0.05,
+            0.95
+          ],
+          [
+            0.95,
+            0.95
+          ],
+          [
+            0.55,
+            0.72
+          ],
+          [
+            0.58,
+            0.14
+          ]
+        ],
+        "unmultGlowRegions": []
+      },
+      "fullCrop": null,
+      "crop": {
+        "x": 296,
+        "y": 52,
+        "w": 456,
+        "h": 570
+      },
+      "popout": {
+        "enabled": true,
+        "panX": "-1%",
+        "zoomHeight": "114%",
+        "overhangMask": {
+          "maxY": 0.87,
+          "featherPx": 18,
+          "organicFade": true,
+          "edgeFeather": {
+            "leftPx": 8,
+            "rightPx": 8,
+            "topPx": 0
+          },
+          "excludePolys": []
+        },
+        "baseHash": "f4952752aa5219c739b2405d78ed911e7ef504a8a68817e11909c6b375a38c64",
+        "overhangHash": "14ec1b0b6c80b9ddd576898ea573c61a5241bb561cfce61d414f6826f105f29b"
+      },
+      "notes": "Golden Axe fighter: Gilius Thunderhead, veteran horned-helmet dwarf swinging notched double battle-axe amid electric cyan thunderbolts",
+      "fullHash": "435a383b521b3631f13fb39c140b8688ff5ea4cb138f8000aa9c542c40ee26f2",
+      "headshotHash": "71d7904e374fe6af583dec13a0c53e0892e1f2c5ddbf4a7d0d35c8d9a75213ee"
+    },
+    "deathadder": {
+      "sourcePath": "assets/portraits/raw/deathadder.jpg",
+      "status": "approved",
+      "locked": true,
+      "backdrop": {
+        "mode": "black-matte",
+        "removeInteriorPockets": true,
+        "edgeDecontam": true,
+        "protectRects": [
+          {
+            "x": 0.28,
+            "y": 0.34,
+            "w": 0.45,
+            "h": 0.66
+          },
+          {
+            "x": 0.11,
+            "y": 0.58,
+            "w": 0.22,
+            "h": 0.36
+          },
+          {
+            "x": 0.66,
+            "y": 0.44,
+            "w": 0.24,
+            "h": 0.4
+          },
+          {
+            "x": 0.36,
+            "y": 0.2,
+            "w": 0.26,
+            "h": 0.18
+          }
+        ],
+        "seedBgPoints": [
+          [
+            0.05,
+            0.05
+          ],
+          [
+            0.95,
+            0.05
+          ],
+          [
+            0.05,
+            0.95
+          ],
+          [
+            0.95,
+            0.95
+          ],
+          [
+            0.24,
+            0.88
+          ]
+        ],
+        "unmultGlowRegions": []
+      },
+      "fullCrop": null,
+      "crop": {
+        "x": 276,
+        "y": 116,
+        "w": 424,
+        "h": 530
+      },
+      "popout": {
+        "enabled": true,
+        "panX": "-1%",
+        "zoomHeight": "114%",
+        "overhangMask": {
+          "maxY": 0.87,
+          "featherPx": 18,
+          "organicFade": true,
+          "edgeFeather": {
+            "leftPx": 8,
+            "rightPx": 8,
+            "topPx": 0
+          },
+          "excludePolys": []
+        },
+        "baseHash": "483c1954db69e9b7003ae504ce65abcb613c2719e8ace8ac3f53f93cb593594c",
+        "overhangHash": "8e3e2c82284e74f085ccf62e0f44b7c6cc4dace3042cb50580711eca0c8fd940"
+      },
+      "notes": "Golden Axe fighter: Death Adder, towering dark-armored warlord raising the blazing Golden Axe amid violet-crimson dark flames",
+      "fullHash": "2a360a076140b4370d6a32e71ffa34f541c835a8bc10c0ae80f1f97496c4e969",
+      "headshotHash": "47dd7191b8d56944f18eef543ea6b9019caa6b2fc074b46a343f50f0ea76e10b"
     }
   }
 }

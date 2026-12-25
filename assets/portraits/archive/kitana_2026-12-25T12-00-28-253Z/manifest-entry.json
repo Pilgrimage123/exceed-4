@@ -1,0 +1,54 @@
+{
+  "sourcePath": "assets/portraits/raw/kitana.jpg",
+  "status": "approved",
+  "locked": false,
+  "backdrop": {
+    "mode": "black-matte",
+    "removeInteriorPockets": true,
+    "edgeDecontam": true,
+    "protectRects": [],
+    "seedBgPoints": [
+      [
+        0.05,
+        0.05
+      ],
+      [
+        0.95,
+        0.05
+      ],
+      [
+        0.05,
+        0.95
+      ],
+      [
+        0.95,
+        0.95
+      ]
+    ],
+    "unmultGlowRegions": []
+  },
+  "fullCrop": null,
+  "crop": {
+    "x": 336,
+    "y": 120,
+    "w": 384,
+    "h": 480
+  },
+  "popout": {
+    "enabled": true,
+    "panX": "-1%",
+    "zoomHeight": "114%",
+    "overhangMask": {
+      "maxY": 0.88,
+      "featherPx": 18,
+      "organicFade": true,
+      "edgeFeather": {
+        "leftPx": 10,
+        "rightPx": 10,
+        "topPx": 0
+      },
+      "excludePolys": []
+    }
+  },
+  "notes": "Mortal Kombat season custom fighter: Kitana, Edenian princess in royal cobalt-blue and silver armor wielding twin razor-edged steel war fans with swirling cyan-silver wind blades"
+}

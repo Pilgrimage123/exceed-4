@@ -67,8 +67,9 @@ export function scoreContinuousBoostCard(card: Layer2CardInstance, dist?: number
   if (typeof b.onHit === 'function') v += 0.35;
   if (typeof b.onCleanupIfWasHit === 'function') v += 0.65;
   if (typeof b.onEndOfStrike === 'function') {
+    const minR = typeof b.onEndOfStrikeMinRange === 'number' ? b.onEndOfStrikeMinRange : 1;
     const maxR = typeof b.onEndOfStrikeMaxRange === 'number' ? b.onEndOfStrikeMaxRange : 8;
-    v += dist !== undefined ? (dist <= maxR ? 0.85 : 0.25) : 0.55;
+    v += dist !== undefined ? (dist >= minR && dist <= maxR ? 0.85 : 0.25) : 0.55;
   }
   if (b.toGaugeIfHitThisStrike || b.toGaugeIfWasHitThisStrike || b.toGaugeAfterStrike || b.expireToGaugeAtStartOfNextTurn || b.expireToGaugeAfterTurns) v += 0.25;
   if (b.doublePositivePowBonuses) v += 1.15;
@@ -102,9 +103,10 @@ export function scoreContinuousBoostCard(card: Layer2CardInstance, dist?: number
     b.grantsBeforeClose ||
     b.grantsBeforeCloseWithBonus ||
     b.grantsBeforeRetreat ||
+    b.grantsBeforeInteractiveMove ||
     b.grantsNormalsBeforeAdvance
   ) {
-    v += 0.35;
+    v += b.grantsBeforeInteractiveMove ? 0.4 : 0.35;
   }
   if (b.statModsIfOppPoisoned) v += 0.25;
   if (b.afterLifeLossIfOppPoisoned) v += 0.25;
@@ -1480,7 +1482,9 @@ export function getBoostEffectSummary(
     const bt = String((card as Record<string, any>).boostText || '');
     if (bt) {
       const mAdjust = /until\s+they\s+have\s+(\d+)\s+cards/i.exec(bt);
+      const mDiscDraw = /discard\s+(?:all\s+(?:cards\s+in\s+)?)?your\s+hand\.?\s*(?:Then,?\s*)?draw\s+(\d+)/i.exec(bt);
       if (mAdjust) resetHandTarget = parseInt(mAdjust[1], 10);
+      else if (mDiscDraw) resetHandTarget = draw > 0 ? draw : parseInt(mDiscDraw[1], 10);
       else if (/shuffle\s+your\s+hand\s+into\s+your\s+deck/i.test(bt) && draw > 0) resetHandTarget = draw;
       const mOppMore = /opponent\s+has\s+more\s+cards\s+in\s+hand\s+than\s+you,\s*draw\s+(\d+)/i.exec(bt);
       if (mOppMore) drawIfOppMoreHand = parseInt(mOppMore[1], 10);

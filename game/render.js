@@ -1352,11 +1352,16 @@ function deckReferenceHTML(charKey) {
   // actually opening this exact modal for Axl and seeing "Assault" (a base-set
   // card his deck doesn't contain at all) listed as one of his Normals.
   const normalsPool = char.normals || NORMALS;
+  const regularKit = (char.specials || []).filter(c => !c.isAstral && !c.isFatality && c.type !== 'fatality');
+  const astralKit = (char.specials || []).filter(c => c.isAstral && !c.isFatality && c.type !== 'fatality');
+  const fatalityKit = (char.specials || []).filter(c => c.isFatality || c.type === 'fatality');
   return `<div class="deck-ref">
     <h4>Normals (shared, \u00d72 each)</h4>
     ${rows(normalsPool)}
     <h4>${esc(char.name)} Specials &amp; Ultras (\u00d72 each unless noted)</h4>
-    ${rows(char.specials)}
+    ${rows(regularKit)}
+    ${astralKit.length ? `<h4>Astral Heat (Starts out of play)</h4>${rows(astralKit)}` : ''}
+    ${fatalityKit.length ? `<h4>Fatality (Set Aside)</h4>${rows(fatalityKit)}` : ''}
   </div>`;
 }
 
@@ -2618,6 +2623,26 @@ function stagePromptBarHTML(g) {
         ${req.allowDecline ? `<button type="button" class="cancel-btn" onclick="G.resolveNamedChoiceEffect(null)">Decline</button>` : ''}
       </div>
     </div>`;
+  } else if (g.mode === 'zone_card_pick_choice') {
+    const req = g.sel.request || {};
+    const cards = Array.isArray(req.cards) ? req.cards : [];
+    content = `<div class="stage-prompt-inline">
+      <span class="stage-prompt-title">${esc(req.sourceName || 'Effect')}: Move ${req.count || 1} card from ${esc(req.fromZone || 'hand')} to ${esc(req.toZone || 'gauge')}</span>
+      <div class="btn-row">
+        ${cards.map(c => `<button type="button" class="big-btn" onclick="G.resolveZoneCardPick('${c.uid}')">${esc(c.name)}</button>`).join('')}
+        ${req.allowDecline ? `<button type="button" class="cancel-btn" onclick="G.resolveZoneCardPick(null)">Skip</button>` : ''}
+      </div>
+    </div>`;
+  } else if (g.mode === 'nested_attack_select_choice') {
+    const req = g.sel.request || {};
+    const cards = Array.isArray(req.cards) ? req.cards : [];
+    content = `<div class="stage-prompt-inline">
+      <span class="stage-prompt-title">${esc(req.cardName || 'Attack')}: Optionally play a nested attack</span>
+      <div class="btn-row">
+        ${cards.map(c => `<button type="button" class="big-btn" onclick="G.resolveNestedAttackSelect('${c.uid}')">${esc(c.name)}</button>`).join('')}
+        <button type="button" class="cancel-btn" onclick="G.resolveNestedAttackSelect(null)">Skip</button>
+      </div>
+    </div>`;
   } else if (g.mode === 'may_exceed_choice') {
     const req = g.sel.request;
     content = `<div class="stage-prompt-inline">
@@ -2906,12 +2931,17 @@ function stagePromptBarHTML(g) {
     </div>`;
   } else if (g.mode === 'special_move1') {
     const p = g.human();
-    const charName = (CHARACTERS[p.characterKey] && CHARACTERS[p.characterKey].name) || 'Character';
+    const char = CHARACTERS[p.characterKey];
+    const charName = (char && char.name) || 'Character';
+    const dirLabels = (char && char.action && char.action.directionLabels) || null;
+    const advLabel = (dirLabels && dirLabels.advance) || 'Advance 1';
+    const retLabel = (dirLabels && dirLabels.retreat) || 'Retreat 1';
+    const promptAction = (char && char.action && char.action.directionPrompt) || 'Move 1';
     content = `<div class="stage-prompt-inline">
-      <span class="stage-prompt-title">${esc(charName)} Action — Move 1${p.exceeded ? ' & Draw 1' : ''}:</span>
+      <span class="stage-prompt-title">${esc(charName)} Action — ${esc(promptAction)}${p.exceeded ? ' & Draw 1' : ''}:</span>
       <div class="btn-row">
-        <button type="button" class="big-btn" onclick="G.resolveSpecialMove1('advance')">Advance 1</button>
-        <button type="button" class="big-btn" onclick="G.resolveSpecialMove1('retreat')">Retreat 1</button>
+        <button type="button" class="big-btn" onclick="G.resolveSpecialMove1('advance')">${esc(advLabel)}</button>
+        <button type="button" class="big-btn" onclick="G.resolveSpecialMove1('retreat')">${esc(retLabel)}</button>
         <button type="button" class="cancel-btn" onclick="G.setMode('awaiting_action', {}); render();">Cancel</button>
       </div>
     </div>`;
@@ -2971,7 +3001,7 @@ function stagePromptBarHTML(g) {
     const spaces = (req && req.spaces) || [];
     const modeTitle = req.mode === 'teleport' ? 'Teleport' : (req.mode === 'move_adjacent' ? 'Move Adjacent' : (req.mode === 'advance_or_retreat' ? 'Advance or Retreat' : (req.mode === 'advance' ? 'Advance' : (req.mode === 'retreat' ? 'Retreat' : 'Move'))));
     content = `<div class="stage-prompt-inline">
-      <span class="stage-prompt-title">${esc(req.cardName)} (${req.timing === 'after' ? 'After' : 'Before'}) — ${modeTitle} to space:</span>
+      <span class="stage-prompt-title">${esc(req.cardName)} (${req.timing === 'after' ? 'After' : (req.timing === 'hit' ? 'Hit' : 'Before')}) — ${modeTitle} to space:</span>
       <div class="btn-row">
         ${spaces.map(s => {
           const dist = Math.abs(s - o.pos);

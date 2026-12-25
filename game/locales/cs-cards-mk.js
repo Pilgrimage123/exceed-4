@@ -42,8 +42,18 @@
       },
       baraka: {
         blurb: 'Zuřivý tarkatanský válečník s párem výsuvných čepelí v předloktích. Rozřezává obrněné soupeře zblízka, způsobuje krvácení útokem Gutted a zakončuje boj Fatalitou Blade Impale.',
-        innateText: 'Základní — Když zahájíš Úder na Dosahu 1, tvůj útok Ignoruje Zbroj.\nDOKONČI HO! — Začíná s Fatalitou Blade Impale odloženou stranou. Odemkne se do Ruky, když jsi v Exceedu a soupeř má 7 nebo méně životů.',
-        exceedText: 'Exceed — Při aktivaci Exceedu Postup 2 a dober 1 kartu. Když zahájíš Úder na Dosahu 1–2, tvůj útok má +1 Síla a Ignoruje Zbroj.\nDOKONČI HO! — Odemkni Blade Impale do Ruky, když má soupeř 7 nebo méně životů.',
+        innateText: 'Základní — Když zahájíš Úder na Dosahu 1, tvůj útok Ignoruje Zbroj.',
+        exceedText: 'Exceed — Při aktivaci Exceedu Postup 2 a dober 1 kartu. Když zahájíš Úder na Dosahu 1–2, tvůj útok má +1 Síla a Ignoruje Zbroj.',
+      },
+      kenshi: {
+        blurb: 'Slepý telekinetický šermíř s rodovým mečem Sento. Ovládá střední obranu na Dosahu 2–4, odráží projektily zpět jako ztrátu životů a Ukazatel útokem Blade Reflect a zakončuje Fatalitou Telekinetic Shred.',
+        innateText: 'Základní — Když se bráníš v Úderu na Dosahu 2–4, tvé útoky mají +1 Rychlost a +1 Zbroj.',
+        exceedText: 'Exceed — Při aktivaci Exceedu dober 1 kartu a Ústup 1. Když se bráníš v Úderu na Dosahu 2–4, tvé útoky mají +1 Síla, +1 Rychlost a +1 Zbroj. Zásah (V obraně): Odtlačení 1.',
+      },
+      kitana: {
+        blurb: 'Princezna Edenie s párem ocelových bojových vějířů. Drží soupeře na Dosahu 3–6 rychlými hody Fan Toss, zastavuje přiblížení vichrem Fan Lift a zakončuje boj Fatalitou Royal Decapitation.',
+        innateText: 'Základní — Když zahájíš Úder na Dosahu 3 nebo více, má tvůj útok +1 Rychlost.',
+        exceedText: 'Exceed — Při aktivaci Exceedu Ústup 2 a dober 1 kartu. Když zahájíš Úder na Dosahu 3 nebo více, má tvůj útok +1 Síla a +1 Rychlost. Zásah (Dosah 3+): Můžeš Ustoupit o 1.',
       },
     },
     cards: {
@@ -302,6 +312,72 @@
       },
       baraka_blade_impale: {
         text: 'DOKONČI HO! (Odemkne se v Exceedu při ≤ 7 životech soupeře. Jen Útočník.)\nPřed: Přiblížení 1. Ignoruje Zbroj.\nZásah: Pokud tento útok způsobí poškození, vyhráváš hru.\nÚklid: Odstraň tuto kartu ze hry.',
+        boostText: 'Fatalita: Nelze zahrát jako Posílení, utratit za Energii ani odhodit.',
+      },
+      // Kenshi
+      kenshi_spirit_charge: {
+        text: 'Zásah: Odtlačení 2.',
+        boostText: '[+] +1 Rychlost, +0~1 Dosah.',
+      },
+      kenshi_blade_reflect: {
+        text: 'Útoky na Dosahu 3 a více tě nezasáhnou. Když soupeřův útok mine, soupeř ztratí 1 život a přidáš vrchní kartu Balíčku do Ukazatele.',
+        boostText: '[+] +1 Zbroj, +2 Obrana.',
+      },
+      kenshi_tele_flurry: {
+        text: 'Ignoruje Zbroj.\nZásah: Odtlačení 1.',
+        boostText: '[+] +2 Síla.',
+      },
+      kenshi_rising_karma: {
+        text: 'V obraně +2 Rychlost.\nZásah: Odtlačení 2. Získej Výhodu.',
+        boostText: '[+] V obraně +1 Síla, +1 Rychlost, +1 Zbroj.',
+      },
+      kenshi_telekinetic_push: {
+        text: 'Zásah: Odtlačení 3. Dober 1.',
+        boostText: 'Ústup 1, poté proveď Úder.',
+      },
+      kenshi_sento_slash: {
+        text: 'Ignoruje Obranu.\nZásah: Odtlačení 2. Získej Výhodu.',
+        boostText: 'Ústup 2. Dober 1.',
+      },
+      kenshi_spectral_tempest: {
+        text: 'Ignoruje Zbroj.\nZásah: Odtlačení 3.',
+        boostText: '[+] +2 Síla, +1 Rychlost.',
+      },
+      kenshi_telekinetic_shred: {
+        text: 'DOKONČI HO! (Odemkne se v Exceedu při ≤ 7 životech soupeře. Jen Útočník.)\nIgnoruje Zbroj.\nZásah: Pokud tento útok způsobí poškození, vyhráváš hru.\nÚklid: Odstraň tuto kartu ze hry.',
+        boostText: 'Fatalita: Nelze zahrát jako Posílení, utratit za Energii ani odhodit.',
+      },
+      // Kitana
+      kitana_fan_toss: {
+        text: 'Zásah: Odtlačení 1. Dober 1.',
+        boostText: '[+] +0~1 Dosah, +1 Rychlost.',
+      },
+      kitana_fan_lift: {
+        text: 'Soupeř se během tohoto Úderu nemůže pohybovat.\nZásah: Získej Výhodu.',
+        boostText: '[+] Soupeř se během tohoto Úderu nemůže pohybovat. +1 Síla.',
+      },
+      kitana_square_boost: {
+        text: 'Před: Ústup 1 nebo 2.\nZásah: Odtlačení 2.',
+        boostText: 'Ústup 2, poté proveď Úder.',
+      },
+      kitana_throat_slice: {
+        text: 'Před: Postup 2. Ignoruje Zbroj.\nPo: Ústup 2.',
+        boostText: '[+] +2 Síla.',
+      },
+      kitana_edenian_razors: {
+        text: 'Zásah: Odtlačení 2.\nPo: Ústup 1.',
+        boostText: '[+] +1 Zbroj, +2 Obrana. Udrž: Pokud jsi nebyl Omráčen.',
+      },
+      kitana_fan_nado: {
+        text: 'Zásah: Odtlačení 2. Získej Výhodu.',
+        boostText: 'Ústup 2. Dober 1.',
+      },
+      kitana_royal_storm: {
+        text: 'Ignoruje Obranu.\nZásah: Odtlačení 3.',
+        boostText: '[+] +2 Síla, +0~1 Dosah.',
+      },
+      kitana_royal_decapitation: {
+        text: 'DOKONČI HO! (Odemkne se v Exceedu při ≤ 7 životech soupeře. Jen Útočník.)\nIgnoruje Zbroj.\nZásah: Pokud tento útok způsobí poškození, vyhráváš hru.\nÚklid: Odstraň tuto kartu ze hry.',
         boostText: 'Fatalita: Nelze zahrát jako Posílení, utratit za Energii ani odhodit.',
       },
     },
