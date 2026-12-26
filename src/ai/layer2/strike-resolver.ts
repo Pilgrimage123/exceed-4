@@ -148,7 +148,15 @@ function bucketLife(life: number): number {
 function boostModSignature(player: Layer2EnginePlayer): string {
   if (!player.boostsInPlay || player.boostsInPlay.length === 0) return '-';
   return player.boostsInPlay
-    .map((b) => b.card.key)
+    .map((b) => (b.turnsUntilExpire != null ? `${b.card.key}:${b.turnsUntilExpire}` : b.card.key))
+    .sort()
+    .join(',');
+}
+
+function actorHandSignature(player: Layer2EnginePlayer): string {
+  if (!Array.isArray(player.hand) || player.hand.length === 0) return '-';
+  return player.hand
+    .map((c) => c.key)
     .sort()
     .join(',');
 }
@@ -193,11 +201,12 @@ function buildCombatPrefix(
     opp.exceeded ? 1 : 0,
     boostModSignature(me),
     boostModSignature(opp),
-    bucketLife(me.life),
-    bucketLife(opp.life),
+    Math.max(0, me.life),
+    Math.max(0, opp.life),
     me.gauge.length,
     opp.gauge.length,
     me.hand.length,
+    actorHandSignature(me),
     opp.hand.length,
     me.deck.length,
     opp.deck.length,

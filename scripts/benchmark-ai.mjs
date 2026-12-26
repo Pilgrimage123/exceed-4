@@ -99,20 +99,21 @@ const QUADRANT_PAIRS = [
   ['zato1', 'sol'],
 ];
 
-// Calibrated 12-fighter Balance Gauntlet (ADR-0018): 6 archetypes x 2, official-only, >=3 per season (3 SF, 4 BB, 5 GGST)
+// Calibrated 12-fighter Balance Gauntlet (ADR-0019): official-only, >=3 per season (3 SF, 4 BB, 5 GGST).
+// Frozen pool; under canonical Fighter Archetypes (GLOSSARY.md): 3 rushdown, 3 mixup, 2 zoner, 2 footsies, 1 grappler, 1 counter, 0 setup.
 const BALANCE_GAUNTLET = [
-  'ragna',     // All-Rounder / Footsies (BB)
-  'akuma',     // All-Rounder / Footsies (SF)
-  'ken',       // Rushdown (SF)
-  'ino',       // Rushdown (GGST)
-  'may',       // Grappler / Armored Brawler (GGST)
-  'tager',     // Grappler / Armored Brawler (BB)
-  'axl',       // Zoner (GGST)
-  'guile',     // Zoner (SF)
-  'bang',      // Cross-Up / Mobility (BB)
-  'millia',    // Cross-Up / Mobility (GGST)
-  'ramlethal', // Setup / Resource / Value (GGST)
-  'hakumen',   // Setup / Resource / Value (BB)
+  'ragna',     // footsies (BB)
+  'akuma',     // rushdown (SF)
+  'ken',       // rushdown (SF)
+  'ino',       // mixup (GGST)
+  'may',       // rushdown (GGST)
+  'tager',     // grappler (BB)
+  'axl',       // zoner (GGST)
+  'guile',     // zoner (SF)
+  'bang',      // mixup (BB)
+  'millia',    // mixup (GGST)
+  'ramlethal', // footsies (GGST)
+  'hakumen',   // counter (BB)
 ];
 
 function wilsonInterval(k, n, z = 1.95996) {

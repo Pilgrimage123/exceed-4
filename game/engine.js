@@ -4289,6 +4289,7 @@ class Engine {
           cardKey: pCard.key,
           hasCritical,
           whirlwindPos: p.whirlwindPos,
+          isInitiator: p.id === initiator,
         };
         if (wantsWind) {
           this.removeWhirlwind(p, 'Wind-Enhanced');
@@ -5514,7 +5515,7 @@ class Engine {
           if (amt > 0) {
             engine.pullTowardWithoutPassing(defender, attacker, amt);
           }
-        } else if (spec.kind === 'retreat') {
+        } else if (spec.kind === 'retreat' || spec.kind === 'self_retreat') {
           const { spaces, stepBySpace } = engine.getRetreatSpaces(attacker, defender, spec.min || 1, spec.max || 2);
           if (spaces.length > 0) {
             let targetPos = spaces[0];
@@ -5729,8 +5730,11 @@ class Engine {
       // (range 2-4) ends up in range at all — see cards.js's AXL header comment
       // for why this isn't treated as an "up to X" cosmetic auto-resolve.
       if (attCard.hooks && attCard.hooks.optionalRetreat) {
+        const effOptRetBand = getEffectiveRangeBand(attacker, defender, attCard, attCriticalPaid, attacker.id === initiator, whoTag === 'A' ? attackerSel : defenderSel);
+        const optRetRange = effOptRetBand.minR != null ? [effOptRetBand.minR, effOptRetBand.maxR] : (Array.isArray(attCard.range) ? attCard.range : null);
         const wantsRetreat = yield {
-          type: 'optional_retreat', playerId: attacker.id, cardName: attCard.name,
+          type: 'optional_retreat', timing: 'before', playerId: attacker.id,
+          cardName: attCard.name, cardKey: attCard.key, cardRange: optRetRange,
           amount: attCard.hooks.optionalRetreat,
         };
         if (wantsRetreat) {
@@ -9451,10 +9455,11 @@ class Engine {
       const resolveDefenderSel = (knownAttackerSel) => {
         const reading = e.consumeReading();
         const oppKnownStrike = (knownAttackerSel && knownAttackerSel.faceUp && !knownAttackerSel.fromWildSwing) ? knownAttackerSel : null;
+        const oppSetHint = knownAttackerSel ? makeOppSetHint(knownAttackerSel) : null;
         let sel = null;
         if (defender.chargedCard) {
           const policyChoice = typeof defPolicy.chooseStrike === 'function'
-            ? defPolicy.chooseStrike(e, defender, initiator, { iAmInitiator: false, oppKnownStrike })
+            ? defPolicy.chooseStrike(e, defender, initiator, { iAmInitiator: false, oppKnownStrike, oppSetHint })
             : null;
           let rawD = null;
           if (policyChoice && (policyChoice.type === 'charged' || policyChoice.type === 'ex_charged')) {
@@ -9477,7 +9482,7 @@ class Engine {
           const forcedCopies = defender.hand.filter(c => c.key === reading.cardKey);
           if (forcedCopies.length > 0) {
             if (forcedCopies.length >= 2 && defender.hand.length >= 3) {
-              const rawD = defPolicy.chooseStrike(e, defender, initiator, { iAmInitiator: false, handOverride: forcedCopies, oppKnownStrike });
+              const rawD = defPolicy.chooseStrike(e, defender, initiator, { iAmInitiator: false, handOverride: forcedCopies, oppKnownStrike, oppSetHint });
               if (rawD && rawD.type === 'ex') {
                 sel = prepareAttackSelection(defenderId, rawD, false, rawD.faceUp);
               }
@@ -9493,7 +9498,7 @@ class Engine {
           if (defender.hand.length === 0) {
             sel = prepareAttackSelection(defenderId, { type: 'wildswing' }, false, false);
           } else {
-            const rawD = defPolicy.chooseStrike(e, defender, initiator, { iAmInitiator: false, oppKnownStrike });
+            const rawD = defPolicy.chooseStrike(e, defender, initiator, { iAmInitiator: false, oppKnownStrike, oppSetHint });
             sel = prepareAttackSelection(defenderId, rawD, false, rawD && rawD.faceUp);
           }
         }

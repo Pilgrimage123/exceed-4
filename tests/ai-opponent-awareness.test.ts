@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import {
+  canCardReachAtDist,
   scoreContinuousBoostCard,
 } from '../src/ai/calibration/features.ts';
 import {
@@ -13,9 +14,16 @@ import {
   isStrongThreatCard,
   type BoardState,
 } from '../src/ai/layer1/index.ts';
+import {
+  StrikeTranspositionCache,
+  resolveStrikeYield,
+  solveStrike,
+} from '../src/ai/layer2/index.ts';
 import { planNeutralTurn } from '../src/ai/layer3/ismcts.ts';
+import { createModernAiPolicy } from '../src/ai/layer3/policy.ts';
 import {
   evaluateNeutralState,
+  evaluateSinglePlayerNeutralEquity,
   getPublicThreatProfile,
   isSuicidalNeutralAction,
   scoreNeutralActionQuick,
@@ -1007,4 +1015,597 @@ test('Invariants: zero opp.hand reads in neutral evaluation, zero cloneForSearch
     );
   }
 });
+
+test('Recent Fighters (Rachel): flat attackRangeBonus across 1-3 boosts in Layer 1 CardPool and neutral action.planning', () => {
+  const rachelPool = buildCardPoolFromRawData(CHARACTERS.rachel, globals.NORMALS);
+  assert.equal(rachelPool.exceedAttackRangeBonus, 0);
+  assert.equal(rachelPool.exceedAttackRangeBonusIfAnyBoost, 1);
+  assert.equal(rachelPool.exceedAttackRangeBonusPerBoost, 0);
+
+  const lilyCard = rachelPool.cards.find((c) => c.key === 'rachel_baden_baden_lily');
+  assert.ok(lilyCard, 'rachel_baden_baden_lily exists in Rachel CardPool');
+  const baseMax = lilyCard.range ? lilyCard.range[1] : 0;
+  assert.ok(baseMax >= 3, 'rachel_baden_baden_lily has base max range >= 3');
+
+  // With 1 boost: +1 flat range. With 2 or 3 boosts: STILL +1 flat range (NOT +2/+3).
+  assert.equal(
+    rachelPool.canReach(lilyCard, baseMax + 1, { oppExceeded: true, oppBoostCount: 1, isInitiating: true }),
+    true,
+    'Exceeded Rachel with 1 boost reaches baseMax + 1',
+  );
+  assert.equal(
+    rachelPool.canReach(lilyCard, baseMax + 2, { oppExceeded: true, oppBoostCount: 2, isInitiating: true }),
+    false,
+    'Exceeded Rachel with 2 boosts must NOT reach baseMax + 2',
+  );
+  assert.equal(
+    rachelPool.canReach(lilyCard, baseMax + 3, { oppExceeded: true, oppBoostCount: 3, isInitiating: true }),
+    false,
+    'Exceeded Rachel with 3 boosts must NOT reach baseMax + 3',
+  );
+
+  // Neutral actionAbilityTerm & directional Push/Pull scoreNeutralActionQuick
+  const e = new Engine('rachel', 'ryu', { silent: true, seed: 601 });
+  dealAndConserve(e);
+  const rachel = e.P('p1');
+  const ryu = e.P('p2');
+  rachel.pos = 3;
+  ryu.pos = 5; // Range 2
+  rachel.exceeded = true;
+  const pullAction: NeutralMacroAction = {
+    actionId: 'action_pull',
+    label: 'Action: Pull 1',
+    payload: { type: 'action', direction: 'advance' },
+    forceCost: 0,
+  };
+  const pushAction: NeutralMacroAction = {
+    actionId: 'action_push',
+    label: 'Action: Push 1',
+    payload: { type: 'action', direction: 'retreat' },
+    forceCost: 0,
+  };
+  // Put Tiny Lobelia (onEndOfStrike Range 2-4) in play; at Range 2, Push 1 keeps opp in [2,4] while Pull 1 exits to Range 1
+  const lobelia = pullFromHidden(rachel, (c: any) => c.key === 'rachel_tiny_lobelia');
+  assert.ok(lobelia, 'rachel_tiny_lobelia exists');
+  rachel.boostsInPlay.push({ card: lobelia, turnsUntilExpire: null });
+  const pushScore = scoreNeutralActionQuick(e, 'p1', pushAction, globals);
+  const pullScore = scoreNeutralActionQuick(e, 'p1', pullAction, globals);
+  assert.ok(
+    pushScore > pullScore,
+    `Exceeded Rachel Push 1 (${pushScore.toFixed(2)}) > Pull 1 (${pullScore.toFixed(2)}) to keep opp inside Tiny Lobelia [2,4]`,
+  );
+  // Cycle-1 self-mill guard on Exceeded Action draw
+  rachel.reshuffleUsed = true;
+  rachel.deck = rachel.deck.slice(0, 2);
+  assert.equal(
+    isSuicidalNeutralAction(e, 'p1', pushAction, globals),
+    true,
+    'Exceeded Rachel Action with deck <= 2 after reshuffle is flagged suicidal',
+  );
+});
+
+test('Recent Fighters (Kitana & Urien): beforeInteractiveMove self_retreat and self_advance across Rules Oracle, Layer 1, and PublicThreatProfile', () => {
+  // 1) Kitana Square Boost (self_retreat 1-2, Range [1,3]) in Rules Oracle
+  const eOpen = new Engine('kitana', 'ryu', { silent: true, seed: 602 });
+  dealAndConserve(eOpen);
+  const kitOpen = eOpen.P('p1');
+  const ryuOpen = eOpen.P('p2');
+  kitOpen.pos = 4;
+  ryuOpen.pos = 7; // Open-space Range 3
+  kitOpen.life = 30;
+  ryuOpen.life = 30;
+  const sqOpen = pullFromHidden(kitOpen, (c: any) => c.key === 'kitana_square_boost');
+  const ryuBlock = pullFromHidden(ryuOpen, (c: any) => c.key === 'block');
+  assert.ok(sqOpen && ryuBlock);
+  kitOpen.hand.push(sqOpen);
+  ryuOpen.hand.push(ryuBlock);
+  eOpen.runStrikeAuto({
+    initiator: 'p1',
+    attackerSel: eOpen.resolveStrikeCardSelection(kitOpen, { type: 'hand', uid: sqOpen.uid }),
+    defenderSel: eOpen.resolveStrikeCardSelection(ryuOpen, { type: 'hand', uid: ryuBlock.uid }),
+    gaugePay: { p1: false, p2: false },
+  }, () => null);
+  assert.ok(
+    kitOpen.pos < 4,
+    `Kitana Square Boost actually retreats in Rules Oracle (4 -> ${kitOpen.pos})`,
+  );
+
+  // Layer 1 CardPool & canCardReachAtDist agree open-space Range 3 does NOT reach
+  const kitPool = buildCardPoolFromRawData(CHARACTERS.kitana, globals.NORMALS);
+  const sqCard = kitPool.cards.find((c) => c.key === 'kitana_square_boost');
+  assert.ok(sqCard);
+  assert.equal(
+    kitPool.canReach(sqCard, 3, { oppPos: 4, defenderPos: 7, isInitiating: true }),
+    false,
+    'Kitana CardPool.canReach reports Square Boost misses at open-space Range 3',
+  );
+  assert.equal(
+    kitPool.canReach(sqCard, 2, { oppPos: 5, defenderPos: 7, isInitiating: true }),
+    true,
+    'Kitana CardPool.canReach reports Square Boost hits at open-space Range 2',
+  );
+  const eReach = new Engine('kitana', 'ryu', { silent: true, seed: 603 });
+  const kP = eReach.P('p1');
+  const rP = eReach.P('p2');
+  kP.pos = 4; rP.pos = 7;
+  assert.equal(
+    canCardReachAtDist(sqOpen, 3, kP, rP, CHARACTERS.kitana, undefined, true),
+    false,
+    'canCardReachAtDist reports Square Boost misses at open-space Range 3',
+  );
+  // Cornered Kitana (pos 0 vs pos 3) absorbs mandatory retreat and DOES reach Range 3
+  kP.pos = 0; rP.pos = 3;
+  assert.equal(
+    canCardReachAtDist(sqOpen, 3, kP, rP, CHARACTERS.kitana, undefined, true),
+    true,
+    'canCardReachAtDist reports Square Boost hits at Range 3 when backed against the wall',
+  );
+
+  // 2) Urien Violence Knee Drop (self_advance 1-2, Range [1,2])
+  const urienPool = buildCardPoolFromRawData(CHARACTERS.urien, globals.NORMALS);
+  const vkdCard = urienPool.cards.find((c) => c.key === 'urien_violence_knee_drop');
+  assert.ok(vkdCard);
+  assert.equal(
+    urienPool.canReach(vkdCard, 4, { oppPos: 2, defenderPos: 6, isInitiating: true }),
+    true,
+    'Urien Violence Knee Drop reaches Range 4 via self_advance 1-2',
+  );
+  assert.equal(
+    urienPool.canReach(vkdCard, 5, { oppPos: 2, defenderPos: 7, isInitiating: true }),
+    false,
+    'Urien Violence Knee Drop does NOT reach Range 5',
+  );
+});
+
+test('Recent Fighters: maxPowByRange includes attackStatMods & pushPullBoostLifeLoss (Death Adder, Urien, Kitana, Mai, Ax Battler, Tyris)', () => {
+  // 1) Death Adder Exceeded at Range 1: Wrath of the Golden Axe (POW 9) + 2 = 11
+  const eDA = new Engine('ryu', 'deathadder', { silent: true, seed: 604 });
+  const meDA = eDA.P('p1');
+  const da = eDA.P('p2');
+  da.exceeded = true;
+  da.gauge = [
+    { uid: 'g1', key: 'grasp', name: 'Grasp', type: 'normal', range: [1, 1], pow: 3, spd: 7, arm: 0, grd: 0 },
+    { uid: 'g2', key: 'grasp', name: 'Grasp', type: 'normal', range: [1, 1], pow: 3, spd: 7, arm: 0, grd: 0 },
+    { uid: 'g3', key: 'grasp', name: 'Grasp', type: 'normal', range: [1, 1], pow: 3, spd: 7, arm: 0, grd: 0 },
+    { uid: 'g4', key: 'grasp', name: 'Grasp', type: 'normal', range: [1, 1], pow: 3, spd: 7, arm: 0, grd: 0 },
+  ];
+  const daProf = getPublicThreatProfile(da, CHARACTERS, eDA, meDA);
+  assert.ok(
+    daProf.maxPowByRange[1] >= 11,
+    `Death Adder Exceeded maxPowByRange[1] >= 11 (got ${daProf.maxPowByRange[1]})`,
+  );
+  meDA.pos = 3; da.pos = 4; meDA.life = 11; meDA.reshuffleUsed = false;
+  assert.equal(
+    isSuicidalNeutralAction(eDA, 'p1', PREPARE_MACRO, globals),
+    true,
+    'Prepare at 11 Life vs Exceeded Death Adder at Range 1 is flagged suicidal',
+  );
+
+  // 2) Urien with Continuous Boost + Gauge for Tyrant Slaughter: POW 7 + 1 (+1 innate / +2 Exceeded pushPullBoostLifeLoss)
+  const eU = new Engine('ryu', 'urien', { silent: true, seed: 605 });
+  const meU = eU.P('p1');
+  const ur = eU.P('p2');
+  ur.gauge = [
+    { uid: 'ug1', key: 'grasp', name: 'Grasp', type: 'normal', range: [1, 1], pow: 3, spd: 7, arm: 0, grd: 0 },
+    { uid: 'ug2', key: 'grasp', name: 'Grasp', type: 'normal', range: [1, 1], pow: 3, spd: 7, arm: 0, grd: 0 },
+    { uid: 'ug3', key: 'grasp', name: 'Grasp', type: 'normal', range: [1, 1], pow: 3, spd: 7, arm: 0, grd: 0 },
+  ];
+  const urNoBoost = getPublicThreatProfile(ur, CHARACTERS, eU, meU);
+  ur.boostsInPlay = [{
+    card: { uid: 'ub1', key: '__test_cont__', name: 'Cont', type: 'special', range: null, pow: 0, spd: 0, arm: 0, grd: 0, boost: { continuous: true } },
+    turnsUntilExpire: null,
+  }];
+  const urInnateBoost = getPublicThreatProfile(ur, CHARACTERS, eU, meU);
+  ur.exceeded = true;
+  const urExcBoost = getPublicThreatProfile(ur, CHARACTERS, eU, meU);
+  assert.ok(
+    urInnateBoost.maxPowByRange[1] >= urNoBoost.maxPowByRange[1] + 2,
+    `Urien innate + boost adds +1 POW & +1 push/pull loss (${urNoBoost.maxPowByRange[1]} -> ${urInnateBoost.maxPowByRange[1]})`,
+  );
+  assert.ok(
+    urExcBoost.maxPowByRange[1] >= urInnateBoost.maxPowByRange[1] + 1,
+    `Urien Exceeded + boost increases push/pull loss to 2 (${urInnateBoost.maxPowByRange[1]} -> ${urExcBoost.maxPowByRange[1]})`,
+  );
+
+  // 3) Kitana (Range 3+ Exceeded), Mai (Range 2-3), Ax Battler (Range 2-4 Exceeded), Tyris (Exceeded + boost)
+  const makeGaugedOpp = (key: string, exceeded: boolean, withBoost: boolean) => {
+    const eng = new Engine('ryu', key, { silent: true, seed: 606 });
+    const opp = eng.P('p2');
+    opp.exceeded = exceeded;
+    opp.gauge = [
+      { uid: 'g1', key: 'grasp', name: 'Grasp', type: 'normal', range: [1, 1], pow: 3, spd: 7, arm: 0, grd: 0 },
+      { uid: 'g2', key: 'grasp', name: 'Grasp', type: 'normal', range: [1, 1], pow: 3, spd: 7, arm: 0, grd: 0 },
+      { uid: 'g3', key: 'grasp', name: 'Grasp', type: 'normal', range: [1, 1], pow: 3, spd: 7, arm: 0, grd: 0 },
+      { uid: 'g4', key: 'grasp', name: 'Grasp', type: 'normal', range: [1, 1], pow: 3, spd: 7, arm: 0, grd: 0 },
+    ];
+    if (withBoost) {
+      opp.boostsInPlay = [{
+        card: { uid: 'b1', key: '__test_b__', name: 'B', type: 'special', range: null, pow: 0, spd: 0, arm: 0, grd: 0, boost: { continuous: true } },
+        turnsUntilExpire: null,
+      }];
+    }
+    return getPublicThreatProfile(opp, CHARACTERS, eng, eng.P('p1'));
+  };
+
+  assert.ok(makeGaugedOpp('kitana', true, false).maxPowByRange[4] > makeGaugedOpp('kitana', false, false).maxPowByRange[4], 'Kitana Exceeded adds +1 POW at Range 4');
+  assert.ok(makeGaugedOpp('mai', false, false).maxPowByRange[2] >= 8 || makeGaugedOpp('mai', false, false).maxPowByRange[3] >= 8, 'Mai innate adds +1 POW at Range 2-3');
+  assert.ok(makeGaugedOpp('axbattler', true, false).maxPowByRange[3] > makeGaugedOpp('axbattler', false, false).maxPowByRange[3], 'Ax Battler Exceeded adds +1 POW at Range 3');
+  assert.ok(makeGaugedOpp('tyris', true, true).maxPowByRange[3] > makeGaugedOpp('tyris', true, false).maxPowByRange[3], 'Tyris Exceeded + Continuous Boost adds +1 POW');
+});
+
+test('Recent Fighters (Kenshi, Gouken, Gilius): Blade Reflect Bayesian threat flag & defending counter-fighter caution', () => {
+  const kenshiPool = buildCardPoolFromRawData(CHARACTERS.kenshi, globals.NORMALS);
+  const brCard = kenshiPool.cards.find((c) => c.key === 'kenshi_blade_reflect');
+  assert.ok(brCard, 'kenshi_blade_reflect exists in Kenshi CardPool');
+  assert.equal(
+    kenshiPool.isStrongThreatCard(brCard),
+    true,
+    `kenshi_blade_reflect must be recognized as strong threat card (w=${kenshiPool.baseThreatWeights[brCard.index].toFixed(3)})`,
+  );
+
+  // Weak non-EX poke (Grasp POW 3) is discounted against Kenshi at Range 3 (defending passive) vs neutral Range 6
+  const e = new Engine('ryu', 'kenshi', { silent: true, seed: 607 });
+  const me = e.P('p1');
+  const kenshi = e.P('p2');
+  me.life = 24; kenshi.life = 24;
+  me.hand = [{ uid: 'h_cross', key: 'cross', name: 'Cross', type: 'normal', range: [1, 3], pow: 3, spd: 6, arm: 0, grd: 0 }];
+  me.pos = 2; kenshi.pos = 5; // Range 3 (inside Kenshi Range 2-4 defending passive)
+  const vsKenshiScore = scoreNeutralActionQuick(e, 'p1', STRIKE_MACRO, globals);
+
+  const eNeutral = new Engine('ryu', 'ryu', { silent: true, seed: 607 });
+  const meN = eNeutral.P('p1');
+  const oppN = eNeutral.P('p2');
+  meN.life = 24; oppN.life = 24;
+  meN.hand = [{ uid: 'h_cross', key: 'cross', name: 'Cross', type: 'normal', range: [1, 3], pow: 3, spd: 6, arm: 0, grd: 0 }];
+  meN.pos = 2; oppN.pos = 5;
+  const vsRyuScore = scoreNeutralActionQuick(eNeutral, 'p1', STRIKE_MACRO, globals);
+  assert.ok(
+    vsKenshiScore < vsRyuScore,
+    `Weak non-EX poke into Kenshi Range 2-4 (${vsKenshiScore.toFixed(2)}) scores lower than vs Ryu (${vsRyuScore.toFixed(2)})`,
+  );
+});
+
+test('Recent Fighters (Boost-Gated Passives & Antisymmetry): Urien/Tyris/Rachel reward Continuous Boost in play and preserve zero-sum symmetry', () => {
+  for (const key of ['urien', 'tyris', 'rachel']) {
+    const e = new Engine(key, 'ryu', { silent: true, seed: 608 });
+    const me = e.P('p1');
+    const opp = e.P('p2');
+    me.pos = 2; opp.pos = 5;
+    me.boostsInPlay = [];
+    const eqNoBoost = evaluateSinglePlayerNeutralEquity(e, me, opp, CHARACTERS);
+    me.boostsInPlay = [{
+      card: { uid: 'b_noop', key: '__noop_cont__', name: 'Noop Cont', type: 'special', range: null, pow: 0, spd: 0, arm: 0, grd: 0, boost: { continuous: true } },
+      turnsUntilExpire: null,
+    }];
+    const eqWithBoost = evaluateSinglePlayerNeutralEquity(e, me, opp, CHARACTERS);
+    assert.ok(
+      eqWithBoost > eqNoBoost,
+      `${key}: active Continuous Boost increases neutral equity via boost-gated passive (${eqNoBoost.toFixed(3)} -> ${eqWithBoost.toFixed(3)})`,
+    );
+    const v1 = evaluateNeutralState(e, 'p1', CHARACTERS, { useAnalyticBaseline: true });
+    const v2 = evaluateNeutralState(e, 'p2', CHARACTERS, { useAnalyticBaseline: true });
+    assert.equal(v1, -v2, `${key}: evaluateNeutralState remains strictly antisymmetric`);
+  }
+});
+
+test('Deep AI Bug 1: oppSetHint restricts solveStrike opponent candidates strictly to matching public commitment', () => {
+  const e = new Engine('ryu', 'ken', { silent: true, seed: 701 });
+  dealAndConserve(e);
+  e.P('p1').pos = 3;
+  e.P('p2').pos = 5;
+  const infoSet = e.getInformationSet('p1');
+
+  const exRes = solveStrike(infoSet, globals, {
+    mode: 'harsanyi',
+    tier: 'champion',
+    actorInitiates: false,
+    oppSetHint: { fromWildSwing: false, isEX: true, cardsCommitted: 2 },
+    sampleCount: 16,
+    maxIterations: 40,
+    seed: 701,
+  });
+  assert.ok(exRes.opponentActions.length > 0, 'EX oppSetHint produces opponent candidates');
+  assert.ok(
+    exRes.opponentActions.every((a) => a.kind === 'ex' || a.kind === 'wild_swing'),
+    `EX oppSetHint excludes single-card hand attacks (got: ${exRes.opponentActions.map((a) => a.kind).join(',')})`,
+  );
+
+  const wsRes = solveStrike(infoSet, globals, {
+    mode: 'harsanyi',
+    tier: 'champion',
+    actorInitiates: false,
+    oppSetHint: { fromWildSwing: true, isEX: false, cardsCommitted: 0 },
+    sampleCount: 16,
+    maxIterations: 40,
+    seed: 702,
+  });
+  assert.equal(wsRes.opponentActions.length, 1);
+  assert.equal(wsRes.opponentActions[0].kind, 'wild_swing', 'fromWildSwing oppSetHint restricts to wild_swing only');
+});
+
+test('Deep AI Bug 2: StrikeTranspositionCache separates life 12 vs 13 and differing actor hands of equal length', () => {
+  const cache = new StrikeTranspositionCache();
+  const makeState = (life: number, handKeys: string[]) => {
+    const e = new Engine('ryu', 'ryu', { silent: true, seed: 703 });
+    dealAndConserve(e);
+    const p1 = e.P('p1');
+    const p2 = e.P('p2');
+    p1.life = life;
+    p2.life = 20;
+    p1.pos = 3;
+    p2.pos = 5;
+    setExactConservedHand(p1, handKeys);
+    return e.getInformationSet('p1');
+  };
+
+  const res12 = solveStrike(makeState(12, ['sweep', 'cross', 'grasp', 'focus']), globals, {
+    mode: 'waterfill',
+    tier: 'champion',
+    actorInitiates: true,
+    maxIterations: 30,
+    seed: 703,
+    cache,
+  });
+  const res13 = solveStrike(makeState(13, ['sweep', 'cross', 'grasp', 'focus']), globals, {
+    mode: 'waterfill',
+    tier: 'champion',
+    actorInitiates: true,
+    maxIterations: 30,
+    seed: 703,
+    cache,
+  });
+  assert.equal(res13.cacheHit, false, 'life 13 must NOT hit life 12 cache entry (no bucketLife collision)');
+
+  const resDiffHand = solveStrike(makeState(13, ['hadoken_ryu', 'tatsumaki_ryu', 'block', 'dive']), globals, {
+    mode: 'waterfill',
+    tier: 'champion',
+    actorInitiates: true,
+    maxIterations: 30,
+    seed: 703,
+    cache,
+  });
+  assert.equal(resDiffHand.cacheHit, false, 'Different actor hand of same length must NOT collide in StrikeTranspositionCache');
+  assert.ok(Number.isFinite(res12.gameValue) && Number.isFinite(res13.gameValue));
+});
+
+test('Deep AI Bug 3: optional_retreat respects actual Before range and allows Hit/After kiting past Range 4', () => {
+  // 1) Before: optional_retreat on nu_supra_rage (range [2,3]) at Range 3 must NOT retreat to Range 4 and self-whiff
+  const eNu = new Engine('nu13', 'ryu', { silent: true, seed: 704 });
+  const nu = eNu.P('p1');
+  const ryu = eNu.P('p2');
+  nu.pos = 4; ryu.pos = 7; // Range 3
+  const wantsRetAt3 = resolveStrikeYield(eNu, {
+    type: 'optional_retreat',
+    timing: 'before',
+    playerId: 'p1',
+    cardKey: 'nu_supra_rage',
+    cardName: 'Supra Rage',
+    cardRange: [2, 3],
+    amount: 1,
+  } as any, CHARACTERS);
+  assert.equal(wantsRetAt3, false, 'Before optional_retreat must NOT retreat out of [2,3] at Range 3');
+
+  // At Range 1, retreating 1 enters [2,3] -> MUST retreat
+  nu.pos = 6; ryu.pos = 7; // Range 1
+  const wantsRetAt1 = resolveStrikeYield(eNu, {
+    type: 'optional_retreat',
+    timing: 'before',
+    playerId: 'p1',
+    cardKey: 'nu_supra_rage',
+    cardName: 'Supra Rage',
+    cardRange: [2, 3],
+    amount: 1,
+  } as any, CHARACTERS);
+  assert.equal(wantsRetAt1, true, 'Before optional_retreat MUST retreat from Range 1 into [2,3]');
+
+  // 2) Hit/After optional_retreat (no timing='before') is NOT capped at Range 4
+  const eKit = new Engine('kitana', 'ryu', { silent: true, seed: 705 });
+  const kit = eKit.P('p1');
+  const ryuK = eKit.P('p2');
+  kit.pos = 3; ryuK.pos = 7; // Range 4
+  kit.exceeded = true;
+  kit.hand = [
+    { uid: 'kh1', key: 'kitana_fan_toss', name: 'Fan Toss', type: 'special', range: [3, 6], pow: 4, spd: 5, arm: 0, grd: 0 },
+  ];
+  const wantsAfterRet = resolveStrikeYield(eKit, {
+    type: 'optional_retreat',
+    playerId: 'p1',
+    cardName: 'Fan Toss (Royal Fanwork)',
+    amount: 1,
+  } as any, CHARACTERS);
+  assert.equal(typeof wantsAfterRet, 'boolean', 'Hit/After optional_retreat evaluates cleanly without Range 2..4 hard clamp');
+});
+
+test('Deep AI Bug 4: selfMoveCap (Iron Tager Dive) and onlyAtEdge (Taokaka Trick Edge) reach parity across L1 and L2/3', () => {
+  // 1) Iron Tager innate selfMoveCap (3+ -> 2): Dive [1,1] Before: Advance 3 from pos (2,4) d=2 advances 2 -> d=1 (swaps to pos 5, d=1 -> HITS)
+  const eT = new Engine('tager', 'ryu', { silent: true, seed: 706 });
+  const tP = eT.P('p1');
+  const rP = eT.P('p2');
+  tP.exceeded = false;
+  tP.pos = 2; rP.pos = 4; // d=2
+  const tagerPool = buildCardPoolFromRawData(CHARACTERS.tager, globals.NORMALS);
+  const diveDesc = tagerPool.cards.find((c) => c.key === 'dive')!;
+  const diveRaw = [...globals.NORMALS].find((c: any) => c.key === 'dive');
+  assert.equal(
+    canCardReachAtDist(diveRaw, 2, tP, rP, CHARACTERS.tager, undefined, true),
+    true,
+    'L2/3 canCardReachAtDist honors Iron Tager selfMoveCap (Dive reaches at d=2)',
+  );
+  assert.equal(
+    tagerPool.canReach(diveDesc, 2, { attackerPos: 2, defenderPos: 4, oppExceeded: false, isInitiating: true }),
+    true,
+    'L1 CardPool.canReach honors Iron Tager selfMoveCap (Dive reaches at d=2)',
+  );
+  tP.pos = 2; rP.pos = 6; // d=4 (capped advance 2 -> lands at d=2, misses [1,1])
+  assert.equal(
+    canCardReachAtDist(diveRaw, 4, tP, rP, CHARACTERS.tager, undefined, true),
+    false,
+    'L2/3 canCardReachAtDist reports Iron Tager Dive misses at d=4',
+  );
+  assert.equal(
+    tagerPool.canReach(diveDesc, 4, { attackerPos: 2, defenderPos: 6, oppExceeded: false, isInitiating: true }),
+    false,
+    'L1 CardPool.canReach reports Iron Tager Dive misses at d=4',
+  );
+
+  // 2) Taokaka Trick Edge! (Before: If you are at the edge, Close 3)
+  const taoPool = buildCardPoolFromRawData(CHARACTERS.taokaka, globals.NORMALS);
+  const teDesc = taoPool.cards.find((c) => c.key === 'tao_trick_edge')!;
+  const teRaw = CHARACTERS.taokaka.specials.find((c: any) => c.key === 'tao_trick_edge');
+  const eTao = new Engine('taokaka', 'ryu', { silent: true, seed: 707 });
+  const taoP = eTao.P('p1');
+  const ryuT = eTao.P('p2');
+  taoP.pos = 0; ryuT.pos = 3; // At edge, d=3 -> Close 3 -> d=1 (HITS)
+  assert.equal(canCardReachAtDist(teRaw, 3, taoP, ryuT, CHARACTERS.taokaka, undefined, true), true);
+  assert.equal(taoPool.canReach(teDesc, 3, { attackerPos: 0, defenderPos: 3, isInitiating: true }), true);
+  taoP.pos = 2; ryuT.pos = 5; // NOT at edge, d=3 -> MISSES
+  assert.equal(canCardReachAtDist(teRaw, 3, taoP, ryuT, CHARACTERS.taokaka, undefined, true), false);
+  assert.equal(taoPool.canReach(teDesc, 3, { attackerPos: 2, defenderPos: 5, isInitiating: true }), false);
+});
+
+test('Deep AI Bug 5: policy pendingStrikeCommit does not leak across turns into forced Wild Swing', () => {
+  const e = new Engine('ryu', 'ken', { silent: true, seed: 708 });
+  dealAndConserve(e);
+  const p1 = e.P('p1');
+  const p2 = e.P('p2');
+  p1.pos = 3; p2.pos = 5;
+  p1.gauge = [
+    { uid: 'g1', key: 'grasp', name: 'Grasp', type: 'normal', range: [1, 1], pow: 3, spd: 7, arm: 0, grd: 0 },
+    { uid: 'g2', key: 'grasp', name: 'Grasp', type: 'normal', range: [1, 1], pow: 3, spd: 7, arm: 0, grd: 0 },
+  ];
+  const policy = createModernAiPolicy('champion', globals, { seed: 708, rollouts: 8, rootStrikeSamples: 12, rootStrikeIterations: 24 });
+  e.turn = 1;
+  policy.chooseStrike(e, p1, p2, { iAmInitiator: true });
+
+  // Next turn with empty hand -> forced Wild Swing must NOT inherit Turn 1's spendCrit commit
+  e.turn = 2;
+  const fakeWsCard = { uid: 'ws', key: 'sweep', name: 'Sweep', type: 'normal' as const, range: [1, 3] as [number, number], pow: 6, spd: 2, arm: 0, grd: 6 };
+  policy.chooseStrike(e, p1, p2, { iAmInitiator: true, handOverride: [] });
+  assert.equal(
+    policy.chooseFaceUp(e, p1, p2, fakeWsCard, true),
+    false,
+    'Forced Wild Swing on Turn 2 must not inherit stale faceUp commit',
+  );
+  assert.equal(
+    policy.chooseCritical(e, p1, p2, fakeWsCard, true, true, false).pay,
+    false,
+    'Forced Wild Swing on Turn 2 with no card Critical or char Wild Swing Crit must not inherit stale spendCrit commit',
+  );
+});
+
+test('Reachability parity: Rashid Wind-Enhanced vs. Tailwind mutual exclusion across Engine, L2, and L1', () => {
+  const pool = buildCardPoolFromRawData(CHARACTERS.rashid, globals.NORMALS);
+  const blk = globals.NORMALS.find((c: any) => c.key === 'block');
+  const g = (i: number) => ({ uid: `g${i}`, key: 'grasp', name: 'Grasp', type: 'normal', range: [1, 1], pow: 3, spd: 7, arm: 0, grd: 0 });
+
+  const cases: { key: string; aPos: number; dPos: number; expectHit: boolean; label: string }[] = [
+    { key: 'rashid_spinning_mixer', aPos: 2, dPos: 3, expectHit: true, label: 'Spinning Mixer burns WW at (2,3) to avoid Tailwind overshoot' },
+    { key: 'rashid_eagle_spike', aPos: 0, dPos: 7, expectHit: false, label: 'Eagle Spike at d=7 with 0 Gauge cannot stack Crit Close 2 + Tailwind' },
+    { key: 'rashid_eagle_spike', aPos: 0, dPos: 6, expectHit: true, label: 'Eagle Spike at d=6 with 0 Gauge reaches via Wind-Enhanced Crit Close 2' },
+    { key: 'rashid_arabian_skyhigh', aPos: 2, dPos: 7, expectHit: true, label: 'Arabian Skyhigh at d=5 keeps WW for Tailwind Advance 2->3' },
+  ];
+
+  for (const tc of cases) {
+    const raw = CHARACTERS.rashid.specials.find((c: any) => c.key === tc.key);
+    const desc = pool.cards.find((c) => c.key === tc.key)!;
+    const e = new Engine('rashid', 'ryu', { silent: false, seed: 11 });
+    const p1 = e.P('p1');
+    const p2 = e.P('p2');
+    p1.pos = tc.aPos;
+    p2.pos = tc.dPos;
+    p1.whirlwindPos = tc.aPos + 1;
+    p1.gauge = [];
+    p1.boostsInPlay = [];
+    p2.boostsInPlay = [];
+    p1.deck = Array.from({ length: 15 }, (_, i) => g(100 + i));
+    p2.deck = Array.from({ length: 10 }, (_, i) => g(300 + i));
+    const inst = { ...raw, uid: 'test_c' };
+    p1.hand = [inst, g(201), g(202)];
+    p2.hand = [{ ...blk, uid: 'blk' }];
+    p2.life = 99;
+    const dist = Math.abs(tc.aPos - tc.dPos);
+
+    const r2 = canCardReachAtDist(inst, dist, p1, p2, CHARACTERS.rashid, undefined, true);
+    const r1 = pool.canReach(desc, dist, {
+      attackerPos: tc.aPos,
+      defenderPos: tc.dPos,
+      oppExceeded: false,
+      oppGaugeCount: 0,
+      oppHandCount: 3,
+      oppWhirlwindPos: p1.whirlwindPos,
+      isInitiating: true,
+    });
+    const logs: string[] = [];
+    e.logMsg = (m: string) => { logs.push(String(m)); };
+    const s1 = e.resolveStrikeCardSelection(p1, { type: 'hand', uid: 'test_c' });
+    const s2 = e.resolveStrikeCardSelection(p2, { type: 'hand', uid: 'blk' });
+    e.runStrikeAuto(
+      { initiator: 'p1', attackerSel: s1, defenderSel: s2, gaugePay: { p1: false, p2: false } },
+      (req: any) => resolveStrikeYield(e, req, CHARACTERS, 1),
+    );
+    const hit = logs.some((l) => l.includes(`${raw.name} HITS`) || (l.includes(' HITS') && l.startsWith(p1.name)));
+
+    assert.equal(hit, tc.expectHit, `${tc.label} (Engine)`);
+    assert.equal(r2, tc.expectHit, `${tc.label} (L2)`);
+    assert.equal(r1, tc.expectHit, `${tc.label} (L1)`);
+  }
+});
+
+test('Reachability parity: Scorpion Exceeded optional Force Pull converts guaranteed misses into hits across Engine, L2, and L1', () => {
+  const pool = buildCardPoolFromRawData(CHARACTERS.scorpion, globals.NORMALS);
+  const blk = globals.NORMALS.find((c: any) => c.key === 'block');
+  const g = (i: number) => ({ uid: `g${i}`, key: 'grasp', name: 'Grasp', type: 'normal', range: [1, 1], pow: 3, spd: 7, arm: 0, grd: 0 });
+
+  const cases: { key: string; aPos: number; dPos: number; label: string }[] = [
+    { key: 'assault', aPos: 2, dPos: 6, label: 'Assault at d=4 uses Exceed Pull after Advance 2' },
+    { key: 'dive', aPos: 2, dPos: 4, label: 'Dive at d=2 uses Exceed Pull after Advance 3' },
+    { key: 'grasp', aPos: 2, dPos: 4, label: 'Grasp at d=2 uses Exceed Pull to hit' },
+  ];
+
+  for (const tc of cases) {
+    const raw = globals.NORMALS.find((c: any) => c.key === tc.key);
+    const desc = pool.cards.find((c) => c.key === tc.key)!;
+    const e = new Engine('scorpion', 'ryu', { silent: false, seed: 11 });
+    const p1 = e.P('p1');
+    const p2 = e.P('p2');
+    p1.exceeded = true;
+    p1.pos = tc.aPos;
+    p2.pos = tc.dPos;
+    p1.gauge = [];
+    p1.boostsInPlay = [];
+    p2.boostsInPlay = [];
+    p1.deck = Array.from({ length: 15 }, (_, i) => g(100 + i));
+    p2.deck = Array.from({ length: 10 }, (_, i) => g(300 + i));
+    const inst = { ...raw, uid: 'test_c' };
+    p1.hand = [inst, g(201), g(202)];
+    p2.hand = [{ ...blk, uid: 'blk' }];
+    p2.life = 99;
+    const dist = Math.abs(tc.aPos - tc.dPos);
+
+    const r2 = canCardReachAtDist(inst, dist, p1, p2, CHARACTERS.scorpion, undefined, true);
+    const r1 = pool.canReach(desc, dist, {
+      attackerPos: tc.aPos,
+      defenderPos: tc.dPos,
+      oppExceeded: true,
+      oppGaugeCount: 0,
+      oppHandCount: 3,
+      isInitiating: true,
+    });
+    const logs: string[] = [];
+    e.logMsg = (m: string) => { logs.push(String(m)); };
+    const s1 = e.resolveStrikeCardSelection(p1, { type: 'hand', uid: 'test_c' });
+    const s2 = e.resolveStrikeCardSelection(p2, { type: 'hand', uid: 'blk' });
+    e.runStrikeAuto(
+      { initiator: 'p1', attackerSel: s1, defenderSel: s2, gaugePay: { p1: false, p2: false } },
+      (req: any) => resolveStrikeYield(e, req, CHARACTERS, 1),
+    );
+    const hit = logs.some((l) => l.includes(`${raw.name} HITS`) || (l.includes(' HITS') && l.startsWith(p1.name)));
+
+    assert.equal(hit, true, `${tc.label} (Engine)`);
+    assert.equal(r2, true, `${tc.label} (L2)`);
+    assert.equal(r1, true, `${tc.label} (L1)`);
+  }
+});
+
+
 

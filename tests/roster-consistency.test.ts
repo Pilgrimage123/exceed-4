@@ -348,6 +348,8 @@ test('Every fighter defines a valid explicit persona with real signatureKeys and
     const validStyles = ['rushdown', 'zoner', 'mixup', 'grappler', 'footsies', 'setup', 'counter'];
     const validSet = new Set(validStyles);
     const counts = Object.fromEntries(validStyles.map(s => [s, 0]));
+    const customCounts = Object.fromEntries(validStyles.map(s => [s, 0]));
+    let customTotal = 0;
     const issues = [];
     const keys = Object.keys(CHARACTERS);
     for (const k of keys) {
@@ -361,6 +363,10 @@ test('Every fighter defines a valid explicit persona with real signatureKeys and
         issues.push(k + ': invalid persona.style "' + p.style + '"');
       } else {
         counts[p.style]++;
+        if (ch.isCustom === true) {
+          customCounts[p.style]++;
+          customTotal++;
+        }
       }
       if (!Array.isArray(p.preferredRanges) || p.preferredRanges.length !== 2 || p.preferredRanges[0] < 1 || p.preferredRanges[1] > 8 || p.preferredRanges[0] > p.preferredRanges[1]) {
         issues.push(k + ': invalid preferredRanges ' + JSON.stringify(p.preferredRanges));
@@ -383,7 +389,7 @@ test('Every fighter defines a valid explicit persona with real signatureKeys and
     const n = keys.length;
     const exp = n / validStyles.length;
     const chi2 = validStyles.reduce((acc, s) => acc + Math.pow(counts[s] - exp, 2) / exp, 0);
-    return { n, counts, chi2, issues };
+    return { n, counts, customTotal, customCounts, chi2, issues };
   })()`);
 
   assert.deepEqual(JSON.parse(JSON.stringify(res.issues)), []);
@@ -392,6 +398,20 @@ test('Every fighter defines a valid explicit persona with real signatureKeys and
     const share = count / res.n;
     assert.ok(share >= 0.09, `Archetype "${style}" is under-represented (${count}/${res.n} = ${(share * 100).toFixed(1)}% < 9%)`);
     assert.ok(share <= 0.26, `Archetype "${style}" is over-represented (${count}/${res.n} = ${(share * 100).toFixed(1)}% > 26%)`);
+  }
+  const aggroCount = (res.counts.rushdown || 0) + (res.counts.mixup || 0);
+  const aggroShare = aggroCount / res.n;
+  assert.ok(
+    aggroShare <= 0.41,
+    `Aggro cluster (rushdown + mixup) is over-represented (${aggroCount}/${res.n} = ${(aggroShare * 100).toFixed(1)}% > 41%)`,
+  );
+  if (res.customTotal > 0) {
+    const customRushdown = res.customCounts.rushdown || 0;
+    const customRushdownShare = customRushdown / res.customTotal;
+    assert.ok(
+      customRushdownShare <= 0.32,
+      `Custom Fighter rushdown share is over-represented (${customRushdown}/${res.customTotal} = ${(customRushdownShare * 100).toFixed(1)}% > 32%)`,
+    );
   }
 });
 

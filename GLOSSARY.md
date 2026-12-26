@@ -45,8 +45,12 @@ A named strength setting of the **Enemy CPU** (`Student`, `Warrior`, `Champion`)
 _Avoid_: AI level, randomness setting
 
 **Character Persona**:
-A fighter's declarative, lore- and kit-grounded combat tendencies (preferred **Range** band, stance, and signature moves) that shape predictable **Enemy CPU** habits on lower **Difficulty Tiers** and drop to zero at `Champion`.
+A fighter's declarative, lore- and kit-grounded combat tendencies (**Fighter Archetype**, preferred **Range** band, stance, and signature moves) that shape predictable **Enemy CPU** habits on lower **Difficulty Tiers** and drop to zero at `Champion`.
 _Avoid_: AI script, character hack, personality table
+
+**Fighter Archetype**:
+One of the seven canonical combat classifications (`rushdown`, `zoner`, `mixup`, `grappler`, `footsies`, `setup`, `counter`) assigned to every fighter via its **Character Persona** to govern lower-tier AI habits and roster balance tracking.
+_Avoid_: Style bucket, combat class, persona style, play style
 
 **Rules Oracle**:
 The single canonical rules engine that defines legal actions and state transitions for both live play and the **Modern Planner**'s **Headless Forward Model**, prohibiting duplicate or regex-approximated rules engines.

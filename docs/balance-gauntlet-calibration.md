@@ -34,6 +34,20 @@ Across **396** full-budget `Champion` vs. `Champion` round-robin games (`runs=3`
 | 11 | **Akuma** (`akuma`) | All-Rounder / Footsies | SF | `27â€“39â€“0` | **40.9%** | `[29.9%, 53.0%]` | `33.3% / 48.5%` | `-2.06` | `27.4` | `0` |
 | 12 | **Hakumen** (`hakumen`) | Setup / Resource / Value | BB | `27â€“39â€“0` | **40.9%** | `[29.9%, 53.0%]` | `27.3% / 54.5%` | `-2.77` | `26.0` | `0` |
 
+### Canonical Fighter Archetype Breakdown (2026-12-25 Reconciliation)
+
+Under the 7 canonical **Fighter Archetypes** (`GLOSSARY.md`), the certified 396-game `Champion` win rates group as follows (the 12-fighter pool stays intentionally frozen per [ADR-0019](./adr/0019-calibrated-balance-gauntlet.md) to preserve historical comparability):
+
+| Fighter Archetype | Representatives | Combined Record (W–L) | Avg Win Rate | Status / Watchlist |
+| :--- | :--- | :---: | :---: | :--- |
+| **`zoner`** | `axl` (59.1%), `guile` (54.5%) | `75–57` | **56.8%** | Upper half of `[40%, 60%]` |
+| **`footsies`** | `ragna` (54.5%), `ramlethal` (51.5%) | `70–62` | **53.0%** | Centered |
+| **`rushdown`** | `may` (59.1%), `ken` (57.6%), `akuma` (40.9%) | `104–94` | **52.5%** | Over-represented (`3` fighters); wide internal spread |
+| **`mixup`** | `millia` (48.5%), `bang` (45.5%), `ino` (45.5%) | `92–106` | **46.5%** | Over-represented (`3` fighters) |
+| **`grappler`** | `tager` (42.4%) | `28–38` | **42.4%** | Watchlist: bottom of `[40%, 60%]` band (`1` fighter) |
+| **`counter`** | `hakumen` (40.9%) | `27–39` | **40.9%** | Watchlist: bottom of `[40%, 60%]` band (`1` fighter) |
+| **`setup`** | *(none)* | — | **Unmeasured** | Known gap (`0` fighters) to fix on next `gauntlet-rr` re-calibration |
+
 ---
 
 ## 2. Screening & Certification History

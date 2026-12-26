@@ -146,6 +146,43 @@ function getMrvTextFlags(card: Layer2CardInstance): MrvTextFlags {
   return flags;
 }
 
+const BOOST_GATED_PASSIVE_CACHE = new WeakMap<object, boolean>();
+
+function hasBoostGatedCharPassive(charDef: Record<string, any> | undefined): boolean {
+  if (!charDef) return false;
+  const hit = BOOST_GATED_PASSIVE_CACHE.get(charDef);
+  if (hit !== undefined) return hit;
+  let result = Boolean(
+    charDef.gaugeIsBoostArmory ||
+    charDef.mayStrikeAfterContinuousBoost ||
+    charDef.attackRangeBonus ||
+    charDef.pushPullBoostLifeLoss ||
+    (typeof charDef.onStrikeCleanup === 'function' && /boostsInPlay/.test(String(charDef.onStrikeCleanup))),
+  );
+  if (!result && typeof charDef.attackStatMods === 'function') {
+    const sample = { type: 'special', pow: 4, spd: 4, arm: 0, grd: 0, alwaysMiss: false };
+    try {
+      for (const exc of [false, true]) {
+        const m0 = charDef.attackStatMods({ exceeded: exc, boostsInPlay: [] }, sample, { initiator: true, dist: 2 }) || {};
+        const m1 = charDef.attackStatMods({ exceeded: exc, boostsInPlay: [{}] }, sample, { initiator: true, dist: 2 }) || {};
+        if (
+          (Number(m1.pow) || 0) > (Number(m0.pow) || 0) ||
+          (Number(m1.spd) || 0) > (Number(m0.spd) || 0) ||
+          (Number(m1.arm) || 0) > (Number(m0.arm) || 0) ||
+          (Number(m1.grd) || 0) > (Number(m0.grd) || 0)
+        ) {
+          result = true;
+          break;
+        }
+      }
+    } catch {
+      // Ignore hooks needing extra runtime state
+    }
+  }
+  BOOST_GATED_PASSIVE_CACHE.set(charDef, result);
+  return result;
+}
+
 export function estimateQuickBoostValue(
   card: Layer2CardInstance,
   player: Layer2EnginePlayer,
@@ -197,7 +234,7 @@ export function estimateQuickBoostValue(
     if (hasRealBoostEffect) v += 0.3;
     // Armory fighters whose cards scale off Boosts in play (e.g., Jack-O) value continuous boosts higher
     // only when deploying their initial boost, preventing endless passive boost stacking
-    if (charDef && charDef.gaugeIsBoostArmory && player.boostsInPlay.length === 0) {
+    if (hasBoostGatedCharPassive(charDef) && player.boostsInPlay.length === 0) {
       v += 0.45;
     }
     const gaugeNow = typeof engine.gaugeCount === 'function' ? engine.gaugeCount(player) : player.gauge.length;
@@ -1776,7 +1813,7 @@ export function enumerateCanonicalNeutralMacros(
           !!card.boost.bonusAction ||
           !!card.boost.optionalForceSpend ||
           !!card.boost.choice ||
-          !!(charDef && (charDef.gaugeIsBoostArmory || charDef.mayStrikeAfterContinuousBoost || charDef.attackRangeBonus));
+          hasBoostGatedCharPassive(charDef);
         if (!hasAnyContCapability) {
           continue; // Deferred empty Continuous Boost with no active stats/hooks (e.g., Hakumen Guren boost)
         }
@@ -1968,12 +2005,7 @@ export function enumerateCanonicalNeutralMacros(
         bSum.pull === 0 &&
         bSum.draw === 0 &&
         bSum.gainGauge === 0 &&
-        !(
-          charDef &&
-          (charDef.gaugeIsBoostArmory ||
-            charDef.mayStrikeAfterContinuousBoost ||
-            charDef.attackRangeBonus)
-        )
+        !hasBoostGatedCharPassive(charDef)
       );
       if (!isPurePassiveOutOfRangeCont) {
         for (const mv of modalVariants) {

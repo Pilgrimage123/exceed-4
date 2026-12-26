@@ -19,6 +19,7 @@
  */
 
 import {
+  canCardReachWithWindChoice,
   computeAdvanceAsFarPullDistance,
   isPullScalingAdvanceAsFarCard,
 } from '../calibration/features.ts';
@@ -321,14 +322,46 @@ export function resolveStrikeYield(
   switch (req.type) {
     case 'optional_retreat': {
       const amt = req.amount || 1;
+      const engAny = engine as Record<string, any>;
+      const effAmt = typeof engAny.cappedSelfMove === 'function'
+        ? (Number(engAny.cappedSelfMove(player, amt, true)) || 0)
+        : amt;
+      if (effAmt <= 0) return false;
       const retDir = player.pos <= opp.pos ? -1 : 1;
-      const newPos = Math.max(0, Math.min(8, player.pos + retDir * amt));
+      const newPos = Math.max(0, Math.min(8, player.pos + retDir * effAmt));
       const curDist = Math.abs(player.pos - opp.pos);
       const newDist = Math.abs(newPos - opp.pos);
-      const curInBand = curDist >= 2 && curDist <= 4;
-      const newInBand = newDist >= 2 && newDist <= 4;
-      if (newInBand && !curInBand) return true;
-      if (!newInBand && curInBand) return false;
+
+      const reqAny = req as unknown as Record<string, any>;
+      let matchedBeforeCard: any = null;
+      if (charDef && !Array.isArray(reqAny.cardRange)) {
+        const allCards = [...(charDef.normals || []), ...(charDef.specials || [])];
+        matchedBeforeCard = allCards.find((c: any) =>
+          c && c.hooks && c.hooks.optionalRetreat &&
+          ((reqAny.cardKey && c.key === reqAny.cardKey) || (req.cardName && c.name === req.cardName)),
+        ) || null;
+      }
+      const hasCardRef = Boolean(reqAny.cardKey || req.cardName);
+      const isBefore = reqAny.timing === 'before' || Array.isArray(reqAny.cardRange) || !!matchedBeforeCard || (!reqAny.timing && !hasCardRef);
+      if (isBefore) {
+        const range: [number, number] | null = Array.isArray(reqAny.cardRange) && reqAny.cardRange.length >= 2
+          ? [Number(reqAny.cardRange[0]), Number(reqAny.cardRange[1])]
+          : (matchedBeforeCard && Array.isArray(matchedBeforeCard.range)
+              ? matchedBeforeCard.range
+              : (!hasCardRef ? [2, 4] : null));
+        if (range) {
+          const [minR, maxR] = range;
+          const oppImm = (d: number) =>
+            opp.boostsInPlay.some((b) => {
+              const imm = b && b.card && b.card.boost && (b.card.boost as Record<string, any>).rangeImmuneRanges;
+              return Array.isArray(imm) && imm.includes(d);
+            });
+          const curInBand = curDist >= minR && curDist <= maxR && !oppImm(curDist);
+          const newInBand = newDist >= minR && newDist <= maxR && !oppImm(newDist);
+          if (newInBand && !curInBand) return true;
+          if (!newInBand && curInBand) return false;
+        }
+      }
       if (canClone) {
         const stayPhi = scoreYieldOnForwardClone(engine, req.playerId, charactersMap, () => {});
         const movePhi = scoreYieldOnForwardClone(engine, req.playerId, charactersMap, (_s, sp) => {
@@ -738,16 +771,33 @@ export function resolveStrikeYield(
 
     case 'wind_enhanced_choice': {
       const reqAny = req as unknown as Record<string, any>;
+      const resolvingCards = (engine as unknown as Record<string, any>)._resolvingCards as Record<string, any> | undefined;
+      const pCard =
+        (resolvingCards && resolvingCards[req.playerId]) ||
+        (charDef && reqAny.cardKey
+          ? [...(charDef.normals || []), ...(charDef.specials || [])].find((c: any) => c && c.key === reqAny.cardKey)
+          : undefined);
+      let reachKeep = true;
+      let reachBurn = true;
+      if (pCard && !pCard.alwaysMiss) {
+        const dist = Math.abs(player.pos - opp.pos);
+        const isInit = !!reqAny.isInitiator;
+        reachKeep = canCardReachWithWindChoice(pCard, dist, player, opp, charDef, false, isInit);
+        reachBurn = canCardReachWithWindChoice(pCard, dist, player, opp, charDef, true, isInit);
+        if (reachBurn && !reachKeep) return true;
+        if (reachKeep && !reachBurn) return false;
+      }
       if (canClone) {
         const phiKeep = scoreYieldOnForwardClone(engine, req.playerId, charactersMap, () => {});
         const phiBurn = scoreYieldOnForwardClone(engine, req.playerId, charactersMap, (_s, simP) => {
           (simP as unknown as Record<string, any>).whirlwindPos = null;
         });
         if (phiKeep !== null && phiBurn !== null) {
-          return phiBurn + (reqAny.hasCritical ? 1.5 : 0.65) >= phiKeep;
+          const bonus = reachBurn ? (reqAny.hasCritical ? 1.5 : 0.65) : 0;
+          return phiBurn + bonus >= phiKeep;
         }
       }
-      return !!reqAny.hasCritical || (opp.life ?? 30) <= 6;
+      return reachBurn && (!!reqAny.hasCritical || (opp.life ?? 30) <= 6);
     }
 
     case 'place_whirlwind': {
@@ -926,7 +976,7 @@ export function resolveStrikeYield(
       if (pick.totalForce < 1 || pick.uids.length === 0) return { uids: [] };
       const fatCard = player.fatalityCard || player.hand.find((c) => c && (c.isFatality || c.type === 'fatality')) || null;
       const fThresh = (fatCard && fatCard.fatalityThreshold != null) ? fatCard.fatalityThreshold : 8;
-      if (req.isFatality || (req.defenderLife != null && req.defenderLife <= fThresh) || pick.opportunityCost <= 2.4) {
+      if (req.isFatality || (req.defenderLife != null && req.defenderLife <= fThresh) || pick.totalForce === 1 || pick.opportunityCost <= 3.6) {
         return { uids: pick.uids };
       }
       return { uids: [] };

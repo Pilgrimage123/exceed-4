@@ -1384,7 +1384,7 @@ const SimulateStrikePreview = (() => {
       const minR = stats.minRange != null ? stats.minRange : 1;
       const maxR = stats.maxRange != null ? stats.maxRange : 1;
       const oppBlocksPass = Array.isArray(simOpp.boostsInPlay) && simOpp.boostsInPlay.some((b) => b && b.card && b.card.boost && b.card.boost.blocksOpponentPassThrough);
-      if (spec.kind === 'advance') {
+      if (spec.kind === 'advance' || spec.kind === 'self_advance') {
         const minSt = spec.min || 0;
         const maxSt = spec.max || 3;
         const avoidsCross = !!card.hooks.selfCannotHitIfSideSwap;
@@ -1404,7 +1404,7 @@ const SimulateStrikePreview = (() => {
           applyBeforeMove(bestSteps, 'advance');
           if (beforeSide !== (simMe.pos < simOpp.pos)) simCtx.sideSwapped = true;
         }
-      } else if (spec.kind === 'retreat') {
+      } else if (spec.kind === 'retreat' || spec.kind === 'self_retreat') {
         const minSt = spec.min || 1;
         const maxSt = spec.max || 2;
         let bestSteps = minSt;

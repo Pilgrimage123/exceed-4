@@ -174,11 +174,27 @@ export function createModernAiPolicy(
   let lastTurnCached = -1;
   let stepCounter = 0;
 
-  // One-shot pre-reveal Strike commitments chosen by Layer 2 equilibrium solver
+  // One-shot pre-reveal Strike commitments chosen by Layer 2 equilibrium solver (turn & card validated)
   let pendingStrikeCommit: {
     playerId: 'p1' | 'p2';
+    turn: number;
     action: StrikeAction;
   } | null = null;
+
+  const getMatchingCommit = (
+    engine: Layer2EngineInstance,
+    player: Layer2EnginePlayer,
+    card: Layer2CardInstance | null | undefined,
+    fromWildSwing: boolean,
+  ): StrikeAction | null => {
+    if (!pendingStrikeCommit || pendingStrikeCommit.playerId !== player.id) return null;
+    const curTurn = (engine as Record<string, any>).turn ?? -1;
+    if (pendingStrikeCommit.turn !== curTurn) return null;
+    const act = pendingStrikeCommit.action;
+    if (fromWildSwing) return act.kind === 'wild_swing' ? act : null;
+    if (act.fromChargedCard) return act;
+    return card && act.cardKey === card.key ? act : null;
+  };
 
   // One-shot cancel decision chosen by Layer 3 IS-MCTS
   let pendingCancelDecision: {
@@ -298,6 +314,7 @@ export function createModernAiPolicy(
 
     chooseAction(engine: Layer2EngineInstance, player: Layer2EnginePlayer, _opp: Layer2EnginePlayer) {
       syncTurnCache(engine);
+      pendingStrikeCommit = null;
       pendingCancelDecision = null;
       pendingCancelMoveDirection = null;
       pendingFollowupStrikeDecision = null;
@@ -790,9 +807,9 @@ export function createModernAiPolicy(
       },
     ) {
       syncTurnCache(engine);
+      pendingStrikeCommit = null;
       const hand = ctx.handOverride || player.hand;
       if (!player.chargedCard && (!hand || hand.length === 0)) {
-        pendingStrikeCommit = null;
         return { type: 'wildswing' };
       }
 
@@ -816,7 +833,13 @@ export function createModernAiPolicy(
       });
 
       const chosen = eq.chosenAction;
-      pendingStrikeCommit = { playerId: player.id, action: chosen };
+      if (chosen && (chosen.kind !== 'wild_swing' || chosen.spendCrit)) {
+        pendingStrikeCommit = {
+          playerId: player.id,
+          turn: (engine as Record<string, any>).turn ?? -1,
+          action: chosen,
+        };
+      }
       const fuhaField = chosen && chosen.fuhaSpent != null ? { fuhaSpent: chosen.fuhaSpent } : {};
       const kunaiField = chosen && chosen.kunaiMode ? { kunaiMode: chosen.kunaiMode } : {};
 
@@ -877,7 +900,7 @@ export function createModernAiPolicy(
     ): { pay: boolean; forceUids?: string[] } | null {
       const offer = engine.setTimeOptionFor(player, card, isInitiator);
       if (!offer) return null;
-      const commit = pendingStrikeCommit && pendingStrikeCommit.playerId === player.id ? pendingStrikeCommit.action : null;
+      const commit = getMatchingCommit(engine, player, card, false);
       const wantsPay = commit ? !!commit.spendSetTimeOption : false;
       if (!wantsPay) return { pay: false };
       const forceCost = (offer.cost && offer.cost.force) || 0;
@@ -903,7 +926,7 @@ export function createModernAiPolicy(
       preselectedFaceUp?: boolean,
     ): boolean {
       if (typeof preselectedFaceUp === 'boolean') return preselectedFaceUp;
-      const commit = pendingStrikeCommit && pendingStrikeCommit.playerId === player.id ? pendingStrikeCommit.action : null;
+      const commit = getMatchingCommit(_engine, player, _card, false);
       return commit ? !!commit.faceUp : false;
     },
 
@@ -924,7 +947,7 @@ export function createModernAiPolicy(
         }
         return { pay: true, free: true };
       }
-      const commit = pendingStrikeCommit && pendingStrikeCommit.playerId === player.id ? pendingStrikeCommit.action : null;
+      const commit = getMatchingCommit(engine, player, card, fromWildSwing);
       if (!engine.canPayCritical(player) || !card || card.alwaysMiss) {
         return { pay: false, free: false };
       }
@@ -1014,8 +1037,7 @@ export function createModernAiPolicy(
       _opp: Layer2EnginePlayer,
       card: Layer2CardInstance,
     ): number {
-      const commit = pendingStrikeCommit && pendingStrikeCommit.playerId === player.id ? pendingStrikeCommit.action : null;
-      pendingStrikeCommit = null;
+      const commit = getMatchingCommit(_engine, player, card, false);
       if (commit && commit.fuhaSpent != null) return commit.fuhaSpent;
       if (!card || card.alwaysMiss || !Array.isArray(player.fuhaCards) || player.fuhaCards.length === 0) return 0;
       return card.allowsExtraFuhaSpend ? player.fuhaCards.length : 1;
@@ -1027,7 +1049,7 @@ export function createModernAiPolicy(
       _opp: Layer2EnginePlayer,
       card: Layer2CardInstance,
     ): 'none' | 'pow' | 'spd' | 'both' {
-      const commit = pendingStrikeCommit && pendingStrikeCommit.playerId === player.id ? pendingStrikeCommit.action : null;
+      const commit = getMatchingCommit(_engine, player, card, false);
       if (commit && commit.kunaiMode) return commit.kunaiMode;
       if (!card || card.alwaysMiss || (player.kunai || 0) <= 0) return 'none';
       return player.exceeded ? 'both' : ((card.spd || 0) >= 4 ? 'spd' : 'pow');

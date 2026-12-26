@@ -192,12 +192,12 @@ function toCardDescriptorWithoutIndex(
       if (bim.kind === 'push_or_pull') {
         return { kind: 'push_or_pull' as const, amount: Number(bim.amount) || 2, upTo: false };
       }
-      if (bim.kind === 'retreat') {
+      if (bim.kind === 'retreat' || bim.kind === 'self_retreat') {
         const minAmt = Number(bim.min) || 0;
         const maxAmt = Number(bim.max) || 2;
         return { kind: 'retreat' as const, amount: maxAmt, minAmount: minAmt, upTo: minAmt === 0 };
       }
-      if (bim.kind === 'advance') {
+      if (bim.kind === 'advance' || bim.kind === 'self_advance') {
         const minAmt = Number(bim.min) || 0;
         const maxAmt = Number(bim.max) || 2;
         return { kind: 'advance' as const, amount: maxAmt, minAmount: minAmt, upTo: minAmt === 0 };
@@ -268,11 +268,13 @@ function toCardDescriptorWithoutIndex(
     hasIgnoreGuardOrArmor: (() => {
       const rawAny = raw as Record<string, any>;
       const txt = typeof raw.text === 'string' ? raw.text : '';
+      const hooksAny = raw.hooks as Record<string, any> | undefined;
       return !!(
         rawAny.ignoreGuard ||
         rawAny.ignoreArmor ||
         rawAny.stunImmune ||
-        /Ignore\s+(?:Guard|Armor)|cannot\s+be\s+Stunned/i.test(txt)
+        (Array.isArray(hooksAny?.rangeImmuneRanges) && hooksAny.rangeImmuneRanges.length > 0) ||
+        /Ignore\s+(?:Guard|Armor)|cannot\s+be\s+Stunned|immune\s+to\b/i.test(txt)
       );
     })(),
     hasSetupOrStatusEffect: (() => {
@@ -283,7 +285,8 @@ function toCardDescriptorWithoutIndex(
         rawAny.fuha ||
         hooksAny?.beforeOptionalKunaiSpend ||
         hooksAny?.selfBoostAndSustainAfterHit ||
-        /Poison|Cloud|Eddie|Whirlwind|Kunai|Fuha|Draw\s+\d|return\s+this\s+card\s+to\s+(?:the\s+top|your\s+hand)|discards?\s+\d|Move\s+opponent|Push\s+\d|Pull\s+\d|Add\s+this\s+to\s+your\s+Gauge|Boost\s+this/i.test(
+        typeof hooksAny?.onOpponentMiss === 'function' ||
+        /Poison|Cloud|Eddie|Whirlwind|Kunai|Fuha|Draw\s+\d|return\s+this\s+card\s+to\s+(?:the\s+top|your\s+hand)|discards?\s+\d|Move\s+opponent|Push\s+\d|Pull\s+\d|Add\s+this\s+to\s+your\s+Gauge|Boost\s+this|loses?\s+\d+\s+Life|top\s+card\s+of\s+your\s+deck\s+to\s+your\s+Gauge/i.test(
           txt,
         )
       );
@@ -318,13 +321,22 @@ export function buildCardPoolFromRawData(
 
   const charAny = charDef as Record<string, any>;
   let exceedAttackRangeBonus = 0;
+  let exceedAttackRangeBonusIfAnyBoost = 0;
   let exceedAttackRangeBonusPerBoost = 0;
   if (typeof charAny.attackRangeBonus === 'function') {
     try {
       const b0 = Number(charAny.attackRangeBonus({ exceeded: true, boostsInPlay: [] }, { type: 'special' })) || 0;
       const b1 = Number(charAny.attackRangeBonus({ exceeded: true, boostsInPlay: [{}] }, { type: 'special' })) || 0;
+      const b2 = Number(charAny.attackRangeBonus({ exceeded: true, boostsInPlay: [{}, {}] }, { type: 'special' })) || 0;
       exceedAttackRangeBonus = b0;
-      if (b1 > b0) exceedAttackRangeBonusPerBoost = b1 - b0;
+      if (b2 > b1 && b1 > b0) {
+        exceedAttackRangeBonusPerBoost = b2 - b1;
+        if (b1 - b0 > exceedAttackRangeBonusPerBoost) {
+          exceedAttackRangeBonusIfAnyBoost = (b1 - b0) - exceedAttackRangeBonusPerBoost;
+        }
+      } else if (b1 > b0 && b2 === b1) {
+        exceedAttackRangeBonusIfAnyBoost = b1 - b0;
+      }
     } catch {
       exceedAttackRangeBonus = 0;
     }
@@ -373,6 +385,24 @@ export function buildCardPoolFromRawData(
     typeof charAny.normalsRangeMinBonus === 'function' ||
     Array.isArray(charDef.normals);
 
+  let innateSelfMoveCap: { threshold: number; instead: number } | null = null;
+  let exceededSelfMoveCap: { threshold: number; instead: number } | null = null;
+  if (typeof charAny.selfMoveCap === 'function') {
+    try {
+      const c0 = charAny.selfMoveCap({ exceeded: false });
+      if (c0 && typeof c0.threshold === 'number' && typeof c0.instead === 'number') {
+        innateSelfMoveCap = { threshold: c0.threshold, instead: c0.instead };
+      }
+      const c1 = charAny.selfMoveCap({ exceeded: true });
+      if (c1 && typeof c1.threshold === 'number' && typeof c1.instead === 'number') {
+        exceededSelfMoveCap = { threshold: c1.threshold, instead: c1.instead };
+      }
+    } catch {
+      innateSelfMoveCap = null;
+      exceededSelfMoveCap = null;
+    }
+  }
+
   return new CardPool({
     characterKey: charDef.key,
     characterName: charDef.name,
@@ -385,12 +415,15 @@ export function buildCardPoolFromRawData(
     gaugeCostsFreeWhenExceeded: typeof charAny.gaugeCostsFree === 'function',
     sideSwapRangeInclude: !!charAny.sideSwapRangeInclude,
     exceedAttackRangeBonus,
+    exceedAttackRangeBonusIfAnyBoost,
     exceedAttackRangeBonusPerBoost,
     exceedInitiatingBeforeAdvance,
     beforeOptionalForceSpendForPull: Number(charAny.beforeOptionalForceSpendForPull) || 0,
     freeCriticalMinRange: Number(charAny.freeCriticalMinRange) || 0,
     normalsRangeMinBonus,
     normalsRangeBonus,
+    innateSelfMoveCap,
+    exceededSelfMoveCap,
     exceedCost: charDef.exceedCost ?? 3,
     hasNormalsRangeMod,
   });

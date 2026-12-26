@@ -3295,6 +3295,12 @@ class GameController {
       return;
     }
     const oppKnown = (oppStrikeSel && oppStrikeSel.faceUp && !oppStrikeSel.fromWildSwing && oppStrikeSel.card) ? oppStrikeSel : null;
+    const oppSetHint = oppStrikeSel ? {
+      fromWildSwing: !!oppStrikeSel.fromWildSwing,
+      isEX: !!(oppStrikeSel.isEX || oppStrikeSel.exSecondCard),
+      cardsCommitted: oppStrikeSel.fromWildSwing ? 0 : ((oppStrikeSel.isEX || oppStrikeSel.exSecondCard) ? 2 : 1),
+      ...(oppKnown ? { faceUpCardKey: oppKnown.card.key } : {}),
+    } : null;
     const reqPayload = {
       type: 'solve_strike',
       infoSet: this.engine.getInformationSet(aiPlayer.id),
@@ -3305,6 +3311,7 @@ class GameController {
         activeReadingKey,
         oppKnownFaceUpKey: oppKnown ? oppKnown.card.key : null,
         oppKnownFaceUpEx: !!(oppKnown && oppKnown.exSecondCard),
+        oppSetHint,
         seed: this._nextCpuSeed(),
       },
     };

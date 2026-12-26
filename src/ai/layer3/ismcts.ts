@@ -717,9 +717,16 @@ function executeSampledStrikeInSearch(
 
   const rootIsInitiator = initiatorId === rootActorId;
   let oppSel: Record<string, any> | null;
-  if (rootIsInitiator && !oppPlayer.chargedCard && eq.opponentActions.length > 0) {
+  if (!oppPlayer.chargedCard && eq.opponentActions.length > 0) {
     const oppAct = sampleLegalDefenderAction(eq, oppPlayer, rng);
-    oppSel = materializeConcreteStrikeSelection(simEngine, oppPlayer, rootPlayer, oppAct, false, false);
+    oppSel = materializeConcreteStrikeSelection(
+      simEngine,
+      oppPlayer,
+      rootPlayer,
+      oppAct,
+      !rootIsInitiator,
+      !rootIsInitiator && freeCritical,
+    );
   } else {
     oppSel = pickFastRolloutStrikeSelection(
       simEngine,

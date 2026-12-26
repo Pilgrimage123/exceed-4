@@ -23,6 +23,7 @@ export interface BeforeMoveSpec {
   readonly perGaugeSpendMax?: number;
   readonly perGaugeAmount?: number;
   readonly initiatingOnly?: boolean;
+  readonly onlyAtEdge?: boolean;
 }
 
 export interface CardDescriptor {
@@ -219,8 +220,8 @@ export function parseBeforeMoveSpec(text: string | undefined): BeforeMoveSpec | 
   // Conditional "Before: If you were hit, ..." does not grant proactive reach.
   // Allow unconditional moves whose *later* sentence mentions "If you were hit" (e.g., Anji Fuujin/Kou).
   if (/^\s*If\s+you\s+were\s+hit\b/i.test(firstSentence)) return null;
-  // Conditional "Before: If you are at the edge, ..." is position-dependent and cannot be evaluated position-free.
-  if (/^\s*If\s+you\s+are\s+at\s+the\s+edge\b/i.test(firstSentence)) return null;
+  // Conditional "Before: If you are at the edge, ..." is gated on effAtkPos in CardPool.canReach.
+  const edgeOnly = /^\s*If\s+you\s+are\s+at\s+the\s+edge\b/i.test(firstSentence);
   // Conditional "Before: If you initiated, ..." grants reach only when initiating.
   const initOnly = /^\s*If\s+you\s+initiated\b/i.test(firstSentence);
   // Skip deferred scaling Gauge-spend Before clauses (e.g., Tager Genesic/Magna Tech Wheel, Chipp Zansei Rouga).
@@ -284,14 +285,18 @@ export function parseBeforeMoveSpec(text: string | undefined): BeforeMoveSpec | 
   const isMay = !!match[1];
   const rawKind = match[2].toLowerCase();
   const kind = (rawKind === 'pull' ? 'close' : rawKind) as 'advance' | 'close' | 'retreat';
+  const condFlags = {
+    ...(initOnly ? { initiatingOnly: true } : {}),
+    ...(edgeOnly ? { onlyAtEdge: true } : {}),
+  };
   if (match[3]) {
-    return { kind, amount: parseInt(match[3], 10), upTo: true, ...(initOnly ? { initiatingOnly: true } : {}) };
+    return { kind, amount: parseInt(match[3], 10), upTo: true, ...condFlags };
   }
   if (match[4] && match[5]) {
-    return { kind, amount: Math.max(parseInt(match[4], 10), parseInt(match[5], 10)), upTo: true, ...(initOnly ? { initiatingOnly: true } : {}) };
+    return { kind, amount: Math.max(parseInt(match[4], 10), parseInt(match[5], 10)), upTo: true, ...condFlags };
   }
   if (match[6]) {
-    return { kind, amount: parseInt(match[6], 10), upTo: isMay, ...(initOnly ? { initiatingOnly: true } : {}) };
+    return { kind, amount: parseInt(match[6], 10), upTo: isMay, ...condFlags };
   }
   return null;
 }
@@ -315,12 +320,15 @@ export class CardPool {
   readonly gaugeCostsFreeWhenExceeded: boolean;
   readonly sideSwapRangeInclude: boolean;
   readonly exceedAttackRangeBonus: number;
+  readonly exceedAttackRangeBonusIfAnyBoost: number;
   readonly exceedAttackRangeBonusPerBoost: number;
   readonly exceedInitiatingBeforeAdvance: number;
   readonly beforeOptionalForceSpendForPull: number;
   readonly freeCriticalMinRange: number;
   readonly normalsRangeMinBonus: number;
   readonly normalsRangeBonus: number;
+  readonly innateSelfMoveCap: { readonly threshold: number; readonly instead: number } | null;
+  readonly exceededSelfMoveCap: { readonly threshold: number; readonly instead: number } | null;
   readonly exceedCost: number;
   readonly hasNormalsRangeMod: boolean;
   readonly kitAvgPow: number;
@@ -341,12 +349,15 @@ export class CardPool {
     gaugeCostsFreeWhenExceeded?: boolean;
     sideSwapRangeInclude?: boolean;
     exceedAttackRangeBonus?: number;
+    exceedAttackRangeBonusIfAnyBoost?: number;
     exceedAttackRangeBonusPerBoost?: number;
     exceedInitiatingBeforeAdvance?: number;
     beforeOptionalForceSpendForPull?: number;
     freeCriticalMinRange?: number;
     normalsRangeMinBonus?: number;
     normalsRangeBonus?: number;
+    innateSelfMoveCap?: { readonly threshold: number; readonly instead: number } | null;
+    exceededSelfMoveCap?: { readonly threshold: number; readonly instead: number } | null;
     exceedCost?: number;
     hasNormalsRangeMod?: boolean;
   }) {
@@ -360,12 +371,15 @@ export class CardPool {
     this.gaugeCostsFreeWhenExceeded = !!params.gaugeCostsFreeWhenExceeded;
     this.sideSwapRangeInclude = !!params.sideSwapRangeInclude;
     this.exceedAttackRangeBonus = params.exceedAttackRangeBonus ?? 0;
+    this.exceedAttackRangeBonusIfAnyBoost = params.exceedAttackRangeBonusIfAnyBoost ?? 0;
     this.exceedAttackRangeBonusPerBoost = params.exceedAttackRangeBonusPerBoost ?? 0;
     this.exceedInitiatingBeforeAdvance = params.exceedInitiatingBeforeAdvance ?? 0;
     this.beforeOptionalForceSpendForPull = params.beforeOptionalForceSpendForPull ?? 0;
     this.freeCriticalMinRange = params.freeCriticalMinRange ?? 0;
     this.normalsRangeMinBonus = params.normalsRangeMinBonus ?? 0;
     this.normalsRangeBonus = params.normalsRangeBonus ?? 0;
+    this.innateSelfMoveCap = params.innateSelfMoveCap ?? null;
+    this.exceededSelfMoveCap = params.exceededSelfMoveCap ?? null;
     this.exceedCost = params.exceedCost ?? 3;
     this.hasNormalsRangeMod = !!params.hasNormalsRangeMod;
 
@@ -512,6 +526,32 @@ export class CardPool {
       oppExceeded?: boolean;
     },
   ): boolean {
+    return this.canReachCore(card, dist, opts, true, false, false);
+  }
+
+  private canReachCore(
+    card: CardDescriptor,
+    dist: number,
+    opts: {
+      isInitiating?: boolean;
+      boostMods?: ActiveBoostRangeMods;
+      oppEddiePos?: number | null;
+      oppWhirlwindPos?: number | null;
+      ourPos?: number;
+      oppPos?: number;
+      attackerPos?: number;
+      defenderPos?: number;
+      oppFuhaCount?: number;
+      oppKunai?: number;
+      oppBoostCount?: number;
+      oppGaugeCount?: number;
+      oppHandCount?: number;
+      oppExceeded?: boolean;
+    } | undefined,
+    allowWindBurn: boolean,
+    forceFreeCrit: boolean,
+    skipCritBeforeMove: boolean,
+  ): boolean {
     if (card.alwaysMiss || (!card.range && !card.rangeIncludeIfSideSwapped)) return false;
     const boostCount = opts?.oppBoostCount ?? 0;
     if (card.noHitWithoutContinuousBoost && boostCount === 0) return false;
@@ -550,6 +590,23 @@ export class CardPool {
         ? Math.abs(opts.oppEddiePos - defPInit)
         : baseDistAfterCharAdv;
 
+    // Mutually exclusive Wind-Enhanced vs. Tailwind:
+    // Option A: Keep Whirlwind on board (Tailwind active, Critical only if paid/non-WW free).
+    // Option B: Burn Whirlwind on Reveal (no Tailwind, Critical free if card has one).
+    const wwAhead = !!(
+      this.usesWhirlwind &&
+      opts?.oppWhirlwindPos != null &&
+      typeof effAtkPos === 'number' &&
+      typeof defPInit === 'number' &&
+      Math.abs(opts.oppWhirlwindPos - defPInit) < Math.abs(effAtkPos - defPInit) &&
+      ((defPInit > effAtkPos && opts.oppWhirlwindPos >= effAtkPos) ||
+        (defPInit < effAtkPos && opts.oppWhirlwindPos <= effAtkPos))
+    );
+    if (allowWindBurn && wwAhead) {
+      if (this.canReachCore(card, dist, opts, false, false, false)) return true;
+      return this.canReachCore(card, dist, { ...opts, oppWhirlwindPos: null }, false, true, false);
+    }
+
     const boostMods = opts?.boostMods;
     const dynRangeBonus =
       (card.dynamicRangeMaxPerBoost ? card.dynamicRangeMaxPerBoost * boostCount : 0) +
@@ -559,7 +616,11 @@ export class CardPool {
     const charNormMax = card.type === 'normal' ? (boostMods?.normalsRangeBonus ?? this.normalsRangeBonus) : 0;
     const rangeBonus =
       (opts?.isInitiating ? card.rangeMaxBonusIfInitiating : 0) +
-      (opts?.oppExceeded ? this.exceedAttackRangeBonus + this.exceedAttackRangeBonusPerBoost * boostCount : 0) +
+      (opts?.oppExceeded
+        ? this.exceedAttackRangeBonus +
+          (boostCount > 0 ? this.exceedAttackRangeBonusIfAnyBoost : 0) +
+          this.exceedAttackRangeBonusPerBoost * boostCount
+        : 0) +
       ((opts?.oppExceeded || (opts?.oppFuhaCount ?? 0) > 0) ? (card.fuhaRangeMaxBonus ?? 0) : 0) +
       (card.kunaiRangeMaxPer && (opts?.oppKunai ?? 0) > 0
         ? card.kunaiRangeMaxPer * Math.min(card.kunaiRangeSpendMax ?? 2, opts?.oppKunai ?? 0)
@@ -590,11 +651,16 @@ export class CardPool {
     const freeGauge = !!(opts?.oppExceeded && this.gaugeCostsFreeWhenExceeded);
     const effCardCost = freeGauge ? 0 : card.gaugeCost;
     const rawSpec = card.beforeMove;
+    const isAtEdge = typeof effAtkPos === 'number' && (effAtkPos === 0 || effAtkPos === BOARD_SIZE - 1);
     let spec: BeforeMoveSpec | null =
       (rawSpec && rawSpec.minGaugeExtra && !freeGauge && oppGauge != null && oppGauge < effCardCost + rawSpec.minGaugeExtra) ||
-      (rawSpec && rawSpec.initiatingOnly && !opts?.isInitiating)
+      (rawSpec && rawSpec.initiatingOnly && !opts?.isInitiating) ||
+      (rawSpec && rawSpec.onlyAtEdge && !isAtEdge)
         ? null
         : rawSpec;
+    const activeSelfCap = opts?.oppExceeded ? this.exceededSelfMoveCap : this.innateSelfMoveCap;
+    const capSelfSteps = (steps: number): number =>
+      activeSelfCap && steps >= activeSelfCap.threshold ? activeSelfCap.instead : steps;
     // Per-gauge spend cards (e.g. Tager Magna Tech Wheel, Chipp Zansei Rouga) scale amount by spare Gauge * perGaugeAmount
     if (spec && spec.perGaugeSpendMax && oppGauge != null) {
       const spareGauge = freeGauge ? spec.perGaugeSpendMax : Math.max(0, oppGauge - effCardCost);
@@ -603,17 +669,8 @@ export class CardPool {
       spec = countCap > 0 ? { ...spec, amount: Math.min(BOARD_SIZE, countCap * perAmt) } : null;
     }
 
-    const wwAhead = !!(
-      this.usesWhirlwind &&
-      opts?.oppWhirlwindPos != null &&
-      typeof effAtkPos === 'number' &&
-      typeof defPInit === 'number' &&
-      Math.abs(opts.oppWhirlwindPos - defPInit) < Math.abs(effAtkPos - defPInit) &&
-      ((defPInit > effAtkPos && opts.oppWhirlwindPos >= effAtkPos) ||
-        (defPInit < effAtkPos && opts.oppWhirlwindPos <= effAtkPos))
-    );
     const freeCritByRange = !!(this.freeCriticalMinRange && opts?.oppExceeded && dist >= this.freeCriticalMinRange);
-    const hasCritGauge = this.usesCritical && (wwAhead || freeCritByRange || oppGauge == null || oppGauge >= effCardCost + 1);
+    const hasCritGauge = this.usesCritical && (forceFreeCrit || freeCritByRange || oppGauge == null || oppGauge >= effCardCost + 1);
     const critLo = hasCritGauge && (card.criticalRangeMinBonus || card.criticalRangeMaxBonus)
       ? Math.max(card.range && card.range[0] === 0 ? 0 : 1, lo + (card.criticalRangeMinBonus ?? 0))
       : lo;
@@ -633,17 +690,25 @@ export class CardPool {
       inBand(d) || (exceedPull > 0 && d > 1 && inBand(Math.max(1, d - exceedPull)));
 
     const critSpec =
-      hasCritGauge && card.criticalBeforeMove
+      !skipCritBeforeMove && hasCritGauge && card.criticalBeforeMove
         ? card.criticalBeforeMove
         : null;
     if (critSpec) {
       const critKind = critSpec.kind === 'advance' ? 'advance' : 'close';
-      const baseAmt = spec && (spec.kind === 'close' || spec.kind === 'advance') ? spec.amount : 0;
-      const maxCritTotal = critSpec.amount + (spec && spec.kind === critKind ? baseAmt : 0);
-      for (let a = 0; a <= maxCritTotal; a++) {
-        const landedBase = distanceAfterFreeMove(effectiveDist, a, critKind);
-        const landed = boostRetreat > 0 ? Math.min(BOARD_SIZE - 1, landedBase + boostRetreat) : landedBase;
-        if (inBandWithExceedPull(landed)) return true;
+      if (!spec || spec.kind === critKind) {
+        // Optional Critical: can hit either without critSpec or with critSpec folded into spec (preserving Tailwind + 1D sim)
+        if (this.canReachCore(card, dist, opts, false, forceFreeCrit, true)) return true;
+        spec = spec
+          ? { ...spec, amount: Math.min(BOARD_SIZE, spec.amount + critSpec.amount), minAmount: (spec.minAmount ?? spec.amount) + critSpec.amount }
+          : { kind: critKind, amount: critSpec.amount, upTo: critSpec.upTo };
+      } else {
+        const baseAmt = spec && (spec.kind === 'close' || spec.kind === 'advance') ? spec.amount : 0;
+        const maxCritTotal = critSpec.amount + (spec && spec.kind === critKind ? baseAmt : 0);
+        for (let a = 0; a <= maxCritTotal; a++) {
+          const landedBase = distanceAfterFreeMove(effectiveDist, a, critKind);
+          const landed = boostRetreat > 0 ? Math.min(BOARD_SIZE - 1, landedBase + boostRetreat) : landedBase;
+          if (inBandWithExceedPull(landed)) return true;
+        }
       }
     }
 
@@ -705,7 +770,7 @@ export class CardPool {
       const closeStartDist = boostClose > 0 ? Math.max(1, effectiveDist - boostClose) : effectiveDist;
       const startAmt = spec.upTo ? 0 : (spec.minAmount ?? spec.amount);
       for (let a = startAmt; a <= spec.amount; a++) {
-        const landed = Math.min(maxRetreatDist, closeStartDist + a + boostRetreat);
+        const landed = Math.min(maxRetreatDist, closeStartDist + capSelfSteps(a + boostRetreat));
         if (inBandWithExceedPull(landed)) return true;
       }
       return false;
@@ -771,7 +836,7 @@ export class CardPool {
             pos = next;
           }
         }
-        const effA = computeWWAdj(pos, defNum, a, true);
+        const effA = computeWWAdj(pos, defNum, capSelfSteps(a), true);
         swapped = false;
         for (let step = 0; step < effA; step++) {
           let next = pos + dir;
@@ -785,8 +850,9 @@ export class CardPool {
         landedBase = Math.max(1, preEffDist - effA);
         swapped = false;
       } else {
-        landedBase = distanceAfterFreeMove(preEffDist, a, kind);
-        swapped = kind === 'advance' && a > 0 && a >= preEffDist;
+        const effStep = kind === 'advance' ? capSelfSteps(a) : a;
+        landedBase = distanceAfterFreeMove(preEffDist, effStep, kind);
+        swapped = kind === 'advance' && effStep > 0 && effStep >= preEffDist;
       }
       const landed = boostRetreat > 0 ? Math.min(BOARD_SIZE - 1, landedBase + boostRetreat) : landedBase;
       if (card.missOnSideSwap && swapped) continue;
