@@ -4280,7 +4280,7 @@ class Engine {
     // If Whirlwind is between Rashid and opponent or on opponent, and attack is not already Critical,
     // prompt to remove Whirlwind for free Critical (or +1 POW if card has no Critical).
     for (const [p, opp, pCard] of [[A, D, aCard], [D, A, dCard]]) {
-      if (this.usesWhirlwind(p) && !gp[p.id] && this.isWhirlwindAhead(p, opp)) {
+      if (this.usesWhirlwind(p) && !gp[p.id] && pCard && !pCard.alwaysMiss && this.isWhirlwindAhead(p, opp)) {
         const hasCritical = !!(pCard && pCard.critical && Object.keys(pCard.critical).length > 0);
         const wantsWind = yield {
           type: 'wind_enhanced_choice',
@@ -5639,7 +5639,7 @@ class Engine {
         yield* spendForPow(attCard.hooks.beforeOptionalForceSpendForPow, 'before');
       }
       // Scorpion Exceed: "Before: You may spend {1} to Pull 1."
-      if (attacker.exceeded && attChar && attChar.beforeOptionalForceSpendForPull && attacker.life > 0 && defender.life > 0 && !engine.gameOver) {
+      if (attacker.exceeded && attChar && attChar.beforeOptionalForceSpendForPull && !attCard.alwaysMiss && !defender.strikeState.movementImmune && attacker.life > 0 && defender.life > 0 && !engine.gameOver) {
         const pullAmt = attChar.beforeOptionalForceSpendForPull;
         const spendableHand = attacker.hand.filter(c => engine.canSpendForForce(c));
         const spendableGauge = attacker.gauge.filter(c => engine.canSpendForForce(c));
@@ -5752,7 +5752,7 @@ class Engine {
         ]) {
           const pChar = CHARACTERS[p.characterKey];
           const prevDist = p && p.strikeState && p.strikeState.revealDist != null ? p.strikeState.revealDist : null;
-          if (pChar && pChar.attackStatMods && prevDist != null && prevDist !== postDist && c) {
+          if (pChar && pChar.attackStatMods && pChar.attackStatModsDynamicRange === true && prevDist != null && prevDist !== postDist && c) {
             const oldM = pChar.attackStatMods(p, c, { initiator: isInit, fromWildSwing: !!fromWS, dist: prevDist }) || {};
             const newM = pChar.attackStatMods(p, c, { initiator: isInit, fromWildSwing: !!fromWS, dist: postDist }) || {};
             st.pow += (newM.pow || 0) - (oldM.pow || 0);
@@ -5811,6 +5811,7 @@ class Engine {
       });
 
       if (inRange) {
+        ctx.hitRange = rng;
         ctx.hadBoostInPlayAtHitStart = attacker.boostsInPlay.length > 0;
         const oppOnWhirlwindAtHitStart = !!(attChar.usesWhirlwind && attacker.whirlwindPos != null && defender.pos === attacker.whirlwindPos);
         const hitSelfMoveSpecs = [];
@@ -6881,7 +6882,7 @@ class Engine {
             b.card.boost.onEndOfStrike(this, owner, opp);
             if (opp.life <= 0 && !koWinnerId) koWinnerId = owner.id;
           }
-          if (b.card && b.card.boost && b.card.boost.afterPoisonIfNotHit && !wasHit(owner) && opp.life > 0 && !this.gameOver) {
+          if (b.card && b.card.boost && b.card.boost.afterPoisonIfNotHit && !wasHit(owner) && this.range(owner, opp) <= 3 && opp.life > 0 && !this.gameOver) {
             this.inflictPoison(owner, opp, `${b.card.name} boost`);
           }
         }
@@ -7650,11 +7651,18 @@ class Engine {
       p.fuhaCards = (snap.fuhaKeys || []).map(k => Engine.createCardInstance(snap.characterKey, k, () => e.nextUid()));
       p.kunai = snap.kunai || 0;
 
+      const charKeyForOwner = (ownerId) => {
+        if (ownerId && ownerId !== pid) {
+          return ownerId === actorId ? infoSet.actor.characterKey : infoSet.opponent.characterKey;
+        }
+        return snap.characterKey;
+      };
       if (Array.isArray(snap.boostEntries) && snap.boostEntries.length > 0) {
         p.boostsInPlay = snap.boostEntries.map(be => {
+          const ownerId = be.ownerId || pid;
           const entry = {
-            card: Engine.createCardInstance(snap.characterKey, be.key, (typeof be.uid === 'string' && be.uid) ? () => be.uid : () => e.nextUid()),
-            ownerId: be.ownerId || pid,
+            card: Engine.createCardInstance(charKeyForOwner(ownerId), be.key, (typeof be.uid === 'string' && be.uid) ? () => be.uid : () => e.nextUid()),
+            ownerId,
           };
           if (be._sustainOnce) entry._sustainOnce = true;
           if (be.turnsUntilExpire != null) entry.turnsUntilExpire = be.turnsUntilExpire;
@@ -7663,10 +7671,15 @@ class Engine {
           return entry;
         });
       } else {
-        p.boostsInPlay = (snap.boostKeys || []).map(k => ({
-          card: Engine.createCardInstance(snap.characterKey, k, () => e.nextUid()),
-          ownerId: pid,
-        }));
+        const otherId = pid === actorId ? oppId : actorId;
+        const otherCharKey = pid === actorId ? infoSet.opponent.characterKey : infoSet.actor.characterKey;
+        p.boostsInPlay = (snap.boostKeys || []).map(k => {
+          const isOwn = Engine._getCardDefMap(snap.characterKey).has(k);
+          return {
+            card: Engine.createCardInstance(isOwn ? snap.characterKey : otherCharKey, k, () => e.nextUid()),
+            ownerId: isOwn ? pid : otherId,
+          };
+        });
       }
 
       const astralDef = char && char.specials ? char.specials.find(c => c.isAstral) : null;
@@ -7757,7 +7770,19 @@ class Engine {
         };
         for (const k of (snap.gaugeKeys || [])) removeKey(fullDeck, k);
         for (const k of (snap.discardKeys || [])) removeKey(fullDeck, k);
-        for (const k of (snap.boostKeys || [])) removeKey(fullDeck, k);
+        if (Array.isArray(snap.boostEntries) && snap.boostEntries.length > 0) {
+          for (const be of snap.boostEntries) {
+            if (be && be.key && (!be.ownerId || be.ownerId === pid)) removeKey(fullDeck, be.key);
+          }
+        } else {
+          for (const k of (snap.boostKeys || [])) removeKey(fullDeck, k);
+        }
+        const otherSnap = pid === actorId ? infoSet.opponent : infoSet.actor;
+        if (otherSnap && Array.isArray(otherSnap.boostEntries)) {
+          for (const be of otherSnap.boostEntries) {
+            if (be && be.key && be.ownerId === pid) removeKey(fullDeck, be.key);
+          }
+        }
         for (const k of (snap.overdriveKeys || [])) removeKey(fullDeck, k);
         for (const k of (snap.sealedKeys || [])) removeKey(fullDeck, k);
         for (const k of (snap.fuhaKeys || [])) removeKey(fullDeck, k);

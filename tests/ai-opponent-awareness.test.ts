@@ -1189,6 +1189,7 @@ test('Recent Fighters: maxPowByRange includes attackStatMods & pushPullBoostLife
     { uid: 'ug1', key: 'grasp', name: 'Grasp', type: 'normal', range: [1, 1], pow: 3, spd: 7, arm: 0, grd: 0 },
     { uid: 'ug2', key: 'grasp', name: 'Grasp', type: 'normal', range: [1, 1], pow: 3, spd: 7, arm: 0, grd: 0 },
     { uid: 'ug3', key: 'grasp', name: 'Grasp', type: 'normal', range: [1, 1], pow: 3, spd: 7, arm: 0, grd: 0 },
+    { uid: 'ug4', key: 'grasp', name: 'Grasp', type: 'normal', range: [1, 1], pow: 3, spd: 7, arm: 0, grd: 0 },
   ];
   const urNoBoost = getPublicThreatProfile(ur, CHARACTERS, eU, meU);
   ur.boostsInPlay = [{
@@ -1199,8 +1200,8 @@ test('Recent Fighters: maxPowByRange includes attackStatMods & pushPullBoostLife
   ur.exceeded = true;
   const urExcBoost = getPublicThreatProfile(ur, CHARACTERS, eU, meU);
   assert.ok(
-    urInnateBoost.maxPowByRange[1] >= urNoBoost.maxPowByRange[1] + 2,
-    `Urien innate + boost adds +1 POW & +1 push/pull loss (${urNoBoost.maxPowByRange[1]} -> ${urInnateBoost.maxPowByRange[1]})`,
+    urInnateBoost.maxPowByRange[1] >= urNoBoost.maxPowByRange[1] + 1,
+    `Urien innate + boost adds +1 push/pull loss (${urNoBoost.maxPowByRange[1]} -> ${urInnateBoost.maxPowByRange[1]})`,
   );
   assert.ok(
     urExcBoost.maxPowByRange[1] >= urInnateBoost.maxPowByRange[1] + 1,

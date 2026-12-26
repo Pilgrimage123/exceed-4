@@ -118,10 +118,10 @@ test('F.A.N.G roster metadata, 34-card deck composition, ratings, and Czech loca
   assert.equal(res.isSF, true);
   assert.equal(res.isCustom, true);
   assert.equal(res.usesPoison, true);
-  assert.equal(res.exceedCost, 2);
-  assert.equal(res.specialCount, 7);
+  assert.equal(res.exceedCost, 3);
+  assert.equal(res.specialCount, 5);
   assert.equal(res.ultraCount, 2);
-  assert.equal(res.totalDeckCards, 34);
+  assert.equal(res.totalDeckCards, 30);
   assert.equal(res.zeroArmorSpecials, true);
   assert.equal(res.hasRatings, true);
   assert.equal(res.hasCzechChar, true);
@@ -193,7 +193,7 @@ test('Poisoned status: end-of-turn tick (min 1 non-lethal), Normal Hit cure vs E
       const e3 = new Engine('fang', 'ryu', () => 0.5);
       e3.P('p1').pos = 1; e3.P('p2').pos = 6; // dist 5
       e3.inflictPoison(e3.P('p1'), e3.P('p2'), 'test');
-      runStrike(e3, { ...card('fang_nishodoku'), uid: 'ns1' }, { ...card('grasp'), uid: 'gr1' }); // Grasp whiffs at range 5
+      runStrike(e3, { ...card('fang_nishikyu'), uid: 'ns1' }, { ...card('grasp'), uid: 'gr1' }); // Grasp whiffs at range 5
       const normalSideNotCuredOnWhiff = e3.P('p2').poisoned === true;
 
       // 4. Exceed side: NOT cured on Hit without Stun
@@ -329,14 +329,12 @@ test('F.A.N.G Normal passives, Exceed, Specials, Ultras, and Boosts all execute 
     ryobendaPlacesBetweenAndPushes: boolean;
     sotojaBonusPowWhenPoisoned: number;
     senpukugaVsSpeed5Plus: { arm: number; pow: number; poisoned: boolean };
-    nishodokuAlreadyPoisonedLoses2Life: number;
     shishiruiruiBonusWhenPoisoned: { dmg: number; pushed: boolean };
     dokunomuBeforePoisonExceedAndAdjClouds: { dmg: number; clouds: number[]; retreatedTo: number };
     twinOrbsPlaces2Clouds: number[];
     toxicBarrierPoisonsWhenNotHit: boolean;
     viperSlideCloseAndBonusPow: number;
     lowProfileArmorAndAfterRetreat: { arm: number; posAfter: number };
-    slowSeepDrains1Life: number;
     koryoDokudaDetonatesPoison: { lifeLost: number; poisonedAfter: boolean };
     flightOfAssassinLeavesCloud: boolean;
     shadalooScienceDropsCloudAndRetreats: { clouds: number[]; posAfter: number };
@@ -405,10 +403,10 @@ test('F.A.N.G Normal passives, Exceed, Specials, Ultras, and Boosts all execute 
       });
       const normalPassiveForcePoison = eFp.P('p2').poisoned === true && eFp.P('p1').hand.length === 0;
 
-      // 3. Exceed: costs 2 Gauge, places Poison Cloud at R 1~3, +1 POW vs Poisoned
+      // 3. Exceed: costs 3 Gauge, places Poison Cloud at R 1~3, +1 POW vs Poisoned
       const eEx = new Engine('fang', 'ryu', () => 0.5);
       eEx.P('p1').pos = 3; eEx.P('p2').pos = 4;
-      eEx.P('p1').gauge = [{ ...card('grasp'), uid: 'eg1' }, { ...card('sweep'), uid: 'eg2' }];
+      eEx.P('p1').gauge = [{ ...card('grasp'), uid: 'eg1' }, { ...card('sweep'), uid: 'eg2' }, { ...card('cross'), uid: 'eg3' }];
       eEx.doExceed(eEx.P('p1'));
       eEx.inflictPoison(eEx.P('p1'), eEx.P('p2'), 'test');
       const lEx0 = eEx.P('p2').life;
@@ -453,14 +451,6 @@ test('F.A.N.G Normal passives, Exceed, Specials, Ultras, and Boosts all execute 
         poisoned: eSe.P('p2').poisoned,
       };
 
-      // 8. Nishodoku: Hit deals 0 POW + 2 life loss when already Poisoned
-      const eNd = new Engine('fang', 'ryu', () => 0.5);
-      eNd.P('p1').pos = 1; eNd.P('p2').pos = 5; // dist 4
-      eNd.inflictPoison(eNd.P('p1'), eNd.P('p2'), 'pre');
-      const lNd0 = eNd.P('p2').life;
-      runStrike(eNd, { ...card('fang_nishodoku'), uid: 'nd1' }, { ...card('grasp'), uid: 'gr5' });
-      const nishodokuAlreadyPoisonedLoses2Life = lNd0 - eNd.P('p2').life;
-
       // 9. Shishiruirui: Before Close 3, Hit +2 POW (5+2=7) & Push 2 if Poisoned
       const eSh = new Engine('fang', 'ryu', () => 0.5);
       eSh.P('p1').pos = 1; eSh.P('p2').pos = 5; // Close 3 -> pos 4 (dist 1)
@@ -475,7 +465,7 @@ test('F.A.N.G Normal passives, Exceed, Specials, Ultras, and Boosts all execute 
       eDk.forceExceed(eDk.P('p1'));
       eDk.P('p1').poisonClouds = [];
       eDk.P('p1').pos = 3; eDk.P('p2').pos = 5; // dist 2, adj to opp: 4 & 6 (both empty!)
-      eDk.P('p1').gauge = [{ ...card('grasp'), uid: 'dg1' }, { ...card('sweep'), uid: 'dg2' }];
+      eDk.P('p1').gauge = [{ ...card('grasp'), uid: 'dg1' }, { ...card('sweep'), uid: 'dg2' }, { ...card('cross'), uid: 'dg3' }];
       const lDk0 = eDk.P('p2').life;
       runStrike(eDk, { ...card('fang_dokunomu'), uid: 'dk1' }, { ...card('grasp'), uid: 'gr6' });
       const dokunomuBeforePoisonExceedAndAdjClouds = {
@@ -493,9 +483,9 @@ test('F.A.N.G Normal passives, Exceed, Specials, Ultras, and Boosts all execute 
       eTw.playBoost(eTw.P('p1'), eTw.P('p2'), 'tw1', ['twp1'], { poisonCloudSpaces: [4, 6] });
       const twinOrbsPlaces2Clouds = eTw.P('p1').poisonClouds.slice();
 
-      // 12. Toxic Barrier boost: +2 GRD, After if not Hit inflict Poisoned
+      // 12. Toxic Barrier boost: +2 GRD, After if not Hit at Range 1~3 inflict Poisoned
       const eTb = new Engine('fang', 'ryu', () => 0.5);
-      eTb.P('p1').pos = 1; eTb.P('p2').pos = 6;
+      eTb.P('p1').pos = 3; eTb.P('p2').pos = 6; // dist 3
       eTb.P('p1').boostsInPlay = [{ card: { ...card('fang_ryobenda'), uid: 'tb1' }, owner: 'p1' }];
       runStrike(eTb, { ...card('grasp'), uid: 'gr7' }, { ...card('grasp'), uid: 'gr8' });
       const toxicBarrierPoisonsWhenNotHit = eTb.P('p2').poisoned === true;
@@ -516,15 +506,6 @@ test('F.A.N.G Normal passives, Exceed, Specials, Ultras, and Boosts all execute 
       const lpArm = eLp.activeBoostMods(eLp.P('p1')).arm;
       runStrike(eLp, { ...card('assault'), uid: 'sl2' }, { ...card('sweep'), uid: 'sw4' });
       const lowProfileArmorAndAfterRetreat = { arm: lpArm, posAfter: eLp.P('p1').pos };
-
-      // 15. Slow Seep boost: After if opp Poisoned, opp loses 1 life
-      const eSs = new Engine('fang', 'ryu', () => 0.5);
-      eSs.P('p1').pos = 1; eSs.P('p2').pos = 7; // both whiff, After still runs!
-      eSs.inflictPoison(eSs.P('p1'), eSs.P('p2'), 'pre');
-      eSs.P('p1').boostsInPlay = [{ card: { ...card('fang_nishodoku'), uid: 'ss1' }, owner: 'p1' }];
-      const lSs0 = eSs.P('p2').life;
-      runStrike(eSs, { ...card('grasp'), uid: 'gr9' }, { ...card('grasp'), uid: 'gr10' });
-      const slowSeepDrains1Life = lSs0 - eSs.P('p2').life;
 
       // 16. Koryo Dokuda boost: +2 POW, Hit optional remove Poisoned for 2 life loss
       const eKd = new Engine('fang', 'ryu', () => 0.5);
@@ -564,14 +545,12 @@ test('F.A.N.G Normal passives, Exceed, Specials, Ultras, and Boosts all execute 
         ryobendaPlacesBetweenAndPushes,
         sotojaBonusPowWhenPoisoned,
         senpukugaVsSpeed5Plus,
-        nishodokuAlreadyPoisonedLoses2Life,
         shishiruiruiBonusWhenPoisoned,
         dokunomuBeforePoisonExceedAndAdjClouds,
         twinOrbsPlaces2Clouds,
         toxicBarrierPoisonsWhenNotHit,
         viperSlideCloseAndBonusPow,
         lowProfileArmorAndAfterRetreat,
-        slowSeepDrains1Life,
         koryoDokudaDetonatesPoison,
         flightOfAssassinLeavesCloud,
         shadalooScienceDropsCloudAndRetreats,
@@ -587,14 +566,12 @@ test('F.A.N.G Normal passives, Exceed, Specials, Ultras, and Boosts all execute 
   assert.equal(res.ryobendaPlacesBetweenAndPushes, true);
   assert.equal(res.sotojaBonusPowWhenPoisoned, 5);
   assert.deepEqual({ ...res.senpukugaVsSpeed5Plus }, { arm: 4, pow: 4, poisoned: true });
-  assert.equal(res.nishodokuAlreadyPoisonedLoses2Life, 2);
   assert.deepEqual({ ...res.shishiruiruiBonusWhenPoisoned }, { dmg: 7, pushed: true });
   assert.deepEqual({ dmg: res.dokunomuBeforePoisonExceedAndAdjClouds.dmg, clouds: [...res.dokunomuBeforePoisonExceedAndAdjClouds.clouds], retreatedTo: res.dokunomuBeforePoisonExceedAndAdjClouds.retreatedTo }, { dmg: 6, clouds: [4, 6], retreatedTo: 1 });
   assert.deepEqual([...res.twinOrbsPlaces2Clouds], [4, 6]);
   assert.equal(res.toxicBarrierPoisonsWhenNotHit, true);
   assert.equal(res.viperSlideCloseAndBonusPow, 5);
   assert.deepEqual({ ...res.lowProfileArmorAndAfterRetreat }, { arm: 2, posAfter: 1 });
-  assert.equal(res.slowSeepDrains1Life, 1);
   assert.deepEqual({ ...res.koryoDokudaDetonatesPoison }, { lifeLost: 8, poisonedAfter: false });
   assert.equal(res.flightOfAssassinLeavesCloud, true);
   assert.deepEqual({ clouds: [...res.shadalooScienceDropsCloudAndRetreats.clouds], posAfter: res.shadalooScienceDropsCloudAndRetreats.posAfter }, { clouds: [3], posAfter: 1 });
@@ -604,7 +581,6 @@ test('F.A.N.G Strike Preview parity, UI Exceed/Boost flows, and full AI-vs-AI ma
   const { evalExpr } = loadGameSandbox();
   const res = evalExpr<{
     previewSotojaPoisonedDmg: number;
-    previewNishodokuPoisonedLoss: number;
     previewDokunomuExceedDmg: number;
     uiExceedOpensCloudChoice: boolean;
     uiTwinOrbsOpensChoice: boolean;
@@ -626,7 +602,6 @@ test('F.A.N.G Strike Preview parity, UI Exceed/Boost flows, and full AI-vs-AI ma
       e.inflictPoison(e.P('p1'), e.P('p2'), 'test');
       const info1 = { actor: Engine.buildPublicPlayer(e.P('p1'), true, e), opponent: Engine.buildPublicPlayer(e.P('p2'), false, e) };
       const pvSotoja = SimulateStrikePreview.run(info1, card('fang_sotoja'), { isInitiator: true });
-      const pvNishodoku = SimulateStrikePreview.run(info1, card('fang_nishodoku'), { isInitiator: true });
 
       e.P('p2').poisoned = false;
       e.forceExceed(e.P('p1'));
@@ -638,7 +613,7 @@ test('F.A.N.G Strike Preview parity, UI Exceed/Boost flows, and full AI-vs-AI ma
       const g = new GameController('fang', 'ryu', 'champion', { seed: 42 });
       G = g;
       g.confirmMulligan();
-      g.human().gauge = [{ ...card('grasp'), uid: 'ug1' }, { ...card('sweep'), uid: 'ug2' }];
+      g.human().gauge = [{ ...card('grasp'), uid: 'ug1' }, { ...card('sweep'), uid: 'ug2' }, { ...card('cross'), uid: 'ug3' }];
       g.actionExceed();
       const uiExceedOpensCloudChoice = g.mode === 'exceed_poison_cloud_choice' && Array.isArray(g.sel.spaces) && g.sel.spaces.length > 0;
       g.pickExceedPoisonCloud(g.sel.spaces[0]);
@@ -661,7 +636,6 @@ test('F.A.N.G Strike Preview parity, UI Exceed/Boost flows, and full AI-vs-AI ma
 
       return {
         previewSotojaPoisonedDmg: pvSotoja.projectedDamage,
-        previewNishodokuPoisonedLoss: pvNishodoku.oppLifeLoss,
         previewDokunomuExceedDmg: pvDokunomu.projectedDamage,
         uiExceedOpensCloudChoice,
         uiTwinOrbsOpensChoice,
@@ -672,7 +646,6 @@ test('F.A.N.G Strike Preview parity, UI Exceed/Boost flows, and full AI-vs-AI ma
   `);
 
   assert.equal(res.previewSotojaPoisonedDmg, 5);
-  assert.equal(res.previewNishodokuPoisonedLoss, 2);
   assert.equal(res.previewDokunomuExceedDmg, 6);
   assert.equal(res.uiExceedOpensCloudChoice, true);
   assert.equal(res.uiTwinOrbsOpensChoice, true);

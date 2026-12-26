@@ -64,12 +64,27 @@ export function scoreContinuousBoostCard(card: Layer2CardInstance, dist?: number
       v += 0.45;
     }
   }
-  if (typeof b.onHit === 'function') v += 0.35;
+  if (typeof b.onHit === 'function') {
+    v += 0.35;
+    const btOnHit = String((card as Record<string, any>).boostText || '');
+    if (btOnHit) {
+      if (/Gain\s+Advantage/i.test(btOnHit)) v += 0.45;
+      const mPow = /\+(\d+)\s*POW/i.exec(btOnHit);
+      if (mPow) v += 0.2 * Math.min(3, parseInt(mPow[1], 10));
+    }
+  }
   if (typeof b.onCleanupIfWasHit === 'function') v += 0.65;
   if (typeof b.onEndOfStrike === 'function') {
-    const minR = typeof b.onEndOfStrikeMinRange === 'number' ? b.onEndOfStrikeMinRange : 1;
-    const maxR = typeof b.onEndOfStrikeMaxRange === 'number' ? b.onEndOfStrikeMaxRange : 8;
-    v += dist !== undefined ? (dist >= minR && dist <= maxR ? 0.85 : 0.25) : 0.55;
+    if (b._isKunaiOnEndOfStrike === undefined) {
+      b._isKunaiOnEndOfStrike = /Gain\s+\d+\s+Kunai/i.test(String((card as Record<string, any>).boostText || ''));
+    }
+    if (b._isKunaiOnEndOfStrike) {
+      v += 0.35;
+    } else {
+      const minR = typeof b.onEndOfStrikeMinRange === 'number' ? b.onEndOfStrikeMinRange : 1;
+      const maxR = typeof b.onEndOfStrikeMaxRange === 'number' ? b.onEndOfStrikeMaxRange : 8;
+      v += dist !== undefined ? (dist >= minR && dist <= maxR ? 0.85 : 0.25) : 0.55;
+    }
   }
   if (b.toGaugeIfHitThisStrike || b.toGaugeIfWasHitThisStrike || b.toGaugeAfterStrike || b.expireToGaugeAtStartOfNextTurn || b.expireToGaugeAfterTurns) v += 0.25;
   if (b.doublePositivePowBonuses) v += 1.15;
@@ -96,7 +111,7 @@ export function scoreContinuousBoostCard(card: Layer2CardInstance, dist?: number
   if (b.drawOnPassThrough) v += 0.35 * (Number(b.drawOnPassThrough) || 1);
   if (b.liveStatModsVsOpponentAttack) v += 0.45;
   if (b.onWasHitAtRange1) v += dist !== undefined ? (dist === 1 ? 0.75 : 0.2) : 0.45;
-  if (b.wallJumpEdgeBonus) v += 0.5;
+  if (b.wallJumpEdgeBonus) v += 0.2;
   if (b.blocksOpponentPassThrough) v += 0.3;
   if (
     b.grantsBeforeAdvance ||
@@ -108,9 +123,10 @@ export function scoreContinuousBoostCard(card: Layer2CardInstance, dist?: number
   ) {
     v += b.grantsBeforeInteractiveMove ? 0.4 : 0.35;
   }
-  if (b.statModsIfOppPoisoned) v += 0.25;
-  if (b.afterLifeLossIfOppPoisoned) v += 0.25;
-  if (b.hitOptionalDetonatePoison) v += 0.25;
+  const oppPoisoned = !!(typeof b.statModsIfOppPoisoned === 'object' && dist !== undefined);
+  if (b.statModsIfOppPoisoned) v += oppPoisoned ? 0.25 : 0.1;
+  if (b.afterLifeLossIfOppPoisoned) v += 0.15;
+  if (b.hitOptionalDetonatePoison) v += 0.15;
   if (b.afterPoisonIfNotHit) v += 0.2;
   if (b.afterPlacePoisonCloudOnSelf) v += 0.2;
   if (b.afterRetreat) v += 0.15;
@@ -1339,9 +1355,13 @@ export interface BoostEffectSummary {
   readonly pull: number;
   readonly gainGauge: number;
   readonly gainLife?: number;
+  readonly oppLifeLoss?: number;
   readonly gainKunai?: number;
   readonly drawIfCharged?: number;
   readonly placesWhirlwind?: boolean;
+  readonly placesPoisonCloud?: boolean;
+  readonly teleportsBehind?: boolean;
+  readonly oppHandDiscard?: boolean;
   readonly mayTriggerStrike?: boolean;
   readonly bonusAction?: boolean;
   readonly triggersStrike?: boolean;
@@ -1382,6 +1402,7 @@ export function getBoostEffectSummary(
   let draw = (Number(b.draw) || 0) + (skipsNowDrawInEngine ? 0 : (Number(b.nowDraw) || 0));
   let oppDraw = 0;
   let gainLife = 0;
+  let oppLifeLoss = 0;
   let gainKunai = 0;
   let drawIfCharged = 0;
   let placesWhirlwind = false;
@@ -1402,6 +1423,9 @@ export function getBoostEffectSummary(
   let drawIfOppMoreHand = 0;
   let revivesContinuousBoost = false;
   let placeEddie = false;
+  let placesPoisonCloud = false;
+  let teleportsBehind = false;
+  let oppHandDiscard = false;
   let forceExceed = false;
   let selfDamage = 0;
   let sealedToHand = false;
@@ -1471,16 +1495,23 @@ export function getBoostEffectSummary(
       chooseDefaultTeleportSpace() { return null; },
       getAdjacentEmptySpaces() { return []; },
       chooseDefaultAdjacentTeleportSpace() { return null; },
-      placeSelf(p: any, _o: any, target: number) { if (p && typeof target === 'number') p.pos = target; },
+      placeSelf(p: any, o: any, target: number) {
+        if (p && typeof target === 'number') {
+          if (o && ((p.pos < o.pos && target > o.pos) || (p.pos > o.pos && target < o.pos))) {
+            teleportsBehind = true;
+          }
+          p.pos = target;
+        }
+      },
       cappedSelfMove(_p: any, amt: number) { return Number(amt) || 0; },
-      resolveOppHandDiscard() {},
+      resolveOppHandDiscard() { oppHandDiscard = true; },
       gainKunai(_p: any, n?: number) { gainKunai += Number(n) || 1; },
       refillKunai() { gainKunai = Math.max(gainKunai, 3); },
       placeWhirlwind() { placesWhirlwind = true; },
       moveWhirlwindSigned() {},
       getEmptyPoisonCloudSpaces() { return []; },
       chooseDefaultPoisonCloudSpaces() { return []; },
-      placePoisonCloud() {},
+      placePoisonCloud() { placesPoisonCloud = true; },
       takeDamageNonLethal(_p: any, n?: number) { selfDamage += Number(n) || 0; },
       placeEddie() { placeEddie = true; },
       discardOpponentContinuousBoost() {},
@@ -1495,6 +1526,7 @@ export function getBoostEffectSummary(
       moveChoice() {},
       reviveBestContinuousBoostFromDiscard() { revivesContinuousBoost = true; },
       gainLife(_p: any, n?: number) { gainLife += Number(n) || 0; },
+      loseLife(_p: any, n?: number) { oppLifeLoss += Number(n) || 0; },
       discardAllContinuousBoosts() {},
       shuffleDeck() {},
       recordHandReveal() {},
@@ -1511,6 +1543,7 @@ export function getBoostEffectSummary(
       namedCardKey: 'grasp',
       pushPullDirection: 'push',
       moveDirection: 'advance',
+      advanceSteps: (b.choice && b.choice.kind === 'self_advance' && typeof b.choice.max === 'number') ? b.choice.max : undefined,
       gaugeInsteadOfDiscard: false,
       grantBonusAction: false,
       grantTriggersStrike: false,
@@ -1540,6 +1573,13 @@ export function getBoostEffectSummary(
       const chargedEngine: Record<string, any> = {
         ...dummyEngine,
         draw(p: any, n: number) { if (p !== dummyOpp) probeDraw += Number(n) || 0; },
+        advanceSelf() {},
+        advanceAsFarAsPossible() {},
+        closeSelf() {},
+        retreatSelf() {},
+        pushAway() {},
+        pushToward() {},
+        pullTowardWithoutPassing() {},
       };
       try {
         b.resolve({
@@ -1568,7 +1608,8 @@ export function getBoostEffectSummary(
 
   const out: BoostEffectSummary = {
     draw, oppDraw, advance, close, retreat, push, pull, gainGauge,
-    gainLife, gainKunai, drawIfCharged, placesWhirlwind, mayTriggerStrike,
+    gainLife, oppLifeLoss, gainKunai, drawIfCharged, placesWhirlwind, placesPoisonCloud,
+    teleportsBehind, oppHandDiscard, mayTriggerStrike,
     bonusAction, triggersStrike,
     resetHandTarget, discardToGaugeMax, drawIfOppMoreHand, revivesContinuousBoost,
     placeEddie, forceExceed, selfDamage, sealedToHand,

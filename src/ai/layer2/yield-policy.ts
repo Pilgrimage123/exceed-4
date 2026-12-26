@@ -812,7 +812,7 @@ export function resolveStrikeYield(
     }
 
     case 'altair_consume_whirlwind': {
-      return true;
+      return opp.life > 3;
     }
 
     case 'named_choice_effect': {
@@ -838,7 +838,7 @@ export function resolveStrikeYield(
           );
           sc = 2.35 + (hasReach ? 0.65 : 0) + (opp.life <= 10 ? 0.75 : 0);
         } else if (opt.key === 'discard_boost_bonus') {
-          sc = 3.2;
+          sc = opp.life <= 5 ? 0.2 : 3.2;
         } else if (opt.key === 'draw') {
           if (player.reshuffleUsed && player.deck.length <= 2) {
             sc = -5.0; // Cycle-1 self-mill guard

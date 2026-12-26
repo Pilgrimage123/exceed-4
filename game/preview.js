@@ -1349,6 +1349,9 @@ const SimulateStrikePreview = (() => {
 
     // 2. Character Before hook
     if (char.attackBeforeHook) {
+      if (/wasHit/.test(String(char.attackBeforeHook))) {
+        effectsSet.add('If Hit (Not Stunned): +POW');
+      }
       try {
         char.attackBeforeHook(simCtx, { initiator: isInitiator, fromWildSwing: !!opts.fromWildSwing });
       } catch (_) {}
@@ -1533,11 +1536,11 @@ const SimulateStrikePreview = (() => {
       if (bsw.ignoreGuard) simCtx.ignoreGuardThisHit = true;
     }
     const postBeforeSpace = simMe.pos;
-    // Re-evaluate distance-sensitive character attackStatMods after Before: movement (matches engine.js A5).
+    // Re-evaluate Live-Range character attackStatMods after Before: movement (matches engine.js).
     {
       const prevDist = Math.abs(mePub.pos - oppPub.pos);
       const nextDist = Math.abs(postBeforeSpace - simOpp.pos);
-      if (char.attackStatMods && nextDist !== prevDist) {
+      if (char.attackStatMods && char.attackStatModsDynamicRange === true && nextDist !== prevDist) {
         const oldM = char.attackStatMods(simMe, card, { initiator: isInitiator, fromWildSwing: !!opts.fromWildSwing, dist: prevDist }) || {};
         const newM = char.attackStatMods(simMe, card, { initiator: isInitiator, fromWildSwing: !!opts.fromWildSwing, dist: nextDist }) || {};
         stats.pow += (newM.pow || 0) - (oldM.pow || 0);
@@ -1629,7 +1632,13 @@ const SimulateStrikePreview = (() => {
           simMe.pos = r.endSpace;
         }
       },
-      pushAway: (target, source, amt) => applyOppHitMove(target, source.pos, amt, 'push'),
+      pushAway: (target, source, amt) => {
+        const moved = applyOppHitMove(target, source.pos, amt, 'push');
+        if (char.pushDrawCards && target.id === simOpp.id && !oppMovementImmune && amt > 0) {
+          effectsSet.add('Draw 1 (Broadsword Reach)');
+        }
+        return moved;
+      },
       pushToward: (target, source, amt) => applyOppHitMove(target, source.pos, amt, 'pull_pass'),
       pullNoPass: (target, source, amt) => applyOppHitMove(target, source.pos, amt, 'pull_nopass'),
     });
@@ -1640,6 +1649,7 @@ const SimulateStrikePreview = (() => {
         ...simCtx,
         engine: hitEngine,
         hitLanded: true,
+        hitRange: postBeforeDist,
         beforeForceSpent: (useOptionalBranch && card.hooks && card.hooks.beforeOptionalForceSpendForPow)
           ? maxAffordableHandForce(simMe, card.hooks.beforeOptionalForceSpendForPow.max || 1)
           : 0,

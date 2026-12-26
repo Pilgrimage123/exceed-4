@@ -435,6 +435,7 @@ export function buildCardPoolFromRawData(
 export function createBeliefStateFromPublicSnapshot(
   pool: CardPool,
   snapshot: EnginePublicSnapshot,
+  extraOwnPublicBoostKeys?: readonly string[],
 ): BeliefState {
   const state = new BeliefState(pool, {
     openingHandSize: 0,
@@ -456,7 +457,17 @@ export function createBeliefStateFromPublicSnapshot(
 
   addKeys(state.discard, snapshot.discardKeys);
   addKeys(state.gauge, snapshot.gaugeKeys);
-  addKeys(state.boostsInPlay, snapshot.boostKeys);
+  let ownBoostCount = 0;
+  for (const k of snapshot.boostKeys || []) {
+    if (!pool.hasKey(k)) continue;
+    state.boostsInPlay[pool.indexOf(k)]++;
+    ownBoostCount++;
+  }
+  for (const k of extraOwnPublicBoostKeys || []) {
+    if (!pool.hasKey(k)) continue;
+    state.boostsInPlay[pool.indexOf(k)]++;
+    ownBoostCount++;
+  }
   addKeys(state.sealed, snapshot.sealedKeys);
   addKeys(state.sealed, snapshot.fuhaKeys);
   addKeys(state.overdrive, snapshot.overdriveKeys);
@@ -473,7 +484,7 @@ export function createBeliefStateFromPublicSnapshot(
     snapshot.deckCount +
     snapshot.discardKeys.length +
     snapshot.gaugeKeys.length +
-    snapshot.boostKeys.length +
+    ownBoostCount +
     (snapshot.sealedKeys ? snapshot.sealedKeys.length : 0) +
     (snapshot.fuhaKeys ? snapshot.fuhaKeys.length : 0) +
     (snapshot.overdriveKeys ? snapshot.overdriveKeys.length : 0) +
@@ -612,7 +623,24 @@ export function buildOpponentBeliefForTier(
     throw new Error(`Unknown opponent characterKey: ${infoSet.opponent.characterKey}`);
   }
   const pool = buildCardPoolFromRawData(oppChar, globals.NORMALS);
-  const belief = createBeliefStateFromPublicSnapshot(pool, infoSet.opponent);
+  const actorAny = infoSet.actor as Record<string, any>;
+  const extraOppBoostKeys: string[] = [];
+  if (Array.isArray(actorAny.boostEntries) && actorAny.boostEntries.length > 0) {
+    for (const be of actorAny.boostEntries) {
+      if (be && be.key && be.ownerId && be.ownerId !== actorAny.id && pool.hasKey(be.key)) {
+        extraOppBoostKeys.push(be.key);
+      }
+    }
+  } else if (Array.isArray(actorAny.boostKeys) && actorAny.boostKeys.length > 0) {
+    const actorChar = globals.CHARACTERS[infoSet.actor.characterKey];
+    const actorPool = actorChar ? buildCardPoolFromRawData(actorChar, globals.NORMALS) : null;
+    for (const k of actorAny.boostKeys) {
+      if (pool.hasKey(k) && (!actorPool || !actorPool.hasKey(k))) {
+        extraOppBoostKeys.push(k);
+      }
+    }
+  }
+  const belief = createBeliefStateFromPublicSnapshot(pool, infoSet.opponent, extraOppBoostKeys);
   if (beliefMode !== 'bayesian') {
     belief.logWeights.fill(0);
     return { pool, belief, compiled: new CompiledBeliefModel(belief, false) };

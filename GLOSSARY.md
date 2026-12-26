@@ -12,6 +12,14 @@ _Avoid_: Tile, square, slot
 The relative distance (`1` through `8`) between two fighters on the arena, distinct from **Arena Space** (`0` through `8`).
 _Avoid_: Distance, spaces away
 
+**Reveal-Locked Range**:
+The **Range** measured when a Strike is revealed, used by `"When you initiate at Range X"` effects so subsequent `Before:` movement does not grant or strip those bonuses.
+_Avoid_: Initial distance, pre-move range
+
+**Live Range**:
+The current **Range** after `Before:` movement resolves, used by `"While at Range X"` effects that dynamically turn on or off as fighters reposition mid-Strike.
+_Avoid_: Dynamic distance, post-move range
+
 **Card Key**:
 The canonical template identifier of a card (e.g., `sweep`, `hadoken`) shared by all physical copies of that card, used across the **Information Set** and **Modern Planner** Worker boundary instead of runtime instance UIDs.
 _Avoid_: Card ID, UID

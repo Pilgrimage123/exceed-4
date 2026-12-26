@@ -144,7 +144,7 @@ test('Fatality descriptions are removed from MK innateText/exceedText (EN & CS) 
 
   assert.match(htmlRes.setAsideModal, /fatality-ability/);
   assert.match(htmlRes.setAsideModal, /Toasty!/);
-  assert.match(htmlRes.setAsideModal, /≤8/);
+  assert.match(htmlRes.setAsideModal, /≤7/);
   assert.match(htmlRes.setAsideInsp, /fatality-ability/);
   assert.match(htmlRes.setAsideInsp, /Toasty!/);
   assert.match(htmlRes.inHandInsp, /UNLOCKED in Hand/);
@@ -219,9 +219,9 @@ test('Rashid Whirlwind reachability matches Engine and L2/L3 evaluators value Wh
   const mixer = sb.CHARACTERS.rashid.specials.find((c: any) => c.key === 'rashid_spinning_mixer');
   const eagle = sb.CHARACTERS.rashid.specials.find((c: any) => c.key === 'rashid_eagle_spike');
 
-  // Spinning Mixer at (2,3) with Whirlwind on 3 -> overshoots to 5 (dist 2, misses Range 1)
+  // Spinning Mixer at (2,3) with Whirlwind on 3 -> overshoots to 5 (dist 2, NOW hits widened Range 1-2!)
   p1.pos = 2; p2.pos = 3; p1.whirlwindPos = 3;
-  assert.equal(canCardReachAtDist(mixer, 1, p1, p2, sb.CHARACTERS.rashid, 0, true), false);
+  assert.equal(canCardReachAtDist(mixer, 1, p1, p2, sb.CHARACTERS.rashid, 0, true), true);
 
   // Spinning Mixer at (2,5) with Whirlwind on 3 -> Advance 1 enters 3 -> +1 -> lands at 4 (dist 1, hits!)
   p1.pos = 2; p2.pos = 5; p1.whirlwindPos = 3;
@@ -468,11 +468,11 @@ test('Wave 4 Custom SF regressions (A1-A5, B1-B6, B8, B11): Laura, Rose, Birdie,
   assert.equal(canCardReachAtDist(shuriken, 5, eKim.P('p1'), eKim.P('p2'), CHARACTERS.kimberly, 0, true), true);
   assert.equal(canCardReachAtDist(shuriken, 2, eKim.P('p1'), eKim.P('p2'), CHARACTERS.kimberly, 0, true), true);
 
-  // B2: juri_shikusen Opponent draws 1 is oppDraw: 1, NOT draw: 1
+  // B2: juri_shikusen no longer gives opponent a draw
   const shikusen = CHARACTERS.juri.specials.find((c: any) => c.key === 'juri_shikusen');
   const shikSum = getBoostEffectSummary(shikusen, 2);
   assert.equal(shikSum.draw, 0);
-  assert.equal(shikSum.oppDraw, 1);
+  assert.equal(shikSum.oppDraw, 0);
 
   // B3: Exceeded Juri at 0 Fuha reaches Range 6 with Saihasho in Layer 1
   const juriPool = buildCardPoolFromRawData(CHARACTERS.juri, NORMALS);
@@ -611,10 +611,10 @@ test('Wave 5 Custom MK/BB/GGST regressions (B1, B3-B10): Fatality in_hand, Retre
   const outOfRangeScore = scoreNeutralActionQuick(eSub, 'p1', { actionId: 'strike', label: 'Strike', forceCost: 0, payload: { type: 'strike' } }, g);
   assert.equal(outOfRangeScore, -2.6, 'Over-threshold out-of-range in-hand Fatality must NOT score as live Strike');
 
-  // B3: Sonya mandatory Retreat 2 & Sub-Zero Retreat 1 or 2 in Layer 1
+  // B3: Sonya Tactical Roll (Range 2-4, Retreat 1 or 2) reaches dist 2 against wall (pos 0 vs 2 -> dist 2..3)
   const sonyaPool = buildCardPoolFromRawData(CHARACTERS.sonya, NORMALS);
   const tactRoll = sonyaPool.cards.find((c) => c.key === 'sonya_tactical_roll')!;
-  assert.equal(sonyaPool.canReach(tactRoll, 2, { oppPos: 2, ourPos: 0, isInitiating: true }), false);
+  assert.equal(sonyaPool.canReach(tactRoll, 2, { oppPos: 2, ourPos: 0, isInitiating: true }), true);
 
   const subPool = buildCardPoolFromRawData(CHARACTERS.subzero, NORMALS);
   const iceKlone = subPool.cards.find((c) => c.key === 'subzero_ice_klone')!;
@@ -794,5 +794,99 @@ test('All custom fighters specify an explicit Gauge source (EN & CS) and addTopD
   const gaugeAtEmpty = p1.gauge.length;
   assert.equal(eng.addTopDeckToGauge(p1, 'Demon Breath'), null);
   assert.equal(p1.gauge.length, gaugeAtEmpty);
+});
+
+test('2026-12-26 Custom Fighter Audit Regressions: Rashid, Birdie, Mai ctx.hitRange, Reveal-Locked vs Live Range, AI boost valuations, and FANG 30-card deck', () => {
+  const sb = loadGameContext(false);
+  const { Engine, CHARACTERS, SimulateStrikePreview } = sb;
+
+  // 1. Rashid: Block does not prompt wind_enhanced_choice; Spinning Mixer hits at R1 with Whirlwind on opp
+  const eR = new Engine('rashid', 'ryu', { silent: true, seed: 701 });
+  const rp1 = eR.P('p1'), rp2 = eR.P('p2');
+  rp1.pos = 2; rp2.pos = 3; rp1.whirlwindPos = 3;
+  const blk = Engine.createCardInstance('rashid', 'block', () => eR.nextUid());
+  const sw = Engine.createCardInstance('ryu', 'sweep', () => eR.nextUid());
+  let sawWindOnBlock = false;
+  const gBlk = eR.resolveStrikeSteps({ initiator: 'p1', attackerSel: { card: blk, ex: false }, defenderSel: { card: sw, ex: false }, gaugePay: {} });
+  let st = gBlk.next();
+  while (!st.done) {
+    if (st.value && st.value.type === 'wind_enhanced_choice') sawWindOnBlock = true;
+    st = gBlk.next(false);
+  }
+  assert.equal(sawWindOnBlock, false, 'Block must not trigger wind_enhanced_choice');
+  const mixer = Engine.createCardInstance('rashid', 'rashid_spinning_mixer', () => eR.nextUid());
+  assert.equal(canCardReachAtDist(mixer, 1, rp1, rp2, CHARACTERS.rashid, 0, true), true, 'Spinning Mixer hits at R1 with Whirlwind on opp');
+
+  // 2. Birdie UI wiring check
+  const uiSrc = fs.readFileSync(path.resolve(process.cwd(), 'game/ui.js'), 'utf8');
+  const renderSrc = fs.readFileSync(path.resolve(process.cwd(), 'game/render.js'), 'utf8');
+  assert.ok(!/action\.windDraft/.test(uiSrc.slice(uiSrc.indexOf('actionPrepare()'), uiSrc.indexOf('pickWindDraft('))), 'Rashid actionPrepare crash removed');
+  assert.ok(uiSrc.includes('deferExceedPull: true') && uiSrc.includes('pickExceedPull('), 'Birdie mayExceedPull wired in ui.js');
+  assert.ok(renderSrc.includes('exceed_pull_choice'), 'Birdie exceed_pull_choice rendered in render.js');
+
+  // 3. Mai ctx.hitRange fires Exceed attackHitHook even when Shikizakura Push 2 pushes out of R2-3
+  const eM = new Engine('mai', 'ryu', { silent: true, seed: 702 });
+  const mp1 = eM.P('p1'), mp2 = eM.P('p2');
+  eM.active = 'p1';
+  mp1.exceeded = true; mp1.pos = 2; mp2.pos = 5; // dist 3
+  mp1.gauge = [Engine.createCardInstance('mai', 'cross', () => eM.nextUid()), Engine.createCardInstance('mai', 'cross', () => eM.nextUid())];
+  const shiki = Engine.createCardInstance('mai', 'mai_shikizakura', () => eM.nextUid());
+  const swM = Engine.createCardInstance('ryu', 'sweep', () => eM.nextUid());
+  let sawMaiHitHook = false;
+  const gM = eM.resolveStrikeSteps({ initiator: 'p1', attackerSel: { card: shiki, ex: false }, defenderSel: { card: swM, ex: false }, gaugePay: {} });
+  let stm = gM.next();
+  while (!stm.done) {
+    if (stm.value && stm.value.type === 'grasp_move' && stm.value.cardKey === 'mai_shikizakura') {
+      sawMaiHitHook = true;
+      stm = gM.next({ amount: 0, direction: 'retreat' });
+    } else {
+      stm = gM.next(false);
+    }
+  }
+  assert.equal(sawMaiHitHook, true, 'Mai Exceed attackHitHook uses ctx.hitRange even after Push 2');
+
+  // 4. Reveal-Locked vs Live Range flags
+  for (const k of ['rose', 'birdie', 'kenshi', 'deathadder', 'potemkin']) {
+    assert.equal(CHARACTERS[k].attackStatModsDynamicRange, true, `${k} must opt into Live Range`);
+  }
+  for (const k of ['sonya', 'baraka', 'kitana', 'mai']) {
+    assert.ok(!CHARACTERS[k].attackStatModsDynamicRange, `${k} must stay Reveal-Locked`);
+  }
+
+  // 5. Zero 0.00-value custom boosts across d=1..5, Balrog Dash Low close === 2, Kenshi/Kitana retreat polarity
+  for (const [key, ch] of Object.entries<any>(CHARACTERS)) {
+    if (!ch.isCustom) continue;
+    const eng = new Engine(key, 'ryu', { silent: true, seed: 703 });
+    const p1 = eng.P('p1'), p2 = eng.P('p2');
+    eng.draw(p1, 4);
+    eng.draw(p2, 4);
+    for (const c of ch.specials || []) {
+      if (!c.boost) continue;
+      let maxV = 0;
+      for (const d of [1, 2, 3, 4, 5]) {
+        p1.pos = 2; p2.pos = 2 + d;
+        maxV = Math.max(maxV, estimateQuickBoostValue(c, p1, p2, d, eng, ch));
+      }
+      assert.ok(maxV > 0, `${key}.${c.key} boost must not score 0.00 across d=1..5`);
+    }
+  }
+  const dashLow = CHARACTERS.balrog.specials.find((c: any) => c.key === 'balrog_dash_low');
+  assert.equal(getBoostEffectSummary(dashLow, 3).close, 2, 'balrog_dash_low boost close must not double-count');
+
+  const eK = new Engine('kenshi', 'ryu', { silent: true, seed: 704 });
+  const kp1 = eK.P('p1'), kp2 = eK.P('p2');
+  const sentoSlash = CHARACTERS.kenshi.specials.find((c: any) => c.key === 'kenshi_sento_slash');
+  kp1.pos = 2; kp2.pos = 3;
+  const kClose = estimateQuickBoostValue(sentoSlash, kp1, kp2, 1, eK, CHARACTERS.kenshi);
+  kp1.pos = 2; kp2.pos = 7;
+  const kFar = estimateQuickBoostValue(sentoSlash, kp1, kp2, 5, eK, CHARACTERS.kenshi);
+  assert.ok(kClose > kFar, `Kenshi retreat boost must score higher close (${kClose}) than far (${kFar})`);
+
+  // 6. F.A.N.G standardized 30-card main deck + 4 Critical Specials
+  const eF = new Engine('fang', 'ryu', { silent: true, seed: 705 });
+  assert.equal(eF.P('p1').hand.length + eF.P('p1').deck.length, 30);
+  const fangCrits = CHARACTERS.fang.specials.filter((c: any) => c.critical && Object.keys(c.critical).length > 0);
+  assert.equal(fangCrits.length, 4);
+  void SimulateStrikePreview;
 });
 

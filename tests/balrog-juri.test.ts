@@ -325,7 +325,7 @@ test('Balrog boosts and specials: Charge-gated boosts, Turn Punch Range 3+ immun
     defenderSel: e3.resolveStrikeCardSelection(d2, { type: 'hand', uid: block.uid }),
     gaugePay: { p1: false, p2: false },
   }, () => ({ uids: [] }));
-  assert.equal(d2.life, 23, 'Dirty Bull ignores Block ARM 2 & GRD and deals full 7 damage');
+  assert.equal(d2.life, 24, 'Dirty Bull (6 POW) ignores Block ARM 2 & GRD and deals full 6 damage');
   assert.equal(d2.pos, 8, 'Dirty Bull pushes Ryu 3 spaces (5 -> 8)');
   assert.equal(d2.hand.length, ryuHandBefore - 2, 'Dirty Bull forces Ryu to discard 1 random card in addition to set card');
 });
@@ -477,10 +477,11 @@ test('Juri Han hooks & boosts: Store Ki toFuhaInstead, Kasatsushu KO-guard, Taun
   e4.draw(t1, 5); e4.draw(t2, 5);
   t1.pos = 2; t2.pos = 6;
   const taunt = pullCardToHand(t1, 'juri_shikusen');
+  const tauntForce = t1.hand.find((c: any) => c.uid !== taunt.uid)!;
   const oppHandBefore = t2.hand.length;
-  const tauntRes = e4.playBoost(t1, t2, taunt.uid, [], { moveDirection: 'advance', advanceSteps: 2 });
+  const tauntRes = e4.playBoost(t1, t2, taunt.uid, [tauntForce.uid], { moveDirection: 'advance', advanceSteps: 2 });
   assert.equal(t1.pos, 4, 'Taunt advances Juri 2 spaces');
-  assert.equal(t2.hand.length, oppHandBefore + 1, 'Taunt makes opponent draw 1');
+  assert.equal(t2.hand.length, oppHandBefore, 'Taunt no longer makes opponent draw 1');
   assert.equal(tauntRes.triggersStrike, true, 'Taunt triggers a Strike');
 
   // 4. Pure Sadism (juri_kaisen_dankairaku boost): commit-before-reveal deferOppHandDiscard + resolveOppHandDiscard

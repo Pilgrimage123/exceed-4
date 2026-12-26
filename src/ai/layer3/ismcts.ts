@@ -465,11 +465,19 @@ function pickFastRolloutStrikeSelection(
       const inRange = canCardReachAtDist(c, dist, player, opp, charDef, undefined, isInitiator);
       const hooks = (c.hooks || {}) as Record<string, any>;
       const defSpdBonus = !isInitiator && hooks.spdBonusIfDefending ? Number(hooks.spdBonusIfDefending) || 0 : 0;
+      const defArmBonus = !isInitiator && hooks.armBonusIfDefending ? Number(hooks.armBonusIfDefending) || 0 : 0;
+      const charMod = (charDef && typeof charDef.attackStatMods === 'function')
+        ? (charDef.attackStatMods(player, c, { initiator: isInitiator, dist }) as Record<string, number> | null | undefined)
+        : null;
+      const mPow = charMod?.pow || 0;
+      const mSpd = charMod?.spd || 0;
+      const mArm = charMod?.arm || 0;
+      const mGrd = charMod?.grd || 0;
       const isWasHitCounter =
         typeof c.text === 'string' && /Before:\s*If\s+you\s+were\s+hit\b/i.test(c.text) && (c.pow || 0) <= 2;
       let score = inRange
-        ? 1.8 + 0.35 * (c.pow || 0) + 0.32 * ((c.spd || 0) + defSpdBonus) + 0.2 * (c.arm || 0) + 0.12 * (c.grd || 0)
-        : -0.6 + 0.15 * (c.arm || 0) + 0.1 * (c.grd || 0);
+        ? 1.8 + 0.35 * ((c.pow || 0) + mPow) + 0.32 * ((c.spd || 0) + defSpdBonus + mSpd) + 0.2 * ((c.arm || 0) + defArmBonus + mArm) + 0.12 * ((c.grd || 0) + mGrd)
+        : -0.6 + 0.15 * ((c.arm || 0) + defArmBonus + mArm) + 0.1 * ((c.grd || 0) + mGrd);
       if (c.alwaysMiss && !isInitiator) {
         // Defensive Block/Guard cards are viable only when holding solid ARM/GRD.
         score = Math.max(score, -0.15 + 0.22 * (c.arm || 0) + 0.18 * (c.grd || 0));

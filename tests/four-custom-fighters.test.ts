@@ -311,19 +311,19 @@ test('Makoto Nanaya: Impact Drive (>=5 dmg -> +1 Gauge; Exceed +1 Life & +1 Gaug
   runStrike(e, 'p1', makSweep, ryuSpike);
   assert.equal(p1.gauge.length, gaugeBefore + 2, 'Makoto gains +1 extra Gauge from Impact Drive on 5+ damage');
 
-  // < 5 damage does NOT trigger extra Gauge
+  // < 5 damage does NOT trigger extra Gauge (use Comet Cannon POW 3)
   const eLow = new Engine('makoto', 'ryu', { silent: true, seed: 402 });
   const l1 = eLow.P('p1');
   const l2 = eLow.P('p2');
   eLow.draw(l1, 5);
   eLow.draw(l2, 5);
-  l1.pos = 4;
-  l2.pos = 5; // dist 1
-  const marsChopper = [...l1.hand, ...l1.deck].find((c: any) => c.key === 'makoto_mars_chopper'); // POW 4
+  l1.pos = 3;
+  l2.pos = 5; // dist 2
+  const cometCannon = [...l1.hand, ...l1.deck].find((c: any) => c.key === 'makoto_comet_cannon'); // POW 3
   const ryuSweepLow = [...l2.hand, ...l2.deck].find((c: any) => c.key === 'sweep');
   const lowGaugeBefore = l1.gauge.length;
-  runStrike(eLow, 'p1', marsChopper, ryuSweepLow);
-  assert.equal(l1.gauge.length, lowGaugeBefore + 1, 'Makoto Impact Drive does NOT trigger on 4 damage');
+  runStrike(eLow, 'p1', cometCannon, ryuSweepLow);
+  assert.equal(l1.gauge.length, lowGaugeBefore + 1, 'Makoto Impact Drive does NOT trigger on 3 damage');
 
   // Exceed: Close 2 + Draw 1, Specials/Ultras +1 POW, >= 4 dmg gives +1 Life & +1 Gauge, Overdrive options
   const e2 = new Engine('makoto', 'ragna', { silent: true, seed: 403 });

@@ -122,7 +122,7 @@ test('Laura and Birdie roster registration, 30-card decks, 3/1 Normal splits, an
   assert.equal(res.out.birdie.exceedCost, 3);
   assert.equal(res.out.birdie.deckLen, 30);
   assert.equal(res.out.birdie.uniqueSpecials, 7);
-  assert.equal(res.out.birdie.counts.grasp, 3);
+  assert.equal(res.out.birdie.counts.spike, 3);
   assert.equal(res.out.birdie.counts.sweep, 3);
   assert.equal(res.out.birdie.counts.cross, 1);
   assert.equal(res.out.birdie.counts.dive, 1);

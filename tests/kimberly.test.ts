@@ -112,7 +112,7 @@ test('Kimberly roster metadata, 30-card deck composition, ratings, and Czech loc
   assert.equal(res.exists, true);
   assert.equal(res.isSF, true);
   assert.equal(res.isCustom, true);
-  assert.equal(res.exceedCost, 4);
+  assert.equal(res.exceedCost, 3);
   assert.equal(res.specialCount, 5);
   assert.equal(res.ultraCount, 2);
   assert.equal(res.totalDeckCards, 30);
@@ -698,8 +698,8 @@ test('Custom 3/1 Normal splits & MK 2x8: exact copy counts across buildDeck, Fig
 
   const expected: Record<string, { three: string[]; one: string[]; gg?: boolean; hasAstral?: boolean }> = {
     ehonda:     { three: ['focus', 'grasp'],         one: ['cross', 'dive'] },
-    dhalsim:    { three: ['spike', 'sweep'],         one: ['assault', 'grasp'] },
-    fang:       { three: ['cross', 'spike'],         one: ['focus', 'assault'] },
+    dhalsim:    { three: ['cross', 'sweep'],         one: ['assault', 'grasp'] },
+    fang:       { three: ['cross', 'focus'],         one: ['grasp', 'assault'] },
     kimberly:   { three: ['assault', 'dive'],        one: ['block', 'focus'] },
     blanka:     { three: ['dive', 'cross'],          one: ['block', 'spike'] },
     balrog:     { three: ['assault', 'focus'],       one: ['sweep', 'dive'] },
@@ -714,18 +714,18 @@ test('Custom 3/1 Normal splits & MK 2x8: exact copy counts across buildDeck, Fig
     scorpion:   { three: [],                         one: [] },
     subzero:    { three: [],                         one: [] },
     rose:       { three: ['focus', 'cross'],         one: ['dive', 'grasp'] },
-    slayer:     { three: ['gg_focus', 'gg_sweep'],   one: ['gg_cross', 'gg_dive'], gg: true },
-    makoto:     { three: ['grasp', 'dive'],          one: ['block', 'spike'], hasAstral: true },
-    baraka:     { three: ['spike', 'assault'],       one: ['block', 'focus'] },
+    slayer:     { three: ['gg_slash', 'gg_dust'],    one: ['gg_cross', 'gg_focus'], gg: true },
+    makoto:     { three: ['dive', 'sweep'],          one: ['block', 'cross'], hasAstral: true },
+    baraka:     { three: ['assault', 'grasp'],       one: ['block', 'focus'] },
     laura:      { three: ['grasp', 'assault'],       one: ['block', 'spike'] },
-    birdie:     { three: ['grasp', 'sweep'],         one: ['cross', 'dive'] },
+    birdie:     { three: ['spike', 'sweep'],         one: ['cross', 'dive'] },
   };
   const stdNormalKeys = ['grasp', 'cross', 'assault', 'dive', 'spike', 'sweep', 'focus', 'block'];
   const ggNormalKeys  = ['gg_grasp', 'gg_cross', 'gg_slash', 'gg_dive', 'gg_dust', 'gg_sweep', 'gg_focus', 'gg_block'];
 
   for (const [fighter, spec] of Object.entries(expected)) {
     const got = res[fighter];
-    const wantTotal = fighter === 'fang' ? 34 : 30;
+    const wantTotal = 30;
     const wantFpTotal = spec.hasAstral ? 31 : wantTotal;
     assert.equal(got.total, wantTotal, `${fighter} total deck`);
     assert.equal(got.normals, 16, `${fighter} total normals`);

@@ -253,10 +253,10 @@ test('Ax Battler: once-per-Strike Push draw (works at wall, blocked by movementI
   assert.equal(res.handDeltaFocus, 0, 'movementImmune Focus prevents Push and Push-draw');
   assert.equal(res.exceedHandDelta, 1, 'Ax Battler Exceed draws exactly 1');
   assert.equal(res.exceedPushDist, 3, 'Ax Battler Exceed Pushes 1 from dist 2 to 3');
-  assert.equal(res.specialR3Pow, 4, 'Earth Tremor base 3 + Exceed R2-4 +1 POW');
-  assert.equal(res.specialR3Grd, 3, 'Earth Tremor base 2 + Exceed R2-4 +1 GRD');
+  assert.equal(res.specialR3Pow, 5, 'Earth Tremor base 4 + Exceed R2-4 +1 POW');
+  assert.equal(res.specialR3Grd, 2, 'Earth Tremor base 1 + Exceed R2-4 +1 GRD');
   assert.equal(res.normalR3Pow, 4, 'Assault Normal does not receive Exceed Special/Ultra +1 POW');
-  assert.equal(res.specialR1Pow, 3, 'Earth Tremor at dist 1 does not receive R2-4 Exceed +1 POW');
+  assert.equal(res.specialR1Pow, 4, 'Earth Tremor at dist 1 does not receive R2-4 Exceed +1 POW');
 });
 
 test('Tyris Flare: Cleanup Dragon Kindle Gauge brew (sustained vs Stunned vs one-shot), Magic Potion expiry, and Exceed scaling', () => {
@@ -333,7 +333,7 @@ test('Tyris Flare: Cleanup Dragon Kindle Gauge brew (sustained vs Stunned vs one
   assert.equal(res.brewedGaugeGain, 1, 'Tyris gains 1 Gauge at Cleanup when sustained & not Stunned');
   assert.equal(res.stunnedBoostsLeft, 0);
   assert.equal(res.stunnedGaugeGain, 0, 'Stunned Tyris does not trigger Dragon Kindle');
-  assert.equal(res.exceedPowWithBoost, 4, 'Ember Bolt 3 + Exceed +1 POW');
+  assert.equal(res.exceedPowWithBoost, 5, 'Ember Bolt 4 + Exceed +1 POW');
   assert.equal(res.exceedSpdWithBoost, 6, 'Ember Bolt 4 + Magic Potion +1 SPD + Exceed +1 SPD');
   assert.equal(res.potionExpiredToGauge, true, 'Magic Potion expires to Gauge at start of next turn');
 });
@@ -396,8 +396,8 @@ test('Gilius Thunderhead: Defending Special/Ultra GRD/ARM, non-Stun wasHit +2/+3
 
   assert.equal(res.defGrd, 6, 'Defending Battle-Axe Cleave gets +1 GRD (5 -> 6)');
   assert.equal(res.defFocusGrd, 5, 'Defending Focus Normal (base 5 GRD) does NOT get Gilius Special/Ultra +1 GRD');
-  assert.equal(res.gilDamageTaken, 0, '3 ARM absorbs Tyris Ember Bolt 3 POW -> 0 damage');
-  assert.equal(res.oppDamageTakenFrom0DmgHit, 6, '0-damage hit still triggers Gilius +2 POW retaliation (4 -> 6)');
+  assert.equal(res.gilDamageTaken, 1, '3 ARM absorbs Tyris Ember Bolt 4 POW -> 1 damage');
+  assert.equal(res.oppDamageTakenFrom0DmgHit, 6, 'Surviving hit still triggers Gilius +2 POW retaliation (4 -> 6)');
   assert.equal(res.stormBraceToGauge, true, 'Storm Brace boost goes to Gauge after being hit this Strike');
   assert.equal(res.exDefArm, 2, 'Exceeded defending Dwarven Headbutt gains +1 ARM (1 -> 2)');
   assert.equal(res.exDefGrd, 4, 'Exceeded defending Dwarven Headbutt gains +1 GRD (3 -> 4)');

@@ -176,11 +176,11 @@ test('Gouken: defensive Power of Nothingness triggers on survived hit (+1 Gauge 
       gknLife: gkn.life,
     };
   })()`);
-  // Ryu Sweep (6 POW, 2 SPD, 6 GRD, no Retreat) hits Gouken Kongoshin (2 ARM, 5 GRD) for 4 damage -> not stunned!
-  // Kongoshin retaliates with Before: wasHit -> +2 POW (6 POW total) + Ignore Guard (bypasses Sweep's 6 GRD)!
-  // Then Gouken's Power of Nothingness triggers after Strike: +1 Gauge & 1 extra Life Loss (total 7)!
+  // Ryu Sweep (6 POW, 2 SPD, 6 GRD, no Retreat) hits Gouken Kongoshin (2 ARM, 4 GRD) for 4 damage -> not stunned!
+  // Kongoshin (3 POW) retaliates with Before: wasHit -> +2 POW (5 POW total) + Ignore Guard (bypasses Sweep's 6 GRD)!
+  // Then Gouken's Power of Nothingness triggers after Strike: +1 Gauge & 1 extra Life Loss (total 6)!
   assert.equal(res.gknLife, 26);
-  assert.equal(res.ryuLifeLoss, 7);
+  assert.equal(res.ryuLifeLoss, 6);
   assert.ok(res.gknGaugeGain >= 2, 'Gouken gains Gauge from Kongoshin hit + Power of Nothingness');
 });
 
@@ -189,7 +189,7 @@ test('Kenshi: Range 2-4 defensive stats and Blade Reflect onOpponentMiss punishm
   const res = evalExpr(`(() => {
     const e = new Engine('ryu', 'kenshi', () => 0.5);
     const ryu = e.P('p1'), ken = e.P('p2');
-    ryu.pos = 2; ken.pos = 5; // dist 3
+    ryu.pos = 1; ken.pos = 5; // dist 4 (Blade Reflect rangeImmuneRanges 4-8)
     const hadoken = Engine.createCardInstance('ryu', 'hadoken_ryu', () => e.nextUid());
     const reflect = Engine.createCardInstance('kenshi', 'kenshi_blade_reflect', () => e.nextUid());
     const ryuLifeBefore = ryu.life;
@@ -208,11 +208,10 @@ test('Kenshi: Range 2-4 defensive stats and Blade Reflect onOpponentMiss punishm
       kenGaugeGain: ken.gauge.length - kenGaugeBefore,
     };
   })()`);
-  // Hadoken at Range 3 misses Blade Reflect (rangeImmuneRanges 3-8) -> Ryu loses 1 Life & Kenshi +1 Gauge,
-  // then Blade Reflect hits at Range 3 for 3 POW -> total 4 Life Loss and 2 Gauge gain!
+  // Hadoken at Range 4 misses Blade Reflect (rangeImmuneRanges 4-8) -> Ryu loses 1 Life & Kenshi +1 Gauge!
   assert.equal(res.kenLife, 30);
-  assert.equal(res.ryuLifeLoss, 4);
-  assert.equal(res.kenGaugeGain, 2);
+  assert.equal(res.ryuLifeLoss, 1);
+  assert.equal(res.kenGaugeGain, 1);
 });
 
 test('Kitana: Range 3+ initiator Speed/Power scaling, Fan Lift movement lock, and Exceed optional Retreat 1', () => {
@@ -252,19 +251,19 @@ test('Kitana: Range 3+ initiator Speed/Power scaling, Fan Lift movement lock, an
       kitRetreated: kit.pos < kitPosBefore,
     };
   })()`);
-  assert.equal(res.innateSpd, 6);
+  assert.equal(res.innateSpd, 5);
   assert.equal(res.exceedPow, 4);
-  assert.equal(res.exceedSpd, 6);
+  assert.equal(res.exceedSpd, 5);
   assert.equal(res.sawRetreatPrompt, true);
   assert.equal(res.kitRetreated, true);
 });
 
-test('Mai Natsume: Range 2-3 spear-tip scaling activates after Tsukihana Before: Retreat 1, plus 3-option Overdrive', () => {
+test('Mai Natsume: Range 2-3 spear-tip scaling is Reveal-Locked on Tsukihana (optional Retreat 1), plus 3-option Overdrive', () => {
   const { evalExpr } = loadGameSandbox();
   const res = evalExpr(`(() => {
     const e = new Engine('mai', 'ryu', () => 0.5);
     const mai = e.P('p1'), ryu = e.P('p2');
-    mai.pos = 3; ryu.pos = 4; // dist 1 -> Tsukihana Before: Retreat 1 moves to dist 2!
+    mai.pos = 3; ryu.pos = 4; // dist 1 at Reveal -> Reveal-Locked (stays 4 POW)
     const tsukihana = Engine.createCardInstance('mai', 'mai_tsukihana', () => e.nextUid());
     const preview = SimulateStrikePreview.run(e.getInformationSet('p1'), tsukihana, { isInitiator: true });
     const odOpts = CHARACTERS.mai.overdrive.options(e, mai, ryu).map(o => o.key);
@@ -273,8 +272,8 @@ test('Mai Natsume: Range 2-3 spear-tip scaling activates after Tsukihana Before:
       odOpts,
     };
   })()`);
-  // Tsukihana base 4 POW + 1 POW from Mai's Range 2-3 Innate after retreating from dist 1 -> dist 2!
-  assert.equal(res.effPow, 5);
+  // Tsukihana base 4 POW (Reveal-Locked at dist 1, does not retroactively gain R2-3 bonus after Before: Retreat 1)
+  assert.equal(res.effPow, 4);
   assert.deepEqual([...res.odOpts], ['advance', 'retreat', 'draw']);
 });
 
@@ -307,11 +306,11 @@ test('Urien: Continuous Boost + Aegis Reflector mirror-bounce pushPullBoostLifeL
       boostSustained: uri.boostsInPlay.length === 1,
     };
   })()`);
-  // Dangerous Headbutt (4 POW) + Urien Innate (+1 POW) = 5 POW + 1 Aegis Bounce Life Loss on Push 2 = 6 total!
-  assert.equal(res.previewEffPow, 5);
-  assert.equal(res.previewOppLifeLoss, 6);
-  assert.equal(res.actualOppLifeLoss, 6);
-  assert.equal(res.boostSustained, true);
+  // Dangerous Headbutt (3 POW) + 1 Aegis Bounce Life Loss on Push 2 = 4 total (no flat +1 POW passive)!
+  assert.equal(res.previewEffPow, 3);
+  assert.equal(res.previewOppLifeLoss, 4);
+  assert.equal(res.actualOppLifeLoss, 4);
+  assert.equal(res.boostSustained, false);
 });
 
 test('Rachel Alucard: Silpheed Wind Push/Pull Action, Tiny Lobelia Range 2-4 shock trap, and Exceed Boost range/speed', () => {

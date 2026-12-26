@@ -86,7 +86,7 @@ const INTERACTION_MODES = new Set([
   'cancel_choice', 'changecards_select', 'changecards_setup',
   'char_exceed_action_choice', 'char_exceed_strike_choice',
   'critical_choice', 'deck_arrange_choice', 'decklook_choice', 'defend_select',
-  'discard_to_seven', 'eddie_space_choice', 'exceed_advance_choice', 'exceed_discard_fuha_select', 'exceed_poison_cloud_choice', 'exceed_whirlwind_choice', 'face_up_choice',
+  'discard_to_seven', 'eddie_space_choice', 'exceed_advance_choice', 'exceed_discard_fuha_select', 'exceed_poison_cloud_choice', 'exceed_pull_choice', 'exceed_whirlwind_choice', 'face_up_choice',
   'fuha_spend_choice', 'game_over', 'gauge_or_move_choice', 'grasp_choice', 'hadoken_recycle_choice', 'ice_ball_cleanup_boost_choice',
   'kunai_spend_choice', 'life_for_draw_choice', 'may_exceed_choice', 'may_strike_choice', 'move_after_continuous_boost_choice', 'move_direction_choice',
   'move_force_select', 'move_setup', 'mulligan_select',
@@ -1665,14 +1665,6 @@ class GameController {
     const player = this.human();
     this.engine.startRound();
     this.engine.draw(player, 1);
-    if (this.engine.usesWhirlwind(player) && !this.engine.gameOver) {
-      const wd = action.windDraft != null
-        ? action.windDraft
-        : (player.whirlwindPos != null && player.whirlwindPos !== opp.pos && Math.abs(player.whirlwindPos - player.pos) <= 2
-          ? (player.exceeded ? 'move_2' : 'move_1')
-          : 'place_ahead');
-      this.engine.applyWindDraft(player, opp, wd);
-    }
     this.engine.recordObservation(player, {
       type: 'prepare',
       handAfter: player.hand.length,
@@ -1707,7 +1699,7 @@ class GameController {
   actionExceed() {
     this.engine.startRound();
     const player = this.human();
-    const res = this.engine.doExceed(player, { deferHandToGauge: true, deferExceedPoisonCloud: true, deferExceedAdvance: true });
+    const res = this.engine.doExceed(player, { deferHandToGauge: true, deferExceedPoisonCloud: true, deferExceedAdvance: true, deferExceedPull: true });
     const charName = (CHARACTERS[player.characterKey] && CHARACTERS[player.characterKey].name || '').toUpperCase();
     if (res.mayHandToGauge && player.hand.length > 0) {
       this.mode = 'action_gauge_select';
@@ -1777,6 +1769,22 @@ class GameController {
       }
       this.mode = 'exceed_advance_choice';
       this.sel = { options, max: maxSt, promptText: `${CHARACTERS[player.characterKey].name} Exceed — Advance up to ${maxSt}:` };
+      render();
+      this.emitActionCallout(this.humanId, 'exceed', 'EXCEED!', charName);
+      return;
+    }
+    if (res.mayExceedPull > 0 && !this.engine.gameOver) {
+      const opp = this.ai();
+      const maxSt = res.mayExceedPull;
+      const curDist = this.engine.range(player, opp);
+      const options = [];
+      for (let st = 0; st <= maxSt; st++) {
+        const actualPull = Math.min(st, Math.max(0, curDist - 1));
+        const endRange = Math.max(1, curDist - actualPull);
+        options.push({ steps: st, endRange });
+      }
+      this.mode = 'exceed_pull_choice';
+      this.sel = { options, max: maxSt, promptText: `${CHARACTERS[player.characterKey].name} Exceed — Pull up to ${maxSt}:` };
       render();
       this.emitActionCallout(this.humanId, 'exceed', 'EXCEED!', charName);
       return;
@@ -2183,6 +2191,15 @@ class GameController {
       return;
     }
     if (!this.engine.canPayCritical(player)) { onDone(false); return; }
+    // Skip prompting when the fighter has zero Critical effects anywhere in their kit or character card.
+    const critChar = CHARACTERS[player.characterKey];
+    const hasAnyCrit = !!(critChar && (
+      critChar.wildSwingCriticalStatMods ||
+      critChar.extraCriticalStatsIfOpponentAtRange1 ||
+      critChar.grantsMutualCriticalPow ||
+      (critChar.specials || []).some(c => c && c.critical && Object.keys(c.critical).length > 0)
+    ));
+    if (!hasAnyCrit) { onDone(false); return; }
     // Beginner mode: decline silently until the player has been through a real
     // exchange (see criticalPromptUnlocked). Declining is the no-op answer — not
     // paying is what "Critical" costs nothing and does nothing — so skipping the
@@ -2726,6 +2743,15 @@ class GameController {
     if (st > 0) {
       this.engine.advanceSelf(player, opp, st, true);
       this.engine.logMsg(`${player.name} advances ${this.engine.spaceWord(st)} on Exceed!`, 'move', player.id);
+    }
+    this.finishNonStrikeAction();
+  }
+  pickExceedPull(steps) {
+    const player = this.human(), opp = this.ai();
+    const st = Math.max(0, Number(steps || 0) | 0);
+    if (st > 0) {
+      this.engine.pullTowardWithoutPassing(opp, player, st);
+      this.engine.logMsg(`${player.name} pulls ${opp.name} ${this.engine.spaceWord(st)} on Exceed!`, 'move', player.id);
     }
     this.finishNonStrikeAction();
   }

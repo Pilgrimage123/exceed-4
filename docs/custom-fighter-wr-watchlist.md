@@ -10,5 +10,12 @@ The following **Custom Fighters** (`isCustom: true`) have had **Rules Oracle**, 
 | **Dhalsim** | [`docs/blanka-dhalsim-balance-audit.md`](./blanka-dhalsim-balance-audit.md) | 1. Switched `Yoga Mummy` boost from forced-2 `direction` to `self_move_up_to` (`max: 2`).<br>2. Preserved `act.boostChoice` in `src/ai/layer3/policy.ts` (e.g., `Yoga Float` direction).<br>3. Added `+1~1 RNG` Normals and `Yoga Teleport` awareness to Layer 1 Bayesian Updater.<br>4. Deduplicated `spendCrit` columns under free Critical (Exceeded Dhalsim at Range 3+).<br>5. Synced `knownDeckTop`/`knownDeckBottom` across `Yoga Meditation` / `Agni's Discipline` (`resolveDeckArrange`). | **Upward / Sharper:** `Yoga Mummy` gains 0/1/2 spacing flexibility, `Yoga Float` IS-MCTS direction choices are no longer overwritten, and CFR+ no longer splits probability mass on duplicate free-Critical columns. |
 | **E. Honda** | `70.8%` (`51–21`) in [`docs/balrog-ehonda-juri-next-fixes.md`](./balrog-ehonda-juri-next-fixes.md) | 1. Added KO early-return in `activateStep` after `Edge of the Dohyo` Hit-phase Push KO.<br>2. Deduplicated `spendCrit` columns when `Yokozuna's Pride` grants free Critical. | **Neutral to Slight Upward (Opponent/CFR+ Accuracy):** Eliminating duplicate `spendCrit` columns tightens CFR+ convergence when `Yokozuna's Pride` is active. |
 
+## 2026-12-26 — Full 32-Custom-Fighter Fun, Tactical Logic & Balance Pass
+
+All 32 **Custom Fighters** received P0 bugfixes, Modern Planner AI fixes, and Tier A–C balance/fun adjustments (see [`docs/custom-fighters-fun-tactical-balance-audit.md`](./custom-fighters-fun-tactical-balance-audit.md) and [`ADR-0020`](./adr/0020-custom-fighter-power-budget-and-counterplay-guardrails.md)). **Live Balance Gauntlet benchmarks were skipped in this pass** and should be run next to establish fresh `Champion` win-rate baselines:
+- **Priority re-benchmark (Tier A):** `urien`, `gouken`, `rachel`, `kitana`, `kenshi`, `sonya`, `tyris`, `rashid`, `fang`
+- **Secondary re-benchmark (Tier B):** `mai`, `scorpion`, `baraka`, `ibuki`, `makoto`, `raiden`, `liukang`, `rose`, `kimberly`, `deathadder`
+- **Polish verification (Tier C):** `birdie`, `dhalsim`, `subzero`, `johnnycage`, `slayer`, `laura`, `axbattler`, `gilius`, `balrog`, `juri`, `ehonda` (`goro` remains frozen at `52.8%`; `blanka` stats unchanged)
+
 ## Recommended Follow-Up
-Run `npm run ai:benchmark` (at `runs=5` for Balrog, E. Honda, and Juri Han per `balrog-ehonda-juri-next-fixes.md`) after this pass lands to establish fresh post-fix `Champion` win-rate baselines.
+Run `npm run ai:benchmark` (`--mode=balance --runs=5 --rollouts=64`) once ready to establish fresh post-fix `Champion` win-rate baselines.

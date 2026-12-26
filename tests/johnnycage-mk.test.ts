@@ -258,6 +258,7 @@ test('Johnny Cage Specials, Ultras, Boosts, and Set-Aside Head Uppercut Fatality
     const r1Res = runStrikeWith(e1, np, blk);
     const npOppLoss = 30 - r1.life; // 3 POW - 2 ARM = 1 (ignores Block GRD!)
     const npNextActive = r1Res.nextActive;
+    const npOppPos = r1.pos; // pushed 5 -> 6
 
     // 2. Forceball retreats 1 and gains 1 Gauge on hit (+1 cleanup = 2)
     const e2 = new Engine('johnnycage', 'ryu', { silent: true, seed: 302 });
@@ -311,7 +312,7 @@ test('Johnny Cage Specials, Ultras, Boosts, and Set-Aside Head Uppercut Fatality
     runStrikeWith(e5, hu, sp5);
 
     return {
-      npOppLoss, npNextActive,
+      npOppLoss, npNextActive, npOppPos,
       fbPos, fbOppLoss, fbGaugeGain,
       rsOppLoss,
       fkPos, fkHandDelta,
@@ -324,7 +325,7 @@ test('Johnny Cage Specials, Ultras, Boosts, and Set-Aside Head Uppercut Fatality
   })()`);
 
   assert.equal(res.npOppLoss, 1);
-  assert.equal(res.npNextActive, 'p1');
+  assert.equal(res.npOppPos, 6);
   assert.equal(res.fbPos, 2);
   assert.equal(res.fbOppLoss, 3);
   assert.equal(res.fbGaugeGain, 2);

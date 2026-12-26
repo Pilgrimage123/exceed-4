@@ -522,7 +522,7 @@ test('Audit regression: reachability, boost summaries, continuous scoring, quick
   assert.equal(getBoostEffectSummary(findCard(CHARACTERS, 'ibuki', 'ibuki_kasumi_suzaku'), 3).draw, 1);
   const demonBreathSum = getBoostEffectSummary(findCard(CHARACTERS, 'scorpion', 'scorpion_demon_breath'), 3);
   assert.equal(demonBreathSum.gainGauge, 1);
-  assert.equal(demonBreathSum.draw, 1);
+  assert.equal(demonBreathSum.draw, 0);
   assert.equal(getBoostEffectSummary(findCard(CHARACTERS, 'jacko', 'jacko_cheer_servant_on'), 3).gainGauge, 2);
   assert.equal(getBoostEffectSummary(findCard(CHARACTERS, 'zato1', 'zato_leap'), 3).advance, 2);
   assert.equal(getBoostEffectSummary(findCard(CHARACTERS, 'baiken', 'baiken_youzansen'), 3).draw, 1);

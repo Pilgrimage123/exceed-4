@@ -226,19 +226,19 @@ test('Sonya Blade Range 2+ passive, onExceed Retreat 1 + Draw 1, kit hooks, and 
     };
   })()`);
 
-  assert.equal(res.pvR1Pow, 3);
+  assert.equal(res.pvR1Pow, 4);
   assert.equal(res.pvR1Spd, 4);
-  assert.equal(res.pvR2InitPow, 3);
+  assert.equal(res.pvR2InitPow, 4);
   assert.equal(res.pvR2InitSpd, 5);
   assert.equal(res.pvR2DefSpd, 4);
   assert.equal(res.exPos, 2);
   assert.equal(res.exDrawDelta, 1);
-  assert.equal(res.pvR2ExPow, 4);
+  assert.equal(res.pvR2ExPow, 5);
   assert.equal(res.pvR2ExSpd, 5);
-  assert.equal(res.swOppLoss, 4);
+  assert.equal(res.swOppLoss, 5);
   assert.equal(res.swOppPos, 4);
   assert.equal(res.lgOppLoss, 2);
-  assert.equal(res.trPos, 2);
+  assert.equal(res.trPos, 3);
   assert.equal(res.trNextActive, 'p1');
   assert.equal(res.unlockedAt7, false);
   assert.equal(res.unlockedAt6, true);

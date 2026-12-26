@@ -468,10 +468,10 @@ test('Raiden Fatality (Electric Decapitation): unlocks at <=8 Life only, wins ON
     const rA = eA.P('p1'), oA = eA.P('p2');
     eA.draw(rA, 5); eA.draw(oA, 5);
     rA.exceeded = true;
-    oA.life = 9;
+    oA.life = 8;
     const unlockAt9 = eA.checkFatalityUnlock().length;
     const stateAt9 = rA.fatalityState;
-    oA.life = 8;
+    oA.life = 7;
     const unlockAt8 = eA.checkFatalityUnlock().length;
     const stateAt8 = rA.fatalityState;
     const fatA = rA.hand.find(c => c.key === 'raiden_electric_decapitation');
@@ -483,7 +483,7 @@ test('Raiden Fatality (Electric Decapitation): unlocks at <=8 Life only, wins ON
     eB.draw(rB, 5); eB.draw(oB, 5);
     rB.gauge.push(rB.deck.pop(), rB.deck.pop());
     rB.exceeded = true;
-    oB.life = 8;
+    oB.life = 7;
     eB.checkFatalityUnlock();
     rB.pos = 3; oB.pos = 5; // Dist 2 -> Before: Close 1 -> Dist 1 -> Hits for 5 dmg -> Fatality win!
     const fatB = rB.hand.find(c => c.key === 'raiden_electric_decapitation');
@@ -498,7 +498,7 @@ test('Raiden Fatality (Electric Decapitation): unlocks at <=8 Life only, wins ON
     eC.draw(rC, 5); eC.draw(oC, 5);
     rC.gauge.push(rC.deck.pop(), rC.deck.pop());
     rC.exceeded = true;
-    oC.life = 8;
+    oC.life = 7;
     eC.checkFatalityUnlock();
     rC.pos = 4; oC.pos = 5;
     oC.boostsInPlay.push({ card: { key: 't_mega_arm', name: 'Mega Armor', boost: { continuous: true, statMods: { arm: 5 } } }, sustained: false });
@@ -514,7 +514,7 @@ test('Raiden Fatality (Electric Decapitation): unlocks at <=8 Life only, wins ON
     eD.draw(rD, 5); eD.draw(oD, 5);
     rD.gauge.push(rD.deck.pop(), rD.deck.pop());
     rD.exceeded = true;
-    oD.life = 8;
+    oD.life = 7;
     eD.checkFatalityUnlock();
     rD.pos = 0; oD.pos = 6;
     const fatD = rD.hand.find(c => c.key === 'raiden_electric_decapitation');
@@ -552,7 +552,7 @@ test('Raiden Fatality (Electric Decapitation): unlocks at <=8 Life only, wins ON
   assert.equal(res.hitDmgWinReason, 'fatality');
   assert.equal(res.hitDmgWinCardName, 'Electric Decapitation');
   assert.equal(res.zeroDmgGameOver, false);
-  assert.equal(res.zeroDmgOppLife, 8);
+  assert.equal(res.zeroDmgOppLife, 7);
   assert.equal(res.zeroDmgFatState, 'removed');
   assert.equal(res.whiffGameOver, false);
   assert.equal(res.whiffFatState, 'removed');
@@ -597,7 +597,7 @@ test('Strike Preview parity for Raiden: Exceed short-push optional branch, Elect
     });
 
     // 4. Electric Decapitation preview: instant win vs 0 Armor, NOT instant win vs 5+ Armor!
-    o.life = 8;
+    o.life = 7;
     e.checkFatalityUnlock();
     r.pos = 4; o.pos = 5;
     const ed = r.hand.find(c => c.key === 'raiden_electric_decapitation');
@@ -658,7 +658,7 @@ test('Modern AI (Layer 1 Belief, Layer 2 Yield Policy & Strike Resolver, Layer 3
 
   for (let i = 0; i < 5; i++) p1.gauge.push(p1.deck.pop());
   e.doExceed(p1);
-  p2.life = 8;
+  p2.life = 7;
   e.checkFatalityUnlock();
 
   const info2 = e.getInformationSet('p2');
@@ -666,7 +666,7 @@ test('Modern AI (Layer 1 Belief, Layer 2 Yield Policy & Strike Resolver, Layer 3
   assert.equal(queryCardProbabilities(belief2.compiled.state, 'raiden_electric_decapitation', belief2.compiled).bayesian.probAtLeastOne, 1);
 
   const fatalityCard = p1.hand.find((c: any) => c.key === 'raiden_electric_decapitation');
-  assert.ok(fatalityCard, 'Electric Decapitation must be in hand after unlock at <=8 Life');
+  assert.ok(fatalityCard, 'Electric Decapitation must be in hand after unlock at <=7 Life');
 
   // Layer 2 yield policy: raiden_exceed_push_choice chooses to pay 1 Force when pinning opponent near corner for 2 short-push Life loss
   p1.pos = 6;

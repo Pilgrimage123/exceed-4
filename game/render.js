@@ -167,6 +167,10 @@ const MODE_HELP = {
     title: 'Exceed — Advance up to 2',
     body: 'Choose how many spaces to Advance (0, 1, or 2) as part of Exceeding.',
   },
+  exceed_pull_choice: {
+    title: 'Exceed — Pull up to 2',
+    body: 'Choose how many spaces to Pull the opponent (0, 1, or 2) as part of Exceeding.',
+  },
   poison_clouds_choice: {
     title: 'Twin Orbs — Place Poison Clouds',
     body: 'Select up to 2 empty spaces at Range 2~4 to place Poison Clouds (max 2 active on the board; placing a 3rd replaces your oldest cloud).',
@@ -2973,6 +2977,14 @@ function stagePromptBarHTML(g) {
       <span class="stage-prompt-title">${esc((g.sel && g.sel.promptText) || 'Exceed — Advance up to 2:')}</span>
       <div class="btn-row">
         ${opts.map(o => `<button type="button" class="big-btn" onclick="G.pickExceedAdvance(${o.steps})">${o.steps === 0 ? 'Stay' : `Advance ${o.steps}`} (Sp ${o.endPos + 1}${o.crossed ? ' ⇄' : ''})</button>`).join('')}
+      </div>
+    </div>`;
+  } else if (g.mode === 'exceed_pull_choice') {
+    const opts = (g.sel && g.sel.options) || [];
+    content = `<div class="stage-prompt-inline">
+      <span class="stage-prompt-title">${esc((g.sel && g.sel.promptText) || 'Exceed — Pull up to 2:')}</span>
+      <div class="btn-row">
+        ${opts.map(o => `<button type="button" class="big-btn" onclick="G.pickExceedPull(${o.steps})">${o.steps === 0 ? 'Stay' : `Pull ${o.steps}`} (Rng ${o.endRange})</button>`).join('')}
       </div>
     </div>`;
   } else if (g.mode === 'boost_advance_choice') {

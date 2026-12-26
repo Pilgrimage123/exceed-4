@@ -789,32 +789,28 @@
       },
       rashid_altair: {
         text: 'Před: Postup 1. Pokud je Vír na tvém nebo soupeřově poli, můžeš jej odstranit pro +2 Síla a Ignoruje Obranu (při <=8 životech získáš tento bonus bez odstranění Víru).\nZásah: Odtlačení 2.',
-        boostText: '[+] +2 Zbroj, +3 Obrana.',
+        boostText: '[+] +1 Zbroj, +2 Obrana.',
       },
       // F.A.N.G
       fang_nishikyu: {
         text: 'Zásah: Otrav soupeře.\nPo: Umísti 1 Jedový mrak na soupeřovo pole.',
+        criticalText: 'Kritický: +1 Síla, +0~1 Dosah.',
         boostText: 'Umísti až 2 Jedové mraky na prázdná pole v Dosahu 2~4.',
       },
       fang_ryobenda: {
         text: 'Před: Umísti 1 Jedový mrak na prázdné pole mezi vámi (nebo na soupeřovo pole, jste-li vedle sebe).\nZásah: Odtlačení 2.',
-        boostText: '[+] +2 Obrana. Po: Nebyl-li jsi během tohoto Úderu zasažen, otrav soupeře.',
+        criticalText: 'Kritický: +2 Obrana.',
+        boostText: '[+] +2 Obrana. Po: Nebyl-li jsi během tohoto Úderu zasažen a soupeř je na Dosahu 1~3, otrav soupeře.',
       },
       fang_sotoja: {
         text: 'Před: Přiblížení 2.\nZásah: Je-li soupeř Otrávený, +2 Síla; jinak jej otrav.',
+        criticalText: 'Kritický: +1 Rychlost a Ignoruje Obranu.',
         boostText: '[+] Před: Přiblížení 2. Je-li soupeř Otrávený, +1 Síla.',
-      },
-      fang_nikankyaku: {
-        text: 'Před: Postup 2.\nPo: Ústup 1.',
-        boostText: 'Postup 2 nebo Ústup 2, poté proveď Úder.',
       },
       fang_senpukuga: {
         text: 'Před: Má-li soupeřův útok Rychlost 5+, +2 Zbroj a +1 Síla.\nZásah: Odtlačení 1 a otrav soupeře.',
+        criticalText: 'Kritický: +2 Síla.',
         boostText: '[+] +2 Zbroj. Po: Ústup 2.',
-      },
-      fang_nishodoku: {
-        text: 'Zásah: Otrav soupeře. Pokud už je Otrávený, ztratí 2 životy.',
-        boostText: '[+] Po: Je-li soupeř Otrávený, ztratí 1 život.',
       },
       fang_sodokuja: {
         text: 'Zásah: Otrav soupeře a Odtlačení 2.',

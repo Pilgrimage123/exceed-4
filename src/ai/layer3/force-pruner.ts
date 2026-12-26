@@ -326,22 +326,40 @@ export function estimateQuickBoostValue(
     const dmgScale = player.life <= 8 ? 0.55 : player.life <= 15 ? 0.32 : 0.16;
     v -= dmgScale * bSum.selfDamage;
   }
-  if (bSum.oppDraw && bSum.oppDraw > 0) v -= 1.1 * bSum.oppDraw;
+  if (bSum.oppDraw && bSum.oppDraw > 0) {
+    // Soften opponent-draw penalty slightly when the boost triggers a follow-up Strike with movement.
+    const penaltyPerDraw = (b.triggersStrike || bSum.triggersStrike) ? 0.55 : 1.1;
+    v -= penaltyPerDraw * bSum.oppDraw;
+  }
   if (bSum.gainLife && bSum.gainLife > 0 && player.life < player.maxLife) {
     const missing = player.maxLife - player.life;
     const healScale = player.life <= 10 ? 0.55 : player.life <= 18 ? 0.35 : 0.2;
     v += healScale * Math.min(missing, bSum.gainLife);
   }
+  if (bSum.oppLifeLoss && bSum.oppLifeLoss > 0) {
+    const burnScale = opp.life <= 8 ? 0.65 : 0.45;
+    v += burnScale * Math.min(opp.life, bSum.oppLifeLoss);
+  }
   if (bSum.drawIfCharged && bSum.drawIfCharged > 0 && player.chargedCard && !(player.reshuffleUsed && player.deck.length <= 2)) {
     v += 0.35 * bSum.drawIfCharged;
   }
-  if (bSum.gainKunai && bSum.gainKunai > 0 && (Number((player as unknown as Record<string, any>).kunai) || 0) < 3) {
-    const kNeed = Math.min(bSum.gainKunai, 3 - (Number((player as unknown as Record<string, any>).kunai) || 0));
-    v += 0.35 * kNeed;
+  if (bSum.gainKunai && bSum.gainKunai > 0) {
+    const curK = Number((player as unknown as Record<string, any>).kunai) || 0;
+    if (curK < 5) {
+      const lowNeed = Math.max(0, Math.min(bSum.gainKunai, 3 - curK));
+      const highNeed = Math.max(0, Math.min(bSum.gainKunai - lowNeed, 5 - Math.max(curK, 3)));
+      v += 0.35 * lowNeed + 0.18 * highNeed;
+    }
   }
-  if (bSum.placesWhirlwind && (player as unknown as Record<string, any>).whirlwindPos == null) {
-    v += 0.45;
+  if (bSum.placesWhirlwind) {
+    v += (player as unknown as Record<string, any>).whirlwindPos == null ? 0.45 : 0.22;
   }
+  if (bSum.placesPoisonCloud) v += 0.35;
+  if (bSum.teleportsBehind) {
+    const behind = opp.pos + (player.pos < opp.pos ? 1 : -1);
+    if (behind >= 0 && behind <= 8) v += 0.45;
+  }
+  if (bSum.oppHandDiscard && opp.hand.length > 0) v += 0.65;
   if (bSum.placeEddie && player.eddiePos == null) v += 0.45;
   if (bSum.sealedToHand && Array.isArray(player.sealedCards) && player.sealedCards.length > 0) v += 0.55;
   const hasRealStrikeExtra =
@@ -352,6 +370,8 @@ export function estimateQuickBoostValue(
     bSum.retreat > 0 ||
     bSum.push > 0 ||
     bSum.pull > 0 ||
+    bSum.teleportsBehind ||
+    bSum.placesPoisonCloud ||
     bSum.gainGauge > 0 ||
     (bSum.gainLife || 0) > 0 ||
     (bSum.gainKunai || 0) > 0 ||
@@ -546,7 +566,9 @@ export function estimateQuickBoostValue(
       v += 0.55;
     }
   }
-  if (bSum.advance > 0 || bSum.close > 0 || bSum.retreat > 0 || bSum.push > 0 || bSum.pull > 0) {
+  if (bSum.retreat > 0 && bSum.advance === 0 && bSum.close === 0 && bSum.pull === 0) {
+    v += dist <= 2 ? 0.42 : dist === 3 ? 0.25 : 0.08;
+  } else if (bSum.advance > 0 || bSum.close > 0 || bSum.retreat > 0 || bSum.push > 0 || bSum.pull > 0) {
     v += dist > 3 ? 0.38 : 0.2;
   }
   if (bSum.gainGauge > 0) v += 0.35 * bSum.gainGauge;
@@ -1175,7 +1197,7 @@ export function buildCanonicalBoostChoice(
       const endDist = Math.abs(endPos - opp.pos);
       let fit = handRangeFitAtDist(player, opp, endDist, charDef, card.uid);
       const crossed = (basePos < opp.pos && endPos > opp.pos) || (basePos > opp.pos && endPos < opp.pos);
-      if (crossed && player.exceeded) fit += 0.6;
+      if (crossed && (player.exceeded || /cross-?up|pass(?:es|ing)?\s+through/i.test(String((card as Record<string, any>).boostText || '')))) fit += 0.6;
       if (fit > bestFit) { bestFit = fit; bestSt = st; }
     }
     choice.advanceSteps = bestSt;
@@ -2447,9 +2469,42 @@ export function selectBestOverdriveOption(
           ? Math.abs(engAny.simulateAdvance(player.pos, opp.pos, stepAmt, player).pos - opp.pos)
           : Math.max(1, dist - stepAmt);
       s = handReaches(nextDist) - handReaches(dist) + (nextDist < dist ? 0.55 : -0.25);
+      if (charDef && typeof charDef.attackStatMods === 'function') {
+        const curMod = charDef.attackStatMods(player, { type: 'special' }, { initiator: true, dist }) || {};
+        const nextMod = charDef.attackStatMods(player, { type: 'special' }, { initiator: true, dist: nextDist }) || {};
+        s += 0.35 * ((nextMod.pow || 0) - (curMod.pow || 0)) + 0.4 * ((nextMod.spd || 0) - (curMod.spd || 0));
+      }
+      if (Array.isArray(player.boostsInPlay)) {
+        for (const bp of player.boostsInPlay) {
+          const bb = bp?.card?.boost;
+          if (bb && typeof bb.onEndOfStrike === 'function' && typeof bb.onEndOfStrikeMinRange === 'number' && typeof bb.onEndOfStrikeMaxRange === 'number') {
+            if (nextDist >= bb.onEndOfStrikeMinRange && nextDist <= bb.onEndOfStrikeMaxRange && (dist < bb.onEndOfStrikeMinRange || dist > bb.onEndOfStrikeMaxRange)) {
+              s += 0.75;
+            }
+          }
+        }
+      }
     } else if (opt.key === 'retreat' || opt.key === 'push') {
       const stepAmt = parsedSteps ?? 1;
-      s = handReaches(Math.min(8, dist + stepAmt)) - handReaches(dist) + (opt.key === 'retreat' && player.life <= 8 ? 0.65 : 0);
+      const maxPushRoom = opt.key === 'push' ? Math.max(0, (opp.pos > player.pos ? 8 - opp.pos : opp.pos)) : stepAmt;
+      const actualStep = Math.min(stepAmt, maxPushRoom);
+      const nextDist = Math.min(8, dist + actualStep);
+      s = handReaches(nextDist) - handReaches(dist) + (player.life <= 8 ? 0.65 : 0);
+      if (charDef && typeof charDef.attackStatMods === 'function') {
+        const curMod = charDef.attackStatMods(player, { type: 'special' }, { initiator: true, dist }) || {};
+        const nextMod = charDef.attackStatMods(player, { type: 'special' }, { initiator: true, dist: nextDist }) || {};
+        s += 0.35 * ((nextMod.pow || 0) - (curMod.pow || 0)) + 0.4 * ((nextMod.spd || 0) - (curMod.spd || 0));
+      }
+      if (Array.isArray(player.boostsInPlay)) {
+        for (const bp of player.boostsInPlay) {
+          const bb = bp?.card?.boost;
+          if (bb && typeof bb.onEndOfStrike === 'function' && typeof bb.onEndOfStrikeMinRange === 'number' && typeof bb.onEndOfStrikeMaxRange === 'number') {
+            if (nextDist >= bb.onEndOfStrikeMinRange && nextDist <= bb.onEndOfStrikeMaxRange && (dist < bb.onEndOfStrikeMinRange || dist > bb.onEndOfStrikeMaxRange)) {
+              s += 0.75;
+            }
+          }
+        }
+      }
     } else if (opt.key === 'decline') {
       s = 0;
     } else if (opt.key === 'draw') {

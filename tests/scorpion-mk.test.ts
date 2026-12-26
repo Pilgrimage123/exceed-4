@@ -181,7 +181,7 @@ test('Scorpion Normal Innate: once-per-turn Draw 1 on Pull (Spear Hit Pull 3, no
   assert.equal(res.usedFlag, true);
   assert.equal(res.secondPullDelta, 0);
   assert.equal(res.nextTurnPullDelta, 1);
-  assert.equal(res.exceedPullDelta, 0);
+  assert.equal(res.exceedPullDelta, 1);
 });
 
 test('Scorpion Kit: Hellport side-swap +1 POW, Hellport Boost behind opponent & arena-edge fallback, Hellfire Ignore Armor, Demon Breath Boost', () => {
@@ -271,10 +271,10 @@ test('Scorpion Kit: Hellport side-swap +1 POW, Hellport Boost behind opponent & 
   assert.equal(res.boostMidPos, 6);
   assert.equal(res.boostMidStrikes, true);
   assert.equal(res.boostEdgePos, 4);
-  assert.equal(res.boostEdgeStrikes, true);
+  assert.equal(res.boostEdgeStrikes, false);
   assert.equal(res.hellfireDmgVsBlock, 4); // Ignores Block's 3 Armor
   assert.equal(res.demonBreathGaugeDelta, 1);
-  assert.equal(res.demonBreathHandDelta, 0); // -1 played + 1 drawn
+  assert.equal(res.demonBreathHandDelta, -1); // -1 played, no draw
 });
 
 test('MK Fatality Lifecycle: Set Aside -> FINISH HIM! unlock (both orders), immunities, Reveal threshold cancel, armor-0-dmg removal, whiff removal, and Toasty! instant win', () => {
@@ -295,7 +295,7 @@ test('MK Fatality Lifecycle: Set Aside -> FINISH HIM! unlock (both orders), immu
     eA.draw(sA, 5); eA.draw(rA, 5);
     const initFatState = sA.fatalityState;
     const initInDeck = sA.deck.some(c => c.key === 'scorpion_toasty');
-    rA.life = 8;
+    rA.life = 7;
     eA.checkFatalityUnlock(sA);
     const beforeExceedState = sA.fatalityState; // still set_aside because not exceeded
     for (let i = 0; i < 3; i++) sA.gauge.push(sA.deck.pop());
@@ -322,7 +322,7 @@ test('MK Fatality Lifecycle: Set Aside -> FINISH HIM! unlock (both orders), immu
     for (let i = 0; i < 3; i++) sB.gauge.push(sB.deck.pop());
     eB.doExceed(sB);
     const stateAt30 = sB.fatalityState;
-    rB.life = 8;
+    rB.life = 7;
     eB.checkFatalityUnlock(sB);
     const stateAt8 = sB.fatalityState;
 
@@ -333,15 +333,15 @@ test('MK Fatality Lifecycle: Set Aside -> FINISH HIM! unlock (both orders), immu
     sC.pos = 3; rC.pos = 5;
     for (let i = 0; i < 5; i++) sC.gauge.push(sC.deck.pop());
     eC.doExceed(sC);
-    rC.life = 8;
+    rC.life = 7;
     eC.checkFatalityUnlock(sC);
     const toastyC = sC.hand.find(c => c.key === 'scorpion_toasty');
     const rAtkC = pullCard(rC, 'sweep');
     const rHandBeforeCancel = rC.hand.length;
     const selCa = eC.resolveStrikeCardSelection(sC, { type: 'hand', uid: toastyC.uid });
     const selCb = eC.resolveStrikeCardSelection(rC, { type: 'hand', uid: rAtkC.uid });
-    // Heal Ryu to 9 before Reveal!
-    rC.life = 9;
+    // Heal Ryu to 8 before Reveal!
+    rC.life = 8;
     eC.runStrikeAuto({ initiator: 'p1', attackerSel: selCa, defenderSel: selCb, gaugePay: {} }, () => ({ uids: [] }));
     const cancelFatState = sC.fatalityState;
     const cancelRemovedHasToasty = sC.removedCards.some(c => c.key === 'scorpion_toasty');
@@ -355,7 +355,7 @@ test('MK Fatality Lifecycle: Set Aside -> FINISH HIM! unlock (both orders), immu
     sD.pos = 1; rD.pos = 6; // Range 5 (Toasty! is Range 2-4!)
     for (let i = 0; i < 5; i++) sD.gauge.push(sD.deck.pop());
     eD.doExceed(sD);
-    rD.life = 8;
+    rD.life = 7;
     eD.checkFatalityUnlock(sD);
     const toastyD = sD.hand.find(c => c.key === 'scorpion_toasty');
     const rAtkD = pullCard(rD, 'sweep');
@@ -380,7 +380,7 @@ test('MK Fatality Lifecycle: Set Aside -> FINISH HIM! unlock (both orders), immu
     sE.pos = 1; rE.pos = 6; // Range 5
     for (let i = 0; i < 5; i++) sE.gauge.push(sE.deck.pop());
     eE.doExceed(sE);
-    rE.life = 8;
+    rE.life = 7;
     eE.checkFatalityUnlock(sE);
     const toastyE = sE.hand.find(c => c.key === 'scorpion_toasty');
     const rAtkE = pullCard(rE, 'sweep');
@@ -398,7 +398,7 @@ test('MK Fatality Lifecycle: Set Aside -> FINISH HIM! unlock (both orders), immu
     sF.pos = 2; rF.pos = 5; // Range 3
     for (let i = 0; i < 5; i++) sF.gauge.push(sF.deck.pop());
     eF.doExceed(sF);
-    rF.life = 8;
+    rF.life = 7;
     eF.checkFatalityUnlock(sF);
     const toastyF = sF.hand.find(c => c.key === 'scorpion_toasty');
     const rBlockF = pullCard(rF, 'block');
@@ -477,7 +477,7 @@ test('MK Fatality Lifecycle: Set Aside -> FINISH HIM! unlock (both orders), immu
   assert.equal(res.whiffFatState, 'removed');
   assert.equal(res.whiffRemovedHasToasty, true);
   assert.equal(res.blockedGameOver, false);
-  assert.equal(res.blockedRyuLife, 8);
+  assert.equal(res.blockedRyuLife, 7);
   assert.equal(res.blockedFatState, 'removed');
   assert.equal(res.blockedRemovedHasToasty, true);
 });
@@ -502,7 +502,7 @@ test('Strike Preview + Modern AI L1/L2/L3 integration for Scorpion & Fatality (b
   // Unlock Toasty! for Scorpion
   for (let i = 0; i < 5; i++) p1.gauge.push(p1.deck.pop());
   e.doExceed(p1);
-  p2.life = 8;
+  p2.life = 7;
   e.checkFatalityUnlock(p1);
   assert.equal(p1.fatalityState, 'in_hand');
 
@@ -533,7 +533,7 @@ test('Strike Preview + Modern AI L1/L2/L3 integration for Scorpion & Fatality (b
       cardRange: [2, 4],
       inRange: false,
       isFatality: true,
-      defenderLife: 8,
+      defenderLife: 7,
     },
     globals.CHARACTERS,
   ) as { uids: string[] };

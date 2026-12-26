@@ -34,6 +34,7 @@ const ALLOWED_CHARACTER_KEYS = new Set([
   'normalsAfterHook',
   'attackRangeBonus',
   'attackStatMods',
+  'attackStatModsDynamicRange',
   'attackBeforeHook',
   'attackBeforeChoiceHook',
   'attackHitHook',
@@ -470,7 +471,7 @@ function validateCard(card, label, errors, { hasFuha = true, hasChargeZone = tru
   }
 }
 
-const GRANDFATHERED_CUSTOM_NON_30 = new Set(['fang']);
+const GRANDFATHERED_CUSTOM_NON_30 = new Set([]);
 
 function validateCustomFighterDeckRules(entryKey, ch, errors) {
   if (!ch.isCustom) return;

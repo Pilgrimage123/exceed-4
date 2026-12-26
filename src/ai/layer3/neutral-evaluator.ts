@@ -1542,9 +1542,16 @@ export function scoreOpponentBoostCounterplay(
   opp: Layer2EnginePlayer,
   dist: number,
   isInitiatingStrike: boolean,
+  oppCharDef?: Record<string, any> | null,
 ): number {
   if (!Array.isArray(opp.boostsInPlay) || opp.boostsInPlay.length === 0) return 0;
   let penalty = 0;
+  if (oppCharDef && typeof oppCharDef.opponentStatModsIfOwnContinuousBoost === 'function') {
+    const debuff = oppCharDef.opponentStatModsIfOwnContinuousBoost(opp, null, null) || {};
+    if ((debuff.spd || 0) < 0 || (debuff.pow || 0) < 0) {
+      penalty -= isInitiatingStrike ? 0.55 : 0.35;
+    }
+  }
   for (let i = 0; i < opp.boostsInPlay.length; i++) {
     const entry = opp.boostsInPlay[i];
     const b = entry && entry.card && (entry.card.boost as Record<string, any> | undefined);
@@ -1713,12 +1720,17 @@ export function scoreNeutralActionQuick(
         const cardCritNegPow = cCritMods && typeof cCritMods.pow === 'number' && cCritMods.pow < 0 ? cCritMods.pow : 0;
         const canUseCritForCard = simCritPow > 0 && getEffectiveCardGaugeCost(engine, player, c) + 1 <= gauge;
         const effCritPosPow = canUseCritForCard ? simCritPow : 0;
+        const canUseFaceUp = !!(charDef && typeof charDef.canGoFaceUp === 'function' && charDef.canGoFaceUp(c));
+        const fuBonus = (canUseFaceUp && typeof charDef.faceUpStatBonus === 'function')
+          ? (charDef.faceUpStatBonus(simPlayer) as Record<string, number> | null | undefined)
+          : null;
         const cardPosPowBonus =
           simPosPowBoosts +
           effCritPosPow +
           (next >= 2 ? 1 : 0) +
           Math.max(0, mods?.pow || 0) +
-          Math.max(0, rcb?.pow || 0);
+          Math.max(0, rcb?.pow || 0) +
+          Math.max(0, fuBonus?.pow || 0);
         const doubledPosPow = (simHasDoublePow || !!(cHooks && cHooks.doublePositivePowBonuses))
           ? cardPosPowBonus * 2
           : cardPosPowBonus;
@@ -1731,6 +1743,9 @@ export function scoreNeutralActionQuick(
         }
         if (rcb) {
           cardInitBonus += 0.22 * (rcb.pow || 0) + 0.28 * (rcb.spd || 0) + 0.14 * (rcb.arm || 0);
+        }
+        if (fuBonus) {
+          cardInitBonus += 0.22 * (fuBonus.pow || 0) + 0.28 * (fuBonus.spd || 0);
         }
         if (cardInitBonus > initBonus) initBonus = cardInitBonus;
       }
@@ -1762,7 +1777,8 @@ export function scoreNeutralActionQuick(
     if (bChoice && bChoice.kind === 'teleport_adjacent') {
       return 1;
     }
-    if (bCard.key === 'scorpion_hellport') {
+    const bSumDist = getBoostEffectSummary(bCard, d);
+    if (bSumDist.teleportsBehind) {
       const behind = opp.pos + (player.pos < opp.pos ? 1 : -1);
       if (behind >= 0 && behind <= 8) return 1;
     }
@@ -2360,9 +2376,12 @@ export function scoreNeutralActionQuick(
       }
     }
 
-    const curOppBoost = scoreOpponentBoostCounterplay(opp, dist, false);
-    const nextOppBoost = scoreOpponentBoostCounterplay(opp, nextDist, !!macro.payload.followUpStrike);
+    const curOppBoost = scoreOpponentBoostCounterplay(opp, dist, false, oppCharDefMove);
+    const nextOppBoost = scoreOpponentBoostCounterplay(opp, nextDist, !!macro.payload.followUpStrike, oppCharDefMove);
     score += nextOppBoost - curOppBoost;
+    if (charDef && charDef.hasKunai && (macro.forceCost || 0) >= 1 && (Number((player as unknown as Record<string, any>).kunai) || 0) < 6) {
+      score += 0.35;
+    }
 
     // Initiative / threat-range discipline: avoid walking into opp optimal band or lethal spike range and passing
     if (macro.payload.followUpStrike) {
@@ -2429,6 +2448,9 @@ export function scoreNeutralActionQuick(
   if (t === 'prepare') {
     if (player.reshuffleUsed && player.deck.length <= 3) return -2.5;
     let score = 0.35 + (player.hand.length <= 3 ? 0.75 : player.hand.length >= maxHand - 1 ? -0.9 : 0.1);
+    if (charDef && charDef.usesWhirlwind) {
+      score += (player as unknown as Record<string, any>).whirlwindPos == null ? 0.55 : 0.25;
+    }
     const effOptimalMax = opp.chargedCard ? Math.min(4, oppBand.optimalMax + 1) : oppBand.optimalMax;
     if (isOppLethalAt(dist)) {
       score -= 2.25;
@@ -2494,6 +2516,9 @@ export function scoreNeutralActionQuick(
           score -= 0.45;
         }
       }
+    }
+    if (charDef && charDef.hasKunai && (macro.forceCost || 0) >= 1 && (Number((player as unknown as Record<string, any>).kunai) || 0) < 6) {
+      score += 0.35;
     }
     if (curReach.maxPow >= opp.life && !macro.payload.followUpStrike) score -= 2.2;
     if (mustStrikeToKeepExceed && !macro.payload.followUpStrike) score -= 1.8;
