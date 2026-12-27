@@ -763,23 +763,35 @@ function evalMatchup(opts) {
 // Jin, Noel, Iron Tager, Nu-13, Anji, May, Ramlethal). Executes the character's
 // setTimeOption.apply against a lightweight dummy state so ai.js never branches
 // on characterKey names.
-function simulateSetTimeOptionEffects(characterKey, exceeded, card, isInitiator) {
+function simulateSetTimeOptionEffects(characterKey, exceeded, card, isInitiator, choiceKey = null) {
   const char = characterKey && CHARACTERS[characterKey];
-  const opt = char && char.setTimeOption;
+  const opt = (card && card.setTimeOption) || (char && char.setTimeOption);
   if (!opt) return null;
   if (opt.initiatorOnly && !isInitiator) return null;
   const cost = opt.cost || {};
-  const dummyPlayer = { characterKey, exceeded: !!exceeded, strikeState: {} };
+  const dummyPlayer = { characterKey, exceeded: !!exceeded, life: 30, strikeState: {} };
   const dummyOpponent = {};
   let pullBefore = 0;
   let drawAfter = 0;
   const dummyEngine = {
+    range() { return 3; },
     pullTowardWithoutPassing(_opp, _p, amt) { pullBefore += amt || 0; },
     draw(_p, n) { drawAfter += n || 0; },
+    logMsg() {},
   };
+  if (typeof opt.available === 'function') {
+    try {
+      if (!opt.available(dummyEngine, dummyPlayer, card)) return null;
+    } catch (_e) {
+      return null;
+    }
+  }
+  const choices = typeof opt.choices === 'function'
+    ? (opt.choices(dummyEngine, dummyPlayer, card) || [])
+    : (Array.isArray(opt.choices) ? opt.choices : null);
   try {
     if (typeof opt.apply === 'function') {
-      opt.apply(dummyEngine, dummyPlayer, dummyOpponent, card);
+      opt.apply(dummyEngine, dummyPlayer, dummyOpponent, card, choiceKey);
     }
     if (typeof dummyPlayer.strikeState.setOptionAfter === 'function') {
       dummyPlayer.strikeState.setOptionAfter(dummyEngine, dummyPlayer);
@@ -789,6 +801,8 @@ function simulateSetTimeOptionEffects(characterKey, exceeded, card, isInitiator)
   }
   const statMods = dummyPlayer.strikeState.setOptionStatMods || {};
   const rangeBonus = dummyPlayer.strikeState.setOptionRangeBonus || 0;
+  const rangeMinBonus = dummyPlayer.strikeState.setOptionRangeMinBonus || 0;
+  const stunImmune = !!dummyPlayer.strikeState.setOptionStunImmune;
   return {
     cost,
     text: typeof opt.text === 'function' ? opt.text(dummyPlayer) : (opt.text || ''),
@@ -797,6 +811,9 @@ function simulateSetTimeOptionEffects(characterKey, exceeded, card, isInitiator)
     arm: statMods.arm || 0,
     grd: statMods.grd || 0,
     rangeBonus,
+    rangeMinBonus,
+    stunImmune,
+    choices,
     pullBefore,
     drawAfter,
   };
@@ -865,17 +882,22 @@ function simulateCharacterStrikeHooks(characterKey, card, exceeded, isInitiator,
   return out;
 }
 
-function characterStrikePassives(card, characterKey, exceeded, isInitiator, boostCount = 0, dist = null) {
+function characterStrikePassives(card, characterKey, exceeded, isInitiator, boostCount = 0, dist = null, extraInfo = null) {
   const out = { pow: 0, spd: 0, arm: 0, grd: 0, rangeBonus: 0, rangeMinBonus: 0 };
   const char = characterKey && CHARACTERS[characterKey];
   if (!char || !card) return out;
-  const dummy = { exceeded: !!exceeded, boostsInPlay: new Array(boostCount || 0) };
+  const dummy = {
+    exceeded: !!exceeded,
+    boostsInPlay: new Array(boostCount || 0),
+    turnState: (extraInfo && extraInfo.turnState) || {},
+  };
   if (card.type === 'normal' && char.normalsStatMods) {
     const nm = char.normalsStatMods(dummy) || {};
     out.pow += nm.pow || 0; out.spd += nm.spd || 0; out.arm += nm.arm || 0; out.grd += nm.grd || 0;
   }
   if (char.attackStatMods) {
-    const am = char.attackStatMods(dummy, card, { initiator: !!isInitiator, fromWildSwing: false }) || {};
+    const info = Object.assign({ initiator: !!isInitiator, fromWildSwing: false, dist, oppAtEdge: false }, extraInfo || {});
+    const am = char.attackStatMods(dummy, card, info) || {};
     out.pow += am.pow || 0; out.spd += am.spd || 0; out.arm += am.arm || 0; out.grd += am.grd || 0;
   }
   // Range-1 initiator passive (Potemkin Innate/Exceed: +1/+2 POW and +1/+2 ARM at Range 1).
@@ -1165,8 +1187,8 @@ function evalMatchupDetail({
   const oppFreeCritFromBoost = hasConditionalFreeCrit(oppCard, ob, oppChar, oppExceeded, !iInitiated);
   const myEdge = vegaEdgeGrant(myCard, myCharacterKey, myPos, myExceeded);
   const oppEdge = vegaEdgeGrant(oppCard, oppCharacterKey, oppPos, oppExceeded);
-  const myPass = characterStrikePassives(myCard, myCharacterKey, myExceeded, iInitiated, mb.boostCount || 0, dist);
-  const oppPass = characterStrikePassives(oppCard, oppCharacterKey, oppExceeded, !iInitiated, ob.boostCount || 0, dist);
+  const myPass = characterStrikePassives(myCard, myCharacterKey, myExceeded, iInitiated, mb.boostCount || 0, dist, { oppAtEdge: isAtEdgePos(oppPos) });
+  const oppPass = characterStrikePassives(oppCard, oppCharacterKey, oppExceeded, !iInitiated, ob.boostCount || 0, dist, { oppAtEdge: isAtEdgePos(myPos) });
   const myLive = evalLiveMods(myCard, myCharacterKey, myExceeded, mb, iInitiated, myGaugeCount, myHandCount);
   const oppLive = evalLiveMods(oppCard, oppCharacterKey, oppExceeded, ob, !iInitiated, oppGaugeCount, oppHandCount);
   const myRoleBoost = (iInitiated ? mb.initiatorStatMods : mb.defenderStatMods) || {};
@@ -1177,18 +1199,20 @@ function evalMatchupDetail({
     + (oppCard.hooks?.spdBonusIfInitiating && !iInitiated ? oppCard.hooks.spdBonusIfInitiating : 0);
   const myPow = myCard.pow + mb.pow + (myRoleBoost.pow || 0) + (myLive.pow || 0) + myPass.pow + (mb.powPerGaugeCardMax ? Math.min(mb.powPerGaugeCardMax, myGaugeCount) : 0)
     + (myEdge.pow || 0) + (myCard.hooks?.powBonusIfInitiating && iInitiated ? myCard.hooks.powBonusIfInitiating : 0)
+    + (myCard.hooks?.powBonusIfDefending && !iInitiated ? myCard.hooks.powBonusIfDefending : 0)
     + (myCard.hooks?.powBonusIfOwnContinuousBoost && mb.hasOwnContinuousBoost ? myCard.hooks.powBonusIfOwnContinuousBoost : 0)
     + (ob.opponentPowMod || 0);
   const oppPow = oppCard.pow + ob.pow + (oppRoleBoost.pow || 0) + (oppLive.pow || 0) + oppPass.pow + (ob.powPerGaugeCardMax ? Math.min(ob.powPerGaugeCardMax, oppGaugeCount) : 0)
     + (oppEdge.pow || 0) + (oppCard.hooks?.powBonusIfInitiating && !iInitiated ? oppCard.hooks.powBonusIfInitiating : 0)
+    + (oppCard.hooks?.powBonusIfDefending && iInitiated ? oppCard.hooks.powBonusIfDefending : 0)
     + (oppCard.hooks?.powBonusIfOwnContinuousBoost && ob.hasOwnContinuousBoost ? oppCard.hooks.powBonusIfOwnContinuousBoost : 0)
     + (mb.opponentPowMod || 0);
   const myArm = (myCard.hooks && myCard.hooks.selfArmorZero) ? 0 : (myCard.arm + mb.arm + (myRoleBoost.arm || 0) + (myLive.arm || 0) + myPass.arm + (myCard.hooks?.armBonusIfDefending && !iInitiated ? myCard.hooks.armBonusIfDefending : 0));
   const oppArm = (oppCard.hooks && oppCard.hooks.selfArmorZero) ? 0 : (oppCard.arm + ob.arm + (oppRoleBoost.arm || 0) + (oppLive.arm || 0) + oppPass.arm + (oppCard.hooks?.armBonusIfDefending && iInitiated ? oppCard.hooks.armBonusIfDefending : 0));
   const myBaseGrd = myCard.guardEqualsHandSize ? (myHandCount != null ? myHandCount : 4) : (myCard.grd || 0);
   const oppBaseGrd = oppCard.guardEqualsHandSize ? (oppHandCount != null ? oppHandCount : 4) : (oppCard.grd || 0);
-  const myGrd = myBaseGrd + mb.grd + (myRoleBoost.grd || 0) + (myLive.grd || 0) + myPass.grd;
-  const oppGrd = oppBaseGrd + ob.grd + (oppRoleBoost.grd || 0) + (oppLive.grd || 0) + oppPass.grd;
+  const myGrd = myBaseGrd + mb.grd + (myRoleBoost.grd || 0) + (myLive.grd || 0) + myPass.grd + (myCard.hooks?.grdBonusIfDefending && !iInitiated ? myCard.hooks.grdBonusIfDefending : 0);
+  const oppGrd = oppBaseGrd + ob.grd + (oppRoleBoost.grd || 0) + (oppLive.grd || 0) + oppPass.grd + (oppCard.hooks?.grdBonusIfDefending && iInitiated ? oppCard.hooks.grdBonusIfDefending : 0);
   const myIgnoreArmor = !!(myCard.hooks && myCard.hooks.ignoreArmor) || mb.ignoreArmor;
   const oppIgnoreArmor = !!(oppCard.hooks && oppCard.hooks.ignoreArmor) || ob.ignoreArmor;
   const myIgnoreGuard = !!(myCard.hooks && myCard.hooks.ignoreGuard) || !!mb.ignoreGuard;
@@ -1682,19 +1706,34 @@ function evalMatchupDetail({
     setTimeGaugeCost: 0,
   };
 
-  // ---- Declarative Set-Time Option modeling (Anji, May, Ramlethal, Nu-13, Jin, Noel, Tager) ----
-  if (!_skipSetTimeOption && myChar && myChar.setTimeOption && !myCard.alwaysMiss) {
-    const eff = simulateSetTimeOptionEffects(myCharacterKey, myExceeded, myCard, iInitiated);
-    if (eff) {
-      const canPayGauge = !eff.cost.gauge || (myGaugeCount || 0) >= eff.cost.gauge;
-      const canPayForce = !eff.cost.force || (myForceAvailable == null ? true : myForceAvailable >= eff.cost.force);
-      if (canPayGauge && canPayForce) {
+  // ---- Declarative Set-Time Option modeling (Season 5, GGST, Final Fight) ----
+  const hasSetTimeOpt = !!(myCard.setTimeOption || (myChar && myChar.setTimeOption));
+  if (!_skipSetTimeOption && hasSetTimeOpt && !myCard.alwaysMiss) {
+    const baseEff = simulateSetTimeOptionEffects(myCharacterKey, myExceeded, myCard, iInitiated);
+    if (baseEff) {
+      const choiceKeys = (Array.isArray(baseEff.choices) && baseEff.choices.length > 0)
+        ? baseEff.choices.map(ch => ch.key)
+        : [null];
+      let bestPaidResult = null;
+      let bestPaidNet = baseResult.value + 0.05;
+      for (const cKey of choiceKeys) {
+        const eff = cKey != null
+          ? simulateSetTimeOptionEffects(myCharacterKey, myExceeded, myCard, iInitiated, cKey)
+          : baseEff;
+        if (!eff) continue;
+        const canPayGauge = !eff.cost.gauge || (myGaugeCount || 0) >= eff.cost.gauge;
+        const canPayForce = !eff.cost.force || (myForceAvailable == null ? true : myForceAvailable >= eff.cost.force);
+        const canPayLife = !eff.cost.life || myLife == null || myLife > eff.cost.life;
+        if (!canPayGauge || !canPayForce || !canPayLife) continue;
         const modCard = Object.assign({}, myCard, {
           pow: (myCard.pow || 0) + eff.pow,
           spd: (myCard.spd || 0) + eff.spd,
           arm: (myCard.arm || 0) + eff.arm,
           grd: (myCard.grd || 0) + eff.grd,
-          range: myCard.range ? [myCard.range[0] + (eff.rangeMinBonus || 0), myCard.range[1] + eff.rangeBonus] : myCard.range,
+          range: myCard.range
+            ? [Math.max(1, myCard.range[0] + (eff.rangeMinBonus || 0)), myCard.range[1] + eff.rangeBonus]
+            : myCard.range,
+          hooks: eff.stunImmune ? Object.assign({}, myCard.hooks || {}, { stunImmune: true }) : myCard.hooks,
         });
         let modOppPos = oppPos;
         if (eff.pullBefore > 0 && dist > 1) {
@@ -1709,7 +1748,8 @@ function evalMatchupDetail({
           myGaugeCount: Math.max(0, (myGaugeCount || 0) - (eff.cost.gauge || 0)),
           oppGaugeCount,
           eddiePositions,
-          myLife, oppLife,
+          myLife: eff.cost.life && myLife != null ? Math.max(1, myLife - eff.cost.life) : myLife,
+          oppLife,
           myForceAvailable,
           mySetTimeForcePrice,
           myHandCount, oppHandCount,
@@ -1718,18 +1758,23 @@ function evalMatchupDetail({
           _forceMyCritical,
           _skipSetTimeOption: true,
         });
-        const resourcePrice = (eff.cost.force || 0) * mySetTimeForcePrice + (eff.cost.gauge || 0) * GAUGE_POINT_VALUE;
+        const resourcePrice = (eff.cost.force || 0) * mySetTimeForcePrice +
+          (eff.cost.gauge || 0) * GAUGE_POINT_VALUE +
+          (eff.cost.life || 0) * 0.65;
         const drawBonus = (eff.drawAfter || 0) * 0.55;
         const paidNetValue = paidDetail.value + drawBonus - resourcePrice;
-        if (paidNetValue > baseResult.value + 0.05) {
-          return Object.assign({}, paidDetail, {
+        if (paidNetValue > bestPaidNet) {
+          bestPaidNet = paidNetValue;
+          bestPaidResult = Object.assign({}, paidDetail, {
             value: paidNetValue,
             setTimeOptionRecommended: true,
             setTimeForceCost: eff.cost.force || 0,
             setTimeGaugeCost: eff.cost.gauge || 0,
+            setTimeChoiceKey: cKey,
           });
         }
       }
+      if (bestPaidResult) return bestPaidResult;
     }
   }
 
@@ -7198,9 +7243,12 @@ function isNativeActionLegal(action, me, opp, canExceed) {
 
 function shouldPaySetTimeOption({ player, oppPublic, card, isInitiator, boostMods = null, rng = null }) {
   const effRng = typeof rng === 'function' ? rng : _fallbackAiRng();
-  if (!player || !card || card.alwaysMiss) return { pay: false, forceUids: null, netGain: -Infinity };
-  const eff = simulateSetTimeOptionEffects(player.characterKey, player.exceeded, card, isInitiator);
-  if (!eff) return { pay: false, forceUids: null, netGain: -Infinity };
+  if (!player || !card || card.alwaysMiss) return { pay: false, forceUids: null, choiceKey: null, netGain: -Infinity };
+  const baseEff = simulateSetTimeOptionEffects(player.characterKey, player.exceeded, card, isInitiator);
+  if (!baseEff) return { pay: false, forceUids: null, choiceKey: null, netGain: -Infinity };
+  if (baseEff.cost.life && player.life <= baseEff.cost.life) {
+    return { pay: false, forceUids: null, choiceKey: null, netGain: -Infinity };
+  }
   const dist = oppPublic ? Math.abs(player.pos - oppPublic.pos) : 3;
   const myGauge = (player.gauge || []).length;
   const char = CHARACTERS[player.characterKey];
@@ -7210,27 +7258,31 @@ function shouldPaySetTimeOption({ player, oppPublic, card, isInitiator, boostMod
   let chosenForceUids = null;
   let resourcePrice = 0;
 
-  if (eff.cost.gauge) {
-    if (myGauge < eff.cost.gauge) return { pay: false, forceUids: null, netGain: -Infinity };
+  if (baseEff.cost.gauge) {
+    if (myGauge < baseEff.cost.gauge) return { pay: false, forceUids: null, choiceKey: null, netGain: -Infinity };
     const exceedCost = (char && char.exceedCost) || 3;
-    const exceedShortfall = (!player.exceeded && myGauge - eff.cost.gauge < exceedCost && !lethalEmergency)
+    const exceedShortfall = (!player.exceeded && myGauge - baseEff.cost.gauge < exceedCost && !lethalEmergency)
       ? 1.5
       : 1.0;
-    resourcePrice += eff.cost.gauge * GAUGE_POINT_VALUE * exceedShortfall;
+    resourcePrice += baseEff.cost.gauge * GAUGE_POINT_VALUE * exceedShortfall;
   }
 
-  if (eff.cost.force) {
+  if (baseEff.cost.force) {
     const picked = pickForceCardsMRVWithCost(
       player,
-      eff.cost.force,
+      baseEff.cost.force,
       card.uid != null ? [card.uid] : [],
       { dist, lethalEmergency }
     );
     if (!picked || !Array.isArray(picked.uids) || !picked.uids.length) {
-      return { pay: false, forceUids: null, netGain: -Infinity };
+      return { pay: false, forceUids: null, choiceKey: null, netGain: -Infinity };
     }
     chosenForceUids = picked.uids;
     resourcePrice += picked.totalCost * 0.45;
+  }
+
+  if (baseEff.cost.life) {
+    resourcePrice += baseEff.cost.life * (player.life <= 6 ? 1.15 : 0.65);
   }
 
   const mb = boostMods || boostModsFromKeys((player.boostsInPlay || []).map(b => b.card ? b.card.key : b));
@@ -7240,20 +7292,7 @@ function shouldPaySetTimeOption({ player, oppPublic, card, isInitiator, boostMod
     ? answers
     : [{ card: { key: 'sweep', name: 'Sweep', type: 'normal', range: [1, 3], pow: 5, spd: 2, arm: 0, grd: 4 }, prior: 1 }];
 
-  const modCard = Object.assign({}, card, {
-    pow: (card.pow || 0) + eff.pow,
-    spd: (card.spd || 0) + eff.spd,
-    arm: (card.arm || 0) + eff.arm,
-    grd: (card.grd || 0) + eff.grd,
-    range: card.range ? [card.range[0], card.range[1] + eff.rangeBonus] : card.range,
-  });
   const oppPos = oppPublic ? oppPublic.pos : (player.pos + dist);
-  let modOppPos = oppPos;
-  if (eff.pullBefore > 0 && dist > 1) {
-    const pullSteps = Math.min(eff.pullBefore, dist - 1);
-    modOppPos = oppPos > player.pos ? oppPos - pullSteps : oppPos + pullSteps;
-  }
-
   const eddiePositions = {
     mine: player.eddiePos != null ? player.eddiePos : null,
     theirs: oppPublic && oppPublic.eddiePos != null ? oppPublic.eddiePos : null,
@@ -7261,7 +7300,6 @@ function shouldPaySetTimeOption({ player, oppPublic, card, isInitiator, boostMod
   const oppGauge = (oppPublic && oppPublic.gaugeKeys ? oppPublic.gaugeKeys.length : 0);
 
   let baseEv = 0;
-  let paidEv = 0;
   for (const ans of oppCards) {
     const w = ans.prior != null ? ans.prior : (1 / oppCards.length);
     const baseD = evalMatchupDetail({
@@ -7273,25 +7311,64 @@ function shouldPaySetTimeOption({ player, oppPublic, card, isInitiator, boostMod
       eddiePositions, myLife: player.life, oppLife,
       _skipSetTimeOption: true,
     });
-    const paidD = evalMatchupDetail({
-      myCard: modCard, myPos: player.pos, myBoostMods: mb,
-      oppCard: ans.card, oppPos: modOppPos, oppBoostMods: ob,
-      iInitiated: !!isInitiator, myExceeded: !!player.exceeded, oppExceeded: !!(oppPublic && oppPublic.exceeded),
-      myCharacterKey: player.characterKey, oppCharacterKey: oppPublic ? oppPublic.characterKey : null,
-      myGaugeCount: Math.max(0, myGauge - (eff.cost.gauge || 0)), oppGaugeCount: oppGauge,
-      eddiePositions, myLife: player.life, oppLife,
-      _skipSetTimeOption: true,
-    });
     baseEv += w * baseD.value;
-    paidEv += w * paidD.value;
   }
 
-  const drawBonus = (eff.drawAfter || 0) * 0.55;
-  const netGain = (paidEv + drawBonus - resourcePrice) - baseEv;
+  const choiceKeys = (Array.isArray(baseEff.choices) && baseEff.choices.length > 0)
+    ? baseEff.choices.map(ch => ch.key)
+    : [null];
+  let bestPaidNet = -Infinity;
+  let bestChoiceKey = null;
+
+  for (const cKey of choiceKeys) {
+    const eff = cKey != null
+      ? simulateSetTimeOptionEffects(player.characterKey, player.exceeded, card, isInitiator, cKey)
+      : baseEff;
+    if (!eff) continue;
+    const modCard = Object.assign({}, card, {
+      pow: (card.pow || 0) + eff.pow,
+      spd: (card.spd || 0) + eff.spd,
+      arm: (card.arm || 0) + eff.arm,
+      grd: (card.grd || 0) + eff.grd,
+      range: card.range
+        ? [Math.max(1, card.range[0] + (eff.rangeMinBonus || 0)), card.range[1] + eff.rangeBonus]
+        : card.range,
+      hooks: eff.stunImmune ? Object.assign({}, card.hooks || {}, { stunImmune: true }) : card.hooks,
+    });
+    let modOppPos = oppPos;
+    if (eff.pullBefore > 0 && dist > 1) {
+      const pullSteps = Math.min(eff.pullBefore, dist - 1);
+      modOppPos = oppPos > player.pos ? oppPos - pullSteps : oppPos + pullSteps;
+    }
+    let paidEv = 0;
+    for (const ans of oppCards) {
+      const w = ans.prior != null ? ans.prior : (1 / oppCards.length);
+      const paidD = evalMatchupDetail({
+        myCard: modCard, myPos: player.pos, myBoostMods: mb,
+        oppCard: ans.card, oppPos: modOppPos, oppBoostMods: ob,
+        iInitiated: !!isInitiator, myExceeded: !!player.exceeded, oppExceeded: !!(oppPublic && oppPublic.exceeded),
+        myCharacterKey: player.characterKey, oppCharacterKey: oppPublic ? oppPublic.characterKey : null,
+        myGaugeCount: Math.max(0, myGauge - (eff.cost.gauge || 0)), oppGaugeCount: oppGauge,
+        eddiePositions,
+        myLife: eff.cost.life ? Math.max(1, player.life - eff.cost.life) : player.life,
+        oppLife,
+        _skipSetTimeOption: true,
+      });
+      paidEv += w * paidD.value;
+    }
+    const drawBonus = (eff.drawAfter || 0) * 0.55;
+    const paidNet = (paidEv + drawBonus - resourcePrice) - baseEv;
+    if (paidNet > bestPaidNet) {
+      bestPaidNet = paidNet;
+      bestChoiceKey = cKey;
+    }
+  }
+
   return {
-    pay: netGain > 0.05,
+    pay: bestPaidNet > 0.05,
     forceUids: chosenForceUids,
-    netGain,
+    choiceKey: bestChoiceKey,
+    netGain: bestPaidNet,
   };
 }
 
@@ -7976,7 +8053,7 @@ function formatPlanActionLabel(action, mePublicFull, dist) {
     case 'burst': return 'Burst Action';
     case 'action': {
       const ch = mePublicFull && CHARACTERS[mePublicFull.characterKey];
-      const lbl = (ch && ch.action && ch.action.label) || 'Character Action';
+      const lbl = (ch && ch.action && (typeof ch.action.label === 'function' ? ch.action.label(mePublicFull) : ch.action.label)) || 'Character Action';
       return `${lbl}${action.direction ? ` (${action.direction})` : ''}`;
     }
     case 'move': {
@@ -8883,7 +8960,7 @@ function adviseClassicTurn({ mePublicFull, oppPublic, canExceed, myBoostMods, rn
       }
       case 'action': {
         const char = CHARACTERS[mePublicFull.characterKey] || {};
-        const lbl = (char.action && char.action.label) || 'Character Action';
+        const lbl = (char.action && (typeof char.action.label === 'function' ? char.action.label(mePublicFull) : char.action.label)) || 'Character Action';
         const dirText = act.direction ? ` (${act.direction})` : '';
         const need = winner.need || 0;
         const pay = winner.payment;
@@ -9432,7 +9509,7 @@ function adviseCurrentDecision({ mode, meFull, oppPublic, engine = null, sel = n
       why: wants
         ? `The bonus (${s.text || 'Innate'}) improves this Strike's expected exchange beyond its resource cost.`
         : 'Saving your Gauge/Force outweighs the marginal gain on this Strike.',
-      exec: { kind: 'set_time_option', accept: wants, forceUids: payPlan ? [...payPlan.uids] : [] },
+      exec: { kind: 'set_time_option', accept: wants, choiceKey: dec && dec.choiceKey ? dec.choiceKey : null, forceUids: payPlan ? [...payPlan.uids] : [] },
       math: payPlan ? { costBreakdown: payPlan.costBreakdown } : null,
     });
   }

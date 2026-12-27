@@ -60,6 +60,7 @@ export interface CardDescriptor {
   readonly rangeMaxBonusIfInitiating: number;
   readonly fuhaRangeMaxBonus?: number;
   readonly rangeIncludeIfSideSwapped?: boolean;
+  readonly rangeExclude?: readonly number[];
   readonly missOnSideSwap?: boolean;
   readonly freeIfEmptyHand?: boolean;
   readonly movesEddieToSelf?: boolean;
@@ -677,7 +678,10 @@ export class CardPool {
     const critHi = hasCritGauge && (card.criticalRangeMinBonus || card.criticalRangeMaxBonus)
       ? hi + (card.criticalRangeMaxBonus ?? 0)
       : hi;
-    const inBand = (d: number): boolean => (d >= lo && d <= hi) || (d >= critLo && d <= critHi);
+    const hasRangeBoost = (boostMods?.rangeMaxBonus ?? 0) > 0 || (boostMods?.rangeMinBonus ?? 0) !== 0;
+    const rangeExclude = !hasRangeBoost && card.rangeExclude && card.rangeExclude.length > 0 ? card.rangeExclude : null;
+    const inBand = (d: number): boolean =>
+      !(rangeExclude && rangeExclude.includes(d)) && ((d >= lo && d <= hi) || (d >= critLo && d <= critHi));
     const rawExceedPull = opts?.oppExceeded ? this.beforeOptionalForceSpendForPull : 0;
     const hasSpareForceForPull =
       rawExceedPull > 0 &&

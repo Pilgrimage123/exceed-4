@@ -153,7 +153,7 @@ test('Portrait Manifest covers all non-pending CHARACTERS with valid Source Art 
   }
 });
 
-test('All Fighter Portraits are valid JPEGs with expected dimensions, no NaN/undefined, and zero drift on locked fighters', () => {
+test('All Fighter Portraits are valid WebPs with expected dimensions, no NaN/undefined, and zero drift on locked fighters', () => {
   const { characters, photos, headshots, manifest } = loadPortraitsAndRoster();
 
   for (const key of Object.keys(characters)) {
@@ -165,12 +165,10 @@ test('All Fighter Portraits are valid JPEGs with expected dimensions, no NaN/und
       ['Full Portrait', fullUri],
       ['Headshot', hsUri],
     ] as const) {
-      const { buf } = resolvePortraitAsset(uri, 'image/jpeg');
-      assert.ok(buf.length > 5000, `${key} ${kind} JPEG buffer unexpectedly small (${buf.length} bytes)`);
-      assert.equal(buf[buf.length - 2], 0xff, `${key} ${kind} missing JPEG EOI 0xFF`);
-      assert.equal(buf[buf.length - 1], 0xd9, `${key} ${kind} missing JPEG EOI 0xD9`);
+      const { buf } = resolvePortraitAsset(uri, 'image/webp');
+      assert.ok(buf.length > 5000, `${key} ${kind} WebP buffer unexpectedly small (${buf.length} bytes)`);
 
-      const dim = parseJpegDimensions(buf);
+      const dim = parseWebpDimensions(buf);
       if (kind === 'Full Portrait') {
         const isLegacyVertical = dim.width === 480 && dim.height >= 480;
         const isSquareScale = dim.height === 720 && dim.width >= 660 && dim.width <= 760;
@@ -186,8 +184,8 @@ test('All Fighter Portraits are valid JPEGs with expected dimensions, no NaN/und
 
     const entry = manifest.fighters[key];
     if (entry.locked && entry.status === 'approved') {
-      assert.equal(resolvePortraitAsset(fullUri, 'image/jpeg').canonicalHash, entry.fullHash, `Locked Full Portrait hash drift detected for ${key}`);
-      assert.equal(resolvePortraitAsset(hsUri, 'image/jpeg').canonicalHash, entry.headshotHash, `Locked Headshot hash drift detected for ${key}`);
+      assert.equal(resolvePortraitAsset(fullUri, 'image/webp').canonicalHash, entry.fullHash, `Locked Full Portrait hash drift detected for ${key}`);
+      assert.equal(resolvePortraitAsset(hsUri, 'image/webp').canonicalHash, entry.headshotHash, `Locked Headshot hash drift detected for ${key}`);
     }
   }
 });
@@ -526,16 +524,12 @@ test('analyzeActionEnergy enforces Over-the-Top Action Energy silhouette, wing b
 });
 
 test('PortraitTester preserves Original Cammy as Universal Reference alongside Live 1:1 Cammy and selectable roster fighters', () => {
-  const refRawPath = path.join(ROOT, 'assets', 'portraits', 'reference', 'cammy_original.png');
-  assert.ok(fs.existsSync(refRawPath), 'Original Cammy raw reference must be preserved at assets/portraits/reference/cammy_original.png');
-  assert.ok(fs.statSync(refRawPath).size > 100_000, 'Original Cammy raw reference file unexpectedly small');
-
   const { characters, photos, headshots } = loadPortraitsAndRoster();
-  // All non-pending live roster portraits are now unified at 1:1 square scale (720x720)
+  // All non-pending live roster portraits are unified at 1:1 square scale (720x720)
   for (const key of Object.keys(characters)) {
     if (PENDING_PORTRAIT_KEYS.has(key)) continue;
-    const { buf } = resolvePortraitAsset(photos[key], 'image/jpeg');
-    const dim = parseJpegDimensions(buf);
+    const { buf } = resolvePortraitAsset(photos[key], 'image/webp');
+    const dim = parseWebpDimensions(buf);
     assert.equal(dim.height, 720, `Expected 1:1 720px height for live fighter ${key} (got ${dim.width}x${dim.height})`);
   }
 
@@ -548,11 +542,11 @@ test('PortraitTester preserves Original Cammy as Universal Reference alongside L
   vm.runInNewContext(testerCode + '\nthis.TESTER_ALT_PORTRAITS=TESTER_ALT_PORTRAITS;this.PortraitTester=PortraitTester;', ctx);
 
   const orig = ctx.TESTER_ALT_PORTRAITS?.cammy_original;
-  const origFull = resolvePortraitAsset(orig?.full, 'image/jpeg');
-  const origHs = resolvePortraitAsset(orig?.headshot, 'image/jpeg');
+  const origFull = resolvePortraitAsset(orig?.full, 'image/webp');
+  const origHs = resolvePortraitAsset(orig?.headshot, 'image/webp');
   assert.ok(origFull.buf.length > 5000, 'PortraitTester must provide Original Cammy full reference');
   assert.ok(origHs.buf.length > 5000, 'PortraitTester must provide Original Cammy headshot reference');
-  const origDim = parseJpegDimensions(origFull.buf);
+  const origDim = parseWebpDimensions(origFull.buf);
   assert.equal(origDim.width, 480, `Expected preserved Original Cammy width 480 (got ${origDim.width})`);
   assert.ok(origDim.height >= 700, `Expected preserved Original Cammy 2:3 height >= 700 (got ${origDim.height})`);
   assert.notEqual(orig.full, photos.cammy, 'Original Cammy reference must remain distinct from Live 1:1 Cammy redraw');
@@ -563,36 +557,46 @@ test('PortraitTester preserves Original Cammy as Universal Reference alongside L
   assert.equal(ctx.PortraitTester.state.compareKey, 'millia');
 });
 
-test('Fast WebP portrait delivery variants exist for all fighters and reduce transfer size', () => {
+test('Single-source WebP asset suite keeps public/assets compact with zero redundant raw/archive/fast duplicates', () => {
   const { characters, manifest } = loadPortraitsAndRoster();
-  const fastRoot = path.join(ROOT, 'public', 'assets', 'portraits', 'fast');
   const keys = Object.keys(characters).filter(k => !PENDING_PORTRAIT_KEYS.has(k));
   assert.equal(keys.length, Object.keys(manifest.fighters).length);
 
-  let origBytes = 0;
-  let fastBytes = 0;
-
+  let totalBytes = 0;
   for (const key of keys) {
-    const checks: Array<[string, string]> = [
-      [path.join(ROOT, 'public', 'assets', 'portraits', 'photos', `${key}.jpg`), path.join(fastRoot, 'photos', `${key}.webp`)],
-      [path.join(ROOT, 'public', 'assets', 'portraits', 'headshots', `${key}.jpg`), path.join(fastRoot, 'headshots', `${key}.webp`)],
-      [path.join(ROOT, 'public', 'assets', 'portraits', 'popouts', `${key}_base.webp`), path.join(fastRoot, 'popouts', `${key}_base.webp`)],
-      [path.join(ROOT, 'public', 'assets', 'portraits', 'popouts', `${key}_overhang.webp`), path.join(fastRoot, 'popouts', `${key}_overhang.webp`)],
-    ];
-    for (const [srcPath, dstPath] of checks) {
-      assert.ok(fs.existsSync(dstPath), `Missing fast WebP variant: ${dstPath}`);
-      const srcSize = fs.statSync(srcPath).size;
-      const dstBuf = fs.readFileSync(dstPath);
-      const dim = parseWebpDimensions(dstBuf);
-      assert.ok(dim.width >= 320 && dim.height >= 320, `Unexpected fast WebP dimensions for ${dstPath}: ${dim.width}x${dim.height}`);
-      assert.ok(dstBuf.length < srcSize, `Expected fast WebP (${dstBuf.length}B) to be smaller than canonical (${srcSize}B) for ${dstPath}`);
-      origBytes += srcSize;
-      fastBytes += dstBuf.length;
+    for (const rel of [
+      path.join('portraits', 'photos', `${key}.webp`),
+      path.join('portraits', 'headshots', `${key}.webp`),
+      path.join('portraits', 'popouts', `${key}_base.webp`),
+      path.join('portraits', 'popouts', `${key}_overhang.webp`),
+    ]) {
+      const p = path.join(ROOT, 'public', 'assets', rel);
+      assert.ok(fs.existsSync(p), `Missing canonical WebP asset: ${p}`);
+      totalBytes += fs.statSync(p).size;
     }
   }
 
-  assert.ok(fastBytes < origBytes * 0.45, `Expected fast WebP portrait suite to save >55% bytes (${fastBytes} vs ${origBytes})`);
+  for (const refFile of ['cammy_original_full.webp', 'cammy_original_headshot.webp', 'cammy_alt_full.webp', 'cammy_alt_headshot.webp']) {
+    const p = path.join(ROOT, 'public', 'assets', 'portraits', 'reference', refFile);
+    assert.ok(fs.existsSync(p), `Missing reference WebP: ${p}`);
+    totalBytes += fs.statSync(p).size;
+  }
+
+  const aiDir = path.join(ROOT, 'public', 'assets', 'aistudio');
+  for (const file of fs.readdirSync(aiDir)) {
+    if (!file.endsWith('.md')) {
+      assert.ok(file.endsWith('.webp'), `Expected compact WebP asset in public/assets/aistudio (got ${file})`);
+      totalBytes += fs.statSync(path.join(aiDir, file)).size;
+    }
+  }
+
+  assert.ok(totalBytes < 30 * 1024 * 1024, `Expected total image assets < 30 MB (got ${(totalBytes / 1024 / 1024).toFixed(2)} MB)`);
+  assert.equal(fs.existsSync(path.join(ROOT, 'public', 'assets', 'portraits', 'fast')), false, 'Duplicate fast/ directory must not exist');
+  assert.equal(fs.existsSync(path.join(ROOT, 'assets', 'portraits', 'archive')), false, 'Bloated archive/ directory must not exist');
+  assert.equal(fs.existsSync(path.join(ROOT, 'assets', 'portraits', 'raw')), false, 'Duplicate raw/ directory must not exist');
+  assert.equal(fs.existsSync(path.join(ROOT, 'src', 'assets')), false, 'Duplicate src/assets/ directory must not exist');
 });
+
 
 
 

@@ -11,6 +11,8 @@ import {
   CompiledBeliefModel,
   buildCardPoolFromRawData,
   buildOpponentBeliefForTier,
+  extractExtraOppBoostKeys,
+  extractOwnPublicBoostKeys,
   queryCardProbabilities,
 } from '../layer1/index.ts';
 import { scorePersonaStrikeBias } from '../layer3/persona.ts';
@@ -113,7 +115,7 @@ export function makeStrikeActionId(a: Omit<StrikeAction, 'id'>): string {
     (a.fromChargedCard ? '+ch' : '') +
     (a.spendCrit ? '+c' : '') +
     (a.faceUp ? '+f' : '') +
-    (a.spendSetTimeOption ? '+o' : '') +
+    (a.spendSetTimeOption ? (a.setTimeChoiceKey ? `+o_${a.setTimeChoiceKey}` : '+o') : '') +
     (a.fuhaSpent && a.fuhaSpent > 0 ? `+fu${a.fuhaSpent}` : '') +
     (a.kunaiMode && a.kunaiMode !== 'none' ? `+ku_${a.kunaiMode}` : '');
   return base + flags;
@@ -164,6 +166,11 @@ function actorHandSignature(player: Layer2EnginePlayer): string {
 function poisonCloudsSignature(player: Layer2EnginePlayer): string {
   if (!Array.isArray(player.poisonClouds) || player.poisonClouds.length === 0) return '-';
   return [...player.poisonClouds].sort((a, b) => a - b).join(',');
+}
+
+function minesSignature(player: Layer2EnginePlayer): string {
+  if (!Array.isArray(player.mines) || player.mines.length === 0) return '-';
+  return [...player.mines].sort((a, b) => a - b).join(',');
 }
 
 function continuousInDiscardSignature(player: Layer2EnginePlayer): string {
@@ -232,6 +239,8 @@ function buildCombatPrefix(
     oppTs.fangRetreatUsedThisTurn ? 1 : 0,
     meTs.scorpionPullDrawUsedThisTurn ? 1 : 0,
     oppTs.scorpionPullDrawUsedThisTurn ? 1 : 0,
+    meTs.movedActionThisTurn ? 1 : 0,
+    oppTs.movedActionThisTurn ? 1 : 0,
     meSs.focusActive ? 1 : 0,
     oppSs.focusActive ? 1 : 0,
     (me as Record<string, any>)._deusSummoned ? 1 : 0,
@@ -242,6 +251,8 @@ function buildCombatPrefix(
     opp.poisoned ? 1 : 0,
     poisonCloudsSignature(me),
     poisonCloudsSignature(opp),
+    minesSignature(me),
+    minesSignature(opp),
     Array.isArray(me.sealedCards) ? me.sealedCards.length : 0,
     Array.isArray(opp.sealedCards) ? opp.sealedCards.length : 0,
     Array.isArray(me.overdrive) ? me.overdrive.length : 0,
@@ -362,10 +373,11 @@ export function enumerateActorStrikeActions(
     const faceUpOptions: boolean[] = isInitiator && canFaceUpFn && canFaceUpFn(card) ? [false, true] : [false];
 
     const setOptOffer = engine.setTimeOptionFor(player, card, isInitiator);
-    const setOptOptions: boolean[] = [false];
+    const setOptVariants: { spend: boolean; choiceKey?: string | null }[] = [{ spend: false, choiceKey: null }];
     if (setOptOffer) {
       const optCost = setOptOffer.cost || {};
       const gaugeOk = !optCost.gauge || gaugeCount >= baseGauge + optCost.gauge;
+      const lifeOk = !optCost.life || player.life > optCost.life;
       // Ensure force cost can still be paid after committing card(s) and strike forceCost
       let remForce = remForceAfterCommit;
       if (fromChargedCard || (strikeForceCost === 0 && !optCost.force)) {
@@ -381,8 +393,14 @@ export function enumerateActorStrikeActions(
         for (const gc of player.gauge) remForce += engine.forceValueOfCard(gc);
       }
       const forceOk = !optCost.force || remForce - strikeForceCost >= optCost.force;
-      if (gaugeOk && forceOk) {
-        setOptOptions.push(true);
+      if (gaugeOk && forceOk && lifeOk) {
+        if (Array.isArray(setOptOffer.choices) && setOptOffer.choices.length > 0) {
+          for (const ch of setOptOffer.choices) {
+            setOptVariants.push({ spend: true, choiceKey: ch.key });
+          }
+        } else {
+          setOptVariants.push({ spend: true, choiceKey: null });
+        }
       }
     }
 
@@ -406,7 +424,8 @@ export function enumerateActorStrikeActions(
     for (const spendCrit of critOptions) {
       const critCost = spendCrit && !freeCrit ? 1 : 0;
       for (const faceUp of faceUpOptions) {
-        for (const spendSetTimeOption of setOptOptions) {
+        for (const setOptVar of setOptVariants) {
+          const spendSetTimeOption = setOptVar.spend;
           const optGauge = spendSetTimeOption && setOptOffer?.cost?.gauge ? setOptOffer.cost.gauge : 0;
           if (!fromChargedCard && baseGauge + critCost + optGauge > gaugeCount) continue;
           for (const fuhaSpent of fuhaOptions) {
@@ -420,6 +439,7 @@ export function enumerateActorStrikeActions(
                   spendCrit,
                   faceUp,
                   spendSetTimeOption,
+                  ...(spendSetTimeOption && setOptVar.choiceKey ? { setTimeChoiceKey: setOptVar.choiceKey } : {}),
                   ...(fromChargedCard ? { fromChargedCard: true } : {}),
                   ...(hasFuhaChar ? { fuhaSpent } : {}),
                   ...(hasKunaiChar ? { kunaiMode } : {}),
@@ -689,23 +709,29 @@ function enumerateOpponentCandidates(
       hasMechCrit;
     const canFaceUp = !!(oppIsInitiator && oppChar && typeof oppChar.canGoFaceUp === 'function' && oppChar.canGoFaceUp(probeCard));
     const setOptOffer = engine.setTimeOptionFor(opp, probeCard, oppIsInitiator);
-    let hasSetOpt = false;
+    const setOptVariants: { spend: boolean; choiceKey?: string | null }[] = [{ spend: false, choiceKey: null }];
     let setOptGauge = 0;
     if (setOptOffer) {
       const optCost = setOptOffer.cost || {};
       setOptGauge = optCost.gauge || 0;
       const gaugeOk = !setOptGauge || gaugeCount >= effGaugeCost + setOptGauge;
+      const lifeOk = !optCost.life || opp.life > optCost.life;
       // Opponent has at least 1 other card in hand/gauge if hand.length >= 2 or gauge.length >= 1
       const approxRemForce = approxRemForceSingle - oppStrikeForceCost;
       const forceOk = !optCost.force || approxRemForce >= optCost.force;
-      if (gaugeOk && forceOk) {
-        hasSetOpt = true;
+      if (gaugeOk && forceOk && lifeOk) {
+        if (Array.isArray(setOptOffer.choices) && setOptOffer.choices.length > 0) {
+          for (const ch of setOptOffer.choices) {
+            setOptVariants.push({ spend: true, choiceKey: ch.key });
+          }
+        } else {
+          setOptVariants.push({ spend: true, choiceKey: null });
+        }
       }
     }
 
     const critFlags = freeCrit && hasMechCrit ? [true] : (hasPaidCrit ? [false, true] : [false]);
     const faceUpFlags = canFaceUp ? [false, true] : [false];
-    const setOptFlags = hasSetOpt ? [false, true] : [false];
     const oppFuhaOptions: number[] = [0];
     if (oppFuhaStored > 0 && !probeCard.alwaysMiss) {
       if (probeCard.allowsExtraFuhaSpend) {
@@ -733,7 +759,8 @@ function enumerateOpponentCandidates(
     for (const spendCrit of critFlags) {
       const cCost = spendCrit && !freeCrit ? 1 : 0;
       for (const faceUp of faceUpFlags) {
-        for (const spendSetTimeOption of setOptFlags) {
+        for (const setOptVar of setOptVariants) {
+          const spendSetTimeOption = setOptVar.spend;
           const oCost = spendSetTimeOption ? setOptGauge : 0;
           if (!oppHasCharged && effGaugeCost + cCost + oCost > gaugeCount) continue;
           for (const fuhaSpent of oppFuhaOptions) {
@@ -749,6 +776,7 @@ function enumerateOpponentCandidates(
                     spendCrit,
                     faceUp,
                     spendSetTimeOption,
+                    ...(spendSetTimeOption && setOptVar.choiceKey ? { setTimeChoiceKey: setOptVar.choiceKey } : {}),
                     ...(oppHasCharged ? { fromChargedCard: true } : {}),
                     ...(oppHasFuhaChar ? { fuhaSpent } : {}),
                     ...(oppHasKunaiChar ? { kunaiMode } : {}),
@@ -779,6 +807,7 @@ function enumerateOpponentCandidates(
                     spendCrit,
                     faceUp,
                     spendSetTimeOption,
+                    ...(spendSetTimeOption && setOptVar.choiceKey ? { setTimeChoiceKey: setOptVar.choiceKey } : {}),
                     ...(oppHasCharged ? { fromChargedCard: true } : {}),
                     ...(oppHasFuhaChar ? { fuhaSpent } : {}),
                     ...(oppHasKunaiChar ? { kunaiMode } : {}),
@@ -965,7 +994,7 @@ function commitConcreteAction(
       fCost > 0
         ? selectCheapestForceUids(sim, player, opp, fCost, globals.CHARACTERS).uids
         : null;
-    sim.applySetTimeOption(player, opp, sel.card, chosenUids);
+    sim.applySetTimeOption(player, opp, sel.card, chosenUids, action.setTimeChoiceKey ?? null);
   }
   if (action.faceUp) {
     sel.faceUp = true;
@@ -1206,6 +1235,7 @@ function normalizeOpponentSnapshotForStrike(
   oppSnap: InformationSetSnapshot['opponent'],
   oppKnownFaceUpKey?: string | null,
   oppKnownFaceUpEx?: boolean,
+  extraOppBoostKeys?: readonly string[],
 ): InformationSetSnapshot['opponent'] & { revealedStrike?: readonly string[] } {
   const astralInHandOrPlay = oppSnap.astralState === 'in_hand' || oppSnap.astralState === 'public';
   const fatalityInHand = oppSnap.fatalityState === 'in_hand';
@@ -1217,7 +1247,7 @@ function normalizeOpponentSnapshotForStrike(
   };
   bump(oppSnap.discardKeys);
   bump(oppSnap.gaugeKeys);
-  bump(oppSnap.boostKeys);
+  bump(extractOwnPublicBoostKeys(oppSnap, oppPool, extraOppBoostKeys));
   bump(oppSnap.sealedKeys);
   bump(oppSnap.fuhaKeys);
   bump(oppSnap.overdriveKeys);
@@ -1353,11 +1383,13 @@ export function solveStrike(
     throw new Error(`Unknown opponent characterKey: ${infoSet.opponent.characterKey}`);
   }
   const oppPool = buildCardPoolFromRawData(oppChar, globals.NORMALS);
+  const extraOppBoostKeys = extractExtraOppBoostKeys(infoSet, oppPool, globals);
   const normOppSnap = normalizeOpponentSnapshotForStrike(
     oppPool,
     infoSet.opponent,
     opts.oppKnownFaceUpKey,
     opts.oppKnownFaceUpEx,
+    extraOppBoostKeys,
   );
   const effectiveInfoSet: InformationSetSnapshot =
     normOppSnap === infoSet.opponent ? infoSet : { ...infoSet, opponent: normOppSnap };

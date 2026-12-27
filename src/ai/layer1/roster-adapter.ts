@@ -69,12 +69,14 @@ export interface RawExceedCharacterDef {
  * extended with public sealed / overdrive / revealedStrike / deck-order metadata.
  */
 export interface EnginePublicSnapshot {
+  readonly id?: string;
   readonly characterKey: string;
   readonly handCount: number;
   readonly deckCount: number;
   readonly discardKeys: readonly string[];
   readonly gaugeKeys: readonly string[];
   readonly boostKeys: readonly string[];
+  readonly boostEntries?: readonly { readonly key: string; readonly ownerId?: string }[] | null;
   readonly sealedKeys?: readonly string[];
   readonly overdriveKeys?: readonly string[];
   readonly fuhaKeys?: readonly string[];
@@ -230,6 +232,9 @@ function toCardDescriptorWithoutIndex(
     rangeMaxBonusIfInitiating: raw.hooks?.rangeMaxBonusIfInitiating ?? 0,
     fuhaRangeMaxBonus: Number((raw as Record<string, any>).fuha?.rangeMaxBonus) || 0,
     rangeIncludeIfSideSwapped: !!(raw as Record<string, any>).rangeIncludeIfSideSwapped,
+    ...(Array.isArray((raw as Record<string, any>).rangeExclude) && (raw as Record<string, any>).rangeExclude.length > 0
+      ? { rangeExclude: [...((raw as Record<string, any>).rangeExclude as number[])] }
+      : {}),
     missOnSideSwap: !!((raw.hooks as Record<string, any> | undefined)?.selfCannotHitIfSideSwap || (typeof raw.text === 'string' && /(?:moved|advanced)\s+past[^.\n]*does\s+not\s+hit/i.test(raw.text))),
     freeIfEmptyHand: !!(raw as Record<string, any>).freeIfEmptyHand,
     movesEddieToSelf: !!(
@@ -430,6 +435,77 @@ export function buildCardPoolFromRawData(
 }
 
 /**
+ * Extracts public boost keys belonging to `snapshot`'s owner (excluding cross-owner boosts
+ * attached to `snapshot` by the opponent, and including `extraOwnPublicBoostKeys` attached
+ * by `snapshot`'s owner onto the opponent).
+ */
+export function extractOwnPublicBoostKeys(
+  snapshot: EnginePublicSnapshot,
+  pool: CardPool,
+  extraOwnPublicBoostKeys?: readonly string[],
+): string[] {
+  const keys: string[] = [];
+  if (Array.isArray(snapshot.boostEntries) && snapshot.boostEntries.length > 0) {
+    for (const be of snapshot.boostEntries) {
+      if (!be || !be.key || !pool.hasKey(be.key)) continue;
+      if (be.ownerId && snapshot.id && be.ownerId !== snapshot.id) continue;
+      keys.push(be.key);
+    }
+  } else {
+    for (const k of snapshot.boostKeys || []) {
+      if (pool.hasKey(k)) keys.push(k);
+    }
+  }
+  for (const k of extraOwnPublicBoostKeys || []) {
+    if (pool.hasKey(k)) keys.push(k);
+  }
+  return keys;
+}
+
+/**
+ * Extracts boost keys currently attached to `infoSet.actor` that belong to `infoSet.opponent`'s card pool
+ * (e.g., `targetPlayer: 'opponent'` continuous boosts such as Faust's Snip, Snip, Snip).
+ */
+export function extractExtraOppBoostKeys(
+  infoSet: {
+    readonly actor: {
+      readonly id?: string;
+      readonly characterKey: string;
+      readonly boostKeys?: readonly string[];
+      readonly boostEntries?: readonly { readonly key: string; readonly ownerId?: string }[] | null;
+    };
+    readonly opponent?: { readonly id?: string };
+  },
+  oppPool: CardPool,
+  globals?: {
+    readonly CHARACTERS: Record<string, RawExceedCharacterDef>;
+    readonly NORMALS: readonly RawExceedCardDef[];
+  },
+): string[] {
+  const extraOppBoostKeys: string[] = [];
+  const actor = infoSet.actor;
+  if (Array.isArray(actor.boostEntries) && actor.boostEntries.length > 0) {
+    for (const be of actor.boostEntries) {
+      if (!be || !be.key || !oppPool.hasKey(be.key)) continue;
+      if (be.ownerId && actor.id && be.ownerId !== actor.id) {
+        extraOppBoostKeys.push(be.key);
+      } else if (be.ownerId && !actor.id && infoSet.opponent?.id && be.ownerId === infoSet.opponent.id) {
+        extraOppBoostKeys.push(be.key);
+      }
+    }
+  } else if (Array.isArray(actor.boostKeys) && actor.boostKeys.length > 0 && globals) {
+    const actorChar = globals.CHARACTERS[actor.characterKey];
+    const actorPool = actorChar ? buildCardPoolFromRawData(actorChar, globals.NORMALS) : null;
+    for (const k of actor.boostKeys) {
+      if (oppPool.hasKey(k) && (!actorPool || !actorPool.hasKey(k))) {
+        extraOppBoostKeys.push(k);
+      }
+    }
+  }
+  return extraOppBoostKeys;
+}
+
+/**
  * Reconstructs an exact, invariant-verified `BeliefState` from a public-only engine snapshot.
  */
 export function createBeliefStateFromPublicSnapshot(
@@ -457,14 +533,9 @@ export function createBeliefStateFromPublicSnapshot(
 
   addKeys(state.discard, snapshot.discardKeys);
   addKeys(state.gauge, snapshot.gaugeKeys);
+  const ownBoostKeys = extractOwnPublicBoostKeys(snapshot, pool, extraOwnPublicBoostKeys);
   let ownBoostCount = 0;
-  for (const k of snapshot.boostKeys || []) {
-    if (!pool.hasKey(k)) continue;
-    state.boostsInPlay[pool.indexOf(k)]++;
-    ownBoostCount++;
-  }
-  for (const k of extraOwnPublicBoostKeys || []) {
-    if (!pool.hasKey(k)) continue;
+  for (const k of ownBoostKeys) {
     state.boostsInPlay[pool.indexOf(k)]++;
     ownBoostCount++;
   }
@@ -623,23 +694,7 @@ export function buildOpponentBeliefForTier(
     throw new Error(`Unknown opponent characterKey: ${infoSet.opponent.characterKey}`);
   }
   const pool = buildCardPoolFromRawData(oppChar, globals.NORMALS);
-  const actorAny = infoSet.actor as Record<string, any>;
-  const extraOppBoostKeys: string[] = [];
-  if (Array.isArray(actorAny.boostEntries) && actorAny.boostEntries.length > 0) {
-    for (const be of actorAny.boostEntries) {
-      if (be && be.key && be.ownerId && be.ownerId !== actorAny.id && pool.hasKey(be.key)) {
-        extraOppBoostKeys.push(be.key);
-      }
-    }
-  } else if (Array.isArray(actorAny.boostKeys) && actorAny.boostKeys.length > 0) {
-    const actorChar = globals.CHARACTERS[infoSet.actor.characterKey];
-    const actorPool = actorChar ? buildCardPoolFromRawData(actorChar, globals.NORMALS) : null;
-    for (const k of actorAny.boostKeys) {
-      if (pool.hasKey(k) && (!actorPool || !actorPool.hasKey(k))) {
-        extraOppBoostKeys.push(k);
-      }
-    }
-  }
+  const extraOppBoostKeys = extractExtraOppBoostKeys(infoSet, pool, globals);
   const belief = createBeliefStateFromPublicSnapshot(pool, infoSet.opponent, extraOppBoostKeys);
   if (beliefMode !== 'bayesian') {
     belief.logWeights.fill(0);

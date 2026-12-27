@@ -613,11 +613,11 @@ test('Custom fighter differentiation, Fighter Select ordering (Set/Difficulty/Co
     // Difficulty & Complexity sorting (asc and desc)
     setHideCustomFighters(false);
     setRosterSort('difficulty');
-    const diffAscNames = [...document.getElementById('aiCharCards').innerHTML.matchAll(/aria-label="([^"]+)"/g)].map(m => m[1]);
+    const diffAscNames = [...document.getElementById('aiCharCards').innerHTML.matchAll(/aria-label="([^"]+)"/g)].map(m => m[1].replace(/&quot;/g, '"'));
     toggleRosterSortDir();
-    const diffDescNames = [...document.getElementById('aiCharCards').innerHTML.matchAll(/aria-label="([^"]+)"/g)].map(m => m[1]);
+    const diffDescNames = [...document.getElementById('aiCharCards').innerHTML.matchAll(/aria-label="([^"]+)"/g)].map(m => m[1].replace(/&quot;/g, '"'));
     setRosterSort('complexity');
-    const cplxDescNames = [...document.getElementById('aiCharCards').innerHTML.matchAll(/aria-label="([^"]+)"/g)].map(m => m[1]);
+    const cplxDescNames = [...document.getElementById('aiCharCards').innerHTML.matchAll(/aria-label="([^"]+)"/g)].map(m => m[1].replace(/&quot;/g, '"'));
 
     const nameToScore = (field) => {
       const m = new Map();
@@ -635,6 +635,8 @@ test('Custom fighter differentiation, Fighter Select ordering (Set/Difficulty/Co
       setHtmlAllHasGG21: setHtmlAll.includes('Guilty Gear Strive (21)'),
       setHtmlAllHasBB12: setHtmlAll.includes('BlazBlue (12)'),
       setHtmlAllHasGA4: setHtmlAll.includes('Golden Axe (4)'),
+      setHtmlAllHasFF10: setHtmlAll.includes('Final Fight (10)'),
+      setHtmlAllHasSOR11: setHtmlAll.includes('Streets of Rage (11)'),
       setHtmlAllHasCustomCard: setHtmlAll.includes('fighter-card-custom-badge'),
       hideFlag,
       setHtmlHiddenHasSF12: setHtmlHidden.includes('Street Fighter (12)'),
@@ -647,13 +649,15 @@ test('Custom fighter differentiation, Fighter Select ordering (Set/Difficulty/Co
     };
   })()`);
 
-  assert.deepEqual(JSON.parse(JSON.stringify(res.customKeys)), ['axbattler', 'balrog', 'baraka', 'birdie', 'blanka', 'deathadder', 'dhalsim', 'ehonda', 'fang', 'gilius', 'goro', 'gouken', 'ibuki', 'johnnycage', 'juri', 'kenshi', 'kimberly', 'kitana', 'laura', 'liukang', 'mai', 'makoto', 'rachel', 'raiden', 'rashid', 'rose', 'scorpion', 'slayer', 'sonya', 'subzero', 'tyris', 'urien']);
+  assert.deepEqual(JSON.parse(JSON.stringify(res.customKeys)), ['abigail', 'adam', 'ash', 'axbattler', 'axel', 'balrog', 'baraka', 'belger', 'birdie', 'blanka', 'blaze', 'cody', 'deathadder', 'dhalsim', 'ehonda', 'electra', 'fang', 'gilius', 'goro', 'gouken', 'guy', 'haggar', 'hugo', 'ibuki', 'jet', 'johnnycage', 'juri', 'kenshi', 'kimberly', 'kitana', 'laura', 'liukang', 'mai', 'maki', 'makoto', 'maxthunder', 'mrx', 'poison', 'rachel', 'raiden', 'rashid', 'rolento', 'roo', 'rose', 'scorpion', 'shiva', 'skate', 'slayer', 'sodom', 'sonya', 'subzero', 'tyris', 'urien']);
   assert.equal(res.bIsCustom, true);
   assert.equal(res.modalHasCustomBadge, true);
   assert.equal(res.setHtmlAllHasSF26, true);
   assert.equal(res.setHtmlAllHasGG21, true);
   assert.equal(res.setHtmlAllHasBB12, true);
   assert.equal(res.setHtmlAllHasGA4, true);
+  assert.equal(res.setHtmlAllHasFF10, true);
+  assert.equal(res.setHtmlAllHasSOR11, true);
   assert.equal(res.setHtmlAllHasCustomCard, true);
   assert.equal(res.hideFlag, true);
   assert.equal(res.setHtmlHiddenHasSF12, true);

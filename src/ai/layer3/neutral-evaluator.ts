@@ -881,7 +881,7 @@ export function getPublicThreatProfile(
       let atkModPow = 0;
       if (kitMeta.hasAttackStatMods) {
         try {
-          atkModPow = Number((charDef.attackStatMods(opp, c, { initiator: true, dist: d }) as Record<string, any> | null | undefined)?.pow) || 0;
+          atkModPow = Number((charDef.attackStatMods(opp, c, { initiator: true, dist: d, oppAtEdge: defView.pos === 0 || defView.pos === 8 }) as Record<string, any> | null | undefined)?.pow) || 0;
         } catch {
           atkModPow = 0;
         }
@@ -1382,6 +1382,15 @@ export function evaluateSinglePlayerNeutralEquity(
       resourceZoneTerm += 0.55 + (between ? 0.45 : Math.abs(sp - opponent.pos) === 1 ? 0.35 : 0);
     }
   }
+  const pMines = (player as Record<string, any>).mines as number[] | undefined;
+  if (Array.isArray(pMines) && pMines.length > 0) {
+    for (let i = 0; i < pMines.length; i++) {
+      const sp = pMines[i];
+      const distOpp = Math.abs(sp - opponent.pos);
+      const between = (player.pos < sp && sp < opponent.pos) || (opponent.pos < sp && sp < player.pos);
+      resourceZoneTerm += 0.65 + (distOpp === 0 ? 0.55 : between ? 0.45 : distOpp === 1 ? 0.35 : 0);
+    }
+  }
   if (charDef && charDef.usesEddie && player.eddiePos != null) {
     const ed = Math.abs((player.eddiePos as number) - opponent.pos);
     resourceZoneTerm += ed >= 1 && ed <= 3 ? 0.75 : ed === 0 ? 0.6 : 0.35;
@@ -1663,7 +1672,7 @@ export function scoreNeutralActionQuick(
         if (reaches) {
           count = 1;
           const mods = hasAttackStatMods
-            ? (charDef!.attackStatMods(simPlayer, ch, { initiator: true, dist: d }) as Record<string, number> | null | undefined)
+            ? (charDef!.attackStatMods(simPlayer, ch, { initiator: true, dist: d, oppAtEdge: opp.pos === 0 || opp.pos === 8 }) as Record<string, number> | null | undefined)
             : null;
           const chIsSpecOrUltra = ch.type === 'special' || ch.type === 'ultra';
           const chBonusPow = (chIsSpecOrUltra ? (player.exceeded ? 2 : 1) : 0) + (Number((ch.hooks as Record<string, any> | undefined)?.fromChargedCardStatMods?.pow) || 0) + (mods?.pow || 0);
@@ -1707,7 +1716,7 @@ export function scoreNeutralActionQuick(
       if (canCardReachAtDistWithSetOption(c, d, simPlayer, opp, charDef, remForce, gauge, true)) {
         count++;
         const mods = hasAttackStatMods
-          ? (charDef!.attackStatMods(simPlayer, c, { initiator: true, dist: d }) as Record<string, number> | null | undefined)
+          ? (charDef!.attackStatMods(simPlayer, c, { initiator: true, dist: d, oppAtEdge: opp.pos === 0 || opp.pos === 8 }) as Record<string, number> | null | undefined)
           : null;
         const rcb = (d === 1 && charDef && typeof charDef.rangeConditionalStatBonus === 'function')
           ? (charDef.rangeConditionalStatBonus(simPlayer) as Record<string, number> | null | undefined)
@@ -2371,6 +2380,18 @@ export function scoreNeutralActionQuick(
         const sp = oppCloudsMove[i];
         if (sp === macro.targetSpace || (sp > mLo && sp < mHi)) {
           score -= (player as Record<string, any>).poisoned ? 0.85 : 1.35;
+          break;
+        }
+      }
+    }
+    const oppMinesMove = (opp as Record<string, any>).mines as number[] | undefined;
+    if (Array.isArray(oppMinesMove) && oppMinesMove.length > 0 && !(macro.payload.followUpStrike && nextReach.maxPow >= opp.life)) {
+      const mLo = Math.min(player.pos, macro.targetSpace);
+      const mHi = Math.max(player.pos, macro.targetSpace);
+      for (let i = 0; i < oppMinesMove.length; i++) {
+        const sp = oppMinesMove[i];
+        if (sp === macro.targetSpace || (sp > mLo && sp < mHi)) {
+          score -= 1.45;
           break;
         }
       }

@@ -658,21 +658,11 @@ function archiveFighterAssets(key, entry) {
   const dir = path.join(ARCHIVE_ROOT, `${key}_${ts}`);
   fs.mkdirSync(dir, { recursive: true });
   const files = [
-    ['photo.jpg', path.join(PUBLIC_PORTRAITS, 'photos', `${key}.jpg`)],
-    ['headshot.jpg', path.join(PUBLIC_PORTRAITS, 'headshots', `${key}.jpg`)],
+    ['photo.webp', path.join(PUBLIC_PORTRAITS, 'photos', `${key}.webp`)],
+    ['headshot.webp', path.join(PUBLIC_PORTRAITS, 'headshots', `${key}.webp`)],
     ['base.webp', path.join(PUBLIC_PORTRAITS, 'popouts', `${key}_base.webp`)],
     ['overhang.webp', path.join(PUBLIC_PORTRAITS, 'popouts', `${key}_overhang.webp`)],
-    ['fast_photo.webp', path.join(FAST_PORTRAITS, 'photos', `${key}.webp`)],
-    ['fast_headshot.webp', path.join(FAST_PORTRAITS, 'headshots', `${key}.webp`)],
-    ['fast_base.webp', path.join(FAST_PORTRAITS, 'popouts', `${key}_base.webp`)],
-    ['fast_overhang.webp', path.join(FAST_PORTRAITS, 'popouts', `${key}_overhang.webp`)],
   ];
-  if (entry?.sourcePath) {
-    const rawAbs = path.join(ROOT, entry.sourcePath);
-    if (fs.existsSync(rawAbs)) {
-      files.push([`raw${path.extname(rawAbs)}`, rawAbs]);
-    }
-  }
   const saved = [];
   for (const [name, src] of files) {
     if (fs.existsSync(src)) {
@@ -684,34 +674,33 @@ function archiveFighterAssets(key, entry) {
   return { dir, saved };
 }
 
-function generateFastWebps(key) {
-  const pSrc = path.join(PUBLIC_PORTRAITS, 'photos', `${key}.jpg`);
-  const hSrc = path.join(PUBLIC_PORTRAITS, 'headshots', `${key}.jpg`);
-  const bSrc = path.join(PUBLIC_PORTRAITS, 'popouts', `${key}_base.webp`);
-  const oSrc = path.join(PUBLIC_PORTRAITS, 'popouts', `${key}_overhang.webp`);
+function optimizeCanonicalWebps(key) {
+  const pPath = path.join(PUBLIC_PORTRAITS, 'photos', `${key}.webp`);
+  const hPath = path.join(PUBLIC_PORTRAITS, 'headshots', `${key}.webp`);
+  const bPath = path.join(PUBLIC_PORTRAITS, 'popouts', `${key}_base.webp`);
+  const oPath = path.join(PUBLIC_PORTRAITS, 'popouts', `${key}_overhang.webp`);
 
-  const pDst = path.join(FAST_PORTRAITS, 'photos', `${key}.webp`);
-  const hDst = path.join(FAST_PORTRAITS, 'headshots', `${key}.webp`);
-  const bDst = path.join(FAST_PORTRAITS, 'popouts', `${key}_base.webp`);
-  const oDst = path.join(FAST_PORTRAITS, 'popouts', `${key}_overhang.webp`);
-
-  for (const d of [path.dirname(pDst), path.dirname(hDst), path.dirname(bDst)]) {
-    fs.mkdirSync(d, { recursive: true });
+  for (const [filePath, spec] of [
+    [pPath, RETINA_FAST_SPECS.photo],
+    [hPath, RETINA_FAST_SPECS.headshot],
+  ]) {
+    const tmp = `${filePath}.tmp.webp`;
+    execFileSync('convert', [filePath, '-strip', '-resize', `${spec.width}x${spec.height}>`, '-quality', String(spec.quality), '-define', 'webp:method=5', tmp]);
+    fs.renameSync(tmp, filePath);
   }
-
-  execFileSync('convert', [pSrc, '-strip', '-resize', `${RETINA_FAST_SPECS.photo.width}x${RETINA_FAST_SPECS.photo.height}>`, '-quality', String(RETINA_FAST_SPECS.photo.quality), '-define', 'webp:method=5', pDst]);
-  execFileSync('convert', [hSrc, '-strip', '-resize', `${RETINA_FAST_SPECS.headshot.width}x${RETINA_FAST_SPECS.headshot.height}>`, '-quality', String(RETINA_FAST_SPECS.headshot.quality), '-define', 'webp:method=5', hDst]);
-  for (const [src, dst] of [[bSrc, bDst], [oSrc, oDst]]) {
+  for (const filePath of [bPath, oPath]) {
+    const tmp = `${filePath}.tmp.webp`;
     execFileSync('convert', [
-      src, '-strip', '-resize', `${RETINA_FAST_SPECS.popout.width}x${RETINA_FAST_SPECS.popout.height}>`,
+      filePath, '-strip', '-resize', `${RETINA_FAST_SPECS.popout.width}x${RETINA_FAST_SPECS.popout.height}>`,
       '-quality', String(RETINA_FAST_SPECS.popout.quality),
       '-define', 'webp:lossless=false',
       '-define', 'webp:alpha-compression=1',
       '-define', 'webp:alpha-filtering=1',
       '-define', `webp:alpha-quality=${RETINA_FAST_SPECS.popout.alphaQuality}`,
       '-define', 'webp:method=5',
-      dst,
+      tmp,
     ]);
+    fs.renameSync(tmp, filePath);
   }
 }
 
@@ -772,18 +761,18 @@ function runAudit(manifest) {
     if (entry.locked && entry.status !== 'approved') {
       issues.push(`${key}: locked=true requires status="approved" (got "${entry.status}")`);
     }
-    const pPath = path.join(PUBLIC_PORTRAITS, 'photos', `${key}.jpg`);
-    const hPath = path.join(PUBLIC_PORTRAITS, 'headshots', `${key}.jpg`);
+    const pPath = path.join(PUBLIC_PORTRAITS, 'photos', `${key}.webp`);
+    const hPath = path.join(PUBLIC_PORTRAITS, 'headshots', `${key}.webp`);
     const bPath = path.join(PUBLIC_PORTRAITS, 'popouts', `${key}_base.webp`);
     const oPath = path.join(PUBLIC_PORTRAITS, 'popouts', `${key}_overhang.webp`);
 
     for (const [label, fPath, expectedMime, expectedHash, checkFn] of [
-      ['photo', pPath, 'image/jpeg', entry.fullHash, (buf) => {
-        const d = parseJpegDims(buf);
+      ['photo', pPath, 'image/webp', entry.fullHash, (buf) => {
+        const d = parseWebpDims(buf);
         return d.width === 720 && d.height === 720 ? null : `expected 720x720 (got ${d.width}x${d.height})`;
       }],
-      ['headshot', hPath, 'image/jpeg', entry.headshotHash, (buf) => {
-        const d = parseJpegDims(buf);
+      ['headshot', hPath, 'image/webp', entry.headshotHash, (buf) => {
+        const d = parseWebpDims(buf);
         return d.width === 480 && d.height === 600 ? null : `expected 480x600 (got ${d.width}x${d.height})`;
       }],
       ['base', bPath, 'image/webp', entry.popout?.baseHash, (buf) => {
@@ -817,23 +806,6 @@ function runAudit(manifest) {
       }
       for (const warn of ae.warnings) {
         actionEnergyWarnings.push(`${key}: ${warn.code}`);
-      }
-    }
-
-    for (const [sub, ext, expW, expH] of [
-      ['photos', '.webp', 720, 720],
-      ['headshots', '.webp', 480, 600],
-      ['popouts', '_base.webp', 720, 720],
-      ['popouts', '_overhang.webp', 720, 720],
-    ]) {
-      const fp = path.join(FAST_PORTRAITS, sub, `${key}${ext}`);
-      if (!fs.existsSync(fp)) {
-        issues.push(`${key}: missing fast WebP ${fp}`);
-        continue;
-      }
-      const d = parseWebpDims(fs.readFileSync(fp));
-      if (d.width !== expW || d.height !== expH) {
-        nonRetinaFast.push(`${key}:${sub}${ext}=${d.width}x${d.height}`);
       }
     }
   }
@@ -931,12 +903,12 @@ async function runCli(args) {
     for (const k of parseKeyList(lockRaw)) {
       const e = manifest.fighters[k];
       if (!e) throw new Error(`Unknown fighter: ${k}`);
-      const pBuf = fs.readFileSync(path.join(PUBLIC_PORTRAITS, 'photos', `${k}.jpg`));
-      const hBuf = fs.readFileSync(path.join(PUBLIC_PORTRAITS, 'headshots', `${k}.jpg`));
+      const pBuf = fs.readFileSync(path.join(PUBLIC_PORTRAITS, 'photos', `${k}.webp`));
+      const hBuf = fs.readFileSync(path.join(PUBLIC_PORTRAITS, 'headshots', `${k}.webp`));
       const bBuf = fs.readFileSync(path.join(PUBLIC_PORTRAITS, 'popouts', `${k}_base.webp`));
       const oBuf = fs.readFileSync(path.join(PUBLIC_PORTRAITS, 'popouts', `${k}_overhang.webp`));
-      e.fullHash = sha256DataUri(pBuf, 'image/jpeg');
-      e.headshotHash = sha256DataUri(hBuf, 'image/jpeg');
+      e.fullHash = sha256DataUri(pBuf, 'image/webp');
+      e.headshotHash = sha256DataUri(hBuf, 'image/webp');
       e.popout.baseHash = sha256DataUri(bBuf, 'image/webp');
       e.popout.overhangHash = sha256DataUri(oBuf, 'image/webp');
       e.status = 'approved';
@@ -952,9 +924,9 @@ async function runCli(args) {
     const explicit = args[idx + 1] && !args[idx + 1].startsWith('--') ? parseKeyList(args[idx + 1]) : null;
     const keys = explicit || Object.keys(manifest.fighters).sort();
     for (const k of keys) {
-      generateFastWebps(k);
+      optimizeCanonicalWebps(k);
     }
-    console.log(`Regenerated Retina 720/480/720 fast WebPs for ${keys.length} fighter(s).`);
+    console.log(`Optimized canonical Retina 720/480/720 WebPs for ${keys.length} fighter(s).`);
     return;
   }
 
@@ -975,12 +947,12 @@ async function runCli(args) {
     if (!fs.existsSync(srcPath)) throw new Error(`Missing raw source: ${srcPath}`);
 
     const { removeBlackMatte } = await import('./process-portraits.mjs');
-    const photoPath = path.join(outDir, `${stageKey}.jpg`);
-    const hsPath = path.join(outDir, `${stageKey}_headshot.jpg`);
+    const photoPath = path.join(outDir, `${stageKey}.webp`);
+    const hsPath = path.join(outDir, `${stageKey}_headshot.webp`);
     const basePath = path.join(outDir, `${stageKey}_base.webp`);
     const overhangPath = path.join(outDir, `${stageKey}_overhang.webp`);
 
-    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', srcPath, '-vf', 'scale=720:720:flags=lanczos,unsharp=3:3:0.35:3:3:0.0', '-q:v', '2', photoPath]);
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', srcPath, '-vf', 'scale=720:720:flags=lanczos,unsharp=3:3:0.35:3:3:0.0', '-c:v', 'libwebp', '-quality', '72', '-compression_level', '5', photoPath]);
     const rawRgba = execFileSync('ffmpeg', ['-v', 'error', '-i', srcPath, '-vf', 'scale=720:720:flags=lanczos', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'], { maxBuffer: 32 * 1024 * 1024 });
     const raw720 = { data: new Uint8ClampedArray(rawRgba), width: 720, height: 720 };
     const mat = removeBlackMatte(raw720, { ...(entry?.backdrop ?? {}), unmultGlowRegions: [] });
@@ -1000,12 +972,12 @@ async function runCli(args) {
         h: Math.round(auto720.h * scale),
       };
     }
-    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', srcPath, '-vf', `crop=${crop.w}:${crop.h}:${crop.x}:${crop.y},scale=480:600:flags=lanczos,unsharp=3:3:0.35:3:3:0.0`, '-q:v', '2', hsPath]);
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', srcPath, '-vf', `crop=${crop.w}:${crop.h}:${crop.x}:${crop.y},scale=480:600:flags=lanczos,unsharp=3:3:0.35:3:3:0.0`, '-c:v', 'libwebp', '-quality', '72', '-compression_level', '5', hsPath]);
 
     for (const [img, dst] of [[tapered, basePath], [overhang, overhangPath]]) {
       execFileSync(
         'ffmpeg',
-        ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', '720x720', '-i', '-', '-c:v', 'libwebp', '-quality', '90', '-compression_level', '5', dst],
+        ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', '720x720', '-i', '-', '-c:v', 'libwebp', '-quality', '68', '-compression_level', '5', dst],
         { input: Buffer.from(img.data.buffer, img.data.byteOffset, img.data.byteLength) },
       );
     }
@@ -1037,10 +1009,9 @@ async function runCli(args) {
     if (newRawArg) {
       const absNewRaw = path.resolve(ROOT, newRawArg);
       if (!fs.existsSync(absNewRaw)) throw new Error(`Missing approved raw file: ${absNewRaw}`);
-      const ext = path.extname(absNewRaw).toLowerCase() || '.jpg';
-      const relTarget = `assets/portraits/raw/${ingestKey}${ext}`;
-      fs.copyFileSync(absNewRaw, path.join(ROOT, relTarget));
-      entry.sourcePath = relTarget;
+      const photoOut = path.join(PUBLIC_PORTRAITS, 'photos', `${ingestKey}.webp`);
+      execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', absNewRaw, '-vf', 'scale=720:720:flags=lanczos,unsharp=3:3:0.35:3:3:0.0', '-c:v', 'libwebp', '-quality', '72', '-compression_level', '5', photoOut]);
+      entry.sourcePath = `public/assets/portraits/photos/${ingestKey}.webp`;
     }
 
     const stageDir = getArgValue(args, '--stage');
@@ -1056,13 +1027,13 @@ async function runCli(args) {
           throw new Error(`Staged portrait for "${ingestKey}" failed Over-the-Top Action Energy gate: ${JSON.stringify(stagedRes.actionEnergy.errors)}`);
         }
       }
-      fs.copyFileSync(path.join(absStage, `${ingestKey}.jpg`), path.join(PUBLIC_PORTRAITS, 'photos', `${ingestKey}.jpg`));
-      fs.copyFileSync(path.join(absStage, `${ingestKey}_headshot.jpg`), path.join(PUBLIC_PORTRAITS, 'headshots', `${ingestKey}.jpg`));
+      fs.copyFileSync(path.join(absStage, `${ingestKey}.webp`), path.join(PUBLIC_PORTRAITS, 'photos', `${ingestKey}.webp`));
+      fs.copyFileSync(path.join(absStage, `${ingestKey}_headshot.webp`), path.join(PUBLIC_PORTRAITS, 'headshots', `${ingestKey}.webp`));
       fs.copyFileSync(path.join(absStage, `${ingestKey}_base.webp`), path.join(PUBLIC_PORTRAITS, 'popouts', `${ingestKey}_base.webp`));
       fs.copyFileSync(path.join(absStage, `${ingestKey}_overhang.webp`), path.join(PUBLIC_PORTRAITS, 'popouts', `${ingestKey}_overhang.webp`));
-      generateFastWebps(ingestKey);
-      entry.fullHash = sha256DataUri(fs.readFileSync(path.join(PUBLIC_PORTRAITS, 'photos', `${ingestKey}.jpg`)), 'image/jpeg');
-      entry.headshotHash = sha256DataUri(fs.readFileSync(path.join(PUBLIC_PORTRAITS, 'headshots', `${ingestKey}.jpg`)), 'image/jpeg');
+      entry.sourcePath = `public/assets/portraits/photos/${ingestKey}.webp`;
+      entry.fullHash = sha256DataUri(fs.readFileSync(path.join(PUBLIC_PORTRAITS, 'photos', `${ingestKey}.webp`)), 'image/webp');
+      entry.headshotHash = sha256DataUri(fs.readFileSync(path.join(PUBLIC_PORTRAITS, 'headshots', `${ingestKey}.webp`)), 'image/webp');
       entry.popout.baseHash = sha256DataUri(fs.readFileSync(path.join(PUBLIC_PORTRAITS, 'popouts', `${ingestKey}_base.webp`)), 'image/webp');
       entry.popout.overhangHash = sha256DataUri(fs.readFileSync(path.join(PUBLIC_PORTRAITS, 'popouts', `${ingestKey}_overhang.webp`)), 'image/webp');
       entry.status = 'approved';
@@ -1099,25 +1070,16 @@ async function runCli(args) {
     if (candidates.length === 0) throw new Error(`No archived snapshots found for "${rollbackKey}"`);
     const snapDir = path.join(ARCHIVE_ROOT, candidates[0]);
     const copies = [
-      ['photo.jpg', path.join(PUBLIC_PORTRAITS, 'photos', `${rollbackKey}.jpg`)],
-      ['headshot.jpg', path.join(PUBLIC_PORTRAITS, 'headshots', `${rollbackKey}.jpg`)],
+      ['photo.webp', path.join(PUBLIC_PORTRAITS, 'photos', `${rollbackKey}.webp`)],
+      ['headshot.webp', path.join(PUBLIC_PORTRAITS, 'headshots', `${rollbackKey}.webp`)],
       ['base.webp', path.join(PUBLIC_PORTRAITS, 'popouts', `${rollbackKey}_base.webp`)],
       ['overhang.webp', path.join(PUBLIC_PORTRAITS, 'popouts', `${rollbackKey}_overhang.webp`)],
-      ['fast_photo.webp', path.join(FAST_PORTRAITS, 'photos', `${rollbackKey}.webp`)],
-      ['fast_headshot.webp', path.join(FAST_PORTRAITS, 'headshots', `${rollbackKey}.webp`)],
-      ['fast_base.webp', path.join(FAST_PORTRAITS, 'popouts', `${rollbackKey}_base.webp`)],
-      ['fast_overhang.webp', path.join(FAST_PORTRAITS, 'popouts', `${rollbackKey}_overhang.webp`)],
     ];
     for (const [srcName, dst] of copies) {
       const src = path.join(snapDir, srcName);
       if (fs.existsSync(src)) fs.copyFileSync(src, dst);
     }
     const savedEntry = JSON.parse(fs.readFileSync(path.join(snapDir, 'manifest-entry.json'), 'utf8'));
-    if (savedEntry?.sourcePath) {
-      const ext = path.extname(savedEntry.sourcePath);
-      const rawSnap = path.join(snapDir, `raw${ext}`);
-      if (fs.existsSync(rawSnap)) fs.copyFileSync(rawSnap, path.join(ROOT, savedEntry.sourcePath));
-    }
     if (savedEntry) {
       manifest.fighters[rollbackKey] = savedEntry;
       writeManifest(manifest);

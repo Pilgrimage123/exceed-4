@@ -833,6 +833,17 @@ function canCardReachCore(
       }
     }
   }
+  const hasRangeBoost =
+    (boostRangeMaxBonus !== undefined && boostRangeMaxBonus > 0) ||
+    (boostRangeMinBonus !== undefined && boostRangeMinBonus !== 0) ||
+    player.boostsInPlay.some((be) => {
+      const bb = be && be.card && be.card.boost;
+      return !!(bb && (bb.rangeMaxBonus || bb.rangeMinBonus));
+    });
+  const rangeExclude =
+    !hasRangeBoost && Array.isArray((card as Record<string, any>).rangeExclude)
+      ? ((card as Record<string, any>).rangeExclude as number[])
+      : null;
   const checkOppBoostImm = (postD: number): boolean => {
     if (!opponent || !Array.isArray(opponent.boostsInPlay) || opponent.boostsInPlay.length === 0) return false;
     for (let i = 0; i < opponent.boostsInPlay.length; i++) {
@@ -843,10 +854,10 @@ function canCardReachCore(
     return false;
   };
   const matchesRangeBand = (d: number, loB: number, hiB: number): boolean => {
-    if (d >= loB && d <= hiB && !checkOppBoostImm(d)) return true;
+    if (d >= loB && d <= hiB && !(rangeExclude && rangeExclude.includes(d)) && !checkOppBoostImm(d)) return true;
     if (postBeforePull > 0 && !oppMoveImmune && d > 1) {
       const pulledD = Math.max(1, d - postBeforePull);
-      if (pulledD >= loB && pulledD <= hiB && !checkOppBoostImm(pulledD)) return true;
+      if (pulledD >= loB && pulledD <= hiB && !(rangeExclude && rangeExclude.includes(pulledD)) && !checkOppBoostImm(pulledD)) return true;
     }
     return false;
   };
@@ -1044,11 +1055,11 @@ function canCardReachCore(
     if (minR > passMaxDist || maxR < 1) return false;
     return !checkOppBoostImm(postDist);
   }
-  if (effCheckDist >= minR && effCheckDist <= maxR && !checkOppBoostImm(postDist)) return true;
+  if (effCheckDist >= minR && effCheckDist <= maxR && !(rangeExclude && rangeExclude.includes(effCheckDist)) && !checkOppBoostImm(postDist)) return true;
   if (postBeforePull > 0 && !oppMoveImmune && effCheckDist > 1) {
     const pulledCheckDist = Math.max(1, effCheckDist - postBeforePull);
     const pulledPostDist = moveAmt > 0 ? Math.max(1, pulledCheckDist - moveAmt) : pulledCheckDist;
-    if (pulledCheckDist >= minR && pulledCheckDist <= maxR && !checkOppBoostImm(pulledPostDist)) return true;
+    if (pulledCheckDist >= minR && pulledCheckDist <= maxR && !(rangeExclude && rangeExclude.includes(pulledCheckDist)) && !checkOppBoostImm(pulledPostDist)) return true;
   }
   return false;
 }

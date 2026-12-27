@@ -22,6 +22,8 @@ function loadGameContext(includeUi = false) {
     'game/locales/cs-ui.js',
     'game/locales/cs-cards-mk.js',
     'game/locales/cs-cards-ga.js',
+    'game/locales/cs-cards-ff.js',
+    'game/locales/cs-cards-sor.js',
     ...(includeUi ? ['game/portraits.js', 'game/render.js'] : []),
   ];
   const code = files.map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n;\n');
@@ -526,8 +528,9 @@ test('Wave 4 Custom SF regressions (A1-A5, B1-B6, B8, B11): Laura, Rose, Birdie,
 
   // A12: Laura attackStatMods requires hadAdvantageThisTurn, not loose player.advantage
   assert.equal(CHARACTERS.laura.attackStatMods({ exceeded: false, advantage: true, turnState: {} }, blockCard.alwaysMiss ? NORMALS.find((c: any) => c.key === 'sweep') : blockCard, { initiator: true }).spd ?? 0, 0);
-  assert.equal(CHARACTERS.laura.attackStatMods({ exceeded: true, turnState: { hadAdvantageThisTurn: true } }, NORMALS.find((c: any) => c.key === 'sweep'), { initiator: true }).pow, 1);
+  assert.equal(CHARACTERS.laura.attackStatMods({ exceeded: true, turnState: { hadAdvantageThisTurn: true } }, NORMALS.find((c: any) => c.key === 'sweep'), { initiator: true }).grd, 1);
   assert.equal(CHARACTERS.laura.attackStatMods({ exceeded: true, turnState: { hadAdvantageThisTurn: true } }, NORMALS.find((c: any) => c.key === 'sweep'), { initiator: true }).spd, 1);
+  assert.equal(CHARACTERS.laura.attackStatMods({ exceeded: true, turnState: {} }, CHARACTERS.laura.specials[0], { initiator: false, dist: 1 }).pow, 1);
 });
 
 test('Wave 4 Custom SF 72-position reachability parity sweep (Engine vs features.ts)', () => {
@@ -656,9 +659,10 @@ test('Wave 5 Custom MK/BB/GGST regressions (B1, B3-B10): Fatality in_hand, Retre
   const qvNear = estimateQuickBoostValue(spark, eRaid.P('p1'), eRaid.P('p2'), 1, eRaid, CHARACTERS.raiden);
   assert.ok(qvFar > qvNear, `teleport_adjacent should score higher far (${qvFar}) than near (${qvNear})`);
 
-  // B10: Exceeded Makoto has 0 false Cancel powBonus credit
+  // B10: Exceeded Makoto and Counter-redesign Slayer have 0 false Cancel powBonus credit (Sol still has Cancel powBonus)
   assert.equal(getCancelBehaviorInfo(CHARACTERS.makoto, true).powBonus, 0);
-  assert.ok(getCancelBehaviorInfo(CHARACTERS.slayer, true).powBonus > 0);
+  assert.equal(getCancelBehaviorInfo(CHARACTERS.slayer, true).powBonus, 0);
+  assert.ok(getCancelBehaviorInfo(CHARACTERS.sol, true).powBonus > 0);
 });
 
 test('Wave 5 Custom MK/BB/GGST 72-position reachability parity sweep (Engine vs features.ts)', () => {
@@ -736,6 +740,8 @@ test('All custom fighters specify an explicit Gauge source (EN & CS) and addTopD
     'game/locales/cs-cards-bb.js',
     'game/locales/cs-cards-mk.js',
     'game/locales/cs-cards-ga.js',
+    'game/locales/cs-cards-ff.js',
+    'game/locales/cs-cards-sor.js',
   ];
   const code = files.map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n;\n');
   const sb: Record<string, any> = {
@@ -889,4 +895,110 @@ test('2026-12-26 Custom Fighter Audit Regressions: Rashid, Birdie, Mai ctx.hitRa
   assert.equal(fangCrits.length, 4);
   void SimulateStrikePreview;
 });
+
+test('94-fighter differential, semantic, ADR-0020 #1/#2, and Information Set hygiene invariants', () => {
+  const sb = loadGameContext(false);
+  vm.runInContext(
+    `${fs.readFileSync(path.join(ROOT, 'game/preview.js'), 'utf8')}\n;globalThis.SimulateStrikePreview=SimulateStrikePreview;`,
+    sb,
+    { filename: 'game/preview.js' },
+  );
+  const { Engine, CHARACTERS, NORMALS, SimulateStrikePreview } = sb;
+
+  // 1. ADR-0020 #1 & #2 + [+] prefix parity on all custom fighters
+  const pureStatBoostOnly = (b: any) => {
+    const allowed = new Set(['force', 'continuous', 'statMods', 'cancelable']);
+    return Object.keys(b).every((k) => allowed.has(k));
+  };
+  for (const [ck, ch] of Object.entries<any>(CHARACTERS)) {
+    if (!ch.isCustom) continue;
+    const usesStdNormals = !ch.normals || ch.normals === NORMALS || ch.normals.some((n: any) => n.key === 'grasp' && n.boost?.statMods?.pow === 2);
+    for (const c of ch.specials || []) {
+      if (!c.boost || c.isFatality) continue;
+      // ADR-0020 #1: no 0F sustainIfNotStunned on custom fighters
+      if (c.boost.sustainIfNotStunned) {
+        assert.ok((c.boost.force || 0) >= 1, `${ck}.${c.key}: sustainIfNotStunned Boost must cost >= 1 Force (ADR-0020 #1)`);
+      }
+      // Continuous [+] prefix parity
+      const hasBracketPlus = /^\[\+\]/.test((c.boostText || '').trim());
+      if (c.boost.continuous) {
+        assert.ok(hasBracketPlus, `${ck}.${c.key}: continuous: true Boost must start boostText with '[+]'`);
+      }
+      // ADR-0020 #2: pure stat-mod continuous Boost on standard-Normals fighter must not be strictly dominated by Grasp (0F +2 POW), Spike (0F +1 ARM +3 GRD), or Sweep (0F +2 SPD)
+      if (usesStdNormals && c.boost.continuous && c.boost.statMods && pureStatBoostOnly(c.boost)) {
+        const f = c.boost.force || 0;
+        const sm = c.boost.statMods;
+        const pow = sm.pow || 0, spd = sm.spd || 0, arm = sm.arm || 0, grd = sm.grd || 0;
+        const domByGrasp = f >= 0 && spd <= 0 && arm <= 0 && grd <= 0 && pow <= 2 && (f > 0 || pow < 2);
+        const domBySpike = f >= 0 && pow <= 0 && spd <= 0 && arm <= 1 && grd <= 3 && (f > 0 || arm < 1 || grd < 3);
+        const domBySweep = f >= 0 && pow <= 0 && arm <= 0 && grd <= 0 && spd <= 2 && (f > 0 || spd < 2);
+        assert.equal(domByGrasp, false, `${ck}.${c.key}: Boost strictly dominated by Grasp (ADR-0020 #2)`);
+        assert.equal(domBySpike, false, `${ck}.${c.key}: Boost strictly dominated by Spike (ADR-0020 #2)`);
+        assert.equal(domBySweep, false, `${ck}.${c.key}: Boost strictly dominated by Sweep (ADR-0020 #2)`);
+      }
+    }
+  }
+
+  // 2. Rashid Altair boostText matches statMods (+2 ARM, +3 GRD)
+  const altair = CHARACTERS.rashid.specials.find((c: any) => c.key === 'rashid_altair');
+  assert.equal(altair.boost.statMods.arm, 2);
+  assert.equal(altair.boost.statMods.grd, 3);
+  assert.ok(altair.boostText.includes('+2 ARM') && altair.boostText.includes('+3 GRD'), `Altair boostText mismatch: ${altair.boostText}`);
+
+  // 3. Roo Pouch Fake-Out Information Set hygiene (both Normal reveal-on-top and Special draw-to-hand)
+  const eRoo = new Engine('roo', 'ryu', { silent: true, seed: 801 });
+  const rp1 = eRoo.P('p1'), rp2 = eRoo.P('p2');
+  const pouch = CHARACTERS.roo.specials.find((c: any) => c.key === 'roo_pouch_fake_out');
+  const normCard = Engine.createCardInstance('roo', 'cross', () => eRoo.nextUid());
+  rp1.deck.push(normCard);
+  pouch.hooks.after({ engine: eRoo, attacker: rp1, defender: rp2 });
+  assert.equal(rp1.knownDeckTop[rp1.knownDeckTop.length - 1], 'cross', 'Pouch Fake-Out Normal reveal must record knownDeckTop');
+  assert.equal(rp1.publicKnownDeckTop[rp1.publicKnownDeckTop.length - 1], 'cross', 'Pouch Fake-Out Normal reveal must record publicKnownDeckTop');
+
+  const specCard = Engine.createCardInstance('roo', 'roo_spring_bounce', () => eRoo.nextUid());
+  rp1.deck.push(specCard);
+  const handBefore = rp1.hand.length;
+  pouch.hooks.after({ engine: eRoo, attacker: rp1, defender: rp2 });
+  assert.equal(rp1.hand.length, handBefore + 1, 'Pouch Fake-Out Special reveal must draw it');
+  assert.ok(rp1.knownHandKeys.includes('roo_spring_bounce'), 'Pouch Fake-Out drawn Special must be publicly recorded in knownHandKeys');
+
+  // 4. Nu-13 Calamity Sword clears stale knownHandKeys when shuffling hand into deck
+  const eNu = new Engine('nu13', 'ryu', { silent: true, seed: 802 });
+  const np1 = eNu.P('p1'), np2 = eNu.P('p2');
+  eNu.draw(np1, 3);
+  np1.knownHandKeys = np1.hand.map((c: any) => c.key);
+  const calamity = CHARACTERS.nu13.specials.find((c: any) => c.key === 'nu_calamity_sword');
+  calamity.boost.resolve({ engine: eNu, player: np1, opponent: np2 });
+  assert.equal(np1.knownHandKeys.length, 0, 'Calamity Sword hand-to-deck shuffle must clear stale knownHandKeys');
+
+  // 5. Guy Exceeded Bushin Izuna Otoshi at Range 1: Strike Preview matches Engine damage (5 POW - 2 ARM = 3)
+  const eGuy = new Engine('guy', 'ryu', { silent: true, seed: 803 });
+  const gp1 = eGuy.P('p1'), gp2 = eGuy.P('p2');
+  gp1.exceeded = true; gp1.pos = 2; gp2.pos = 3;
+  const izuna = Engine.createCardInstance('guy', 'guy_bushin_izuna_otoshi', () => eGuy.nextUid());
+  const blockCard = Engine.createCardInstance('ryu', 'block', () => eGuy.nextUid());
+  const guyPrev = SimulateStrikePreview.run(eGuy.getInformationSet('p1'), izuna, { isEX: false, isInitiator: true });
+  assert.equal(guyPrev.effectiveStats.pow, 5, 'Guy Exceeded Bushin Izuna Otoshi Preview must include Hit pass-through +1 POW');
+  const genGuy = eGuy.resolveStrikeSteps({
+    initiator: 'p1',
+    attackerSel: { card: izuna, fromWildSwing: false, isEX: false },
+    defenderSel: { card: blockCard, fromWildSwing: false, isEX: false },
+  });
+  let gStep = genGuy.next();
+  while (!gStep.done) gStep = genGuy.next({});
+  assert.equal(30 - gp2.life, 3, 'Guy Exceeded Bushin Izuna Otoshi Engine damage vs Block must be 3');
+  assert.equal(guyPrev.effectiveStats.pow - blockCard.arm, 30 - gp2.life, 'Preview and Engine damage must match');
+
+  // 6. Shiva defending Strike Preview surfaces defendingSpeedWinBonus conditional note
+  const eShiva = new Engine('shiva', 'ryu', { silent: true, seed: 804 });
+  const sp1 = eShiva.P('p1'), sp2 = eShiva.P('p2');
+  sp1.pos = 2; sp2.pos = 3;
+  const finalCrash = Engine.createCardInstance('shiva', 'shiva_final_crash', () => eShiva.nextUid());
+  const shivaDefPrev = SimulateStrikePreview.run(eShiva.getInformationSet('p1'), finalCrash, { isEX: false, isInitiator: false });
+  assert.ok(
+    shivaDefPrev.effectsSummary.some((ef: string) => ef.includes('If faster (Defending)') && ef.includes('+2 POW')),
+    `Shiva defending preview must include conditional speed-win note (got ${JSON.stringify(shivaDefPrev.effectsSummary)})`,
+  );
+});
+
 

@@ -2,7 +2,7 @@
   "version": 1,
   "fighters": {
     "ryu": {
-      "sourcePath": "assets/portraits/raw/ryu.jpg",
+      "sourcePath": "public/assets/portraits/photos/ryu.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -56,15 +56,15 @@
             "topPx": 0
           }
         },
-        "baseHash": "2183c5d13eddbdbe45d7f609fbf7fa7a2f3a8bdc4a4edc9c0928f9a0e0a9c845",
-        "overhangHash": "b9204bdb869ce87c4c6a4611bb9705ad71fdbdd41eaa150a5092dcddb31cc8cf"
+        "baseHash": "de83876f6748cae1a23bb817e2210c61261dcf0b7518f4d27ce660eb62bac64c",
+        "overhangHash": "adae2f4334ed9140a59cadd3e612b0f053213daca484f2cba3960c03ae3f94a5"
       },
-      "fullHash": "6b208aec553b51a2173319eda7c0850269a48e0b25ee5d1675aebb7c6cee1cd1",
-      "headshotHash": "84aa31bbaeedbd9e66f54307c3e075dc51c39e46689042feadfc8c17be3d7526",
+      "fullHash": "ee67dafead9d56e1cb3ebfd0ba2aaedffb9f6a70ba2b847d335c2c42322295c4",
+      "headshotHash": "c5ab1d68713b61791d32837cea47df4a5fe95bfe5fd672308d4333875ae4ac16",
       "notes": ""
     },
     "zangief": {
-      "sourcePath": "assets/portraits/raw/zangief.jpg",
+      "sourcePath": "public/assets/portraits/photos/zangief.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -147,15 +147,15 @@
             }
           ]
         },
-        "baseHash": "8084345a3e0f2bc8afb292af347f9487392176966e23b8308967c6acc74d01a5",
-        "overhangHash": "c754c437b2ee4c30df78f327ff943a1831a4d24a6875fc1b978fb9bccb6d9296"
+        "baseHash": "4c22b2472829dd2752eebc39027ae135735ba985af96cb05df52c7278f033fd9",
+        "overhangHash": "7f81f4cb9feef1357717e0e0065937a61e13cabc5a1be7bbccc72da58765d83c"
       },
-      "fullHash": "a6a9e149c20b622dbbea4031239ff3a73ec02068d6e5cfbb9102b774cd744463",
-      "headshotHash": "5c009d5e87681c0d2926771353687e1b6310b5a517d5b0f814c3d17db66b43e1",
+      "fullHash": "8bc7508368c88807abe8ae255ca2c9b56828882a13fdaa1053b97f9095f2dfb5",
+      "headshotHash": "35e40d6b38232092ec56581947a9324af578100f9b9009f45be5ce439ae142b2",
       "notes": ""
     },
     "chunli": {
-      "sourcePath": "assets/portraits/raw/chunli.jpg",
+      "sourcePath": "public/assets/portraits/photos/chunli.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -210,8 +210,8 @@
         "w": 344,
         "h": 430
       },
-      "fullHash": "fced7592eb5f37a17956455964d9c530597608552f9b8b49e774b759fa063407",
-      "headshotHash": "1ca70a1d5450e117736e03ddfe894425ae834a270e2b621aa2ce46480acfac45",
+      "fullHash": "630bd1547ea725ad5f266d2c19c6da71f48053a478e7f61cd1b02f514da8b422",
+      "headshotHash": "3d9c9a43ed373b307062392fc1a9d33949e395b4ac6421f1837233a6515267c9",
       "notes": "",
       "popout": {
         "enabled": true,
@@ -226,12 +226,12 @@
             "topPx": 0
           }
         },
-        "baseHash": "5c8619e329596b063fd3c7ee74a5d247f822f4ca86695df872690b9ff4b20bb4",
-        "overhangHash": "d9677d69a1165eddcde7df0bf59ff201967ea2409eb33fe8aa7dc014812a35fe"
+        "baseHash": "5c5f7a359b84831bb2bc3c7b3a5d2180155a393fbbe2a8be6a014a0e55a5d787",
+        "overhangHash": "e1339c8bfcce68eccde32d75596072be99fce4b60d19e6827d4e201d7b3dfa34"
       }
     },
     "ken": {
-      "sourcePath": "assets/portraits/raw/ken.jpg",
+      "sourcePath": "public/assets/portraits/photos/ken.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -281,15 +281,15 @@
             "topPx": 0
           }
         },
-        "baseHash": "adc4f7020bcafbb10e46cb1d37e7f2954fed3b1479a99ccc05899e660e3aae2a",
-        "overhangHash": "dc4ea91eb3b2207a8535b9eec7d692fc5e24f1d06b66143d0dd24851bbf2054d"
+        "baseHash": "3e36cc39acbccc66c04945bba68cf1efae1fab36d4b9ac593d40a4ed4860ce06",
+        "overhangHash": "2c289f2e1c6246927c5f81a1723bb641ab6cec9a8948cd256b9fb5e69e45fd72"
       },
-      "fullHash": "e7cd24dfeb348f0d704943644e23e93da852b1e6df67c4cc8505aafbdf7c1338",
-      "headshotHash": "8cb31a08fe9763cd69d349c0782efa0f0f78ad33756eef74e031d1ece039f117",
+      "fullHash": "12abe247016add271af65078106c6d8f30cc83eb81acfd21237965a3a0d70f74",
+      "headshotHash": "a4ac71f59d023307f9ecf387ea4a48d45bf998121bbe4323dc1ef371ec05fdef",
       "notes": ""
     },
     "axl": {
-      "sourcePath": "assets/portraits/raw/axl.jpg",
+      "sourcePath": "public/assets/portraits/photos/axl.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -384,15 +384,15 @@
             "topPx": 0
           }
         },
-        "baseHash": "514136659e23f4a4596ffa8af124538f92eec263bad88af9cbdf54f01448a075",
-        "overhangHash": "b815860c82257997467537e3bab4f4913c8554a2d70584c6867eb77c6cbf88c0"
+        "baseHash": "104644a373c36ee928008d84b6186c9bf8c7b2a345d757d2e84562039847610f",
+        "overhangHash": "c9a7893c91a89dea8e4575cef54161779b939cadfdfbab3222cbf78fc3d9223c"
       },
-      "fullHash": "70e09ecbfec9aab7968462022af4b26c746a0a0583d50db1e549abf81926a93a",
-      "headshotHash": "657e6e802ccef5c85d49f114f7d999bbec9b4af15bbf25f78310600dad231eaa",
+      "fullHash": "de109c22748ac5b45edb9cd09fa0cc0f297c6b6818b447889bad52a2ca41be48",
+      "headshotHash": "81af84cccc96993477c861101a828fa85b43e1d29ddfa077d9f0398be9575be2",
       "notes": ""
     },
     "giovanna": {
-      "sourcePath": "assets/portraits/raw/giovanna.jpg",
+      "sourcePath": "public/assets/portraits/photos/giovanna.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -462,15 +462,15 @@
             "topPx": 0
           }
         },
-        "baseHash": "3ee5684a4a451c01ea6e05efd971cb136c665895213f83ca746e5b53df4f5720",
-        "overhangHash": "999ea5a4180826a2c6542a4d58c349eac0fc6a3a7f08efdf9208e3aef7534407"
+        "baseHash": "925acaa001d762eadafef5131ff7f4e1e72cc3476eff8efa88887601098f2a0c",
+        "overhangHash": "e6d53b3cfa5f74ebdd5ff4c234bc834d02cd37c9773a8d46dc6f5507ac089b30"
       },
-      "fullHash": "6f06eedeb1f32742cd4c5519fc019f0fe0d7327a0ab73c342ea14d04b4b6d02c",
-      "headshotHash": "01a16e148cbc3c547cc1774f36e00ef6172c75a40d9359bc93c2d0f12c6fe99b",
+      "fullHash": "4c45e5ab895d4bcc6f56ae8b04d4eff7c73c63a062250332b75f09860b2b9f1f",
+      "headshotHash": "e3a663bf87e0404da41876c5631d2a8f9e4c4395872a742ed26ade6fa7739ea0",
       "notes": ""
     },
     "cviper": {
-      "sourcePath": "assets/portraits/raw/cviper.jpg",
+      "sourcePath": "public/assets/portraits/photos/cviper.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -533,8 +533,8 @@
         "w": 360,
         "h": 450
       },
-      "fullHash": "bab35546d3979cbe37ef9bf0b25592e412cd8f0d250fbe853626be49c9e3b389",
-      "headshotHash": "b93204a1071fabedc95d45cb8a6c307ef851da4788a6d983345501ebde74bda3",
+      "fullHash": "b5a30df9775d4aad869d317ff7f8df1f3532def80bb80fb8bd25667ef5a00455",
+      "headshotHash": "185684be51e0071ddaa489767b7e25d3bfe9c74ab09ef7ce0760e9bc9a1767d8",
       "notes": "",
       "popout": {
         "enabled": true,
@@ -549,12 +549,12 @@
             "topPx": 0
           }
         },
-        "baseHash": "3a5cd08b83008d3518595cf1cf8e19d8f567d86ec266b861c1838bf334527576",
-        "overhangHash": "ed8268c4035d48a98b526f1f3a7b55a67ff205d16ad236075a9e15b92ba7d080"
+        "baseHash": "520ab019254f54cb95b4e9be30d7300bb54f06a82d95007ba5dd3994e60b2fad",
+        "overhangHash": "5690123f7033d0c2221f3fb5ef1bd68be7a152f17b710884e86c96f705cb5fb9"
       }
     },
     "cammy": {
-      "sourcePath": "assets/portraits/raw/cammy.jpg",
+      "sourcePath": "public/assets/portraits/photos/cammy.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -611,15 +611,15 @@
             }
           ]
         },
-        "baseHash": "7cadf06a242d98aca1fb7929acfa8449f512eb87d1a2fc3376c76f4c7af73bc8",
-        "overhangHash": "5f2027dd29a48e27670e33b9cca9c9ac32f701a592d35c02ee7b1fe10407c509"
+        "baseHash": "5457e34b22d65a2a3a83cbc770f04b65fc17a19c92344fac25bcdd68a56cd9ba",
+        "overhangHash": "d6c2d3cc037e07c198d85820d2878b76c81cd91703b67f72acdfc410a1a8e82f"
       },
-      "fullHash": "6b5d767395d4142a21f0c33a6d30357b0c21bbc0a6f61c2a1f802c4d6f726fc1",
-      "headshotHash": "b9468a63c7505e68cff054ac1411e76dfb633ca5dc487c1686c403374a92f3d7",
+      "fullHash": "e119037d1b0b108fa497b50653b33ed012a2a61504c39844bdfea60f592b8190",
+      "headshotHash": "9bb1942a8f7a9f5b1cd4a23477e25f22783aa4a7612e7a83bcba354d84b4f6bf",
       "notes": ""
     },
     "vega": {
-      "sourcePath": "assets/portraits/raw/vega.jpg",
+      "sourcePath": "public/assets/portraits/photos/vega.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -669,8 +669,8 @@
         "w": 368,
         "h": 460
       },
-      "fullHash": "f5ea3f6921b7122397bfc0d759db2548e527fbe991f48b61dcdefafb724cf75f",
-      "headshotHash": "829feb50cd02a7cc47e50e76d2a81f00a6a770d94ad37f0d97bd7d4cbcb10119",
+      "fullHash": "519547cea97593e6ff317175a9ee60804314e40cd4dfd6209f6ad0cbef2e4129",
+      "headshotHash": "957809197aa8fb440e494d4dc788d8cd7459e9452fd2cac4551a27326567c1fa",
       "notes": "",
       "popout": {
         "enabled": true,
@@ -685,12 +685,12 @@
             "topPx": 0
           }
         },
-        "baseHash": "1b449acc06e2ca1cfc15975fb1c827c4322102ccd5d20c67e09976c213954cfc",
-        "overhangHash": "3cc249dbd666324ec23ac21b3227416b8d60c61f30a0bc9cb2e6b27d4d3b74a7"
+        "baseHash": "9213cbc530c22d7baa523bfed8e9ae8153f71c453704ddcfb3f6960c08f000e6",
+        "overhangHash": "6277e8b3e12705626744b576e3bbaec4f6eccb2aa14878a4ea53b29787800429"
       }
     },
     "akuma": {
-      "sourcePath": "assets/portraits/raw/akuma.jpg",
+      "sourcePath": "public/assets/portraits/photos/akuma.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -773,15 +773,15 @@
             }
           ]
         },
-        "baseHash": "e3bef7a3402c0082dfe6de4cb7cc5dbc728eb151364460b5b65370bce80666b8",
-        "overhangHash": "5ec114163ddaae3b059e787500801e0f708fde83d2a6bfc9ffeef0d783be44b3"
+        "baseHash": "0c95e94bf7458f5a1fe32aeceda8d3355f83bced877de396c7e7e908d5ca5cac",
+        "overhangHash": "14d0e3d9c246822011b4755e3c2fdc8878ddae903ddbf78676d239b1374d3f9c"
       },
-      "fullHash": "515ba9d975cffe5200897942d73f1b4112a6c8bf1dcf048fc5d8fb5e044141e8",
-      "headshotHash": "777d085518955ecbeb54ad0e28de48e93b4736bfbc83f6e3b27c1b6d04e53923",
+      "fullHash": "b10a6bcda085d0950a5375ff461e001ef8b71f4afe8e70d8747722f78cd7f07e",
+      "headshotHash": "e10437533510e0162eb30751072062fce6f51bde3256753ff4c851735b1a49ba",
       "notes": ""
     },
     "testament": {
-      "sourcePath": "assets/portraits/raw/testament.jpg",
+      "sourcePath": "public/assets/portraits/photos/testament.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -839,8 +839,8 @@
         "w": 416,
         "h": 520
       },
-      "fullHash": "af1a0eb79749c28a0749b1f718bddce95f5aa1fd1786ec35047377c06351a052",
-      "headshotHash": "f4b147a802d56c4cac382c7efa11229aa0b306b46759bcdd5e02666fd6c22db4",
+      "fullHash": "1eed447ef37602aa0216a89250ecf2d1900b5c2190c1756ec6180e34a4e01f4a",
+      "headshotHash": "0baa6224f973ca451337532632472553a7f6dd49be6908c738d1b23dfc2949d1",
       "notes": "Wave 3 painterly redraw: dry-brush GG Strive Blood Scythe mid-swing reaper lunge with wicked smirk & wool/leather grain",
       "popout": {
         "enabled": true,
@@ -856,12 +856,12 @@
             "topPx": 0
           }
         },
-        "baseHash": "c0cd07b98bf105795036309ca816408d9c290fadb50521b9ea607963fba00ac7",
-        "overhangHash": "d08ae0cf1cb84f50f6f54fd8f9625549482cf734979a55ff8b62a3ecd4dcdef9"
+        "baseHash": "6d48a40e7ab9eb2092b716348d02726313ce3a001def4e13b8c44f172f775130",
+        "overhangHash": "079369edb0e321057fe5f11336dc980cfd4e42f49def8cbde914fd937be6ced8"
       }
     },
     "guile": {
-      "sourcePath": "assets/portraits/raw/guile.jpg",
+      "sourcePath": "public/assets/portraits/photos/guile.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -921,8 +921,8 @@
         "w": 432,
         "h": 540
       },
-      "fullHash": "b9e273f0fc76c8c9942335c9785c2324e1c5bcf1082fe3f13ad5abea9b451649",
-      "headshotHash": "303e581ed4f5d36daf986ededd5170e9680cd9d59188312aadd3701c3dda2208",
+      "fullHash": "3ce70cf95e741250acc2bca5ed3319cf8de0768ebce381f4defa33343b44c724",
+      "headshotHash": "4281c1ab9bf247f5252db1a9a0357804be6db2942f170c8138d307be5345aa19",
       "notes": "",
       "popout": {
         "enabled": true,
@@ -937,12 +937,12 @@
             "topPx": 0
           }
         },
-        "baseHash": "bb4ceb8313ef930fb7cf92d1c8eac5d223ec6bbc74c574c91f32d942888e4bab",
-        "overhangHash": "b6af7a84de34067141195311ae3d8b1835b617e28a659c3e2c086a562115f63e"
+        "baseHash": "3fee6115aaf1decc2043200949c745729a30483aa2344340cfc3ceebf610a239",
+        "overhangHash": "ddc10d4149b024904cc03ad4306fb93878e506ce8b4194b45dee6ff08554226c"
       }
     },
     "may": {
-      "sourcePath": "assets/portraits/raw/may.jpg",
+      "sourcePath": "public/assets/portraits/photos/may.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -999,14 +999,14 @@
             "topPx": 0
           }
         },
-        "baseHash": "db6ed67327f6249b314683e58d3893fc02b4cb6c2eb803efdf4815f2a9404ff2",
-        "overhangHash": "49c147602fa29f639a4bda62af177b2db14d9828a1cc5ce806afd5a1114569ea"
+        "baseHash": "c08cca81cdc2a526fa0bf0ed3aa64ea26869c8bc2c080e13c157f3960da1c220",
+        "overhangHash": "2f1da18c1513e126b28b476352e4fb7ff310365abafc915e19eebd961427939b"
       },
-      "fullHash": "e86aa66a252cc5ea5f1dca81f63e26e88e498343bbc82b6ec1639ac3523bbdf1",
-      "headshotHash": "b5d6696dafba91b830746740b1191fd17db453142ee0d00992dd7a5d0b35bd84"
+      "fullHash": "305813f2007ce042413b7a2d3e3e79253dfa34c5b094a4c6ebcd422b0b2f3f92",
+      "headshotHash": "db3d068333bcfe2a661c926042a6182291cf32989df0ef27915eeec6ad47fab7"
     },
     "mbison": {
-      "sourcePath": "assets/portraits/raw/mbison.jpg",
+      "sourcePath": "public/assets/portraits/photos/mbison.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -1043,8 +1043,8 @@
         "w": 352,
         "h": 440
       },
-      "fullHash": "73edd042944d80ae94b65c2d305e65c3df7f011be7fccd1565b52bd04ea46f0b",
-      "headshotHash": "64287d8deaa2204846f433c556343d26e016ab1c271ebb25d59fb9ec5efd87a4",
+      "fullHash": "66a539a534dec5639af091624817223016459d8959475eec9adb281e9eb7e456",
+      "headshotHash": "ac06b417d879781b8eaf9cdb8eaa06e8befc46accd796509368b2196c799b966",
       "notes": "",
       "popout": {
         "enabled": true,
@@ -1113,12 +1113,12 @@
             }
           ]
         },
-        "baseHash": "b4cdd97cf88c265a9dd95ef3aefb4a0eeaebb43659e7765aebb1462391ea66ad",
-        "overhangHash": "dfac8e7597be74941df8ed6f40d9468e14537e8d3bba842d9d6d387ec97d510b"
+        "baseHash": "d82c18eb6e245cacbf65685dbb1f96e1974858220053282d260d2124f44d3ae6",
+        "overhangHash": "22d727a8864de7df72e2677863b5a8cf59381947ac128afb56d9e2cbdd1b2f79"
       }
     },
     "ky": {
-      "sourcePath": "assets/portraits/raw/ky.jpg",
+      "sourcePath": "public/assets/portraits/photos/ky.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -1173,8 +1173,8 @@
         "w": 408,
         "h": 510
       },
-      "fullHash": "8b9e879c77c75790c08086b3e16ebb73bbbc49482edfde34790420a0f7b58352",
-      "headshotHash": "632d4e1012c2c3a2bf79e9d1953bbb5938ad82b1ceed08e85bbe5de025966a9b",
+      "fullHash": "3481637aeb36f038b6623e6d52ead8f2380dc39a343185c6cdda83375e0c64dc",
+      "headshotHash": "7c1d42094ff8805fe50c27aebddbc4806786f881d7bde2a23b8404211a1061b8",
       "notes": "",
       "popout": {
         "enabled": true,
@@ -1189,12 +1189,12 @@
             "topPx": 0
           }
         },
-        "baseHash": "41e88b40ca906bd93dc8c9d5a0f70db2df6a0f79547872bb47fa782e31944076",
-        "overhangHash": "f8a2c3b3558d235b778bb706a20fabcc3e0fa895d62c9cbccf5956159461abbe"
+        "baseHash": "a0903f264699a90fbf1076746894a38f4e9d051ecc84cd6006c1bff350c7e02a",
+        "overhangHash": "8d230afab22f39c8d600c1b1421e4eef99ccdfba288565a9610a9e62793337b4"
       }
     },
     "sagat": {
-      "sourcePath": "assets/portraits/raw/sagat.jpg",
+      "sourcePath": "public/assets/portraits/photos/sagat.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -1240,8 +1240,8 @@
         "w": 360,
         "h": 450
       },
-      "fullHash": "b3db7e9d54380d6892a5cd341bfb11c651a578e3ce964fba5776b9f057dce475",
-      "headshotHash": "ec238f709057c322d43c23277d4abe06620936ebced955b33da15386e97eb16f",
+      "fullHash": "84bff0dcd8a977961c55c2cd301273d247f5c73d26436b33ad4bbdab9a085e7b",
+      "headshotHash": "c8322dcb76aa74a74fb7dcc8c2f41c0030329ae2ef5d7572a36c6af1a8860609",
       "notes": "",
       "popout": {
         "enabled": true,
@@ -1256,12 +1256,12 @@
             "topPx": 0
           }
         },
-        "baseHash": "e3ee0bf4ea7296eebd2186902cda1acf27dc676f1feb2e10bba172f9c6b3e0bf",
-        "overhangHash": "889ce27edc830e86a0dccd0fcae54a1c13ed7401c4f53ffe21a11e345fa5e12f"
+        "baseHash": "3f945483e36c88cf875fc3cefcd979919b65342103742ac9ae40681474e546a2",
+        "overhangHash": "666ff1063d342e6e1b6112d811f8657bb4c8a04d90ce2ff9200ca47e1a0799ab"
       }
     },
     "millia": {
-      "sourcePath": "assets/portraits/raw/millia.jpg",
+      "sourcePath": "public/assets/portraits/photos/millia.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -1315,8 +1315,8 @@
         "w": 336,
         "h": 420
       },
-      "fullHash": "5888e1e7acad63ccd7b3b32dde86694b4fe486269310803d111c5cba44ca4daa",
-      "headshotHash": "b6913c6c4ed5ad3cc50b049df52127c0e97cb3328e0c5f76f9f34441462846f0",
+      "fullHash": "8eee4c063111773bb17de7d536ead2d47321ed58748a7ca8475bbf7b6d147700",
+      "headshotHash": "f2493a786c59cd6e50fcb2e60edff44dffc47b523ef1059caaeca2064835c0a8",
       "notes": "",
       "popout": {
         "enabled": true,
@@ -1331,12 +1331,12 @@
             "topPx": 0
           }
         },
-        "baseHash": "3300abab0220d395da473fc8e0d4062de293a2b4f9796135605fbc2e6f31f774",
-        "overhangHash": "1542466ad07da412288695a415236e7ccd8b3ec50f2b3dfe61463328f2e65dbf"
+        "baseHash": "dfaca767564521f0ea62aad3e90659484ab92441bd06685286c27c7605a746fa",
+        "overhangHash": "7cb200e96342bdaa5f64af6f33f43034bb31b3e8bfcba51564727b45143b0273"
       }
     },
     "sol": {
-      "sourcePath": "assets/portraits/raw/sol.jpg",
+      "sourcePath": "public/assets/portraits/photos/sol.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -1386,8 +1386,8 @@
         "w": 376,
         "h": 470
       },
-      "fullHash": "a04df7e7df608958699b783c7d99897b58347bf6d9b860e1cef6d6913676e1ea",
-      "headshotHash": "899362aa6e57442527e568e4257563f23c18f5d1537cd0c95d799ba64de40469",
+      "fullHash": "2f0fcd360c7c97847db08e834f8369eae113f75023da3044212ecbc9e7599490",
+      "headshotHash": "9085c961e271a07df28aaa08936a80ded127b77891289f0c33cca57a86da751b",
       "notes": "",
       "popout": {
         "enabled": true,
@@ -1402,12 +1402,12 @@
             "topPx": 0
           }
         },
-        "baseHash": "3764301cfcb331f369a1b00271901d325d2a9bdbdb72aa89469e91ac8de80358",
-        "overhangHash": "528f209968242b7b966559d6238d45866f2ac1871369e2bdb2c12dadbace7711"
+        "baseHash": "379847fe0e5d106f036419118428a5a83c2d40861e2a177f8bd1976e5e3fda5d",
+        "overhangHash": "7a60f0d8030ecad5b372d0abc361f0ca57ebfddb2ca0a25c29d31932cf770402"
       }
     },
     "dan": {
-      "sourcePath": "assets/portraits/raw/dan.jpg",
+      "sourcePath": "public/assets/portraits/photos/dan.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -1453,8 +1453,8 @@
         "w": 352,
         "h": 440
       },
-      "fullHash": "6612af1375d6d89a5600c67e020613800fb6af93b0ff5f49d2a7e2ecac3a0c59",
-      "headshotHash": "600944f0072058beabe01d9d38f49e08faa3d617fc48c9ba113377210ade67df",
+      "fullHash": "b55fe87da0a8661d878da715db124ee5b9a64503186ce720c5868a22c2eac1f3",
+      "headshotHash": "7180d6016ca6008dd506f7664f0f9c1eb2f1a5809c23e18fd4f80cf2e66b649f",
       "notes": "",
       "popout": {
         "enabled": true,
@@ -1469,12 +1469,12 @@
             "topPx": 0
           }
         },
-        "baseHash": "6ea1ad47909c358e5b2b025ed5da112e56ac460ccafd326773ddb81e39317fa6",
-        "overhangHash": "d5e451ad748008c2e6a24588c3ca1ce692b83cd790812b6b6c0e81c3e4992ba8"
+        "baseHash": "e403b033064576e8c2c9b728bad90d8d2732b5ff872f69d7705a058519127e85",
+        "overhangHash": "f8ff165019aaa262a93e9cda5032f2498b2d3a86f7c75bd0abc08c8823606e3d"
       }
     },
     "potemkin": {
-      "sourcePath": "assets/portraits/raw/potemkin.jpg",
+      "sourcePath": "public/assets/portraits/photos/potemkin.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -1541,15 +1541,15 @@
             "topPx": 0
           }
         },
-        "baseHash": "ca60c0f2697ee9504b1ef6a4be0f60dd56086e587af5b24ab3483a6b649ac7d4",
-        "overhangHash": "315c0d0c165ab92def9ca2ba7d111ab05d71a33840299d507bac5dd9a983e4a4"
+        "baseHash": "de460c518dac3d5a8149c4963243fb53deb28d882d569a981f2837becd2634d4",
+        "overhangHash": "63b420498550a655ae8c88bd94d13a81bcdc3a9e6b61811312a69441ff960939"
       },
-      "fullHash": "80cd11fa400d830b0173cc0a88efa8cba37c20ee7c0374eabc3ccf675b1c1969",
-      "headshotHash": "9c4837d9c1c54b8f90db9d9d2ea598ae558d338ba7e3fed801ef3b3d09156b93",
+      "fullHash": "db4524559b81f120416fbb8328a93d4392bf7d3cbb9bc2322b4d2c4e406f42cd",
+      "headshotHash": "925cfc37dee8426f1d17f87b5cb6df46893ea4abafda313210005d317aa96a8b",
       "notes": ""
     },
     "ragna": {
-      "sourcePath": "assets/portraits/raw/ragna.jpg",
+      "sourcePath": "public/assets/portraits/photos/ragna.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -1598,14 +1598,14 @@
             "topPx": 0
           }
         },
-        "baseHash": "a1f8ab5f1959afc6f5e7f8f98e4736654ce42179ec7c936a3a778659a6a7210b",
-        "overhangHash": "7b4e8d4a76b6a1681ed66eb992fcfa99634186250b390d15f9d69ceae759aef5"
+        "baseHash": "9b6d05c4a278858cbe584946138ae83b637f4e5d8a3eda9dc24661c0f32a31b9",
+        "overhangHash": "a6e0b926fd6e16c47ee172f82fb9cfde42541d6bc4e2a48000342a6d2823b041"
       },
-      "fullHash": "a0234c710b7f73d3035d94b3ce4f6fcb924ed0a127a75a0e5194b4db08322942",
-      "headshotHash": "5efb7ff6d3828ec82bddf9dabc20ed7a90aa043f04f4d98092849cf67316d09f"
+      "fullHash": "04e807c641d6aa9f4bca8d5c1c6bc5044abd345fd81dddbb28f87eca692c3f57",
+      "headshotHash": "735aa25796f77a924b6777a518700546ec6e9b01f234ddcd60618acf63143907"
     },
     "jin": {
-      "sourcePath": "assets/portraits/raw/jin.jpg",
+      "sourcePath": "public/assets/portraits/photos/jin.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -1644,8 +1644,8 @@
         "w": 416,
         "h": 520
       },
-      "fullHash": "8feaeb142f825ebc0ac1cb1d48140ddc584d8a89adb943ec8e82bacf934d2636",
-      "headshotHash": "2fc86a159a46389b05961b28e2ff41325f67489d3fcee61987732608f0cf3c4e",
+      "fullHash": "b83cfe979ce494f54d5f9282965ece7f8a903d3ab75a370e6241c6cfb6d3903d",
+      "headshotHash": "ff2c06ef960f70e8e94c11a42b93decfd8cef0a1764b7eb6f1b6fccc76bacc31",
       "notes": "",
       "popout": {
         "enabled": true,
@@ -1661,12 +1661,12 @@
             "topPx": 0
           }
         },
-        "baseHash": "ec3be6251950c9a213fa5114ce4ea99c8fbb965b1b38e91a7632d55863ab25f7",
-        "overhangHash": "6fc57285b76dd30fe89b2f55bb0ef88c2b19001d43d55fefa48bc6e11580a214"
+        "baseHash": "babe792edb20a3f36a5661510af2f56c24be957c4029956d95b93498e592b9f8",
+        "overhangHash": "b2d76c5d2f7ae0c26c1f8b714997ba8377cb25ee238b0116c5831dcd6608d097"
       }
     },
     "noel": {
-      "sourcePath": "assets/portraits/raw/noel.jpg",
+      "sourcePath": "public/assets/portraits/photos/noel.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -1737,8 +1737,8 @@
         "w": 400,
         "h": 500
       },
-      "fullHash": "137ecb93155ab3e3b7f3ca2f272c3517038bebb5052129fecd383799442b5439",
-      "headshotHash": "480c19c05b1dff3ec27c8d5890f80a318cf25b7c0384a93436f0b563d73aec41",
+      "fullHash": "6b185bf9a9c2ef02c8f3d5f163fc0b9845901547e1216fcee40dde3d93f58ab4",
+      "headshotHash": "babbc8fdb3f826f6d2d4b65522add10382717cd5204d95bb594329fc4401389c",
       "notes": "Wave 3 painterly redraw: semi-realistic dry-brush Gun-Kata Bolverk dual-pistol twist with shell casings & fierce shout",
       "popout": {
         "enabled": true,
@@ -1754,12 +1754,12 @@
             "topPx": 0
           }
         },
-        "baseHash": "559fa0646b64c7f74e2d86adc95fd53e4d69c9c57d257ff6274db33a72935641",
-        "overhangHash": "c81966cf5a6f5cf270a7fe5b792a75d2cd95d366fb93a774ef1fe089244b6689"
+        "baseHash": "deff08d99bc602244c664d579d42328017111ec986cddf927a427a85fc2eaafc",
+        "overhangHash": "9adad68b11a01590e32880b912ffb22332ba2a23ea2e4a0b55d8a19852544fe4"
       }
     },
     "taokaka": {
-      "sourcePath": "assets/portraits/raw/taokaka.jpg",
+      "sourcePath": "public/assets/portraits/photos/taokaka.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -1813,8 +1813,8 @@
         "w": 368,
         "h": 460
       },
-      "fullHash": "576cd9e333acb45c732e67116c411904097ee43adb8326d5a1209cadd73a7235",
-      "headshotHash": "66fb6f5c8b30238184eadd6b2d979dbdbf2632ba4b7ff05f7cd3def3030d0928",
+      "fullHash": "07021ad031b40a2d0a630ced7a3cf58a4e402e7fb85389bbe052bd57ac70bdbf",
+      "headshotHash": "4b5d1ce7c0654fcf7e74b3d60f1fc1e2532b21275029c4eb1bcabd6fc09e189c",
       "notes": "",
       "popout": {
         "enabled": true,
@@ -1829,12 +1829,12 @@
             "topPx": 0
           }
         },
-        "baseHash": "6960b73fa320e98606b543fe7913407b53a6d2bd17c60be3ea55144564ea92ff",
-        "overhangHash": "4d672acc4b89ca47967cbb65c59506b1b15ba8bf155bcc01bb28508342fb3c65"
+        "baseHash": "5ba05142da8ddd13d1de78f03265555a65ac4c7d3bb9a998121d53cc56521322",
+        "overhangHash": "c544eebfd5a1207bcf93b87892d26a8c94fcfd97683661d5e0f5bcb841f2870c"
       }
     },
     "tager": {
-      "sourcePath": "assets/portraits/raw/tager.jpg",
+      "sourcePath": "public/assets/portraits/photos/tager.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -1888,8 +1888,8 @@
         "w": 344,
         "h": 430
       },
-      "fullHash": "1b42eff6744b177db7eb5c510614c2b548bd988f66203ceead10c849743d2cb1",
-      "headshotHash": "0dc7c28d62a67f86834049a25cc18a5181d7102ff410b0c1f205d1cee44da8d8",
+      "fullHash": "97fab359691772e2b7ef895061441c6cd69a7837d9faa5384328edcccb28969d",
+      "headshotHash": "7ee0d0b8bc96e2d400b79bbbe1773c7292a4249f333bf9ef8e52081638f3622c",
       "notes": "",
       "popout": {
         "enabled": true,
@@ -1904,12 +1904,12 @@
             "topPx": 0
           }
         },
-        "baseHash": "35d5d2d196e7c849f00b1a9a328a3b1af4843263eeae1009a216d0cde53c4e00",
-        "overhangHash": "f24957059f1266350e13984f565617b7fc57cada48ebe612ea775afd275fd57d"
+        "baseHash": "1c72594b07865f0944f6581a69e95595b2705dfee0900ca3345a251de64e3ece",
+        "overhangHash": "d1e0d7fa821fc63a638130c6bd9da402fd8ef2cede9b0d53e768b8463ec0ae8b"
       }
     },
     "nu13": {
-      "sourcePath": "assets/portraits/raw/nu13.jpg",
+      "sourcePath": "public/assets/portraits/photos/nu13.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -1965,8 +1965,8 @@
         "w": 408,
         "h": 510
       },
-      "fullHash": "1f129e5676abac901ee7cf563ec24a66ded2f903b268b9647ce88e2a9435fbaf",
-      "headshotHash": "e9fa94869c49611d057248f11196760d93b9d753c248980408e114a7433105ef",
+      "fullHash": "f889a05f31efb57094178d45bd357fd9c781977662b4f253eaf36778b1ab5849",
+      "headshotHash": "466a5b9c49abf38410eb4856ed3b3f6d53a06e80ff6d1ee44c50d0bd775909c6",
       "notes": "",
       "popout": {
         "enabled": true,
@@ -1982,12 +1982,12 @@
             "topPx": 0
           }
         },
-        "baseHash": "c6373fae954cb9899b62f1e8959c0feff6c26281cb413e6c84c5b15e5e0880e7",
-        "overhangHash": "3cfbf8d4325c5e777b0402eafc49ce33fe191429c02f9675a1f4190f10bddb69"
+        "baseHash": "5aa1364ef92f5a7f9ebc3f7f92b56f58d949325559a1bdb023fa1b7253f0e8c6",
+        "overhangHash": "5e55eb44a2572e775401839a4b635f687a8bf4c0ec13a250e86c39ddfc1af72d"
       }
     },
     "bang": {
-      "sourcePath": "assets/portraits/raw/bang.jpg",
+      "sourcePath": "public/assets/portraits/photos/bang.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -2042,8 +2042,8 @@
         "w": 360,
         "h": 450
       },
-      "fullHash": "4aa3ffdaac500132d7f085a7ec676d2dd34f948c7606842370a0ecefd2279c06",
-      "headshotHash": "b6e613718f66771cccfd6ac38e5ed71282b84fc681ef9ca2e24098dec63cb8cf",
+      "fullHash": "64f5022a1d55f541ea8f05754449412d095896224e1f8f671b20b87ac7b687f2",
+      "headshotHash": "f60145cc91bc1c6cef292a89bff096c13631b8c958213dd22f35c16c6aafdc36",
       "notes": "",
       "popout": {
         "enabled": true,
@@ -2058,12 +2058,12 @@
             "topPx": 0
           }
         },
-        "baseHash": "f58b98816a724e7367793a5a7d4eda2567f6e27315924903264633cb5e0b29ff",
-        "overhangHash": "81db51783ed6ec201fd35e6c7908cb336369d44374e097a5e73589714e414ea9"
+        "baseHash": "4d11530fa7441859bd719186e42c4377be62ad0a0fdd98557dd2a410351bb80a",
+        "overhangHash": "a4b5de8fdac99c7690bc02c3f6c1fedf88dfd196e357027da0d07d131b187bea"
       }
     },
     "hakumen": {
-      "sourcePath": "assets/portraits/raw/hakumen.jpg",
+      "sourcePath": "public/assets/portraits/photos/hakumen.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -2144,8 +2144,8 @@
         "w": 440,
         "h": 550
       },
-      "fullHash": "0d3eea992aded14dc699d8553e8a1319556d3458c718aa8d4d2a7c0eb10357b7",
-      "headshotHash": "a76dad637322abad4c99a1147c591c8587a97ad88d3647b5b356f96c12ed6fa1",
+      "fullHash": "9692757a91ec3d52e8d589fdd4d2319c2e9adbb96b82af4c22eca88621d5136b",
+      "headshotHash": "d02d67d884d981824cd741e423aacc1d2745a6142071db2f523c1ce4a49c455e",
       "notes": "Lore-accurate BlazBlue Susano'o Unit redraw: vertical temple blade-crests, eyeless chevron faceplate, spiky silver mane, gold V-neck, crimson-eyed pauldrons, single Ookami blade & scabbard in aggressive Dutch-tilt parry lunge",
       "popout": {
         "enabled": true,
@@ -2161,12 +2161,12 @@
             "topPx": 0
           }
         },
-        "baseHash": "e1f1a6c854fef466af354333186a013f1ee900456ed9911aaa4d9fa346c265ba",
-        "overhangHash": "f1414d8fdafb2948962f9bd16cbd3d332aa84bc5292b307b745b574730d13fd4"
+        "baseHash": "84b38c7f0a2dae6abecf8570e28dc8779f18345aff0ce71cf305e6bc89829e0c",
+        "overhangHash": "468506bc33b3b62aa9572c4ef0ff5a6686ed1c521d93a6067f68d44f66b712e2"
       }
     },
     "platinum": {
-      "sourcePath": "assets/portraits/raw/platinum.jpg",
+      "sourcePath": "public/assets/portraits/photos/platinum.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -2255,14 +2255,14 @@
             "topPx": 0
           }
         },
-        "baseHash": "2a9ff5870a869b08362295b57a05637e9bd1859d706d1080a19e6f49879b9dc2",
-        "overhangHash": "0d69c9a83b5e5aa423d4cbe101b3593c923eb212403149a558d0ae5a4215ede4"
+        "baseHash": "4ab5a1281e2dcbeedd074342489d42c642b415e54fbae9c8022a3a8a9413e1e2",
+        "overhangHash": "db78c37bee668e084511ca46a0a1c2f51640c8abeebb9fb85ded0a1809a9cc8f"
       },
-      "fullHash": "4a2a3a029900e930d7ecf9910886ef36f6fb3d586c59e2b26e2b060b32979eeb",
-      "headshotHash": "bff28fc1ca98c4053cc6644780003b15073223f1ca4a19aa3edce74e9b3f8f25"
+      "fullHash": "025b458e8a2a6ae651bfa8df2c58914ba6af0b9f3e15769fcc85fab391b4c6e9",
+      "headshotHash": "a7e5ec8deafdfec41bf17f4438b98015c2858b64a7b88c36350afe85c5c8dd8d"
     },
     "leo": {
-      "sourcePath": "assets/portraits/raw/leo.jpg",
+      "sourcePath": "public/assets/portraits/photos/leo.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -2308,8 +2308,8 @@
         "w": 360,
         "h": 450
       },
-      "fullHash": "221e945d88704b63f03632f9788ccc5b37678b1b0cf191d9e9597b6b17b2f1b8",
-      "headshotHash": "9b15c60e12123c8f65c0f10d9c1cbcc4d35c99360be372b87389f491af61dca5",
+      "fullHash": "582ccd703b61ad49c45e54953467420e8cfdcc0d4865f46b998c6cfbe30607d7",
+      "headshotHash": "0f15e4c668e91b02f9113df419f4a28be1612ed710452ca1fa434eb573ea5c92",
       "notes": "",
       "popout": {
         "enabled": true,
@@ -2324,12 +2324,12 @@
             "topPx": 0
           }
         },
-        "baseHash": "1939002c63c6195c603919a30550c7a949ec7fa4d793d1bfb32c7f0f0296f889",
-        "overhangHash": "12a03105be29add90189277b76bfeea2bb3e38dcc99a49eaa07538620eb8b787"
+        "baseHash": "eacf7fdbacf784eee96a894837d2882346047392f3f3797bdcd91a012d712873",
+        "overhangHash": "0ff1b5ab93e05230880f5d4d2563614b69e751f768c19d417c20a1ada0ef99b2"
       }
     },
     "chipp": {
-      "sourcePath": "assets/portraits/raw/chipp.jpg",
+      "sourcePath": "public/assets/portraits/photos/chipp.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -2379,8 +2379,8 @@
         "w": 368,
         "h": 460
       },
-      "fullHash": "884b74c54a79e87ca672f5cd5f8caff2727dd2756a88d76c4408452b83e6fccf",
-      "headshotHash": "f1dc78ea07edd1dd78709a5d130d18db2483d71ea0fb9985c3f315a9d10b8b5d",
+      "fullHash": "70e663fb87390828727e6d2155db404e05b5f00247b24ed6d087c15accd525ea",
+      "headshotHash": "a7d93c63d704b9d9d822a774b59d305bed14e9bd46136fa4b9c020019e4258ae",
       "notes": "",
       "popout": {
         "enabled": true,
@@ -2395,12 +2395,12 @@
             "topPx": 0
           }
         },
-        "baseHash": "cb747ada1a22dadd2b48bbeba44716e6f33acd8739fcca94787b19966b63c935",
-        "overhangHash": "91a008970405835f5a359e89afb3c8120c411006e5fce9cf634c86cc94a0d792"
+        "baseHash": "7c8fec61f388f1c467f9bc26096b7cbb99f1ab33d672d0a68cb438841d97a7d9",
+        "overhangHash": "1ec2c97ec8e165aa31e335219093f8453400d1f43b176b75cc91ba55daa92989"
       }
     },
     "anji": {
-      "sourcePath": "assets/portraits/raw/anji.jpg",
+      "sourcePath": "public/assets/portraits/photos/anji.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -2505,14 +2505,14 @@
             "topPx": 0
           }
         },
-        "baseHash": "c03874cd9bb9554d0c719ffd1a92dff9b44889cf202bd940c6f1218f54995a3d",
-        "overhangHash": "d0cd529b4571899505d9fbed76903dd1790941fb3479bf36157a2bdaf9bd3954"
+        "baseHash": "6e3a2c92d280f0a6e8de05d87dcd4b50b834bf2e05a0b5c519ba4742833af543",
+        "overhangHash": "216d50f80709ab032a3da97d4ee0215dc828018dce535c91104f12fcc382bfa8"
       },
-      "fullHash": "1f088efc2efc0f7cc2c19b2399a56b25565ba48515e65acf410cb3b05cd33161",
-      "headshotHash": "1611911f07590f7158c2200a8770bda1a8527d2a0212e46e61f82861d4b7c9a5"
+      "fullHash": "447e0a94fe8926127bba83ee5cb5378f6437ab55ca38b9f36e71b06e92c1186c",
+      "headshotHash": "fceb22b1af5629866b9d007e6670a80d0a056fc81607d30aad835fc1bc6fc895"
     },
     "ramlethal": {
-      "sourcePath": "assets/portraits/raw/ramlethal.jpg",
+      "sourcePath": "public/assets/portraits/photos/ramlethal.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -2573,14 +2573,14 @@
             "topPx": 0
           }
         },
-        "baseHash": "2b012b646d5f4228e19612f64136e43510aeb63af2aa079db1b083b57715d54a",
-        "overhangHash": "cfa5bab891b21565d1a16a5ad6c548b1ef3aea617ace5044055f3c5ea8f92676"
+        "baseHash": "5a676ac4853a593650dac2a164818b7de309f8e814a73cf2b2bad2b8b23fecbf",
+        "overhangHash": "0d5eab0a33c5193f30b5c299a5de2a937f432f437239345654d01679789e2d01"
       },
-      "fullHash": "5ab502936899fb9637b65de197bc75e550bf77e75ac4b8bf91cc743d48051b26",
-      "headshotHash": "5392ce8beeecbf310782f22ab2fedc0a38410304a0a70557ab4314233b3b6513"
+      "fullHash": "e35b98585eeef79fb99c8d79e61018c8ef944adb35b32a821a92c81ac7c40b92",
+      "headshotHash": "51e22f586b8d240126d76503dbffe1ec4b7782e2e3188d457898211132fdcc75"
     },
     "nagoriyuki": {
-      "sourcePath": "assets/portraits/raw/nagoriyuki.jpg",
+      "sourcePath": "public/assets/portraits/photos/nagoriyuki.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -2623,8 +2623,8 @@
         "w": 408,
         "h": 510
       },
-      "fullHash": "f4087b9d5099e639670164207fa22867dc188f4b2e5734b982b100f47dc6b891",
-      "headshotHash": "1e5a82303c2d4465db943d8f919b9931f2d3f797feaff09ac44d61337a9ba2e4",
+      "fullHash": "3bef75f91c8673a015f34c438267d8cdd713ffbd885e96b8b40682d8cd10360c",
+      "headshotHash": "e28a1261c6c38a194cfde52d5f38a7371dda329323a9ea9547484a2348b4a139",
       "notes": "",
       "popout": {
         "enabled": true,
@@ -2640,12 +2640,12 @@
             "topPx": 0
           }
         },
-        "baseHash": "ae76e85c5c3f1d594a241603de09646b874a225df3c3d16be2200b02d6c1307c",
-        "overhangHash": "3e7de9b5c500d1329ec058d0e2ba0f46299da7171f4e9cb61a1132879bbbfc87"
+        "baseHash": "ed429b51807fcb8249c2d1e2b751a9ba8f44d5d054a19640612934728289a15d",
+        "overhangHash": "ae2f86ef846e6f1124b16f9454358c4939ca73b8e1195f3af679cd9084cb77d8"
       }
     },
     "baiken": {
-      "sourcePath": "assets/portraits/raw/baiken.jpg",
+      "sourcePath": "public/assets/portraits/photos/baiken.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -2716,15 +2716,15 @@
             "topPx": 0
           }
         },
-        "baseHash": "e69b8bd89fd442d8772c47d415c3f09af7dcc7808c7cb79ea809525924ccdf6e",
-        "overhangHash": "e4914ccd8216b969b8aa54d4c9adc6c61ab60d740aa9e7bd00b975039ff7be5a"
+        "baseHash": "9562795eb854c09b9c318e783381983552cdc2b702d5fbace9060ae302777740",
+        "overhangHash": "97d02803a0c41a5366b7568db5a1aa5d0249ff2159d855b9d0e7716ea5dba0de"
       },
-      "fullHash": "5643d222b097255f24b999ac2a9675ee2d78aac4eaeaa93a7e7cae886e34033d",
-      "headshotHash": "f9e9790af57e1dbf4d8fd5860b286b1e9648c8e3d4545e704d692d0d4e102bc5",
+      "fullHash": "3c029d0a1acfc4b1385c7a6b38d76e1c81eea9e82acfd7dabcf441e923f84c54",
+      "headshotHash": "c1257f118073932e590beb19091fd9a5d36b4ce15b464d8db84939f4b9b1c7e7",
       "notes": ""
     },
     "faust": {
-      "sourcePath": "assets/portraits/raw/faust.jpg",
+      "sourcePath": "public/assets/portraits/photos/faust.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -2761,8 +2761,8 @@
         "w": 360,
         "h": 450
       },
-      "fullHash": "36c6fbc7cdd42d1d631d685938ce9267c4ef5bfd25b63e95ded0fdc6354932a2",
-      "headshotHash": "b09bf5d969274748bf85c074758145567784c56537176e68104f1e2bf3a45db4",
+      "fullHash": "4aa28524dae43074c4826a99a2eb5b1ee86aa4e022539757030144465e120561",
+      "headshotHash": "4c9b88b3dd490616f1b4bf7b3c4f119163f3089b7da91105d3f4e0a6920912e5",
       "notes": "",
       "popout": {
         "enabled": true,
@@ -2831,12 +2831,12 @@
             }
           ]
         },
-        "baseHash": "2313ba7ba257b99674e21a11de4e2f3602039a3f64b4e3bf74accb8b2aa96399",
-        "overhangHash": "1224b1e34580f92d7a84a102a87f8707b5dc4ee6dada63b81960d9419ccbfc30"
+        "baseHash": "66b3daaaa2ce5f14027464fc06b7d21d0b3c8c8351b6b14c55a53f81aaec8839",
+        "overhangHash": "fe0876954af7fff884e1195bbd856af4c8f5d921af444b93f8c579af74bd68b7"
       }
     },
     "ino": {
-      "sourcePath": "assets/portraits/raw/ino.jpg",
+      "sourcePath": "public/assets/portraits/photos/ino.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -2887,8 +2887,8 @@
         "w": 312,
         "h": 390
       },
-      "fullHash": "8e1bb6b884bb13949d2a5652a8027c20e040810a34a5cad1b5341561b03a0cb7",
-      "headshotHash": "88eb719c128aa557512dce19fdd05c365eeab5d9eac7e85a2be98fa4439bd291",
+      "fullHash": "d786e25b856c045d79affc3dd02b2fe39bac677004304347d1024147a64e388c",
+      "headshotHash": "1a7a034421b24529495845e12873d51aeabd5078a42ab8f79ac26dc76627ad9f",
       "notes": "",
       "popout": {
         "enabled": true,
@@ -2903,12 +2903,12 @@
             "topPx": 0
           }
         },
-        "baseHash": "e8d79541a75f207ac043e1ddda2722ba1cb2672f2004f96aa2ffcb4580d378f8",
-        "overhangHash": "43afb31ffa8223e1db5d777bf3fea970417034b84f4f690cfd0e2fd7a84086dd"
+        "baseHash": "542750cc04441a53acc679d3e1a98f8b2b16fb6d5cae805610d0411215191d8c",
+        "overhangHash": "68cee87196701aaad8a1d345b40f6ec6107d484a946c94de5dc244ca790609ea"
       }
     },
     "jacko": {
-      "sourcePath": "assets/portraits/raw/jacko.jpg",
+      "sourcePath": "public/assets/portraits/photos/jacko.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -2967,8 +2967,8 @@
         "w": 408,
         "h": 510
       },
-      "fullHash": "9c94506cb203ac8436237d978b0eaf6ed65e0d90b6863fa29a252609826d0e79",
-      "headshotHash": "55662724d2f774edd24e549066b07c472699472b7fbf359fb11130b5c2319eb7",
+      "fullHash": "4ef922d91b777ead77168698ff6baeaabc65ca89ca9f6926c5cb036e48ea2bfd",
+      "headshotHash": "485300ecfd239f71a2528236618c27d48f79df1ddc60a9f9c5e828ed67b825e5",
       "notes": "",
       "popout": {
         "enabled": true,
@@ -2984,12 +2984,12 @@
             "topPx": 0
           }
         },
-        "baseHash": "09e0c9436dce6505cb34ead75440448e4176f24e16ad405dd4909335abba0099",
-        "overhangHash": "698b1ddd84f3fe057d203808478ffa4d9ec9ff229056a3dd03981e8ae53386c4"
+        "baseHash": "0136cf301711a39b4aa3780f0ec5e5d620672dbc1759de0bcb31f96b8fb19b7a",
+        "overhangHash": "3dbdf5b0bc2ade8cebb56be2a1bd92473ba0ebdbbe873c457f9216e3597b8402"
       }
     },
     "happychaos": {
-      "sourcePath": "assets/portraits/raw/happychaos.jpg",
+      "sourcePath": "public/assets/portraits/photos/happychaos.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -3039,8 +3039,8 @@
         "w": 352,
         "h": 440
       },
-      "fullHash": "0e61c2d7addadb262075a91b95554f75afc9a6e1f618ecd6ecc9fd1a89eb71e5",
-      "headshotHash": "afd3d315b2e4862faa83160243d98703d9eb635c71827abab2da80800c3702e9",
+      "fullHash": "f26b33a904adb1f4757b95a3a6546e311c019719c7a553165cd11068c2347674",
+      "headshotHash": "cbd7a3932203b8bc29bb14166100e6971b17e6a8bd67b791704c91a36c430064",
       "notes": "",
       "popout": {
         "enabled": true,
@@ -3109,12 +3109,12 @@
             }
           ]
         },
-        "baseHash": "6ad437bfbc85d1201844c13723194c63150973420872e8cd36c8941f56a4c0c3",
-        "overhangHash": "643a32438f288dba70f939be266093646c6342eeaf2db6fe8112bdd405effb40"
+        "baseHash": "0b318fd9a616e624843023ae8874c2900b31b71734d7add3035b10ccac498ec8",
+        "overhangHash": "7bbaea02f081a218f3e105c6cc6e0f30c6fddd62ffabcc1dd021dddb4c6680d3"
       }
     },
     "zato1": {
-      "sourcePath": "assets/portraits/raw/zato1.jpg",
+      "sourcePath": "public/assets/portraits/photos/zato1.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -3164,8 +3164,8 @@
         "w": 376,
         "h": 470
       },
-      "fullHash": "5b2ea2349cba55425a3ef80d5ad0db2856ca9ea66bc8317cb57a2116dcd2fd50",
-      "headshotHash": "b475c29e19fdd49694280417e94e4292d281ab47e7c3cd1ae7e6583fc9537399",
+      "fullHash": "0f2cd1e1baf46a136201a149a8e8af9666e26c79c71a29db7a840c9cc656ae43",
+      "headshotHash": "62b707a4753a9a481fcea7dcd6496c1f674722f5843243305d41a852a75bd14b",
       "notes": "",
       "popout": {
         "enabled": true,
@@ -3180,12 +3180,12 @@
             "topPx": 0
           }
         },
-        "baseHash": "2afbac637ac2797ae50e9799b47cf1711ecf88342fa35b606bd6e0a1ecaec43d",
-        "overhangHash": "74bc295a0534963f6a4bdfeab9f5eac784b4addbbfbdc2175f9c21bd837b09d6"
+        "baseHash": "652f2b2432aa04a6a1a85ee7a087299c00ae5a17712c75dc17acf1d8a1eecd3e",
+        "overhangHash": "4b76ea194f5a287dbafd7dd9758b0b6d5a8fdcb9e03e9d5756f8c2f2f873d5a7"
       }
     },
     "goldlewis": {
-      "sourcePath": "assets/portraits/raw/goldlewis.jpg",
+      "sourcePath": "public/assets/portraits/photos/goldlewis.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -3235,8 +3235,8 @@
         "w": 352,
         "h": 440
       },
-      "fullHash": "b8dc321a6e1f5602854ee57ff96e9b3d0142d7ce0a641da391602dfd11dea6ee",
-      "headshotHash": "67dbdb7036e1a3ade04a00755140390cd9c722813c3b14d7dc3664d8e2a1c0b2",
+      "fullHash": "ac4f2efa8b84d74319567222069713db9ef2a939c1159ede705a76ee7c7d9b58",
+      "headshotHash": "5943b344b639a7d50b91514c555e9429edbe71c09cd35b377b01420fa043b66c",
       "notes": "",
       "popout": {
         "enabled": true,
@@ -3251,12 +3251,12 @@
             "topPx": 0
           }
         },
-        "baseHash": "c254992dd98394ccbaba2c0bbee77924ba52defa517696f66126c412e21cef44",
-        "overhangHash": "70d5bc4b038dd1e6b9a9475dd856a7bcc390a1b481d407bc4ffce8000bcfcc4a"
+        "baseHash": "b7b48521eb238409f4406a3d68086c0a074f9708f1e96b8821492b08913b6167",
+        "overhangHash": "9d36d3c03ac1a684f6edb5d76b4a647ad99b0d203d2165ae712f778c277ef365"
       }
     },
     "blanka": {
-      "sourcePath": "assets/portraits/raw/blanka.jpg",
+      "sourcePath": "public/assets/portraits/photos/blanka.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -3337,15 +3337,15 @@
             "topPx": 0
           }
         },
-        "baseHash": "a225962b14355fb26ec368faa616295b3602001f2854e171e6e4d1325afcc739",
-        "overhangHash": "06e978336466f081ebea3c85b6dd8eafc1b672fed8ee50c3f81709d72efc6fde"
+        "baseHash": "e39813bb8946771716a060bac36828b13ae6b1689e35db9b60158c45b44cdd40",
+        "overhangHash": "93d9b67ee1f86eb39f991b614b2ee972ef64e2e1a45dee2400232f51fb632bc0"
       },
-      "fullHash": "c6cc9739eb9876b27502fe6bff456e178a583c01e20e1f3c2103092ef954615f",
-      "headshotHash": "bc9dc04053fe8438edef8cf1a506da955c176d75365077e9f15736f2e18fb8f5",
+      "fullHash": "6d77700e89788b46ecba49f9f11a21093e1b4bcb897355bdcb9c4eb547417a23",
+      "headshotHash": "ea18e68a8f8796249a3645c9708e6ee1b321d9ba519d0a2df855f982914a436f",
       "notes": "Wave 2 painterly redraw: dry-brush Electric Thunder beast roar with iron shackles & snapped chains"
     },
     "dhalsim": {
-      "sourcePath": "assets/portraits/raw/dhalsim.jpg",
+      "sourcePath": "public/assets/portraits/photos/dhalsim.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -3402,15 +3402,15 @@
             "topPx": 0
           }
         },
-        "baseHash": "1c0884f640eb64d97219a02e4aebabed3874761b63af73fb7c87fb68c0118063",
-        "overhangHash": "1cdcafe13d5c14cfedc4f48f44dd94ed7bddd0953bbfb3c2727c34a4e6757b44"
+        "baseHash": "aff34e40031d71a68587189ad1726468746030b651e9cd79ed5e5a253bafa107",
+        "overhangHash": "4af1d44d515591a01881151cda2f2deda92d69051e03361205359ba953c7f92d"
       },
-      "fullHash": "bef2a0eecb6c81b6458f4e895a97772409b7812082191cc7dbd691010fcaf97d",
-      "headshotHash": "9464febf41af2895036c61cddd6cc84fda259634a0ff403ec8f7e927633b2791",
+      "fullHash": "c87c23b1a09dccc5f97b41d8f09136e06dbbe195c2337f9def80f5523c1aa779",
+      "headshotHash": "7a0191fa2f468aac82b926cba8cc8e0cecbae4c467ff60a8886d59283bad92f1",
       "notes": "Wave 1 painterly redraw: explosive Yoga Flame battle-kiai roar with sinewy dry-brush realism"
     },
     "balrog": {
-      "sourcePath": "assets/portraits/raw/balrog.jpg",
+      "sourcePath": "public/assets/portraits/photos/balrog.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -3457,15 +3457,15 @@
             "topPx": 0
           }
         },
-        "baseHash": "d275e4aa48566860e33f6b7b03a8322d0038275a036cd98a9de4924dadcd144b",
-        "overhangHash": "eb68e1344352e3432c0b9866db62fe62e22606056ceae0c50a6b41d96414a525"
+        "baseHash": "256a2b4c622354d826f35f5c145b6c496938cdefb33f51b2625a8f6ac57732f7",
+        "overhangHash": "9bd0775c60ec6e35e5bf654410ea435e5d5cb58ec7b79014c210262db76a20ed"
       },
-      "fullHash": "53b10754ff82aae08e2cd6e97d9dcbb7d47f09994163fd4e7f97d5a59d6bdd2d",
-      "headshotHash": "1ea49f79f96122a8ba485be55181dc01f25ed4f64de04a0fdd7f947c354afe7b",
+      "fullHash": "ffbf4ec48677ff8a174ce87b46d83a704ebe5b3f022e7d43c601c17a7d334480",
+      "headshotHash": "cdfdd34008bd9c278406cbab180df427942555a499ccd720017ba5e253b83a33",
       "notes": "Wave 3 painterly redraw: dry-brush Capcom Dash Straight foreshortened Turn Punch lunge with cyan/amber rim light"
     },
     "juri": {
-      "sourcePath": "assets/portraits/raw/juri.jpg",
+      "sourcePath": "public/assets/portraits/photos/juri.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -3569,11 +3569,11 @@
             }
           ]
         },
-        "baseHash": "dc026c0bbca394617108ae802743539e912a1eefcb2ffaa8d2f0e940748542bf",
-        "overhangHash": "4b6ba89fc5f1c145c49a45d8dfe7ce2df1cfc92ca7697598a3bbd94252b47f4b"
+        "baseHash": "6b6175caa9dc5378800f8de7fa88f1c3ed4749594535fc25508e3a2991b3b5cd",
+        "overhangHash": "dd0485ebebfd2c7de7c8ab42b44b94eff3e8fb5578411ac4db1ce2ee09165f13"
       },
-      "fullHash": "cb4d606aed4dd42eb2547f393187299b7547cc347ce4578165b076df4643a77b",
-      "headshotHash": "d37c0d9df4bfc6c0cd25d4b1c305ea21e8543b4dc41aa79bb58a246f3305c166",
+      "fullHash": "ea85dcdf65feebda24b31c575ad21f724fbae431ef4bf56357fdabf5675d1935",
+      "headshotHash": "b2f8144bc6ce55ddbdfaab5bde0c8e86f636b7e94cbce6520c546ca4f83cc5d8",
       "notes": "Wave 1 painterly redraw: fierce fang-baring Feng Shui Engine Juri with Fuhajin crescents and intact dark hair/top"
     },
     "ehonda": {
@@ -3661,13 +3661,13 @@
             "topPx": 0
           }
         },
-        "baseHash": "e2b686d46a93850830a40bc0af905515c22aa57ce4ad5e9e2081305574bedc96",
-        "overhangHash": "ba1a4bc8f9f5d4b89ab4a0ea5405b9e51455ffb63905b0dfac164f0a586615f5"
+        "baseHash": "af6ed55c3aed15b670de5bbc9d5c984b29f6fa60b0f8f2ad2a0aad8c16d44919",
+        "overhangHash": "56d59d9dd5938899425434e29e2d9b38a6c9098666b6e0efd9320df2a59c0f90"
       },
-      "fullHash": "677362f1c1807ca1fbd9c081f38c5574ee5bbba20ee77b50fd49fb367c4be8d8",
-      "headshotHash": "c19c3524408344bcc329b951638ff68c9bf3e6480dc3c52329977f0621be8762",
+      "fullHash": "de3d5059a6487bd2d41fd369b042395da6f65f31facb61ca2e14e8cf875d90db",
+      "headshotHash": "72d4b60c75961010d56fb9e8319c296e55be5f60c376ab00b685b6e2a9fc6ce2",
       "notes": "Wave 2 painterly redraw: dry-brush sumo roar with signature Hundred Hand Slap palm strike & indigo-lit chonmage",
-      "sourcePath": "assets/portraits/raw/ehonda.jpg",
+      "sourcePath": "public/assets/portraits/photos/ehonda.webp",
       "status": "approved",
       "locked": true
     },
@@ -3769,13 +3769,13 @@
             "topPx": 0
           }
         },
-        "baseHash": "d72f823b00264e2427ff2369f02d4fc226fb6bb012077f76b4920121fcc99065",
-        "overhangHash": "cffbe8bd7efd61430d24af523b2147ae773c8f1dcc5f231afc13fd55519f5d0b"
+        "baseHash": "04da1ce09cc17cdf60479552fd8b825c36532910064f62c07a1e37e85e941c11",
+        "overhangHash": "fc54f447c8f944851531c6c508f5831428b30a5a81928a3db18d4503eaf37ee3"
       },
-      "fullHash": "d068acf488b90a320043356374d25d90d3bf55872bf58b314b58877f42797c36",
-      "headshotHash": "85a20ea3c100dab748196466e86fe0a1360e31a25f790649de3e26d8da90d73a",
+      "fullHash": "3d472d04e075133da64257f2e055014c3a57b2e2ed9fa263598ced8c7993b907",
+      "headshotHash": "5a3d00035ed6b3f707f780fc8c712cf7127c2401ac5e953db5567534d9217c91",
       "notes": "Wave 1 painterly redraw: kinetic 35mm kunoichi kunai & Horokudama ambush with Ryu/Cammy oil-brush texture",
-      "sourcePath": "assets/portraits/raw/ibuki.jpg",
+      "sourcePath": "public/assets/portraits/photos/ibuki.webp",
       "status": "approved",
       "locked": true
     },
@@ -3883,13 +3883,13 @@
             "topPx": 0
           }
         },
-        "baseHash": "2abe6910e4e904d411b3a3daf2621cb35245fd31e034d5521f7f01d9d96977e5",
-        "overhangHash": "f925a9914d27bbaf359cde17e4655e1c47491dc9ab494da8b38173aa9fb222fb"
+        "baseHash": "bb57d501bdc955f2e7c0eb9e9fd2863630b5bc7ad1556c1f1fd497a2d4e8c3b0",
+        "overhangHash": "21fefaa1230c54cb9769566ce22410d0b5f3c77a9d288bca362a9272deb7ef71"
       },
-      "fullHash": "4cfb44981400a85be3a7cf4ba0ca2ec2a8f29a34aca16828b367126dd2426559",
-      "headshotHash": "1838197c0aadcdf7202b315137f250cc0a139c22d9c43286c43eb8a3ef7ace6e",
+      "fullHash": "edcbf26785a6bd8d2bd0661b40f963afa3885d30f02b36c8999c4fdcdd2f3822",
+      "headshotHash": "e1c6bd1ed78f3e58dcff684909a67ee79b25981f039e0ed397e02a0b42f5f357",
       "notes": "Wave 2 painterly redraw: dry-brush Arabian Cyclone clenched-fist rush with glowing scouter & whipping keffiyeh",
-      "sourcePath": "assets/portraits/raw/rashid.jpg",
+      "sourcePath": "public/assets/portraits/photos/rashid.webp",
       "status": "approved",
       "locked": true
     },
@@ -3967,18 +3967,18 @@
             }
           ]
         },
-        "baseHash": "9e2e0e468e7afb465402b1e846fb306f1baca053ec12dd02b5cdb24a5fb33edf",
-        "overhangHash": "5c09c3b2a0b77f8b0fdf8f775455b005651d8f8c3821392a72121c2f5e3821b7"
+        "baseHash": "3cd68643f5169f3f54142e758386c5ddb3ff2513a9727be88fc611e7bc7be0e1",
+        "overhangHash": "220e9237ba55ea3133735d255ab17deed70d0b27b92608cc436d51e6473544df"
       },
-      "fullHash": "5bad42572663f9b0008282d0e67983db9b39a62bfd263e4590c699b6b81ce91b",
-      "headshotHash": "9e7a93091d493854b5009de1d5da451f7d7d5df34a13d2375c8519c00af268f2",
+      "fullHash": "5fde996dd3b9f31ac4a340e737728187e4a18eb5065bdb51d6b0baf442d8081b",
+      "headshotHash": "ab717de608d76fa6cf5f696dc3e431a28981dea7722a9345cfba63c4120dd4f5",
       "notes": "Wave 1 painterly redraw: sinister gaunt SFV poison master with Nishodoku venom lunge and conical kasa hat",
-      "sourcePath": "assets/portraits/raw/fang.jpg",
+      "sourcePath": "public/assets/portraits/photos/fang.webp",
       "status": "approved",
       "locked": true
     },
     "kimberly": {
-      "sourcePath": "assets/portraits/raw/kimberly.jpg",
+      "sourcePath": "public/assets/portraits/photos/kimberly.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -4077,15 +4077,15 @@
           },
           "excludePolys": []
         },
-        "baseHash": "cf7c8ba91514d5ccee93e4b18efb344ff0da3e11205c43608cd200396b456fa8",
-        "overhangHash": "31f1d9340faad8267a0277a1bbeda6ec09edfc93ac3d2ba11e0d99e51dcde43e"
+        "baseHash": "d75875c3a228fe3890fda060b7226aabd0dde3d4f1397f5aae9f04c601c4eec8",
+        "overhangHash": "4746bf58025df88df84f153d3151c20632fe8367f654b37131ab9ca9f289feb4"
       },
-      "fullHash": "cf07cf91c477131c1b0c598f50d29591956551b8748eacad35f880166930edaf",
-      "headshotHash": "19a7045ce53157fd82fd1ac5aa7bd0058607c61ca469120a917403df8ece7ef8",
+      "fullHash": "ba0ff3c0e39e8af598932181ceb0ddddaed63fa4a3241039a6d72fe6d2b3c9cc",
+      "headshotHash": "74bd353dff963bdaa3f6f15038d1ebb8cef0809b96a80fbda6c05616d6e3cf07",
       "notes": "Wave 2 painterly redraw: high-energy semi-realistic kunoichi clenched fist + spray paint explosion, braids & Walkman"
     },
     "scorpion": {
-      "sourcePath": "assets/portraits/raw/scorpion.jpg",
+      "sourcePath": "public/assets/portraits/photos/scorpion.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -4183,15 +4183,15 @@
           },
           "excludePolys": []
         },
-        "baseHash": "dc025d73db8c52f8d669836ec83e31b6b34fc259066d359834fdf86cc04f3462",
-        "overhangHash": "092a70be3bfe4d0c4f7935b705cd242217afd2bcb8f563f25852d4746e120227"
+        "baseHash": "ac060dea6320337843b30a57b21410183db553c6a5b9c3142b20e26216a9908e",
+        "overhangHash": "6ce66e60e41420cf5a07c9991fb4719097eb80b270884ac034cf18ada2fe3cbb"
       },
-      "fullHash": "c565456b3b865041fab151c4821e1a027e829a79ad430156fb45cc4c2ba4f010",
-      "headshotHash": "4f7719233910551a0629e18297c90c9566d4281ce1bcabdd3f0cbaeecfabe58f",
+      "fullHash": "302e649d1a788c4b2c5b6ce4e17c437b4e580c004c2fd38772f1e6714e0143d2",
+      "headshotHash": "e4c95af0d54fa89fa4088b7d125b13b3dee8835b8f1812463e1ccffc0b9e677e",
       "notes": "Mortal Kombat season custom fighter: classic Shirai Ryu ninja wraith with coiled kunai spear-chain and 3D wrap-around hellfire"
     },
     "subzero": {
-      "sourcePath": "assets/portraits/raw/subzero.jpg",
+      "sourcePath": "public/assets/portraits/photos/subzero.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -4289,15 +4289,15 @@
           },
           "excludePolys": []
         },
-        "baseHash": "85fcfd2a8c6418413ec7e41bc142dbc77f5a8a38a41a9829f798bc08def766ee",
-        "overhangHash": "fcf06a36087eabd4ea0f56c6a186881d2216d52853d363c251bdcfd8c3f2f284"
+        "baseHash": "0396f588de68d63d3c8e4a8bf88e0768069d730e4dadb2debd8c04db9ee5eb82",
+        "overhangHash": "7895d55d3721ee69be13ac456304b8eb265a75cdc68e0a41bf50715650051909"
       },
       "notes": "Mortal Kombat season custom fighter: Grandmaster Kuai Liang (Sub-Zero) in classic cobalt Lin Kuei ninja vest with Kori Blade and crystalline cryomancy spikes",
-      "fullHash": "218c2253691714a792b34e815563fd20cf8ebe628717e326aa412c148a6fb37d",
-      "headshotHash": "16660e0f03cf0b1c13eda7d5c71879684d003c6b0b364ec9edf9853733ac18bb"
+      "fullHash": "bc11eded401ef0ebce929680446278ef12190ca404a10b1eea1b8af2421d1f45",
+      "headshotHash": "aff25b7d5f4fac6a59b2a98897f15a1092e8314ef384dc6526863dffa829a910"
     },
     "raiden": {
-      "sourcePath": "assets/portraits/raw/raiden.jpg",
+      "sourcePath": "public/assets/portraits/photos/raiden.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -4386,15 +4386,15 @@
           },
           "excludePolys": []
         },
-        "baseHash": "f69950ff9fdfc6220c8ef8adf63efd4041d3c43aaf2e0ff2b66926ecebd1a475",
-        "overhangHash": "290e1ce139800fd81380908aed5ac5950cdcc6fd8d13e18e0262b29f0e1d6dc6"
+        "baseHash": "6506fcd591e030888c742d4899144e27d276c0b1a96c60f1f92613a1414098e6",
+        "overhangHash": "7f5fd00c111d5aff62f347cd5e3216e0a0102a99a7c496ac3afc7cc71c58fdf8"
       },
       "notes": "Mortal Kombat season custom fighter: Lord Raiden (God of Thunder) in iconic bamboo straw kasa hat, black cowl, glowing cyan eyes, white tunic and cobalt tabard with crackling lightning",
-      "fullHash": "fbfe68b4ca7ae419e074fe73ae9df03915c1ae7d049cfdae494eba8b501f0a06",
-      "headshotHash": "9a4b02ac295c299f93a34e4846dbca5bd87ac5179969eb3d0f6ff770118d6d46"
+      "fullHash": "8aaf2a234f1c0d70d377cd0fb1e2a89930fb45dbb07553e69aec6071c2c04ec9",
+      "headshotHash": "0ca0e522e06f46c06e3385d7c53056b677bd33df92d8ff23e7d4127d2f8713b7"
     },
     "goro": {
-      "sourcePath": "assets/portraits/raw/goro.jpg",
+      "sourcePath": "public/assets/portraits/photos/goro.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -4455,15 +4455,15 @@
           },
           "excludePolys": []
         },
-        "baseHash": "1dca727cbbb2812ec7e3318ac342b73435c7930b6e2b75cd29c1e3adbe249e37",
-        "overhangHash": "23a251a8481678c5fd90033259fe3ecfc7198ee74fe27aa8abbe9275bd8796eb"
+        "baseHash": "ca1b53de80c6beda45cb14dab4dfecc79de6eb684eeffd7b1787772671a1b41c",
+        "overhangHash": "1c47c7ab69f7cb7dca3e9eb702d2797f992be8a09d3256c6f4a4411ba5783c5f"
       },
       "notes": "Mortal Kombat season custom fighter: Prince Goro (four-armed Shokan warrior) with crimson loincloth, MK dragon belt, studded bronze-gold bracers, and emerald energy shards",
-      "fullHash": "c1948cacfa949f641c573149eabf564ef5fdb137e1b1b5e23d216fd826a23bf5",
-      "headshotHash": "da15be50c0b929e90b5836a15ee413dccd0518c496b377464b059559173a2371"
+      "fullHash": "003cd10d780a82f668cf1724d035924dada6f201d38777c78fda4451bbd3783f",
+      "headshotHash": "d2c65d49ba1f05a466602faef4064049261d1179f30203a81a040d7a28323d59"
     },
     "johnnycage": {
-      "sourcePath": "assets/portraits/raw/johnnycage.jpg",
+      "sourcePath": "public/assets/portraits/photos/johnnycage.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -4545,15 +4545,15 @@
           },
           "excludePolys": []
         },
-        "baseHash": "e5f8297611a51fb29cf30363abe3b9a64319d728de9fac326b349b148932e9d4",
-        "overhangHash": "399bbbe7233604388878db8d0021c0ad52f7879fe37de4d4edc052ee09e8a2a0"
+        "baseHash": "8af9f4f4810fea9d3a1d314b30064764dcd9253643b1a5a87b0a61f15908ef06",
+        "overhangHash": "b6d806933196298316f48597456125c359f76eac7b40da6bea6682b389764026"
       },
       "notes": "Mortal Kombat season custom fighter: Johnny Cage with tilted sunglasses, bare chest (flip-safe), emerald Shadow Kick afterimage duplicate, jade waist sash, and dark fingerless gloves",
-      "fullHash": "cfea03bf20ff63264b501718cde3e7dadfcdc844c4448de1597f84804a94a492",
-      "headshotHash": "4e8a6b28b3f7e38fe22d29aa45504e0ceddeea2388f1530adfd27564b91df978"
+      "fullHash": "961fda2b8709ee8574a096b16102a001f6899437b17792863062df17afcdf761",
+      "headshotHash": "715a925249f551e7d7847b971d4aeea29a3ec3571152cea763acb25ca90c181a"
     },
     "sonya": {
-      "sourcePath": "assets/portraits/raw/sonya.jpg",
+      "sourcePath": "public/assets/portraits/photos/sonya.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -4617,15 +4617,15 @@
           },
           "excludePolys": []
         },
-        "baseHash": "eae785a70f3483615aab7e508f96d61f234020a66a4f930f6f359c75941e2834",
-        "overhangHash": "77d9ff172fe29a1da0e12c83ed3c6b2c40a389d65e736fe20623aef0c87b82d6"
+        "baseHash": "b57eb1627fb10ecaecf3392c0683df0263aa46b1d68a262e58c712dcd3f55364",
+        "overhangHash": "12b24ccef4734bd34de1ee1417adb41f47895ff01623bff25c7dabb74977b565"
       },
       "notes": "Mortal Kombat season custom fighter: Sonya Blade with emerald headband, golden high ponytail, MK1 green-and-black Special Forces gear, and hot-magenta Energy Ring plasma arc",
-      "fullHash": "1bf6428de6761708c03a1928ff7cd5ab964ddd361f81d23a37e891c1119c3e40",
-      "headshotHash": "b417b7e9ee3f2d08de161be0bd6652c8c2bb8cf9697da0827ff9259466c8ba97"
+      "fullHash": "884706ea5de45ddb137379c21a474648fce93b22fed2aae6bc1503722df21db6",
+      "headshotHash": "2618ca98273fe7c2deca849797170c00d859ba01ea939fde21667b656cc1f0d1"
     },
     "liukang": {
-      "sourcePath": "assets/portraits/raw/liukang.jpg",
+      "sourcePath": "public/assets/portraits/photos/liukang.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -4751,15 +4751,15 @@
           },
           "excludePolys": []
         },
-        "baseHash": "719b8b5b6352d7d724b90a03783819764ee773764611b1a43777524faf24f481",
-        "overhangHash": "546310dee125f693c74a46498f8e828afe7e3c2d2fe6ef524672934648bd1be2"
+        "baseHash": "e61978b36bfb4470d5272176e89627e876a87dc3ddc432411802350c50e944d2",
+        "overhangHash": "e7a97f1d31f8f89a52410441d3f521e464cfd01a8eff222f2ffe4c4f3d809c05"
       },
       "notes": "Mortal Kombat season custom fighter: Liu Kang with crimson-red headband, taped Shaolin fists, black martial arts pants with white trim, and roaring crimson-gold Dragon Fire spirit",
-      "fullHash": "b428c5839c8de2a49ec0ef954c9959839f2914557af2839255b47c000623fa1e",
-      "headshotHash": "4e7244ac5595a5e854828154d4669991fc51aece71fe5b2c953892d4a0338056"
+      "fullHash": "4bfc1686e22ec76b158986c3a65bd3ce49a77cbce5140f9ac2160fedc5f528df",
+      "headshotHash": "0b65ff883fc3d6baef2c2c08f0964f2bf0f6bca5677f706c988e29b2bba3b12b"
     },
     "rose": {
-      "sourcePath": "assets/portraits/raw/rose.jpg",
+      "sourcePath": "public/assets/portraits/photos/rose.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -4840,15 +4840,15 @@
           },
           "excludePolys": []
         },
-        "baseHash": "f78d47d23dae0d396fb309260d326265064fce508e16e3189aadd4af2dc95d09",
-        "overhangHash": "7118d495927da9bd3609197eea7bf3b28d1ee45fee46cd8640ddb4a93667ff71"
+        "baseHash": "5436fbaa87961dec72cdbba385dc6173fdbc6cdbc1531b48f50aec598f757217",
+        "overhangHash": "2f6d10cc34a4b190337590c2f7a0b61c4d021a0bcdc4647a04e54f8d234aa359"
       },
       "notes": "Street Fighter season custom fighter: Rose, Italian Soul Power mystic with magenta-gold embroidered attire, glowing tarot card, and violet-gold electrified Soul Scarf",
-      "fullHash": "bf119c6603a10aacd5174c9cfae46451fa7b00712d4c0d5e83440bba9bb72ff2",
-      "headshotHash": "a563a9a443bcdb5b96fc58fb25429af86b01e41f25a0f270d22d2ff6be0e5b9c"
+      "fullHash": "3819230f67e01cb5bd4edb1cb191fcaf6784018d975ef3f9f6fac998edc8e733",
+      "headshotHash": "71afcf131a7b396e862079b1d16141667b7dba7fab3555f6c20e8c1ef5e2cc9b"
     },
     "slayer": {
-      "sourcePath": "assets/portraits/raw/slayer.jpg",
+      "sourcePath": "public/assets/portraits/photos/slayer.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -4950,15 +4950,15 @@
           },
           "excludePolys": []
         },
-        "baseHash": "e84543b954e55238cbfe649f433f6021a69686e6e543ac55cf484ffdd5115af5",
-        "overhangHash": "2b7506486547cc9e124c62cc9ec784481c124262a133eb7ad61c46db8e5912fe"
+        "baseHash": "5c135e98be09beb09b0a6c52ca1adc19eace6a77edd8f50d1c96961a6f256204",
+        "overhangHash": "f18dacd13597a920cf7b1ef031f936c59060f1188ec332f79a1db56a1b306c1e"
       },
       "notes": "Guilty Gear Strive season custom fighter: Slayer, aristocratic vampire gentleman in tailored crimson-charcoal suit with monocle, swirling crimson cape, bats, and fiery Pilebunker fist",
-      "fullHash": "7686413aa146c9aff7284313b145cb9d4f7c3e5e7e26e64309d825cad7724503",
-      "headshotHash": "c98ee246f45eed4595031388ca79af0835d6517db8380f833ef5b81edd7e066b"
+      "fullHash": "d3ea723382cf14832f2a52a5a51ca759c1c26443fe3c40e1e56a33cd2272df3c",
+      "headshotHash": "ad8d27664b0aeeb8ed2aaec28976c0948b16fa4303740fdcb73c1ecc8f0a045c"
     },
     "makoto": {
-      "sourcePath": "assets/portraits/raw/makoto.jpg",
+      "sourcePath": "public/assets/portraits/photos/makoto.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -5047,15 +5047,15 @@
           },
           "excludePolys": []
         },
-        "baseHash": "bb5db187b0e87f0f0ae338e498d0b2cc25c14bb561bd83336f66e34131122ac2",
-        "overhangHash": "b212210f20971bf427c6dfe6e95f8f3a600f5bf3bb4ccf29f7c2f530e29c4c02"
+        "baseHash": "61d13858052424e351e184538d7d9d08a090920735062006d422ecaaffc15aac",
+        "overhangHash": "eef802801ae28f1ae5c61200ddcf40c0243b5ca14f1675fc0ba1bf5ea82b8dcb"
       },
       "notes": "BlazBlue season custom fighter: Makoto Nanaya, energetic beastkin squirrel brawler with fluffy auburn ears and tail, academy bolero, brass tonfas, and golden Impact Drive burst",
-      "fullHash": "935f2b73d9c0dcd3891cdb86c0149bde351837e2bdb45f77cb04924b8b2bc955",
-      "headshotHash": "f326c09d7d1366fa0f34c19fc8ada6364f6a26c493c39c4d2f8cdaddac68d9f3"
+      "fullHash": "cfcbe0c9760464678f941d0edef2cccbacb58e15f0730e0f400234306bb9867c",
+      "headshotHash": "d0631d325497149bbf00e19f767aaef78d8012a08b94ac9ec71c7dabcc0e6bfa"
     },
     "baraka": {
-      "sourcePath": "assets/portraits/raw/baraka.jpg",
+      "sourcePath": "public/assets/portraits/photos/baraka.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -5151,15 +5151,15 @@
           },
           "excludePolys": []
         },
-        "baseHash": "1732ef5d0a472dd8b4162611ae27986d8c77d41fafdab4d299b0637c2c4daea1",
-        "overhangHash": "d50c77c9bb51757f56ab882c2618b72eb51187429177d686a888b692af3a5c44"
+        "baseHash": "0d20bf09fdb4e7c609a071455c19d807ae57ac86f0cb2b9db19bc06e3d125b27",
+        "overhangHash": "60215500e2bc1b5d13a12d6010359b4e0e322ccdec291742e0610b8bbbd8f0ff"
       },
       "notes": "Mortal Kombat season custom fighter: Baraka, ferocious Tarkatan mutant warrior with twin crossed steel forearm blades, spiked pauldrons, and blazing crimson-gold slash arcs",
-      "fullHash": "170baa62d5f493ed35b251cff1371afb69e386d4d95ad87a68733bd8fc938541",
-      "headshotHash": "cfb6ddd7cbdcf5ee393648e89bb624b46c1b13d5c61abec5b94c172ec257d397"
+      "fullHash": "bdf2ec2b80db91b954869c56d8dea6e231d6cb30628adb93fde3a59cb811f88e",
+      "headshotHash": "44da3d747c578ed7bf77b1122f26ea75e95b96c036d16bf75ce0cfad86f16f25"
     },
     "laura": {
-      "sourcePath": "assets/portraits/raw/laura.jpg",
+      "sourcePath": "public/assets/portraits/photos/laura.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -5279,15 +5279,15 @@
           },
           "excludePolys": []
         },
-        "baseHash": "709a308fd4348395e0d4dbffe3fe4d89b128158fb647b0d17280408ce40fd6b0",
-        "overhangHash": "c6158dd760d56ce718c0d2a34bd2306fad29a5b7a6239e7f048b2bacef36f51e"
+        "baseHash": "c81893a31b3e7c9b5fac0c61f55f63c62d10faaaf643031ad3a55bd82486124c",
+        "overhangHash": "36ee9c68bc000a9f7efa88739cc753775ce319d392b9b9731ac42d4dde646781"
       },
       "notes": "Street Fighter season custom fighter: Laura Matsuda, athletic Brazilian Matsuda Jiu-Jitsu grappler with shaved undercut wavy brunette hair, green-and-yellow grappling attire, and crackling gold-teal Bolt Charge lightning",
-      "fullHash": "824dcc6ee456c4e059565da488ff8e6ef09b9b541e368e1f867ed8d22e6b6748",
-      "headshotHash": "1271fa98ebdb0fb6b1a599d072e7009f6bde5c21a02e9cd92202d745fb338eb3"
+      "fullHash": "f257f6e160c5932d9d88cbf1edd304b4928118ce3ccb99154d7e6dc1e33f52d5",
+      "headshotHash": "c145065a6320fdea6d5b6f109e81766eebecad9320614cca648a9437ced265a4"
     },
     "birdie": {
-      "sourcePath": "assets/portraits/raw/birdie.jpg",
+      "sourcePath": "public/assets/portraits/photos/birdie.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -5403,15 +5403,15 @@
           },
           "excludePolys": []
         },
-        "baseHash": "ea1ddd4b7c5e0365dd7a5d1ed749ecd146bdb66f645060c0d215a6edf3b6d1b3",
-        "overhangHash": "b8cd7b37446dbc244de993d2cac084d7c74e07559d6be4c42b6fa24fc6e1c8b6"
+        "baseHash": "8879ac854b855cc5e0d7220e59ef6d3bcb7d6e8914c23978b876d86523a21ece",
+        "overhangHash": "3803e6d3e97aa0403bbf64c850478fbbed109c7c6a60352d2f8ec6246ebd2520"
       },
       "notes": "Street Fighter season custom fighter: Birdie, massive British punk heavyweight with tall golden-blond donut-hole mohawk, studded leather vest, and swinging forged steel Hanging Chain with amber impact sparks",
-      "fullHash": "b3370a9a06f60a1c8e4f8d3b3fc6119abc4087df493392bfd0df2d7e32993f2d",
-      "headshotHash": "ce2152a02959a127f5a24323de14f0032cb4ebbf7115a6d2ed4b29e7269a4338"
+      "fullHash": "3ea3e5574e75ed4135b35006898f2e00b4f1df356773694758e91aa3cb112c46",
+      "headshotHash": "0d43366558b741e0030ac4cdc80d81445a7fc54cc34076d29958fa9f3950ac1b"
     },
     "gouken": {
-      "sourcePath": "assets/portraits/raw/gouken.jpg",
+      "sourcePath": "public/assets/portraits/photos/gouken.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -5461,15 +5461,15 @@
           },
           "excludePolys": []
         },
-        "baseHash": "c0995278f72d425c930acd5bd052cb02ea949c670f22bcec4e50e23216fc59a7",
-        "overhangHash": "802209ca83489aa2611c2c346792688500c71de8358aa035a435eaf1973c70dd"
+        "baseHash": "a4d2121b413aa76f8cd8bbdb12bbdc7de6b2ff7affec2ecfd2a90f867634aa3d",
+        "overhangHash": "c84014418956353de092156b7bd1da996e62ddeb3684a958548bd2b0f8d0eeaa"
       },
       "notes": "Street Fighter season custom fighter: Gouken, grandmaster of the Fist of Nothingness with flowing white beard, oversized wooden prayer beads, and azure Denjin Hadoken palm-thrust lightning",
-      "fullHash": "25513b4ab74e90f1c758b50627fcecd8e2fdd61ff5ad1ded8a5a985a8dadda4d",
-      "headshotHash": "7fa46de67a379b1d997d2110ac6c6cf686946878a958559d1b31c922ebe333ab"
+      "fullHash": "7abd96ced86a15e1f99f0bb333d2149542adf28111b108e70a599ad00cf96f84",
+      "headshotHash": "18ec660513ce10c0d485052421c82cc331bc091bff8ca3b90bbef953b798bb15"
     },
     "kenshi": {
-      "sourcePath": "assets/portraits/raw/kenshi.jpg",
+      "sourcePath": "public/assets/portraits/photos/kenshi.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -5519,15 +5519,15 @@
           },
           "excludePolys": []
         },
-        "baseHash": "dc047f565409643d8d7de2d5de392df19aa424f43f81125f3f02373640957c48",
-        "overhangHash": "0e103de5107c7602fd07a8783d9126b041ca0bf42dcefb009e99cb46aa1eabf1"
+        "baseHash": "9b893331fa98fb2d9648ce30365002d5aeafe9b8fd3f8d3c44a75ca38c81c927",
+        "overhangHash": "ace7a58b5b43ce735cc45d761562d8f3dd5915d8daad8520a85e706dffa39806"
       },
       "notes": "Mortal Kombat season custom fighter: Kenshi, blindfolded telekinetic samurai swordsman with crimson blindfold tails, tactical black-and-crimson armor, and spectral cyan Sento katana waves",
-      "fullHash": "dee72405ab757086d5d9458f1a3459ee88da3ffd9e14d5a703e6302778eb655e",
-      "headshotHash": "63eeb45f33cc50612a1f510a85077a7f552cd8a9bc6da323955bed594540b23f"
+      "fullHash": "7a29133754772f7f13018d4656e5dbbfb6f62143cb926027e82b0046f0fc3880",
+      "headshotHash": "cee80a6b43f974fbbc46ff8a5ec31a190b4cdc791f989b2a39e24d0375dc0bdb"
     },
     "kitana": {
-      "sourcePath": "assets/portraits/raw/kitana.jpg",
+      "sourcePath": "public/assets/portraits/photos/kitana.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -5577,15 +5577,15 @@
           },
           "excludePolys": []
         },
-        "baseHash": "32fe1bfd9bed251b2a1242387af2cb929c0828df29b24b3971142876625cb5c1",
-        "overhangHash": "29a892e4a8f8195313a26b43f40b66d4d6ec284a50e039159c945fae5e5ef487"
+        "baseHash": "b5fdaac4a12458fd19001cdadb337b8b36c3f0585ff70ad73411323d7b99c20e",
+        "overhangHash": "bbe4999a79870bad7bc81e860eba5548fdfb9ac967aae8d3ec8bca262bb71f64"
       },
       "notes": "Mortal Kombat season custom fighter: Kitana, Edenian princess in royal cobalt-blue and silver armor wielding twin razor-edged steel war fans with swirling cyan-silver wind blades",
-      "fullHash": "42499194e44225bb44b1160a448fa38c08b9bef16eea7a500ffa7bcb16d02185",
-      "headshotHash": "cb29add6c427abe31382399a594e13b5da85bd3f1cf94980527854880f915512"
+      "fullHash": "c0f222191b6abe5344afd1ba8d9b22587a9d62f97fc9692da84441ba20d41c86",
+      "headshotHash": "281e47b4c5065bef8df33037dd5729ad383840888ad176ec267f64ef70518176"
     },
     "mai": {
-      "sourcePath": "assets/portraits/raw/mai.jpg",
+      "sourcePath": "public/assets/portraits/photos/mai.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -5635,15 +5635,15 @@
           },
           "excludePolys": []
         },
-        "baseHash": "8c4267292dfa9d2c92ec77e60d4c1c8d53c033ee8e2f1fbedeb148fbfe2ea465",
-        "overhangHash": "c5d3ed9fc42126f89cf90185a40d76b78cdeb41f58b22749fb10d4281d7343ba"
+        "baseHash": "a313830dd9af3bb230594762f86a38f2d979e7ae8741815aec15f111d2f82747",
+        "overhangHash": "63190847b1866fe3abdca16806dd7cdd32de62859a763271304f615bf8bf820a"
       },
       "notes": "BlazBlue season custom fighter: Mai Natsume, violet-haired lancer in white-and-cobalt hooded tunic lunging with Gallia Sphyra spear and crimson-gold Variable Arts energy streaks",
-      "fullHash": "494a2411b15abb47a5f109612a8ae8c739a3b8abddb68cc398ed781f082b589f",
-      "headshotHash": "6e9b25aace3abd42548574cff4722d6a56bc3589e64351b669af9c2dc7a8ea13"
+      "fullHash": "470d73bf5718fa6856957ec3dd3b8258cf16c0ce7ade7cfb2081c75045c3b3ef",
+      "headshotHash": "dc786f8ba89e6f19fcc6e5edddebd9339711bb6389ddff083ac4d314a44e752d"
     },
     "urien": {
-      "sourcePath": "assets/portraits/raw/urien.jpg",
+      "sourcePath": "public/assets/portraits/photos/urien.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -5693,15 +5693,15 @@
           },
           "excludePolys": []
         },
-        "baseHash": "1f2e3d726f5c803fa43001ae3e2d481e051e9719661c3d7cf52f591dd7803ff6",
-        "overhangHash": "c28732a564a84c8f0a65ba9dcbab856f463162dc44f0d805dacfb22c6498fb36"
+        "baseHash": "a521a52cc0cb335e5f3ed595fbd2d6a51ac934345e6f1a488b780be35a307409",
+        "overhangHash": "9129fe716d0a7990b40fbed9df999387737a0d8fb98138c2b48741f51824c787"
       },
       "notes": "Street Fighter season custom fighter: Urien, towering bronze-skinned titan summoning a blazing translucent golden Aegis Reflector geometric barrier and golden lightning arcs",
-      "fullHash": "cbb75100420b527faf1860968444c3e0b3299875a538d562e6c0514d789c74eb",
-      "headshotHash": "7e9877fa1d1b240d2a2e0f4e39c06a447483474eca98464838dfdf6a4470c397"
+      "fullHash": "735350bd3de151bb960d0940500847539940590aab2b22bbe905989a7bbd7c3f",
+      "headshotHash": "921c49ebe43c56f7275e6c14e95c6ab783b4a776af9054632ca4b0d93cfbaacc"
     },
     "rachel": {
-      "sourcePath": "assets/portraits/raw/rachel.jpg",
+      "sourcePath": "public/assets/portraits/photos/rachel.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -5751,84 +5751,15 @@
           },
           "excludePolys": []
         },
-        "baseHash": "4fefcb56b0e7fd2c54f7dc50ba553e59184eb019e5a623c756d798e74fd71531",
-        "overhangHash": "cefb917a41ba465de276db1439a2bf03360509dde597aeb79eab244c13c1d168"
+        "baseHash": "a97c4f010b97ed8b60d0dda8a01774c0fc9e67497a5a3079c483b11c183a0e59",
+        "overhangHash": "c980f1e25291e9797a691424aef2a4327269aa245d63ac3f2304cd5b32b2b9db"
       },
       "notes": "BlazBlue season custom fighter: Rachel Alucard, gothic blonde twin-tail vampire noblewoman wielding parasol Nago amidst Silpheed wind gusts and violet lightning arcs",
-      "fullHash": "82f5f59a0911c355f18b2d4ecbead6d6b9253f3b7c0979ea7a530aa9d379f533",
-      "headshotHash": "8f68e0deecd29ed5e967405a2857170ed26792dd84aba099d9f873683eb41132"
+      "fullHash": "0fa0dc940469fa3b1620f64b5cdd492c9841a47c6d53508080bd4f47c54ced51",
+      "headshotHash": "56ddd03aa31fda934f8c89016b55bb006ff13364e83a67e9fd0c4f899b616fa6"
     },
     "axbattler": {
-      "sourcePath": "assets/portraits/raw/axbattler.jpg",
-      "status": "approved",
-      "locked": true,
-      "backdrop": {
-        "mode": "black-matte",
-        "removeInteriorPockets": true,
-        "edgeDecontam": true,
-        "protectRects": [
-          {
-            "x": 0.34,
-            "y": 0.4,
-            "w": 0.32,
-            "h": 0.58
-          }
-        ],
-        "seedBgPoints": [
-          [
-            0.05,
-            0.05
-          ],
-          [
-            0.95,
-            0.05
-          ],
-          [
-            0.05,
-            0.95
-          ],
-          [
-            0.95,
-            0.95
-          ],
-          [
-            0.34,
-            0.72
-          ]
-        ],
-        "unmultGlowRegions": []
-      },
-      "fullCrop": null,
-      "crop": {
-        "x": 288,
-        "y": 144,
-        "w": 400,
-        "h": 500
-      },
-      "popout": {
-        "enabled": true,
-        "panX": "-1%",
-        "zoomHeight": "114%",
-        "overhangMask": {
-          "maxY": 0.87,
-          "featherPx": 18,
-          "organicFade": true,
-          "edgeFeather": {
-            "leftPx": 8,
-            "rightPx": 8,
-            "topPx": 0
-          },
-          "excludePolys": []
-        },
-        "baseHash": "19bc50bcc8d388637381f20569131b2ec968d35399b91607ea891b464e9bcdf3",
-        "overhangHash": "6bfcf878050db578805e8657a0185e4cabec6bc60af09a55987eccfadb50dc55"
-      },
-      "notes": "Golden Axe fighter: Ax Battler, sun-tanned barbarian charging with steel broadsword across volcano ember arcs",
-      "fullHash": "93c59ef38bbe81d47decef7e234fb733ad689226de8cdc0abaf5e5760add43c7",
-      "headshotHash": "9d912452872b2826153fe932e2645393a09159e3ec241b3d532014e17bd59f28"
-    },
-    "tyris": {
-      "sourcePath": "assets/portraits/raw/tyris.jpg",
+      "sourcePath": "public/assets/portraits/photos/axbattler.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -5854,16 +5785,16 @@
             0.95
           ],
           [
-            0.2,
-            0.5
+            0.78,
+            0.32
           ],
           [
-            0.23,
-            0.67
+            0.78,
+            0.64
           ],
           [
-            0.85,
-            0.36
+            0.32,
+            0.56
           ]
         ],
         "unmultGlowRegions": []
@@ -5871,9 +5802,9 @@
       "fullCrop": null,
       "crop": {
         "x": 292,
-        "y": 108,
-        "w": 440,
-        "h": 550
+        "y": 48,
+        "w": 416,
+        "h": 520
       },
       "popout": {
         "enabled": true,
@@ -5890,15 +5821,15 @@
           },
           "excludePolys": []
         },
-        "baseHash": "2f88711aad6ea76a418f078bc9c34dc932f3ecb790777944bea5de6791a324ba",
-        "overhangHash": "ee3b33be52bc640900b8bbf6cd323568f73363385bbe709f6d6f6067062d34ed"
+        "baseHash": "bb65e9079ea89b9d3a9015b8231865113b95f77e2494689bedce1027a971273d",
+        "overhangHash": "b4347efb2faa1b57483a372aba42e7451a0370ccb149c79e1841b3863dae14f7"
       },
-      "notes": "Golden Axe fighter: Tyris Flare, fiery crimson-armored Amazon lunging with steel saber and blazing fire dragon flame plume",
-      "fullHash": "9a6e3003f108b787999a5ba37188600ed12f85ae7db8a9f6b4b596980e373fea",
-      "headshotHash": "45956421faaa04476f2374b5eb391c85c14e2a6af4d3e6010b3f68accd8d4e8b"
+      "notes": "Golden Axe (1989) canonical Ax Battler: bare-chested barbarian in royal-blue loincloth & studded leather bracers cleaving with two-handed steel broadsword amid volcanic magma shards",
+      "fullHash": "5f2994da63d8995e1be591e964e6e076bd14be4606dc9a81a5ed6cb4d3667b79",
+      "headshotHash": "aad41d588bda0270ed11bbbc77368ea11fa3678b033f4dcb15a95a848f95b275"
     },
-    "gilius": {
-      "sourcePath": "assets/portraits/raw/gilius.jpg",
+    "tyris": {
+      "sourcePath": "public/assets/portraits/photos/tyris.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -5924,12 +5855,12 @@
             0.95
           ],
           [
-            0.55,
-            0.72
+            0.8,
+            0.35
           ],
           [
-            0.58,
-            0.14
+            0.32,
+            0.62
           ]
         ],
         "unmultGlowRegions": []
@@ -5937,9 +5868,9 @@
       "fullCrop": null,
       "crop": {
         "x": 296,
-        "y": 52,
-        "w": 456,
-        "h": 570
+        "y": 72,
+        "w": 416,
+        "h": 520
       },
       "popout": {
         "enabled": true,
@@ -5956,47 +5887,22 @@
           },
           "excludePolys": []
         },
-        "baseHash": "f4952752aa5219c739b2405d78ed911e7ef504a8a68817e11909c6b375a38c64",
-        "overhangHash": "14ec1b0b6c80b9ddd576898ea573c61a5241bb561cfce61d414f6826f105f29b"
+        "baseHash": "cc6cdb90a6960eefc3f960b254dbbc9d5f25f22b1edd84b5f3922fb50df5a587",
+        "overhangHash": "bd6da715fe020fc6759e763fb7562a571adecb565f05ffac1905b8477d810d6f"
       },
-      "notes": "Golden Axe fighter: Gilius Thunderhead, veteran horned-helmet dwarf swinging notched double battle-axe amid electric cyan thunderbolts",
-      "fullHash": "435a383b521b3631f13fb39c140b8688ff5ea4cb138f8000aa9c542c40ee26f2",
-      "headshotHash": "71d7904e374fe6af583dec13a0c53e0892e1f2c5ddbf4a7d0d35c8d9a75213ee"
+      "notes": "Golden Axe (1989) canonical Tyris Flare: white crimson-trimmed halter bikini & bracers, straight filigree silver longsword, whipping ginger hair & roaring Fire Dragon flame eruption",
+      "fullHash": "823d435749f936d43ee067e86cf4fa2fe39c5d1b20181e5788cd5b7f3b35a69a",
+      "headshotHash": "b6f0ae38624621800ef47c3d3b9c3f141f501145bd8c7b47ff7c74a2935d7c6c"
     },
-    "deathadder": {
-      "sourcePath": "assets/portraits/raw/deathadder.jpg",
+    "gilius": {
+      "sourcePath": "public/assets/portraits/photos/gilius.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
         "mode": "black-matte",
         "removeInteriorPockets": true,
         "edgeDecontam": true,
-        "protectRects": [
-          {
-            "x": 0.28,
-            "y": 0.34,
-            "w": 0.45,
-            "h": 0.66
-          },
-          {
-            "x": 0.11,
-            "y": 0.58,
-            "w": 0.22,
-            "h": 0.36
-          },
-          {
-            "x": 0.66,
-            "y": 0.44,
-            "w": 0.24,
-            "h": 0.4
-          },
-          {
-            "x": 0.36,
-            "y": 0.2,
-            "w": 0.26,
-            "h": 0.18
-          }
-        ],
+        "protectRects": [],
         "seedBgPoints": [
           [
             0.05,
@@ -6015,16 +5921,20 @@
             0.95
           ],
           [
-            0.24,
-            0.88
+            0.22,
+            0.66
+          ],
+          [
+            0.78,
+            0.25
           ]
         ],
         "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
-        "x": 276,
-        "y": 116,
+        "x": 408,
+        "y": 56,
         "w": 424,
         "h": 530
       },
@@ -6043,12 +5953,1707 @@
           },
           "excludePolys": []
         },
-        "baseHash": "483c1954db69e9b7003ae504ce65abcb613c2719e8ace8ac3f53f93cb593594c",
-        "overhangHash": "8e3e2c82284e74f085ccf62e0f44b7c6cc4dace3042cb50580711eca0c8fd940"
+        "baseHash": "3f6e3fb9d8affeb2f186db9944cb439dd0f93367ef1ef2cb5fcc74c520b958ae",
+        "overhangHash": "c6d9ece86bb6e8efbf75e8fa311d1f490bf6a40b84a6fd6ae5497c0c27e8b912"
       },
-      "notes": "Golden Axe fighter: Death Adder, towering dark-armored warlord raising the blazing Golden Axe amid violet-crimson dark flames",
-      "fullHash": "2a360a076140b4370d6a32e71ffa34f541c835a8bc10c0ae80f1f97496c4e969",
-      "headshotHash": "47dd7191b8d56944f18eef543ea6b9019caa6b2fc074b46a343f50f0ea76e10b"
+      "notes": "Golden Axe (1989) canonical Gilius Thunderhead: horned Viking helmet, whipping braided white beard, emerald tunic & foreshortened notched double battle-axe amid electric cyan thunderbolts",
+      "fullHash": "233fa2a87decffec53d68b5881a7ae351ed0527c7714c4011e436c7fb8088828",
+      "headshotHash": "6c61bc7340f39264e0a6136d579d48cc3dcac5b8112efc9d13d79a602e527019"
+    },
+    "deathadder": {
+      "sourcePath": "public/assets/portraits/photos/deathadder.webp",
+      "status": "approved",
+      "locked": true,
+      "backdrop": {
+        "mode": "black-matte",
+        "removeInteriorPockets": true,
+        "edgeDecontam": true,
+        "protectRects": [],
+        "seedBgPoints": [
+          [
+            0.05,
+            0.05
+          ],
+          [
+            0.95,
+            0.05
+          ],
+          [
+            0.05,
+            0.95
+          ],
+          [
+            0.95,
+            0.95
+          ],
+          [
+            0.66,
+            0.47
+          ]
+        ],
+        "unmultGlowRegions": []
+      },
+      "fullCrop": null,
+      "crop": {
+        "x": 220,
+        "y": 50,
+        "w": 424,
+        "h": 530
+      },
+      "popout": {
+        "enabled": true,
+        "panX": "-1%",
+        "zoomHeight": "114%",
+        "overhangMask": {
+          "maxY": 0.87,
+          "featherPx": 18,
+          "organicFade": true,
+          "edgeFeather": {
+            "leftPx": 8,
+            "rightPx": 8,
+            "topPx": 0
+          },
+          "excludePolys": []
+        },
+        "baseHash": "4fc4ef8110569eb8844a542fc31e095a0a1befe9a80e7ee974d35fb9ffcedd87",
+        "overhangHash": "63d9cc2581b4e3eff862b6d54f78c3fa29da594725003b87149d7c46a9f53d06"
+      },
+      "notes": "Golden Axe (1989) canonical Death Adder: bull-horned iron warlord helmet, spiked pauldrons & whipping crimson sash smashing forward with the blazing solid-gold Golden Axe",
+      "fullHash": "7653bf150bbbd34fefe1fab4e2937e3ff4d352f9ba70816fd67004535aac8458",
+      "headshotHash": "811a642508ce2525b42d3570371867eda5f5c137e4a6f46458edb7ea1b05ff46"
+    },
+    "haggar": {
+      "sourcePath": "public/assets/portraits/photos/haggar.webp",
+      "status": "approved",
+      "locked": true,
+      "backdrop": {
+        "mode": "black-matte",
+        "removeInteriorPockets": false,
+        "edgeDecontam": true,
+        "protectRects": [],
+        "seedBgPoints": [
+          [
+            0.05,
+            0.05
+          ],
+          [
+            0.95,
+            0.05
+          ],
+          [
+            0.05,
+            0.95
+          ],
+          [
+            0.95,
+            0.95
+          ],
+          [
+            0.14,
+            0.36
+          ],
+          [
+            0.85,
+            0.35
+          ]
+        ],
+        "unmultGlowRegions": []
+      },
+      "fullCrop": null,
+      "crop": {
+        "x": 348,
+        "y": 78,
+        "w": 328,
+        "h": 410
+      },
+      "popout": {
+        "enabled": true,
+        "panX": "-1%",
+        "zoomHeight": "114%",
+        "overhangMask": {
+          "maxY": 0.87,
+          "featherPx": 18,
+          "organicFade": true,
+          "edgeFeather": {
+            "leftPx": 8,
+            "rightPx": 8,
+            "topPx": 0
+          },
+          "excludePolys": []
+        },
+        "baseHash": "a6ac20921df6f66db3f35ade6b905033273d715504a5e2343054bc6f9c92deeb",
+        "overhangHash": "8bfc11db049d7b61988d9854ff5bc8c382d14d567cf7a8505be1c685fdb24479"
+      },
+      "notes": "Final Fight fighter: Mike Haggar, musclebound pro-wrestler mayor mid Double Lariat with golden impact shockwaves",
+      "fullHash": "a68066303af093ae4e92297a7d4eff75701445d2a4528868122b39c3af531e6d",
+      "headshotHash": "1f79cea722255f7510555036e467a05a6ddf0cc189b59a9fcc733f8d97afd6b0"
+    },
+    "cody": {
+      "sourcePath": "public/assets/portraits/photos/cody.webp",
+      "status": "approved",
+      "locked": true,
+      "backdrop": {
+        "mode": "black-matte",
+        "removeInteriorPockets": true,
+        "edgeDecontam": true,
+        "protectRects": [],
+        "seedBgPoints": [
+          [
+            0.05,
+            0.05
+          ],
+          [
+            0.95,
+            0.05
+          ],
+          [
+            0.05,
+            0.95
+          ],
+          [
+            0.95,
+            0.95
+          ],
+          [
+            0.82,
+            0.38
+          ],
+          [
+            0.86,
+            0.6
+          ]
+        ],
+        "unmultGlowRegions": []
+      },
+      "fullCrop": null,
+      "crop": {
+        "x": 300,
+        "y": 82,
+        "w": 384,
+        "h": 480
+      },
+      "popout": {
+        "enabled": true,
+        "panX": "-1%",
+        "zoomHeight": "114%",
+        "overhangMask": {
+          "maxY": 0.87,
+          "featherPx": 18,
+          "organicFade": true,
+          "edgeFeather": {
+            "leftPx": 14,
+            "rightPx": 14,
+            "topPx": 32
+          },
+          "excludePolys": []
+        },
+        "baseHash": "4b36dac494faa50fc38796fce24cd26179df91a9f98424acdcceac15911c7127",
+        "overhangHash": "430a0414079765a0b7d9c5551977118798197981424dae10fe6148b264f7363e"
+      },
+      "notes": "Final Fight fighter: Cody Travers, street brawler firing Criminal Upper wind-and-rock tornado arcs",
+      "fullHash": "26092401d426b7fad46d6a29c36363def0e2455c6ea92adeb18e400cf2fa0029",
+      "headshotHash": "895521fe11cc1b4d5bf21be16e9ffc189624575e570c827fb8fe6667f5a9a55e"
+    },
+    "guy": {
+      "sourcePath": "public/assets/portraits/photos/guy.webp",
+      "status": "approved",
+      "locked": true,
+      "backdrop": {
+        "mode": "black-matte",
+        "removeInteriorPockets": false,
+        "edgeDecontam": true,
+        "protectRects": [],
+        "seedBgPoints": [
+          [
+            0.05,
+            0.05
+          ],
+          [
+            0.95,
+            0.05
+          ],
+          [
+            0.05,
+            0.95
+          ],
+          [
+            0.95,
+            0.95
+          ],
+          [
+            0.18,
+            0.5
+          ],
+          [
+            0.82,
+            0.44
+          ],
+          [
+            0.48,
+            0.95
+          ]
+        ],
+        "unmultGlowRegions": []
+      },
+      "fullCrop": null,
+      "crop": {
+        "x": 376,
+        "y": 40,
+        "w": 376,
+        "h": 470
+      },
+      "popout": {
+        "enabled": true,
+        "panX": "-1%",
+        "zoomHeight": "114%",
+        "overhangMask": {
+          "maxY": 0.87,
+          "featherPx": 18,
+          "organicFade": true,
+          "edgeFeather": {
+            "leftPx": 8,
+            "rightPx": 8,
+            "topPx": 0
+          },
+          "excludePolys": []
+        },
+        "baseHash": "4c5769dcd5857143e5550548f4218029185aa127b296af174e789fac65103d9f",
+        "overhangHash": "49826bf25cd3d666fa21fdc150b0aea20ee7452d1f0cff6c1f0672da8546da55"
+      },
+      "notes": "Final Fight fighter: Guy, crimson-orange Bushinryu ninja mid-dash strike with cherry blossoms and crimson wind streaks",
+      "fullHash": "d9cb57ae6f9147a5d8da1195bfdad1e303e2ac25810b28561d3904f64d485462",
+      "headshotHash": "47b866d76cac1fa9cfc88355837f5c1d8ab9b41e7c37e97a369a6fb5bb41f80b"
+    },
+    "maki": {
+      "sourcePath": "public/assets/portraits/photos/maki.webp",
+      "status": "approved",
+      "locked": true,
+      "backdrop": {
+        "mode": "black-matte",
+        "removeInteriorPockets": false,
+        "edgeDecontam": true,
+        "protectRects": [],
+        "seedBgPoints": [
+          [
+            0.05,
+            0.05
+          ],
+          [
+            0.95,
+            0.05
+          ],
+          [
+            0.05,
+            0.95
+          ],
+          [
+            0.95,
+            0.95
+          ],
+          [
+            0.16,
+            0.46
+          ],
+          [
+            0.8,
+            0.34
+          ],
+          [
+            0.76,
+            0.52
+          ],
+          [
+            0.32,
+            0.44
+          ],
+          [
+            0.5,
+            0.93
+          ],
+          [
+            0.154,
+            0.508
+          ],
+          [
+            0.186,
+            0.508
+          ],
+          [
+            0.217,
+            0.508
+          ],
+          [
+            0.248,
+            0.508
+          ],
+          [
+            0.279,
+            0.508
+          ]
+        ],
+        "unmultGlowRegions": []
+      },
+      "fullCrop": null,
+      "crop": {
+        "x": 355,
+        "y": 65,
+        "w": 360,
+        "h": 450
+      },
+      "popout": {
+        "enabled": true,
+        "panX": "-1%",
+        "zoomHeight": "114%",
+        "overhangMask": {
+          "maxY": 0.87,
+          "featherPx": 18,
+          "organicFade": true,
+          "edgeFeather": {
+            "leftPx": 8,
+            "rightPx": 8,
+            "topPx": 0
+          },
+          "excludePolys": []
+        },
+        "baseHash": "1ae0600d2f586212bb8c5ca6882440a6334f4bad48ff3a49f8145196c18e369d",
+        "overhangHash": "30b315484e26af6f7919ddf6b54ec6a05212e679b32359696c365f30a7163626"
+      },
+      "notes": "Final Fight fighter: Maki Genryusai, Bushinryu kunoichi in crimson tunic crossing twin tonfas in fiery golden wind arcs",
+      "fullHash": "aed7fe81f20402879eeb8f920224b68d8b22f3314232dc9283f50a2556037c29",
+      "headshotHash": "eeef7d9c94fd3a3cc733e6ee519b8e6e5b975adc311378bb3c0cc1da17323537"
+    },
+    "poison": {
+      "sourcePath": "public/assets/portraits/photos/poison.webp",
+      "status": "approved",
+      "locked": true,
+      "backdrop": {
+        "mode": "black-matte",
+        "removeInteriorPockets": false,
+        "edgeDecontam": true,
+        "protectRects": [
+          {
+            "x": 0.44,
+            "y": 0.06,
+            "w": 0.12,
+            "h": 0.09
+          },
+          {
+            "x": 0.39,
+            "y": 0.38,
+            "w": 0.05,
+            "h": 0.09
+          }
+        ],
+        "seedBgPoints": [
+          [
+            0.05,
+            0.05
+          ],
+          [
+            0.95,
+            0.05
+          ],
+          [
+            0.05,
+            0.95
+          ],
+          [
+            0.95,
+            0.95
+          ],
+          [
+            0.18,
+            0.56
+          ],
+          [
+            0.76,
+            0.52
+          ],
+          [
+            0.55,
+            0.88
+          ],
+          [
+            0.65,
+            0.62
+          ],
+          [
+            0.25,
+            0.7
+          ]
+        ],
+        "unmultGlowRegions": []
+      },
+      "fullCrop": null,
+      "crop": {
+        "x": 348,
+        "y": 32,
+        "w": 328,
+        "h": 410
+      },
+      "popout": {
+        "enabled": true,
+        "panX": "-1%",
+        "zoomHeight": "114%",
+        "overhangMask": {
+          "maxY": 0.87,
+          "featherPx": 18,
+          "organicFade": true,
+          "edgeFeather": {
+            "leftPx": 8,
+            "rightPx": 8,
+            "topPx": 0
+          },
+          "excludePolys": []
+        },
+        "baseHash": "1c9ce1cab4fe2d46a50c5115623d65eb05bdf5d774606ab4c80fa0301c51043f",
+        "overhangHash": "1696c4af24e6aafd3cf48ce999d2eadd707b0a4c03b6aea7d72b1d345779f476"
+      },
+      "notes": "Final Fight fighter: Poison, studded-cap acrobat snapping a neon-magenta coiled riding whip",
+      "fullHash": "95dd5abfecbbfe03dd67a8e39d8d3659dddd6cf186ca9bf71e77e043c95f2b10",
+      "headshotHash": "4dd1b470ccf2251f4bc709fab014e51e39d36cb8d3620261300a5a30a52947c0"
+    },
+    "hugo": {
+      "sourcePath": "public/assets/portraits/photos/hugo.webp",
+      "status": "approved",
+      "locked": true,
+      "backdrop": {
+        "mode": "black-matte",
+        "removeInteriorPockets": false,
+        "edgeDecontam": true,
+        "protectRects": [],
+        "seedBgPoints": [
+          [
+            0.05,
+            0.05
+          ],
+          [
+            0.95,
+            0.05
+          ],
+          [
+            0.05,
+            0.95
+          ],
+          [
+            0.95,
+            0.95
+          ]
+        ],
+        "unmultGlowRegions": []
+      },
+      "fullCrop": null,
+      "crop": {
+        "x": 336,
+        "y": 112,
+        "w": 384,
+        "h": 480
+      },
+      "popout": {
+        "enabled": true,
+        "panX": "-1%",
+        "zoomHeight": "114%",
+        "overhangMask": {
+          "maxY": 0.87,
+          "featherPx": 18,
+          "organicFade": true,
+          "edgeFeather": {
+            "leftPx": 8,
+            "rightPx": 8,
+            "topPx": 0
+          },
+          "excludePolys": []
+        },
+        "baseHash": "97d21981a8604fc62e2c9afd553e08fa14ce90b1e35a20e90484e336f8e46979",
+        "overhangHash": "70780d8255da5dc73103b2746c524411ba7e56ffc6ad275f414599335fa806ad"
+      },
+      "notes": "Final Fight fighter: Andore (Hugo), towering leopard-singlet giant lunging with Meat Squasher fists",
+      "fullHash": "3ebaed1744dd0a841a89155659c12efaef137aebad19751e2f69d0240999a06f",
+      "headshotHash": "17cd6aa0b684fb1080641f5233099b978b09ed6cf60827267447d5c208b40153"
+    },
+    "abigail": {
+      "sourcePath": "public/assets/portraits/photos/abigail.webp",
+      "status": "approved",
+      "locked": true,
+      "backdrop": {
+        "mode": "black-matte",
+        "removeInteriorPockets": false,
+        "edgeDecontam": true,
+        "protectRects": [
+          {
+            "x": 0.42,
+            "y": 0.14,
+            "w": 0.19,
+            "h": 0.12
+          },
+          {
+            "x": 0.34,
+            "y": 0.28,
+            "w": 0.07,
+            "h": 0.1
+          },
+          {
+            "x": 0.65,
+            "y": 0.35,
+            "w": 0.13,
+            "h": 0.13
+          },
+          {
+            "x": 0.35,
+            "y": 0.72,
+            "w": 0.33,
+            "h": 0.13
+          },
+          {
+            "x": 0.27,
+            "y": 0.84,
+            "w": 0.18,
+            "h": 0.15
+          },
+          {
+            "x": 0.6,
+            "y": 0.84,
+            "w": 0.2,
+            "h": 0.15
+          }
+        ],
+        "seedBgPoints": [
+          [
+            0.05,
+            0.05
+          ],
+          [
+            0.95,
+            0.05
+          ],
+          [
+            0.05,
+            0.95
+          ],
+          [
+            0.95,
+            0.95
+          ],
+          [
+            0.52,
+            0.95
+          ],
+          [
+            0.24,
+            0.6
+          ],
+          [
+            0.72,
+            0.68
+          ]
+        ],
+        "unmultGlowRegions": []
+      },
+      "fullCrop": null,
+      "crop": {
+        "x": 328,
+        "y": 70,
+        "w": 368,
+        "h": 460
+      },
+      "popout": {
+        "enabled": true,
+        "panX": "-1%",
+        "zoomHeight": "114%",
+        "overhangMask": {
+          "maxY": 0.87,
+          "featherPx": 18,
+          "organicFade": true,
+          "edgeFeather": {
+            "leftPx": 8,
+            "rightPx": 8,
+            "topPx": 0
+          },
+          "excludePolys": []
+        },
+        "baseHash": "d506f070ae4249e75676e32231f5053c7a0a4c2ecd6646e7a591e273cf354c3f",
+        "overhangHash": "a583c0d5c0dc6d2e4c81372a8a5f72b57debb7caa2af773163793d2870894e47"
+      },
+      "notes": "Final Fight fighter: Abigail, towering spiky black hair and maple-leaf face paint, tire pauldrons, launching blazing V8 haymaker",
+      "fullHash": "3a4cdc81df66d28ce74b8275ae7a4478afed8caa76fe710c50a02d604abdb6b3",
+      "headshotHash": "68befcdd6f666007e589301dd3aeaa3376d2a004cb8300397647bf336f0dcae4"
+    },
+    "sodom": {
+      "sourcePath": "public/assets/portraits/photos/sodom.webp",
+      "status": "approved",
+      "locked": true,
+      "backdrop": {
+        "mode": "black-matte",
+        "removeInteriorPockets": false,
+        "edgeDecontam": true,
+        "protectRects": [
+          {
+            "x": 0.44,
+            "y": 0.2,
+            "w": 0.11,
+            "h": 0.11
+          },
+          {
+            "x": 0.37,
+            "y": 0.4,
+            "w": 0.25,
+            "h": 0.32
+          }
+        ],
+        "seedBgPoints": [
+          [
+            0.03,
+            0.03
+          ],
+          [
+            0.97,
+            0.03
+          ],
+          [
+            0.03,
+            0.97
+          ],
+          [
+            0.97,
+            0.97
+          ],
+          [
+            0.5,
+            0.95
+          ],
+          [
+            0.15,
+            0.65
+          ],
+          [
+            0.79,
+            0.34
+          ]
+        ],
+        "unmultGlowRegions": []
+      },
+      "fullCrop": null,
+      "crop": {
+        "x": 288,
+        "y": 12,
+        "w": 424,
+        "h": 530
+      },
+      "popout": {
+        "enabled": true,
+        "panX": "-1%",
+        "zoomHeight": "114%",
+        "overhangMask": {
+          "maxY": 0.87,
+          "featherPx": 18,
+          "organicFade": true,
+          "edgeFeather": {
+            "leftPx": 8,
+            "rightPx": 8,
+            "topPx": 0
+          },
+          "excludePolys": []
+        },
+        "baseHash": "6b4431a613b64f6d9f3dbd554074dd3a49569b3064145f804dfa0fa045eaf971",
+        "overhangHash": "9ca87ff6f605fce90e7b6fa91991ce06ba9bc0a8b7c11e68b80d4524ac1bf1e5"
+      },
+      "notes": "Final Fight fighter: Sodom, horned crimson-gold samurai kabuto and Oni mask crossing dual forged-steel katanas",
+      "fullHash": "1fb7140ce3147b33b288af45d52135ab2ed9e5e941ad5dc48e0b1708b8ebf845",
+      "headshotHash": "4dece4902662884305e26e6cbcee7ba1b95a464590fc2905d662f26b2b16be94"
+    },
+    "belger": {
+      "sourcePath": "public/assets/portraits/photos/belger.webp",
+      "status": "approved",
+      "locked": true,
+      "backdrop": {
+        "mode": "black-matte",
+        "removeInteriorPockets": false,
+        "edgeDecontam": true,
+        "protectRects": [
+          {
+            "x": 0.24,
+            "y": 0.36,
+            "w": 0.28,
+            "h": 0.46
+          }
+        ],
+        "seedBgPoints": [
+          [
+            0.03,
+            0.03
+          ],
+          [
+            0.97,
+            0.03
+          ],
+          [
+            0.03,
+            0.97
+          ],
+          [
+            0.97,
+            0.97
+          ],
+          [
+            0.69,
+            0.39
+          ],
+          [
+            0.78,
+            0.42
+          ],
+          [
+            0.41,
+            0.95
+          ]
+        ],
+        "unmultGlowRegions": []
+      },
+      "fullCrop": null,
+      "crop": {
+        "x": 152,
+        "y": 8,
+        "w": 396,
+        "h": 495
+      },
+      "popout": {
+        "enabled": true,
+        "panX": "-1%",
+        "zoomHeight": "114%",
+        "overhangMask": {
+          "maxY": 0.87,
+          "featherPx": 18,
+          "organicFade": true,
+          "edgeFeather": {
+            "leftPx": 8,
+            "rightPx": 8,
+            "topPx": 0
+          },
+          "excludePolys": []
+        },
+        "baseHash": "e08c68f53c620940a1a91e446d772cfd6aac98c6d86ca19a64c44187bb5f51dd",
+        "overhangHash": "9bb6fc2bd8c37ad9e1880431cc3e63508b7df701b0c97562b319f17aa74905c5"
+      },
+      "notes": "Final Fight fighter: Belger, clean-shaven blonde Mad Gear boss in purple-crimson pinstripe suit aiming steel repeating crossbow",
+      "fullHash": "7a34361a113f2eabd5582aa53f97d5a5e62aa6988e9fabdf2ef479506b18ff01",
+      "headshotHash": "0dbaa26e25b6f9d4d7ec81ba7a0648c09c836e247b019ceb8cdcd73e05ac47e8"
+    },
+    "rolento": {
+      "sourcePath": "public/assets/portraits/photos/rolento.webp",
+      "status": "approved",
+      "locked": true,
+      "backdrop": {
+        "mode": "black-matte",
+        "removeInteriorPockets": false,
+        "edgeDecontam": true,
+        "protectRects": [
+          {
+            "x": 0.24,
+            "y": 0.75,
+            "w": 0.16,
+            "h": 0.2
+          },
+          {
+            "x": 0.58,
+            "y": 0.75,
+            "w": 0.18,
+            "h": 0.2
+          }
+        ],
+        "seedBgPoints": [
+          [
+            0.05,
+            0.05
+          ],
+          [
+            0.95,
+            0.05
+          ],
+          [
+            0.05,
+            0.95
+          ],
+          [
+            0.95,
+            0.95
+          ],
+          [
+            0.5,
+            0.94
+          ],
+          [
+            0.7,
+            0.65
+          ]
+        ],
+        "unmultGlowRegions": []
+      },
+      "fullCrop": null,
+      "crop": {
+        "x": 360,
+        "y": 40,
+        "w": 360,
+        "h": 450
+      },
+      "popout": {
+        "enabled": true,
+        "panX": "-1%",
+        "zoomHeight": "114%",
+        "overhangMask": {
+          "maxY": 0.87,
+          "featherPx": 18,
+          "organicFade": true,
+          "edgeFeather": {
+            "leftPx": 8,
+            "rightPx": 8,
+            "topPx": 0
+          },
+          "excludePolys": []
+        },
+        "baseHash": "45fbfac8e5f5a84e5d7b95fc450ce3552e4e7a0bc80445705aca4784f071d5cc",
+        "overhangHash": "f6acd0c9fb964c8375dd28be093c6f57af6856b5627f4c658a508867690322b2"
+      },
+      "notes": "Final Fight fighter: Rolento, Red Beret tactician gripping straight steel combat rod and tossing glowing proximity mines",
+      "fullHash": "226c0df8e7883ec06ffb5473e8c52c4f219dad9b77479999f137bb6500ffe7fe",
+      "headshotHash": "0a1b026a983a2d589cdeb30d602ab3b8b2cdb1c905c783e8a7dcaeb1ec0741e5"
+    },
+    "axel": {
+      "sourcePath": "public/assets/portraits/photos/axel.webp",
+      "status": "approved",
+      "locked": true,
+      "backdrop": {
+        "mode": "black-matte",
+        "removeInteriorPockets": false,
+        "edgeDecontam": true,
+        "protectRects": [],
+        "seedBgPoints": [
+          [
+            0.03,
+            0.03
+          ],
+          [
+            0.97,
+            0.03
+          ],
+          [
+            0.03,
+            0.97
+          ],
+          [
+            0.97,
+            0.97
+          ]
+        ],
+        "unmultGlowRegions": []
+      },
+      "fullCrop": null,
+      "crop": {
+        "x": 327,
+        "y": 26,
+        "w": 376,
+        "h": 470
+      },
+      "popout": {
+        "enabled": true,
+        "panX": "-1%",
+        "zoomHeight": "114%",
+        "overhangMask": {
+          "maxY": 0.87,
+          "featherPx": 18,
+          "organicFade": true,
+          "edgeFeather": {
+            "leftPx": 8,
+            "rightPx": 8,
+            "topPx": 0
+          },
+          "excludePolys": []
+        },
+        "baseHash": "dbd5d8f2cdf9e643285c529dadc212d5e1a534c70445ed04ca50b5469dbb4bbe",
+        "overhangHash": "1979082de6ddc926d7905d62b0e31161a030bd5fdbf79cecfc4b0188b8f7927b"
+      },
+      "notes": "Streets of Rage fighter: Axel Stone Grand Upper fire-arc",
+      "fullHash": "fc4faffc8d3651e388ad0239e28455a996b6fa644a5cefaa3c6695235ff3aba5",
+      "headshotHash": "710d63feb9813d1618b06aca780ed0e4ae537107a577fe484dc3defeb9e5ae80"
+    },
+    "blaze": {
+      "sourcePath": "public/assets/portraits/photos/blaze.webp",
+      "status": "approved",
+      "locked": true,
+      "backdrop": {
+        "mode": "black-matte",
+        "removeInteriorPockets": false,
+        "edgeDecontam": true,
+        "protectRects": [],
+        "seedBgPoints": [
+          [
+            0.03,
+            0.03
+          ],
+          [
+            0.97,
+            0.03
+          ],
+          [
+            0.03,
+            0.97
+          ],
+          [
+            0.97,
+            0.97
+          ],
+          [
+            0.84,
+            0.4
+          ]
+        ],
+        "unmultGlowRegions": []
+      },
+      "fullCrop": null,
+      "crop": {
+        "x": 346,
+        "y": 32,
+        "w": 368,
+        "h": 460
+      },
+      "popout": {
+        "enabled": true,
+        "panX": "-1%",
+        "zoomHeight": "114%",
+        "overhangMask": {
+          "maxY": 0.87,
+          "featherPx": 18,
+          "organicFade": true,
+          "edgeFeather": {
+            "leftPx": 8,
+            "rightPx": 8,
+            "topPx": 0
+          },
+          "excludePolys": []
+        },
+        "baseHash": "570426353c283b43cff54e1c96674e25a019b20056bab54212919a2b4b897a4e",
+        "overhangHash": "ab6c0a3cc42c0d972917b9e6ca8a656876f7a6308b2fb5d86af38a569c3e174f"
+      },
+      "notes": "Streets of Rage fighter: Blaze Fielding Kikou crescent kick",
+      "fullHash": "09bfabaa35005df95c4803d9694930b08181279e33915fb9bab8f8531127f074",
+      "headshotHash": "808bad37c2c1b9841ff2488982dbcf4ab000161c5f729cc73d8ea039edd4196f"
+    },
+    "adam": {
+      "sourcePath": "public/assets/portraits/photos/adam.webp",
+      "status": "approved",
+      "locked": true,
+      "backdrop": {
+        "mode": "black-matte",
+        "removeInteriorPockets": false,
+        "edgeDecontam": true,
+        "protectRects": [
+          {
+            "x": 0.31,
+            "y": 0.75,
+            "w": 0.28,
+            "h": 0.14
+          }
+        ],
+        "seedBgPoints": [
+          [
+            0.03,
+            0.03
+          ],
+          [
+            0.97,
+            0.03
+          ],
+          [
+            0.03,
+            0.97
+          ],
+          [
+            0.97,
+            0.97
+          ]
+        ],
+        "unmultGlowRegions": []
+      },
+      "fullCrop": null,
+      "crop": {
+        "x": 382,
+        "y": 36,
+        "w": 400,
+        "h": 500
+      },
+      "popout": {
+        "enabled": true,
+        "panX": "-1%",
+        "zoomHeight": "114%",
+        "overhangMask": {
+          "maxY": 0.87,
+          "featherPx": 18,
+          "organicFade": true,
+          "edgeFeather": {
+            "leftPx": 8,
+            "rightPx": 8,
+            "topPx": 0
+          },
+          "excludePolys": []
+        },
+        "baseHash": "ed70801432a6578ed33befa492c4d55aaf7e42f3c86616368696ce539fc1dda4",
+        "overhangHash": "276a7dff410ebab61f91aa65ba17a3aa47818e99e7e36fac89a566b1024b541a"
+      },
+      "notes": "Streets of Rage fighter: Adam Hunter boxing counter-hook",
+      "fullHash": "6ce5cda8b726804c7d7d19bedfaefa10d8bc5669508e5fbc0672bcb82b22b770",
+      "headshotHash": "332b3aacfaf944f06e4159d1d982a0c9e4b90b9e1b9cf3d27dfb16bb7878ca24"
+    },
+    "maxthunder": {
+      "sourcePath": "public/assets/portraits/photos/maxthunder.webp",
+      "status": "approved",
+      "locked": true,
+      "backdrop": {
+        "mode": "black-matte",
+        "removeInteriorPockets": false,
+        "edgeDecontam": true,
+        "protectRects": [],
+        "seedBgPoints": [
+          [
+            0.03,
+            0.03
+          ],
+          [
+            0.97,
+            0.03
+          ],
+          [
+            0.03,
+            0.97
+          ],
+          [
+            0.97,
+            0.97
+          ],
+          [
+            0.1,
+            0.36
+          ],
+          [
+            0.12,
+            0.68
+          ]
+        ],
+        "unmultGlowRegions": []
+      },
+      "fullCrop": null,
+      "crop": {
+        "x": 382,
+        "y": 20,
+        "w": 384,
+        "h": 480
+      },
+      "popout": {
+        "enabled": true,
+        "panX": "-1%",
+        "zoomHeight": "114%",
+        "overhangMask": {
+          "maxY": 0.87,
+          "featherPx": 18,
+          "organicFade": true,
+          "edgeFeather": {
+            "leftPx": 8,
+            "rightPx": 8,
+            "topPx": 0
+          },
+          "excludePolys": []
+        },
+        "baseHash": "452ec9f4e89fae6c711739f604e515d99ac1962f27049c7a062ad84d8b642e3b",
+        "overhangHash": "d8c1640718e4fef27135214e191d7f47ddb4a318724a5f9c8b39d03a03db1e23"
+      },
+      "notes": "Streets of Rage fighter: Max Thunder electrified shoulder tackle",
+      "fullHash": "bbb1dfca666148b25dec9219b4ef0a12642b5197b23508600a0ec22db6fbd73a",
+      "headshotHash": "e6ca634d87284b93f5dc77d73860787eb17e5d105be7a0bffe7749088ec4a579"
+    },
+    "skate": {
+      "sourcePath": "public/assets/portraits/photos/skate.webp",
+      "status": "approved",
+      "locked": true,
+      "backdrop": {
+        "mode": "black-matte",
+        "removeInteriorPockets": false,
+        "edgeDecontam": true,
+        "protectRects": [
+          {
+            "x": 0.78,
+            "y": 0.46,
+            "w": 0.09,
+            "h": 0.08
+          },
+          {
+            "x": 0.27,
+            "y": 0.77,
+            "w": 0.32,
+            "h": 0.23
+          }
+        ],
+        "seedBgPoints": [
+          [
+            0.03,
+            0.03
+          ],
+          [
+            0.97,
+            0.03
+          ],
+          [
+            0.03,
+            0.97
+          ],
+          [
+            0.97,
+            0.97
+          ],
+          [
+            0.77,
+            0.28
+          ],
+          [
+            0.71,
+            0.56
+          ],
+          [
+            0.24,
+            0.25
+          ],
+          [
+            0.18,
+            0.68
+          ]
+        ],
+        "unmultGlowRegions": []
+      },
+      "fullCrop": null,
+      "crop": {
+        "x": 433,
+        "y": 32,
+        "w": 384,
+        "h": 480
+      },
+      "popout": {
+        "enabled": true,
+        "panX": "-1%",
+        "zoomHeight": "114%",
+        "overhangMask": {
+          "maxY": 0.87,
+          "featherPx": 18,
+          "organicFade": true,
+          "edgeFeather": {
+            "leftPx": 8,
+            "rightPx": 8,
+            "topPx": 0
+          },
+          "excludePolys": []
+        },
+        "baseHash": "f68a8233ab0c698262b4f2c9175c1de893dfbaa1ab22fcb2c28c0c3f98b8758e",
+        "overhangHash": "245771c89092210ada728113ba77356de4a3d73c587a3a713a2d4235cfc521bd"
+      },
+      "notes": "Streets of Rage fighter: Eddie Skate Hunter rollerblade Corkscrew Kick",
+      "fullHash": "d7d770090cc64b1445cb554c56f6dcc0bfcb423c74372625698c7bbce030ae70",
+      "headshotHash": "094e9a016ad58059e34b0160e635d2bf502ffc9e9da327faef6fd6428d7464ac"
+    },
+    "roo": {
+      "sourcePath": "public/assets/portraits/photos/roo.webp",
+      "status": "approved",
+      "locked": true,
+      "backdrop": {
+        "mode": "black-matte",
+        "removeInteriorPockets": false,
+        "edgeDecontam": true,
+        "protectRects": [],
+        "seedBgPoints": [
+          [
+            0.03,
+            0.03
+          ],
+          [
+            0.97,
+            0.03
+          ],
+          [
+            0.03,
+            0.97
+          ],
+          [
+            0.97,
+            0.97
+          ],
+          [
+            0.22,
+            0.28
+          ]
+        ],
+        "unmultGlowRegions": []
+      },
+      "fullCrop": null,
+      "crop": {
+        "x": 407,
+        "y": 46,
+        "w": 416,
+        "h": 520
+      },
+      "popout": {
+        "enabled": true,
+        "panX": "-1%",
+        "zoomHeight": "114%",
+        "overhangMask": {
+          "maxY": 0.87,
+          "featherPx": 18,
+          "organicFade": true,
+          "edgeFeather": {
+            "leftPx": 8,
+            "rightPx": 8,
+            "topPx": 0
+          },
+          "excludePolys": []
+        },
+        "baseHash": "e8eedb6e27ff9099b33b05908e0136500fa75f5ad0ebd6758ee4e291d3b528a2",
+        "overhangHash": "64241026e0d8824b2af8798cc1c5b034cf8645464c9895c9ca58e09853957179"
+      },
+      "notes": "Streets of Rage fighter: Roo boxing kangaroo dropkick",
+      "fullHash": "6a283f79df8d3dc1034c4a7061a06f5e6490f7c6d9860a22bfefc82155779b1b",
+      "headshotHash": "009feb4590256d82b1348530988975dcd5f9cb84dacc9da2547bae2c472776b3"
+    },
+    "ash": {
+      "sourcePath": "public/assets/portraits/photos/ash.webp",
+      "status": "approved",
+      "locked": true,
+      "backdrop": {
+        "mode": "black-matte",
+        "removeInteriorPockets": false,
+        "edgeDecontam": true,
+        "protectRects": [
+          {
+            "x": 0.59,
+            "y": 0.35,
+            "w": 0.06,
+            "h": 0.4
+          },
+          {
+            "x": 0.31,
+            "y": 0.71,
+            "w": 0.3,
+            "h": 0.16
+          }
+        ],
+        "seedBgPoints": [
+          [
+            0.03,
+            0.03
+          ],
+          [
+            0.97,
+            0.03
+          ],
+          [
+            0.03,
+            0.97
+          ],
+          [
+            0.97,
+            0.97
+          ],
+          [
+            0.18,
+            0.28
+          ],
+          [
+            0.16,
+            0.56
+          ],
+          [
+            0.91,
+            0.45
+          ],
+          [
+            0.93,
+            0.49
+          ]
+        ],
+        "unmultGlowRegions": []
+      },
+      "fullCrop": null,
+      "crop": {
+        "x": 408,
+        "y": 38,
+        "w": 384,
+        "h": 480
+      },
+      "popout": {
+        "enabled": true,
+        "panX": "-1%",
+        "zoomHeight": "114%",
+        "overhangMask": {
+          "maxY": 0.87,
+          "featherPx": 18,
+          "organicFade": true,
+          "edgeFeather": {
+            "leftPx": 8,
+            "rightPx": 8,
+            "topPx": 0
+          },
+          "excludePolys": []
+        },
+        "baseHash": "3570c900b430d57650535ce2c0dc240b1d6f0941d96d7f1a63f1dc13edb173ee",
+        "overhangHash": "c8d599a1c8c71397e291826e36aef7104e15fb572b55db43e2df8531ab615a67"
+      },
+      "notes": "Streets of Rage fighter: Ash leather biker overcharge",
+      "fullHash": "50a07730aebf09c7adbde44b357456d4fc410d21aacb8ba0987b8df4662554a8",
+      "headshotHash": "cfcbfc420a6d694271a595d41ed38eca41c1ac6b0da8f5087feaf06a122a7e7f"
+    },
+    "mrx": {
+      "sourcePath": "public/assets/portraits/photos/mrx.webp",
+      "status": "approved",
+      "locked": true,
+      "backdrop": {
+        "mode": "black-matte",
+        "removeInteriorPockets": false,
+        "edgeDecontam": true,
+        "protectRects": [
+          {
+            "x": 0.3,
+            "y": 0.36,
+            "w": 0.34,
+            "h": 0.64
+          },
+          {
+            "x": 0.25,
+            "y": 0.42,
+            "w": 0.08,
+            "h": 0.3
+          },
+          {
+            "x": 0.19,
+            "y": 0.52,
+            "w": 0.12,
+            "h": 0.16
+          },
+          {
+            "x": 0.52,
+            "y": 0.32,
+            "w": 0.08,
+            "h": 0.08
+          },
+          {
+            "x": 0.63,
+            "y": 0.48,
+            "w": 0.09,
+            "h": 0.18
+          }
+        ],
+        "seedBgPoints": [
+          [
+            0.03,
+            0.03
+          ],
+          [
+            0.97,
+            0.03
+          ],
+          [
+            0.03,
+            0.97
+          ],
+          [
+            0.97,
+            0.97
+          ]
+        ],
+        "unmultGlowRegions": []
+      },
+      "fullCrop": null,
+      "crop": {
+        "x": 333,
+        "y": 16,
+        "w": 384,
+        "h": 480
+      },
+      "popout": {
+        "enabled": true,
+        "panX": "-1%",
+        "zoomHeight": "114%",
+        "overhangMask": {
+          "maxY": 0.87,
+          "featherPx": 18,
+          "organicFade": true,
+          "edgeFeather": {
+            "leftPx": 8,
+            "rightPx": 8,
+            "topPx": 0
+          },
+          "excludePolys": []
+        },
+        "baseHash": "69c2c647e08f1fb03eaddcd8e959342e8e649d39d11fc0373d5693a4d8385fc9",
+        "overhangHash": "dff359a97e8246deb66a22e836409257c0e6a78db87ea9b7358f7b3f0c523f10"
+      },
+      "notes": "Streets of Rage fighter: Mr. X Syndicate boss Tommy gun",
+      "fullHash": "f9a7aaf89fb89180caadd9e545c9d3efe49edb82ec2a57c14249556ec22b676e",
+      "headshotHash": "13ca3bd1b96ada8a5b6ae0987021406774882d23cd0d15fba254369656b77dce"
+    },
+    "shiva": {
+      "sourcePath": "public/assets/portraits/photos/shiva.webp",
+      "status": "approved",
+      "locked": true,
+      "backdrop": {
+        "mode": "black-matte",
+        "removeInteriorPockets": false,
+        "edgeDecontam": true,
+        "protectRects": [
+          {
+            "x": 0.39,
+            "y": 0.07,
+            "w": 0.13,
+            "h": 0.11
+          },
+          {
+            "x": 0.38,
+            "y": 0.02,
+            "w": 0.08,
+            "h": 0.05
+          },
+          {
+            "x": 0.33,
+            "y": 0.04,
+            "w": 0.07,
+            "h": 0.04
+          },
+          {
+            "x": 0.26,
+            "y": 0.06,
+            "w": 0.08,
+            "h": 0.04
+          },
+          {
+            "x": 0.19,
+            "y": 0.1,
+            "w": 0.07,
+            "h": 0.04
+          },
+          {
+            "x": 0.13,
+            "y": 0.14,
+            "w": 0.06,
+            "h": 0.05
+          },
+          {
+            "x": 0.1,
+            "y": 0.2,
+            "w": 0.04,
+            "h": 0.07
+          },
+          {
+            "x": 0.1,
+            "y": 0.27,
+            "w": 0.04,
+            "h": 0.06
+          },
+          {
+            "x": 0.14,
+            "y": 0.31,
+            "w": 0.07,
+            "h": 0.04
+          }
+        ],
+        "seedBgPoints": [
+          [
+            0.03,
+            0.03
+          ],
+          [
+            0.97,
+            0.03
+          ],
+          [
+            0.03,
+            0.97
+          ],
+          [
+            0.97,
+            0.97
+          ],
+          [
+            0.8,
+            0.32
+          ],
+          [
+            0.81,
+            0.38
+          ]
+        ],
+        "unmultGlowRegions": []
+      },
+      "fullCrop": null,
+      "crop": {
+        "x": 271,
+        "y": 40,
+        "w": 368,
+        "h": 460
+      },
+      "popout": {
+        "enabled": true,
+        "panX": "-1%",
+        "zoomHeight": "114%",
+        "overhangMask": {
+          "maxY": 0.87,
+          "featherPx": 18,
+          "organicFade": true,
+          "edgeFeather": {
+            "leftPx": 8,
+            "rightPx": 8,
+            "topPx": 0
+          },
+          "excludePolys": []
+        },
+        "baseHash": "4c858cabd15f99708bc43f6a80f9f76fc3bd9f3310b6afda1920a872da772379",
+        "overhangHash": "ec45c9bf5161d98c995122656c61b24007d2684daf3d326dbcb0ac3a8759473e"
+      },
+      "notes": "Streets of Rage fighter: Shiva Final Crash palm",
+      "fullHash": "4dd30a8fff00c2ec2ecf737394ff72b25c5db9daa8ea1e8f415a939ddad7f515",
+      "headshotHash": "4ab557123f28d2ffa940bd0126829b80f1a6cb8e08afa619b30a2dcbddc533ea"
+    },
+    "electra": {
+      "sourcePath": "public/assets/portraits/photos/electra.webp",
+      "status": "approved",
+      "locked": true,
+      "backdrop": {
+        "mode": "black-matte",
+        "removeInteriorPockets": false,
+        "edgeDecontam": true,
+        "protectRects": [],
+        "seedBgPoints": [
+          [
+            0.03,
+            0.03
+          ],
+          [
+            0.97,
+            0.03
+          ],
+          [
+            0.03,
+            0.97
+          ],
+          [
+            0.97,
+            0.97
+          ],
+          [
+            0.14,
+            0.65
+          ],
+          [
+            0.76,
+            0.52
+          ],
+          [
+            0.88,
+            0.22
+          ]
+        ],
+        "unmultGlowRegions": []
+      },
+      "fullCrop": null,
+      "crop": {
+        "x": 349,
+        "y": 46,
+        "w": 352,
+        "h": 440
+      },
+      "popout": {
+        "enabled": true,
+        "panX": "-1%",
+        "zoomHeight": "114%",
+        "overhangMask": {
+          "maxY": 0.87,
+          "featherPx": 18,
+          "organicFade": true,
+          "edgeFeather": {
+            "leftPx": 8,
+            "rightPx": 8,
+            "topPx": 0
+          },
+          "excludePolys": []
+        },
+        "baseHash": "0e46e963d22bb2caba1de15923ea76c64e48480d20a46b6dacdaa899fb3d660d",
+        "overhangHash": "ae976e43b5d8509ef6d9c6f49e1c1409a7cb8ff4716ee88f9a3a928ae9e7f48e"
+      },
+      "notes": "Streets of Rage fighter: Electra high-voltage shock whip",
+      "fullHash": "652ba4ce3984068b6e5428101903eda46420355fcb075fb4fd7a0349608ecf7e",
+      "headshotHash": "2d7387b11045dea3e47c28682316599344406c04649d37a2ffcb1e92130fadee"
+    },
+    "jet": {
+      "sourcePath": "public/assets/portraits/photos/jet.webp",
+      "status": "approved",
+      "locked": true,
+      "backdrop": {
+        "mode": "black-matte",
+        "removeInteriorPockets": false,
+        "edgeDecontam": true,
+        "protectRects": [
+          {
+            "x": 0.26,
+            "y": 0.5,
+            "w": 0.38,
+            "h": 0.26
+          },
+          {
+            "x": 0.34,
+            "y": 0.76,
+            "w": 0.31,
+            "h": 0.24
+          }
+        ],
+        "seedBgPoints": [
+          [
+            0.03,
+            0.03
+          ],
+          [
+            0.97,
+            0.03
+          ],
+          [
+            0.03,
+            0.97
+          ],
+          [
+            0.97,
+            0.97
+          ]
+        ],
+        "unmultGlowRegions": []
+      },
+      "fullCrop": null,
+      "crop": {
+        "x": 394,
+        "y": 24,
+        "w": 432,
+        "h": 540
+      },
+      "popout": {
+        "enabled": true,
+        "panX": "-1%",
+        "zoomHeight": "114%",
+        "overhangMask": {
+          "maxY": 0.87,
+          "featherPx": 18,
+          "organicFade": true,
+          "edgeFeather": {
+            "leftPx": 8,
+            "rightPx": 8,
+            "topPx": 0
+          },
+          "excludePolys": []
+        },
+        "baseHash": "a4ceb73fd64442df1676823efd0d2c92d266189532e2a109f25029f3e112db9b",
+        "overhangHash": "3deee44299e01ed2660c0e05103bf01ba0c7aa52c480e9e38963952b65959e0c"
+      },
+      "notes": "Streets of Rage fighter: Jet jetpack divebomb",
+      "fullHash": "b216df0ad2c7763842ce4cbc0783630594b9713a57c66d5dea9ed47c0ae24ff1",
+      "headshotHash": "407bec0fd238f2e8f5bc35ce278de8eed09fa2de5c0ab97cb76c48f7a6edecc9"
     }
   }
 }

@@ -109,9 +109,9 @@
         exceedText: 'Exceed — Při aktivaci Exceedu dober 2.\nTvůj maximální limit Ruky je 9.\nTvé Speciální karty mají „Zásah: Dober 2.“',
       },
       slayer: {
-        blurb: 'Aristokratický upír a zakladatel Cechu vrahů. Řetězí Zrušitelná posílení GGST, aby rozžhavil bleskurychlé, Zbroj prorážející údery Pilebunker, a v Exceedu vysává omráčené soupeře.',
-        innateText: 'Základní — Když provedeš Úder, pokud jsi tento tah použil Zrušení, máš +1 Rychlost a Ignoruje Zbroj.',
-        exceedText: 'Exceed — Při aktivaci Exceedu Přiblížení 2. Když provedeš Úder, pokud jsi tento tah použil Zrušení, máš +1 Síla, +1 Rychlost a Ignoruje Zbroj. Po: Pokud byl soupeř Omráčen, získej 1 život.',
+        blurb: 'Aristokratický upír a zakladatel Cechu vrahů. Láká soupeře do útoku za Zrušitelnými posíleními GGST, odráží výpady Zbroj prorážejícími protiúdery Pilebunker a vysává životy, když odolá omráčení.',
+        innateText: 'Základní — Když se bráníš v Úderu, tvé Speciální a Ultra útoky mají +1 Obrana a Ignoruje Zbroj. Po Úderu, ve kterém ses bránil, pokud jsi nebyl Omráčen a způsobil jsi poškození, získej 1 život.',
+        exceedText: 'Exceed — Při aktivaci Exceedu dober 1 kartu. Když se bráníš v Úderu, tvé Speciální a Ultra útoky mají +1 Síla, +1 Obrana a Ignoruje Zbroj. Po Úderu, pokud jsi nebyl Omráčen a způsobil jsi poškození, získej 1 život (2 životy při obraně).',
       },
     },
     cards: {
@@ -742,19 +742,19 @@
       },
       slayer_pilebunker: {
         text: 'Před: Postup 1.\nZásah: Odtlačení 3.',
-        boostText: '[+] +2 Síla.',
+        boostText: '[+] +2 Síla, +1 Obrana.',
       },
       slayer_dandy_step: {
-        text: 'Před: Ústup 1.\nZásah: Postup 2. Dober 1.',
+        text: 'Před: Ústup 1. Pokud Úder zahájil soupeř, +2 Rychlost.\nZásah: Postup 2. Dober 1.',
         boostText: 'Pohyb až o 2.',
       },
       slayer_bloodsucking_universe: {
         text: 'Ignoruje Obranu.\nZásah: Získej 2 životy.',
-        boostText: '[+] +1 Zbroj, +2 Obrana. Zásah: Získej 1 život.',
+        boostText: '[+] +1 Zbroj, +1 Obrana. Zásah: Získej 1 život.',
       },
       slayer_masters_hammer: {
         text: 'Před: Přiblížení 1.\nZásah: Odtlačení 1. Soupeř náhodně odhodí 1 kartu.',
-        boostText: '[+] +1 Rychlost, +2 Obrana.',
+        boostText: '[+] +1 Zbroj, +2 Obrana.',
       },
       slayer_super_mappa_hunch: {
         text: 'Před: Přiblížení 3.\nZásah: Odtlačení 3.',
@@ -762,7 +762,7 @@
       },
       slayer_last_horizon: {
         text: 'Před: Přiblížení 2. Ignoruje Obranu.\nZásah: Odtlačení 3. Získej Výhodu.',
-        boostText: '[+] +2 Síla, +1 Rychlost. Ihned: Proveď Úder.',
+        boostText: '[+] +2 Síla, +1 Zbroj. Ihned: Proveď Úder.',
       },
     },
   });

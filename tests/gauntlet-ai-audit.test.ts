@@ -672,7 +672,7 @@ test('Full-roster audit regressions: edge-gated Before, hyphen ranges, shortfall
   checkReach('taokaka', 'tao_trick_edge', 1, 4, 0, false, 'Not at edge, Close 3 must not apply');
   checkReach('taokaka', 'tao_trick_edge', 2, 6, 0, false, 'Not at edge, dist 4 out of range');
   checkReach('taokaka', 'tao_trick_edge', 1, 2, 0, true, 'Already at Range 1 regardless of edge');
-  assert.equal(parseBeforeMoveSpec(trickEdge.text), null);
+  assert.deepEqual(parseBeforeMoveSpec(trickEdge.text), { kind: 'close', amount: 3, upTo: false, onlyAtEdge: true });
 
   // Platinum Dramatic Sammy: "Before: Advance 1-2."
   const sammy = findCard(CHARACTERS, 'platinum', 'plat_dramatic_sammy');

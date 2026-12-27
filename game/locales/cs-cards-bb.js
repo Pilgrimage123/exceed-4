@@ -59,9 +59,9 @@
         overdriveText: 'Pokud má odhozená karta Trvalé posílení, zahraj toto Posílení.',
       },
       makoto: {
-        blurb: 'Nespoutaná veverčí bojovnice s těžkými mosaznými tonfami. Z každého tvrdého zásahu za 5+ poškození nabíjí 4-Ukazatelový Exceed a lavinu Přetížení vrcholící Astrálním úderem Planet Crusher.',
-        innateText: 'Základní — Po: Pokud tvůj útok způsobil 5 nebo více poškození, přidej vrchní kartu Balíčku do Ukazatele.',
-        exceedText: 'Exceed — Při aktivaci Exceedu Přiblížení 2 a dober 1 kartu. Tvé Speciální a Ultra karty mají +1 Síla. Po: Pokud tvůj útok způsobil 5 nebo více poškození, získej 1 život a přidej vrchní kartu Balíčku do Ukazatele.',
+        blurb: 'Nespoutaná veverčí bojovnice protiúderů s těžkými mosaznými tonfami. Odráží soupeřovy rány obrněnými Speciálními protiúdery, vrací tvrdé zásahy za 5+ poškození pro Ukazatel a zakončuje Astrálním úderem Planet Crusher.',
+        innateText: 'Základní — Když se bráníš Speciálním nebo Ultra útokem, má +1 Zbroj a +1 Obrana. Po: Pokud tvůj útok způsobil 5 nebo více poškození, přidej vrchní kartu Balíčku do Ukazatele.',
+        exceedText: 'Exceed — Při aktivaci Exceedu dober 1 kartu a získej 1 život. Když se bráníš Speciálním nebo Ultra útokem, má +1 Zbroj a +1 Obrana. Kdykoli jsi zasažena útokem a nejsi Omráčena, tvůj Speciální nebo Ultra útok má +2 Síla. Po: Pokud tvůj útok způsobil 5 nebo více poškození, získej 1 život a přidej vrchní kartu Balíčku do Ukazatele.',
         overdriveText: 'Vyber: Přiblížení 1 nebo Dober 1.',
       },
       mai: {
@@ -398,12 +398,12 @@
         boostText: '[+] Před: Přiblížení 2. +1 Síla.',
       },
       makoto_lunatic_upper: {
-        text: 'Ignoruje Zbroj.\nZásah: Odtlačení 2.',
-        boostText: '[+] +1 Zbroj, +2 Obrana.',
+        text: 'Pokud Úder zahájil soupeř, +1 Rychlost.\nIgnoruje Zbroj.\nZásah: Odtlačení 2.',
+        boostText: '[+] +2 Obrana. Při obraně +1 Zbroj, +1 Síla.',
       },
       makoto_mars_chopper: {
         text: 'Před: Přiblížení 1. Ignoruje Obranu.',
-        boostText: '[+] +2 Síla.',
+        boostText: '[+] +1 Síla, +2 Obrana.',
       },
       makoto_big_bang_smash: {
         text: 'Před: Přiblížení 2.\nZásah: Odtlačení 3. Získej Výhodu.',
@@ -414,7 +414,7 @@
         boostText: 'Pohyb až o 2, poté proveď Úder.',
       },
       makoto_planet_crusher: {
-        text: 'Před: Přiblížení 2. Ignoruje Zbroj a Ignoruje Obranu.\nZásah: Odtlačení 4.',
+        text: 'Před: Přiblížení 2. Ignoruje Zbroj.\nZásah: Odtlačení 4.',
         boostText: 'Přiblížení 3. Dober 2. Zapečeť tuto kartu a proveď další akci.',
       },
       // Mai Natsume
@@ -428,7 +428,7 @@
       },
       mai_gallia_sphyra: {
         text: 'Ignoruje Zbroj.\nZásah: Přitažení 2. Dober 1.',
-        boostText: '[+] +2 Síla.',
+        boostText: '[+] +1 Síla, +0~1 Dosah.',
       },
       mai_tsukihana: {
         text: 'Před: Ústup 1.\nZásah: Odtlačení 1.',
@@ -436,7 +436,7 @@
       },
       mai_kagetsu: {
         text: 'Zásah: Odtlačení 2.\nPo: Ústup 1.',
-        boostText: '[+] +1 Zbroj, +2 Obrana.',
+        boostText: '[+] +2 Zbroj, +1 Obrana.',
       },
       mai_shikizakura: {
         text: 'Ignoruje Obranu.\nZásah: Odtlačení 2. Získej Výhodu.',
@@ -457,11 +457,11 @@
       },
       rachel_george_xiii: {
         text: 'Soupeř se během tohoto Úderu nemůže pohybovat.\nZásah: Odtlačení 1.',
-        boostText: '[+] Soupeř se během tohoto Úderu nemůže pohybovat. +1 Zbroj. Udrž: Pokud jsi nebyl Omráčen.',
+        boostText: '[+] Soupeř se během tohoto Úderu nemůže pohybovat.',
       },
       rachel_sword_iris: {
         text: 'Ignoruje Zbroj.\nZásah: Odtlačení 1.',
-        boostText: '[+] +2 Síla.',
+        boostText: 'Odtlačení 1. Dober 1.',
       },
       rachel_impish_gypsophila: {
         text: 'Zásah: Odtlačení 2. Získej Výhodu.',
@@ -469,7 +469,7 @@
       },
       rachel_pumpkin: {
         text: 'Zásah: Přitažení 2. Dober 1.',
-        boostText: '[+] +1 Síla, +1 Rychlost. Udrž: Pokud jsi nebyl Omráčen.',
+        boostText: '[+] +1 Síla, +1 Rychlost.',
       },
       rachel_baden_baden_lily: {
         text: 'Ignoruje Obranu.\nZásah: Odtlačení 2. Získej Výhodu.',

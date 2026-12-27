@@ -165,6 +165,8 @@ function computeInfoSetKey(
     act.advantage ? 1 : 0,
     act.turnState?.hadAdvantageThisTurn ? 1 : 0,
     act.turnState?.canceledThisTurn ? 1 : 0,
+    act.turnState?.movedActionThisTurn ? 1 : 0,
+    opp.turnState?.movedActionThisTurn ? 1 : 0,
     act.extraActionsRemaining || 0,
     act.chargedCard ? act.chargedCard.key : '',
     opp.chargedCard ? 1 : 0,
@@ -176,6 +178,8 @@ function computeInfoSetKey(
     opp.poisoned ? 1 : 0,
     poisonCloudsSig(act),
     poisonCloudsSig(opp),
+    Array.isArray(act.mines) && act.mines.length > 0 ? [...act.mines].sort((a, b) => a - b).join(',') : '-',
+    Array.isArray(opp.mines) && opp.mines.length > 0 ? [...opp.mines].sort((a, b) => a - b).join(',') : '-',
     Array.isArray(act.sealedCards) ? act.sealedCards.length : 0,
     Array.isArray(opp.sealedCards) ? opp.sealedCards.length : 0,
     Array.isArray(act.overdrive) ? act.overdrive.length : 0,
@@ -243,10 +247,14 @@ function buildStrikeMemoKey(
     opp.turnState?.canceledThisTurn ? 1 : 0,
     me.turnState?.actionStrikeThisTurn ? 1 : 0,
     opp.turnState?.actionStrikeThisTurn ? 1 : 0,
+    me.turnState?.movedActionThisTurn ? 1 : 0,
+    opp.turnState?.movedActionThisTurn ? 1 : 0,
     me.poisoned ? 1 : 0,
     opp.poisoned ? 1 : 0,
     poisonCloudsSig(me),
     poisonCloudsSig(opp),
+    Array.isArray(me.mines) && me.mines.length > 0 ? [...me.mines].sort((a, b) => a - b).join(',') : '-',
+    Array.isArray(opp.mines) && opp.mines.length > 0 ? [...opp.mines].sort((a, b) => a - b).join(',') : '-',
     Array.isArray(me.sealedCards) ? me.sealedCards.length : 0,
     Array.isArray(opp.sealedCards) ? opp.sealedCards.length : 0,
     Array.isArray(me.overdrive) ? me.overdrive.length : 0,
@@ -314,7 +322,7 @@ function materializeConcreteStrikeSelection(
         fCost > 0
           ? selectCheapestForceUids(engine, player, opp, fCost).uids
           : null;
-      engine.applySetTimeOption(player, opp, sel.card, chosenUids);
+      engine.applySetTimeOption(player, opp, sel.card, chosenUids, action.setTimeChoiceKey ?? null);
     }
   }
 
@@ -464,10 +472,12 @@ function pickFastRolloutStrikeSelection(
       if (isFat && (!isInitiator || opp.life > fatThresh)) continue;
       const inRange = canCardReachAtDist(c, dist, player, opp, charDef, undefined, isInitiator);
       const hooks = (c.hooks || {}) as Record<string, any>;
+      const defPowBonus = !isInitiator && hooks.powBonusIfDefending ? Number(hooks.powBonusIfDefending) || 0 : 0;
       const defSpdBonus = !isInitiator && hooks.spdBonusIfDefending ? Number(hooks.spdBonusIfDefending) || 0 : 0;
       const defArmBonus = !isInitiator && hooks.armBonusIfDefending ? Number(hooks.armBonusIfDefending) || 0 : 0;
+      const defGrdBonus = !isInitiator && hooks.grdBonusIfDefending ? Number(hooks.grdBonusIfDefending) || 0 : 0;
       const charMod = (charDef && typeof charDef.attackStatMods === 'function')
-        ? (charDef.attackStatMods(player, c, { initiator: isInitiator, dist }) as Record<string, number> | null | undefined)
+        ? (charDef.attackStatMods(player, c, { initiator: isInitiator, dist, oppAtEdge: opp.pos === 0 || opp.pos === 8 }) as Record<string, number> | null | undefined)
         : null;
       const mPow = charMod?.pow || 0;
       const mSpd = charMod?.spd || 0;
@@ -476,8 +486,8 @@ function pickFastRolloutStrikeSelection(
       const isWasHitCounter =
         typeof c.text === 'string' && /Before:\s*If\s+you\s+were\s+hit\b/i.test(c.text) && (c.pow || 0) <= 2;
       let score = inRange
-        ? 1.8 + 0.35 * ((c.pow || 0) + mPow) + 0.32 * ((c.spd || 0) + defSpdBonus + mSpd) + 0.2 * ((c.arm || 0) + defArmBonus + mArm) + 0.12 * ((c.grd || 0) + mGrd)
-        : -0.6 + 0.15 * ((c.arm || 0) + defArmBonus + mArm) + 0.1 * ((c.grd || 0) + mGrd);
+        ? 1.8 + 0.35 * ((c.pow || 0) + defPowBonus + mPow) + 0.32 * ((c.spd || 0) + defSpdBonus + mSpd) + 0.2 * ((c.arm || 0) + defArmBonus + mArm) + 0.12 * ((c.grd || 0) + defGrdBonus + mGrd)
+        : -0.6 + 0.15 * ((c.arm || 0) + defArmBonus + mArm) + 0.1 * ((c.grd || 0) + defGrdBonus + mGrd);
       if (c.alwaysMiss && !isInitiator) {
         // Defensive Block/Guard cards are viable only when holding solid ARM/GRD.
         score = Math.max(score, -0.15 + 0.22 * (c.arm || 0) + 0.18 * (c.grd || 0));

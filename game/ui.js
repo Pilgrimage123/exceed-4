@@ -86,7 +86,7 @@ const INTERACTION_MODES = new Set([
   'cancel_choice', 'changecards_select', 'changecards_setup',
   'char_exceed_action_choice', 'char_exceed_strike_choice',
   'critical_choice', 'deck_arrange_choice', 'decklook_choice', 'defend_select',
-  'discard_to_seven', 'eddie_space_choice', 'exceed_advance_choice', 'exceed_discard_fuha_select', 'exceed_poison_cloud_choice', 'exceed_pull_choice', 'exceed_whirlwind_choice', 'face_up_choice',
+  'discard_to_seven', 'eddie_space_choice', 'exceed_advance_choice', 'exceed_discard_fuha_select', 'exceed_move_choice', 'exceed_poison_cloud_choice', 'exceed_pull_choice', 'exceed_push_pull_choice', 'exceed_retreat_choice', 'exceed_whirlwind_choice', 'face_up_choice',
   'fuha_spend_choice', 'game_over', 'gauge_or_move_choice', 'grasp_choice', 'hadoken_recycle_choice', 'ice_ball_cleanup_boost_choice',
   'kunai_spend_choice', 'life_for_draw_choice', 'may_exceed_choice', 'may_strike_choice', 'move_after_continuous_boost_choice', 'move_direction_choice',
   'move_force_select', 'move_setup', 'mulligan_select',
@@ -540,9 +540,9 @@ class GameController {
         return true;
 
       case 'set_time_option':
-        this.resolveSetTimeOption(!!exec.accept);
+        this.resolveSetTimeOption(!!exec.accept, exec.choiceKey || null);
         if (exec.accept && this.mode === 'set_time_option_force_select' && Array.isArray(exec.forceUids) && exec.forceUids.length) {
-          this.sel = { ...(this.sel || {}), chosen: [...exec.forceUids] };
+          this.sel = { ...(this.sel || {}), chosen: [...exec.forceUids], choiceKey: exec.choiceKey || (this.sel && this.sel.choiceKey) || null };
           this.confirmSetTimeOptionForce();
         }
         return true;
@@ -1286,7 +1286,7 @@ class GameController {
       if (offer) {
         const fCost = (offer.cost && offer.cost.force) || 0;
         const uids = fCost > 0 ? this.pickForceUidsForTarget(player, fCost, sel.card.uid) : null;
-        this.engine.applySetTimeOption(player, opp, sel.card, uids);
+        this.engine.applySetTimeOption(player, opp, sel.card, uids, chosen.setTimeChoiceKey || null);
       }
     }
     if (chosen && chosen.faceUp && !sel.fromWildSwing) {
@@ -1699,7 +1699,15 @@ class GameController {
   actionExceed() {
     this.engine.startRound();
     const player = this.human();
-    const res = this.engine.doExceed(player, { deferHandToGauge: true, deferExceedPoisonCloud: true, deferExceedAdvance: true, deferExceedPull: true });
+    const res = this.engine.doExceed(player, {
+      deferHandToGauge: true,
+      deferExceedPoisonCloud: true,
+      deferExceedAdvance: true,
+      deferExceedPull: true,
+      deferExceedPushOrPull: true,
+      deferExceedMove: true,
+      deferExceedRetreat: true,
+    });
     const charName = (CHARACTERS[player.characterKey] && CHARACTERS[player.characterKey].name || '').toUpperCase();
     if (res.mayHandToGauge && player.hand.length > 0) {
       this.mode = 'action_gauge_select';
@@ -1789,6 +1797,59 @@ class GameController {
       this.emitActionCallout(this.humanId, 'exceed', 'EXCEED!', charName);
       return;
     }
+    if (res.mayExceedPushOrPull > 0 && !this.engine.gameOver) {
+      const opp = this.ai();
+      const amt = res.mayExceedPushOrPull;
+      const curDist = this.engine.range(player, opp);
+      const pushEnd = this.engine.clampPos(opp.pos + (player.pos <= opp.pos ? amt : -amt));
+      const pullEnd = this.engine.simulateAdvance(opp.pos, player.pos, amt, opp).pos;
+      this.mode = 'exceed_push_pull_choice';
+      this.sel = {
+        amount: amt,
+        pushEnd,
+        pullEnd,
+        curDist,
+        promptText: `${CHARACTERS[player.characterKey].name} Exceed — Push or Pull ${amt}:`,
+      };
+      render();
+      this.emitActionCallout(this.humanId, 'exceed', 'EXCEED!', charName);
+      return;
+    }
+    if (res.mayExceedMove > 0 && !this.engine.gameOver) {
+      const opp = this.ai();
+      const maxSt = res.mayExceedMove;
+      const advEnd = this.engine.simulateAdvance(player.pos, opp.pos, maxSt, player).pos;
+      const retEnd = this.engine.clampPos(player.pos + (player.pos <= opp.pos ? -maxSt : maxSt));
+      this.mode = 'exceed_move_choice';
+      this.sel = {
+        max: maxSt,
+        advEnd,
+        retEnd,
+        stayPos: player.pos,
+        promptText: `${CHARACTERS[player.characterKey].name} Exceed — Move up to ${maxSt}:`,
+      };
+      render();
+      this.emitActionCallout(this.humanId, 'exceed', 'EXCEED!', charName);
+      return;
+    }
+    if (res.mayExceedRetreat > 0 && !this.engine.gameOver) {
+      const opp = this.ai();
+      const maxSt = res.mayExceedRetreat;
+      const options = [];
+      for (let st = 0; st <= maxSt; st++) {
+        const endPos = this.engine.clampPos(player.pos + (player.pos <= opp.pos ? -st : st));
+        options.push({ steps: st, endPos });
+      }
+      this.mode = 'exceed_retreat_choice';
+      this.sel = {
+        options,
+        max: maxSt,
+        promptText: `${CHARACTERS[player.characterKey].name} Exceed — Retreat up to ${maxSt}:`,
+      };
+      render();
+      this.emitActionCallout(this.humanId, 'exceed', 'EXCEED!', charName);
+      return;
+    }
     this.finishNonStrikeAction();
     this.emitActionCallout(this.humanId, 'exceed', 'EXCEED!', charName);
   }
@@ -1857,8 +1918,9 @@ class GameController {
         const crossed = (player.pos < opp.pos && sim.pos > opp.pos) || (player.pos > opp.pos && sim.pos < opp.pos);
         return { steps: st, endPos: sim.pos, crossed };
       });
+      const actTitle = typeof char.action.label === 'function' ? char.action.label(player) : char.action.label;
       this.mode = 'action_steps_choice';
-      this.sel = { options, title: char.action.label || 'Choose Advance distance' };
+      this.sel = { options, title: actTitle || 'Choose Advance distance' };
       render();
       return;
     }
@@ -1870,8 +1932,9 @@ class GameController {
         this.runCharacterAction(spaces[0]);
         return;
       }
+      const actTitle = typeof char.action.label === 'function' ? char.action.label(player) : char.action.label;
       this.mode = 'action_adjacent_space_choice';
-      this.sel = { spaces, title: char.action.label || 'Place adjacent to opponent' };
+      this.sel = { spaces, title: actTitle || 'Place adjacent to opponent' };
       render();
       return;
     }
@@ -1894,8 +1957,9 @@ class GameController {
         this.finishNonStrikeAction();
         return;
       }
+      const actTitle = typeof char.action.label === 'function' ? char.action.label(player) : char.action.label;
       this.mode = 'decklook_choice';
-      this.sel = { peeked, drawMode: true, title: char.action.label || 'Look at the top cards of your deck', fromCharacterAction: true };
+      this.sel = { peeked, drawMode: true, title: actTitle || 'Look at the top cards of your deck', fromCharacterAction: true };
       render();
       return;
     }
@@ -2107,6 +2171,7 @@ class GameController {
     this.engine.payForceFromHandOrGauge(player, chosen, 'your Move');
     if (moveDir === 'advance') this.engine.advanceSelfPaid(player, opp, moveSpaces);
     else this.engine.retreatSelfPaid(player, opp, moveSpaces);
+    if (player.turnState) player.turnState.movedActionThisTurn = true;
     this.log(`You ${moveDir} ${this.engine.spaceWord(moveSpaces)}, spending ${moveForce} Force.`, 'move', this.humanId, { amount: moveSpaces });
     const char = CHARACTERS[player.characterKey];
     if (moveDir === 'advance' && player._lastPaidMoveCrossed && !this.engine.gameOver && char && char.mayStrikeOnMovePassThrough && char.mayStrikeOnMovePassThrough(player)) {
@@ -2755,6 +2820,39 @@ class GameController {
     }
     this.finishNonStrikeAction();
   }
+  pickExceedPushPull(dir) {
+    const player = this.human(), opp = this.ai();
+    const amt = (this.sel && this.sel.amount) || 2;
+    if (dir === 'push') {
+      this.engine.pushAway(opp, player, amt);
+      this.engine.logMsg(`${player.name} pushes ${opp.name} ${this.engine.spaceWord(amt)} on Exceed!`, 'move', player.id);
+    } else if (dir === 'pull') {
+      this.engine.pullTowardWithoutPassing(opp, player, amt);
+      this.engine.logMsg(`${player.name} pulls ${opp.name} ${this.engine.spaceWord(amt)} on Exceed!`, 'move', player.id);
+    }
+    this.finishNonStrikeAction();
+  }
+  pickExceedMove(dir) {
+    const player = this.human(), opp = this.ai();
+    const maxSt = (this.sel && this.sel.max) || 1;
+    if (dir === 'advance') {
+      this.engine.advanceSelf(player, opp, maxSt, true);
+      this.engine.logMsg(`${player.name} advances ${this.engine.spaceWord(maxSt)} on Exceed!`, 'move', player.id);
+    } else if (dir === 'retreat') {
+      this.engine.retreatSelf(player, opp, maxSt);
+      this.engine.logMsg(`${player.name} retreats ${this.engine.spaceWord(maxSt)} on Exceed!`, 'move', player.id);
+    }
+    this.finishNonStrikeAction();
+  }
+  pickExceedRetreat(steps) {
+    const player = this.human(), opp = this.ai();
+    const st = Math.max(0, Number(steps || 0) | 0);
+    if (st > 0) {
+      this.engine.retreatSelf(player, opp, st);
+      this.engine.logMsg(`${player.name} retreats ${this.engine.spaceWord(st)} on Exceed!`, 'move', player.id);
+    }
+    this.finishNonStrikeAction();
+  }
   togglePoisonCloudSpace(space) {
     if (!this.sel) return;
     const sp = Number(space);
@@ -3227,35 +3325,37 @@ class GameController {
         ? shouldPaySetTimeOption({ player, oppPublic, card, isInitiator, boostMods, rng: this.rng })
         : null;
       if (decision && decision.pay) {
-        this.engine.applySetTimeOption(player, opponent, card, decision.forceUids);
+        this.engine.applySetTimeOption(player, opponent, card, decision.forceUids, decision.choiceKey);
         this.log(`CPU pays for its Innate: ${offer.text}.`);
       }
       onDone();
       return;
     }
     this.mode = 'set_time_option_choice';
-    this.sel = { card, text: offer.text, cost: offer.cost };
+    this.sel = { card, text: offer.text, cost: offer.cost, choices: offer.choices || null };
     this.pendingSetTimeDone = () => onDone();
     render();
   }
 
-  resolveSetTimeOption(accept) {
+  resolveSetTimeOption(accept, choiceKey = null) {
     const done = this.pendingSetTimeDone;
     this.pendingSetTimeDone = null;
     if (accept) {
       const player = this.human();
       const card = this.sel && this.sel.card;
       const forceNeed = (this.sel && this.sel.cost && this.sel.cost.force) || 0;
+      const chosenKey = choiceKey || (this.sel && this.sel.choiceKey) || null;
       const pool = [...player.hand, ...player.gauge];
       if (forceNeed > 0 && pool.length > 1) {
         this.mode = 'set_time_option_force_select';
-        this.sel = { ...this.sel, need: forceNeed, chosen: [] };
+        this.sel = { ...this.sel, need: forceNeed, chosen: [], choiceKey: chosenKey };
         this.pendingSetTimeDone = done;
         render();
         return;
       }
-      if (this.engine.applySetTimeOption(player, this.ai(), card)) {
-        this.log(`You use your Innate: ${this.sel.text}.`);
+      if (this.engine.applySetTimeOption(player, this.ai(), card, null, chosenKey)) {
+        const prefix = (card && card.setTimeOption) ? `${card.name}` : 'your Innate';
+        this.log(`You use ${prefix}: ${this.sel.text}.`);
       }
     }
     if (done) done();
@@ -3278,8 +3378,10 @@ class GameController {
     const done = this.pendingSetTimeDone;
     this.pendingSetTimeDone = null;
     const card = this.sel && this.sel.card;
-    if (this.engine.applySetTimeOption(player, this.ai(), card, chosen)) {
-      this.log(`You use your Innate: ${this.sel.text}.`);
+    const choiceKey = (this.sel && this.sel.choiceKey) || null;
+    if (this.engine.applySetTimeOption(player, this.ai(), card, chosen, choiceKey)) {
+      const prefix = (card && card.setTimeOption) ? `${card.name}` : 'your Innate';
+      this.log(`You use ${prefix}: ${this.sel.text}.`);
     }
     if (done) done();
   }

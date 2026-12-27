@@ -677,14 +677,17 @@ const StandeeStage = (() => {
     const spec = choreo.projectile || {};
     const castFrameKey = (att.charKey === 'ryu' || att.charKey === 'ken') ? 'hadoken_cast' : null;
     const palm = getFighterPalmPoint(att, castFrameKey, spec.style === 'metsu_denjin' ? 0.03 : 0.02);
-    const startX = palm.x;
-    const startY = palm.y;
+    const isGroundWave = spec.style === 'ga_golden_shockwave';
+    const startX = palm.x + (isGroundWave ? att.facingSign * 18 : 0);
+    const startY = isGroundWave ? (att.groundY - 26) : palm.y;
     const defImpactX = (def && def.active) ? (def.x - att.facingSign * def.width * 0.08) : (startX + att.facingSign * 280);
-    const defImpactY = (def && def.active) ? (def.groundY - def.height * 0.56) : startY;
+    const defImpactY = isGroundWave
+      ? ((def && def.active) ? (def.groundY - 26) : startY)
+      : ((def && def.active) ? (def.groundY - def.height * 0.56) : startY);
     const travelDist = Math.max(90, Math.abs(defImpactX - startX));
     const whiffDist = Math.min(340, Math.max(150, travelDist * 0.72));
     const endX = spec.whiff ? (startX + att.facingSign * whiffDist) : defImpactX;
-    const endY = spec.whiff ? startY : (startY * 0.35 + defImpactY * 0.65);
+    const endY = spec.whiff ? startY : (isGroundWave ? defImpactY : (startY * 0.35 + defImpactY * 0.65));
     const releaseAtSec = spec.releaseAtSec != null ? spec.releaseAtSec : 0;
     const travelDuration = spec.travelDuration != null
       ? spec.travelDuration
@@ -772,9 +775,13 @@ const StandeeStage = (() => {
                 : (vfxSpec.isUltra
                   ? 0.68
                   : (isSweepSlideVfx ? Math.max(0.62, (f.choreoDuration || 0.72) * 0.90) : 0.54)))))));
+    if (vfxSpec.isUltra && String(vfxSpec.type || '').startsWith('ga_') && !isReducedMotion()) {
+      dimmerTarget = Math.max(dimmerTarget, 0.54);
+    }
     stageVfx.push({
       type: vfxSpec.type,
       fallbackType: vfxSpec.fallbackType || null,
+      charKey: f.charKey,
       color: vfxSpec.color || '#38bdf8',
       accent: vfxSpec.accent || '#ffffff',
       style: vfxSpec.style || null,
@@ -797,13 +804,18 @@ const StandeeStage = (() => {
         vfxSpec.type === 'boost_install' ||
         vfxSpec.type === 'exceed_burst' ||
         vfxSpec.type === 'ken_backflip_fire_wheel' ||
-        vfxSpec.type === 'ryu_backdash_ki_wake'
+        vfxSpec.type === 'ryu_backdash_ki_wake' ||
+        vfxSpec.type === 'ga_flame_ward' ||
+        vfxSpec.type === 'ga_magic_potion'
       ) ? pid : null,
       originX: f.x,
       maxSlideX: f.x,
       x: vfxSpec.customX != null ? vfxSpec.customX : f.x,
       y: vfxSpec.customY != null ? vfxSpec.customY : (f.groundY - f.height * 0.56),
       groundY: vfxSpec.customGroundY != null ? vfxSpec.customGroundY : f.groundY,
+      targetX: (opp && opp.active) ? opp.x : (f.x + f.facingSign * Math.max(140, defaultReach || 180)),
+      targetGroundY: (opp && opp.active) ? opp.groundY : f.groundY,
+      targetHeight: (opp && opp.active) ? opp.height : f.height,
       width: f.width,
       height: f.height,
       facingSign: vfxSpec.facingSign != null ? vfxSpec.facingSign : f.facingSign,
@@ -1528,6 +1540,16 @@ const StandeeStage = (() => {
 
       const rect = anchor.getBoundingClientRect();
       const playerObj = pid === 'p1' ? p1 : p2;
+      if (f.charKey && f.charKey !== charKey) {
+        f.choreo = null;
+        f.additiveChoreo = null;
+        f.initialized = false;
+        f.moving = false;
+        stageVfx.length = 0;
+        projectiles.length = 0;
+        afterimages.length = 0;
+        dimmerTarget = 0;
+      }
       f.charKey = charKey;
       f.active = true;
       f.exceeded = !!(playerObj && playerObj.exceeded);
@@ -1778,7 +1800,16 @@ const StandeeStage = (() => {
           cardKeyNorm === 'tatsumaki_ken' ||
           cardKeyNorm === 'guren_senpukyaku' ||
           cardKeyNorm === 'assault' ||
-          cardKeyNorm === 'axe_kick'
+          cardKeyNorm === 'axe_kick' ||
+          cardKeyNorm === 'ax_flying_tackle' ||
+          cardKeyNorm === 'ax_chicken_leg_bizarrian' ||
+          cardKeyNorm === 'tyris_amazon_saber' ||
+          cardKeyNorm === 'tyris_red_dragon_mount' ||
+          cardKeyNorm === 'gilius_dwarven_headbutt' ||
+          cardKeyNorm === 'gilius_dwarven_tackle' ||
+          cardKeyNorm === 'deathadder_axe_shoulder_charge' ||
+          cardKeyNorm === 'deathadder_iron_march' ||
+          cardKeyNorm === 'deathadder_crushing_judgment'
         );
         // Only play before-movement dash choreography if the attacker actually translates or uses a dedicated Before-phase card;
         // otherwise keep their coiled Reveal windup pose (e.g. Sweep's sweep_windup or Cross's cross_strike) ready for Range/Hit!
@@ -2447,7 +2478,11 @@ const StandeeStage = (() => {
         const isKen = f.charKey === 'ken';
         const isCammy = f.charKey === 'cammy';
         const isZangief = f.charKey === 'zangief';
-        const breathFreq = isCammy ? 2.45 : (isKen ? 2.15 : (isZangief ? 1.80 : 1.55));
+        const isAx = f.charKey === 'axbattler';
+        const isTyris = f.charKey === 'tyris';
+        const isGilius = f.charKey === 'gilius';
+        const isDeathAdder = f.charKey === 'deathadder';
+        const breathFreq = isCammy || isTyris ? 2.40 : (isKen || isAx ? 2.10 : (isZangief || isDeathAdder ? 1.75 : 1.55));
         const pulse = 0.5 + 0.5 * Math.sin(stageClockSec * Math.PI * 2 * breathFreq + (f.pid === 'p2' ? 1.4 : 0));
         const boostStack = Math.min(0.35, (f.activeBoostCount || 0) * 0.16);
         const flareBoost = (f.auraFlare || 0) * 0.55;
@@ -2461,6 +2496,26 @@ const StandeeStage = (() => {
           // Zangief: Red Cyclone Crimson-and-Gold Super-Armor Fresnel rim light
           rimR = 1.0;
           rimG = 0.20 + 0.34 * pulse;
+          rimB = 0.10;
+        } else if (isAx) {
+          // Ax Battler: Molten Volcanic Earth Amber-Orange Fresnel rim light
+          rimR = 1.0;
+          rimG = 0.44 + 0.28 * pulse;
+          rimB = 0.08;
+        } else if (isTyris) {
+          // Tyris Flare: Blazing 9-Potion Fire Dragon Scarlet-Gold Fresnel rim light
+          rimR = 1.0;
+          rimG = 0.24 + 0.40 * pulse;
+          rimB = 0.14;
+        } else if (isGilius) {
+          // Gilius Thunderhead: Dwarven Storm-Thunder Electric Cyan-White Fresnel rim light
+          rimR = 0.30 + 0.48 * pulse;
+          rimG = 0.82 + 0.16 * pulse;
+          rimB = 1.0;
+        } else if (isDeathAdder) {
+          // Death Adder: Tyrannical Stolen Golden Axe Molten-Gold & Dark Crimson Fresnel rim light
+          rimR = 1.0;
+          rimG = 0.22 + 0.60 * pulse;
           rimB = 0.10;
         } else if (isKen) {
           // Ken: Crimson-and-Gold fiery Fresnel rim light
@@ -2611,8 +2666,24 @@ const StandeeStage = (() => {
       const isKen = exceedSequence.charKey === 'ken';
       const isCammy = exceedSequence.charKey === 'cammy';
       const isZangief = exceedSequence.charKey === 'zangief';
-      const waveColor = isCammy ? '#10b981' : (isZangief ? '#ef4444' : (isKen ? '#ff5f38' : '#38bdf8'));
-      const coreColor = isCammy ? '#a7f3d0' : (isZangief ? '#fde047' : (isKen ? '#fde047' : '#e0f2fe'));
+      const isAx = exceedSequence.charKey === 'axbattler';
+      const isTyris = exceedSequence.charKey === 'tyris';
+      const isGilius = exceedSequence.charKey === 'gilius';
+      const isDeathAdder = exceedSequence.charKey === 'deathadder';
+      const waveColor = isCammy
+        ? '#10b981'
+        : (isZangief
+          ? '#ef4444'
+          : (isAx
+            ? '#f97316'
+            : (isTyris
+              ? '#ff4d2e'
+              : (isGilius
+                ? '#38bdf8'
+                : (isDeathAdder ? '#dc2626' : (isKen ? '#ff5f38' : '#38bdf8'))))));
+      const coreColor = isCammy
+        ? '#a7f3d0'
+        : (isZangief || isKen || isAx || isTyris || isDeathAdder ? '#fde047' : '#e0f2fe');
       const fAct = fighters[exceedSequence.pid];
       const cx = (fAct && fAct.active) ? fAct.x : exceedSequence.x;
       const gy = (fAct && fAct.active) ? fAct.groundY : exceedSequence.groundY;
@@ -2658,13 +2729,17 @@ const StandeeStage = (() => {
           0,
           isCammy
             ? 'rgba(16, 185, 129, 0.30)'
-            : (isZangief ? 'rgba(239, 68, 68, 0.32)' : (isKen ? 'rgba(255, 95, 56, 0.30)' : 'rgba(56, 189, 248, 0.30)'))
+            : (isZangief || isDeathAdder
+              ? 'rgba(220, 38, 38, 0.34)'
+              : (isAx || isTyris || isKen ? 'rgba(255, 95, 42, 0.32)' : 'rgba(56, 189, 248, 0.30)'))
         );
         pGrad.addColorStop(
           0.55,
           isCammy
             ? 'rgba(167, 243, 208, 0.14)'
-            : (isZangief ? 'rgba(253, 224, 71, 0.14)' : (isKen ? 'rgba(253, 224, 71, 0.14)' : 'rgba(224, 242, 254, 0.14)'))
+            : (isZangief || isKen || isAx || isTyris || isDeathAdder
+              ? 'rgba(253, 224, 71, 0.15)'
+              : 'rgba(224, 242, 254, 0.14)')
         );
         pGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
         c.globalAlpha = Math.max(0, pillarAlpha * 0.85);
@@ -2720,6 +2795,10 @@ const StandeeStage = (() => {
       const isCammy = f.charKey === 'cammy';
       const isZangief = f.charKey === 'zangief';
       const isKen = f.charKey === 'ken';
+      const isAx = f.charKey === 'axbattler';
+      const isTyris = f.charKey === 'tyris';
+      const isGilius = f.charKey === 'gilius';
+      const isDeathAdder = f.charKey === 'deathadder';
       const hasIronWallChains = (f.ironWallChainsTimer || 0) > 0;
       const hasCammyCrossUpFlash = (f.cammyCrossUpFlashTimer || 0) > 0;
       // Cammy's iconic red boots also emit a subtle kinetic boot-sheen when moving or striking even before Exceed
@@ -2806,6 +2885,9 @@ const StandeeStage = (() => {
         : (isCammy
           ? sampleUvSocket(0.14, 0.14)
           : (isZangief ? sampleUvSocket(0.21, 0.12) : sampleUvSocket(0.28, 0.05)));
+      const weaponTipPt = uvSockets && uvSockets.weaponTip
+        ? sampleUvSocket(uvSockets.weaponTip.normX, uvSockets.weaponTip.h)
+        : leadFist;
 
       // Dynamic intensity scale: base 1.0 + Startup Flare spike + Boost stack + Movement surge
       const moveBoost = f.moving ? 0.35 : 0;
@@ -3095,6 +3177,176 @@ const StandeeStage = (() => {
             c.arc(fistPt.x, fistPt.y, fR, 0, Math.PI * 2);
             c.fill();
           }
+        } else if (isAx) {
+          // ============================================================
+          // AX BATTLER EXCEED AURA — Volcanic Earth Magma Ring + Levitating Magma Stones + Broadsword Heat Glint
+          // ============================================================
+          const earthPulse = 0.6 + 0.4 * Math.sin(stageClockSec * 6.8);
+          c.strokeStyle = '#f97316';
+          c.lineWidth = 2.8 * scaleMult;
+          c.globalAlpha = Math.min(1, (0.44 + 0.22 * earthPulse) * scaleMult);
+          c.beginPath();
+          c.ellipse(fx, f.groundY + 2, f.width * 0.48 * Math.min(1.38, scaleMult), 10, 0, 0, Math.PI * 2);
+          c.stroke();
+
+          // Rising molten magma pebbles & glowing amber embers
+          for (let pIdx = 0; pIdx < 9; pIdx++) {
+            const pSeed = pIdx * 1.43;
+            const cycle = (stageClockSec * 0.92 + pSeed) % 1.0;
+            const px = fx + Math.cos(pSeed * 4.5) * f.width * (0.24 + (pIdx % 3) * 0.11);
+            const py = f.groundY - cycle * (f.height * 0.42 * scaleMult);
+            const pr = Math.max(1.8, (4.2 - cycle * 2.4));
+            c.fillStyle = pIdx % 3 === 0 ? '#fde047' : (pIdx % 2 === 0 ? '#f97316' : '#78350f');
+            c.globalAlpha = (1 - cycle) * 0.85;
+            c.fillRect(px - pr * 0.5, py - pr * 0.5, pr * 1.3, pr * 1.1);
+          }
+
+          // Molten broadsword tip flare & blade edge ember ribbon
+          const wGrad = c.createRadialGradient(weaponTipPt.x, weaponTipPt.y, 1.5, weaponTipPt.x, weaponTipPt.y, 18 * Math.min(1.35, scaleMult));
+          wGrad.addColorStop(0, '#ffffff');
+          wGrad.addColorStop(0.35, '#fde047');
+          wGrad.addColorStop(0.75, 'rgba(249, 115, 22, 0.72)');
+          wGrad.addColorStop(1, 'rgba(249, 115, 22, 0)');
+          c.fillStyle = wGrad;
+          c.globalAlpha = 0.78 * earthPulse;
+          c.beginPath();
+          c.arc(weaponTipPt.x, weaponTipPt.y, 18 * Math.min(1.35, scaleMult), 0, Math.PI * 2);
+          c.fill();
+        } else if (isTyris) {
+          // ============================================================
+          // TYRIS FLARE EXCEED AURA — 9-Potion Fire Dragon Ribbons + Blazing Longsword Tip Flare
+          // ============================================================
+          const firePulse = 0.6 + 0.4 * Math.sin(stageClockSec * 9.2);
+          c.strokeStyle = '#ff4d2e';
+          c.lineWidth = 2.6 * scaleMult;
+          c.globalAlpha = Math.min(1, (0.46 + 0.24 * firePulse) * scaleMult);
+          c.beginPath();
+          c.ellipse(fx, f.groundY + 2, f.width * 0.45 * Math.min(1.36, scaleMult), 9.5, 0, 0, Math.PI * 2);
+          c.stroke();
+
+          // Helical Scarlet-Gold Dragon Flame Ribbons rising around Tyris
+          for (let r = 0; r < 4; r++) {
+            const rPhase = stageClockSec * 7.8 + r * (Math.PI * 0.5);
+            c.strokeStyle = r % 2 === 0 ? '#ff4d2e' : '#fde047';
+            c.lineWidth = (r % 2 === 0 ? 3.2 : 2.0) * Math.min(1.35, scaleMult);
+            c.globalAlpha = 0.72;
+            c.beginPath();
+            for (let seg = 0; seg <= 10; seg++) {
+              const st = seg / 10;
+              const wx = fx + Math.sin(rPhase + st * Math.PI * 2.5) * (f.width * (0.34 + 0.08 * (1 - st)));
+              const wy = fy - st * f.height * 0.94;
+              if (seg === 0) c.moveTo(wx, wy);
+              else c.lineTo(wx, wy);
+            }
+            c.stroke();
+          }
+
+          // Dancing fire sheen from silver longsword hilt to tip
+          const sGrad = c.createLinearGradient(rearFist.x, rearFist.y, weaponTipPt.x, weaponTipPt.y);
+          sGrad.addColorStop(0, 'rgba(255, 77, 46, 0.20)');
+          sGrad.addColorStop(0.6, 'rgba(253, 224, 71, 0.75)');
+          sGrad.addColorStop(1, '#ffffff');
+          c.strokeStyle = sGrad;
+          c.lineWidth = 4.2;
+          c.globalAlpha = 0.72 * firePulse;
+          c.beginPath();
+          c.moveTo(rearFist.x, rearFist.y);
+          c.lineTo(weaponTipPt.x, weaponTipPt.y);
+          c.stroke();
+
+          const tipGrad = c.createRadialGradient(weaponTipPt.x, weaponTipPt.y, 1.5, weaponTipPt.x, weaponTipPt.y, 17 * Math.min(1.35, scaleMult));
+          tipGrad.addColorStop(0, '#ffffff');
+          tipGrad.addColorStop(0.35, '#fde047');
+          tipGrad.addColorStop(0.75, 'rgba(255, 77, 46, 0.75)');
+          tipGrad.addColorStop(1, 'rgba(255, 77, 46, 0)');
+          c.fillStyle = tipGrad;
+          c.globalAlpha = 0.85;
+          c.beginPath();
+          c.arc(weaponTipPt.x, weaponTipPt.y, 17 * Math.min(1.35, scaleMult), 0, Math.PI * 2);
+          c.fill();
+        } else if (isGilius) {
+          // ============================================================
+          // GILIUS THUNDERHEAD EXCEED AURA — Crackling Dwarven Storm Lightning off Double-Headed Battle-Axe
+          // ============================================================
+          const stormPulse = 0.6 + 0.4 * Math.sin(stageClockSec * 8.4);
+          c.strokeStyle = '#38bdf8';
+          c.lineWidth = 2.8 * scaleMult;
+          c.globalAlpha = Math.min(1, (0.44 + 0.24 * stormPulse) * scaleMult);
+          c.beginPath();
+          c.ellipse(fx, f.groundY + 2, f.width * 0.48 * Math.min(1.38, scaleMult), 10, 0, 0, Math.PI * 2);
+          c.stroke();
+
+          // Forked cyan-white lightning arcs snapping around Gilius's battle-axe head & helmet horns
+          const arcBucket = Math.floor(stageClockSec * (16 + flare * 10));
+          for (let a = 0; a < 3; a++) {
+            const seed = arcBucket + a * 19.7;
+            const srcPt = a === 0 ? weaponTipPt : (a === 1 ? leadFist : leadShoulder);
+            const dstPt = a === 0 ? leadShoulder : (a === 1 ? weaponTipPt : rearShoulder);
+            c.strokeStyle = '#38bdf8';
+            c.lineWidth = 3.4 * Math.min(1.35, scaleMult);
+            c.globalAlpha = 0.78;
+            drawLightningArc(c, srcPt.x, srcPt.y, dstPt.x, dstPt.y, 5, 9 * scaleMult, seed);
+            c.strokeStyle = '#ffffff';
+            c.lineWidth = 1.4;
+            c.globalAlpha = 0.94;
+            drawLightningArc(c, srcPt.x, srcPt.y, dstPt.x, dstPt.y, 5, 9 * scaleMult, seed);
+          }
+
+          const axGrad = c.createRadialGradient(weaponTipPt.x, weaponTipPt.y, 2, weaponTipPt.x, weaponTipPt.y, 20 * Math.min(1.35, scaleMult));
+          axGrad.addColorStop(0, '#ffffff');
+          axGrad.addColorStop(0.4, '#e0f2fe');
+          axGrad.addColorStop(0.75, 'rgba(56, 189, 248, 0.75)');
+          axGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+          c.fillStyle = axGrad;
+          c.globalAlpha = 0.82 * stormPulse;
+          c.beginPath();
+          c.arc(weaponTipPt.x, weaponTipPt.y, 20 * Math.min(1.35, scaleMult), 0, Math.PI * 2);
+          c.fill();
+        } else if (isDeathAdder) {
+          // ============================================================
+          // DEATH ADDER EXCEED AURA — Tyrannical Stolen Golden Axe Dark-Crimson & Molten-Gold Chaos Aura
+          // ============================================================
+          const bossPulse = 0.6 + 0.4 * Math.sin(stageClockSec * 6.2);
+          c.strokeStyle = '#dc2626';
+          c.lineWidth = 3.4 * scaleMult;
+          c.globalAlpha = Math.min(1, (0.48 + 0.24 * bossPulse) * scaleMult);
+          c.beginPath();
+          c.ellipse(fx, f.groundY + 2, f.width * 0.54 * Math.min(1.4, scaleMult), 12, 0, 0, Math.PI * 2);
+          c.stroke();
+
+          c.strokeStyle = '#fde047';
+          c.lineWidth = 1.8;
+          c.beginPath();
+          c.ellipse(fx, f.groundY + 2, f.width * 0.38 * Math.min(1.4, scaleMult), 8, 0, 0, Math.PI * 2);
+          c.stroke();
+
+          // Dark-crimson & molten-gold chaos lightning arcs surging across the Golden Axe head & spiked pauldrons
+          const arcBucket = Math.floor(stageClockSec * (14 + flare * 8));
+          for (let a = 0; a < 3; a++) {
+            const seed = arcBucket + a * 23.1;
+            const srcPt = a === 0 ? weaponTipPt : (a === 1 ? leadShoulder : rearShoulder);
+            const dstPt = a === 0 ? leadShoulder : (a === 1 ? weaponTipPt : leadFist);
+            c.strokeStyle = a % 2 === 0 ? '#dc2626' : '#f59e0b';
+            c.lineWidth = 3.6 * Math.min(1.35, scaleMult);
+            c.globalAlpha = 0.78;
+            drawLightningArc(c, srcPt.x, srcPt.y, dstPt.x, dstPt.y, 5, 10 * scaleMult, seed);
+            c.strokeStyle = '#fde047';
+            c.lineWidth = 1.5;
+            c.globalAlpha = 0.94;
+            drawLightningArc(c, srcPt.x, srcPt.y, dstPt.x, dstPt.y, 5, 10 * scaleMult, seed);
+          }
+
+          // Radiant Golden Axe gleaming flare
+          const gaGrad = c.createRadialGradient(weaponTipPt.x, weaponTipPt.y, 2, weaponTipPt.x, weaponTipPt.y, 24 * Math.min(1.35, scaleMult));
+          gaGrad.addColorStop(0, '#ffffff');
+          gaGrad.addColorStop(0.32, '#fde047');
+          gaGrad.addColorStop(0.70, 'rgba(220, 38, 38, 0.72)');
+          gaGrad.addColorStop(1, 'rgba(220, 38, 38, 0)');
+          c.fillStyle = gaGrad;
+          c.globalAlpha = 0.85 * bossPulse;
+          c.beginPath();
+          c.arc(weaponTipPt.x, weaponTipPt.y, 24 * Math.min(1.35, scaleMult), 0, Math.PI * 2);
+          c.fill();
         } else if (!isKen) {
           // ============================================================
           // RYU EXCEED AURA — Focused White-and-Cobalt Ki + Denjin Lightning + Levitating Pebbles
@@ -3667,6 +3919,75 @@ const StandeeStage = (() => {
           c.arc(ex, ey, er, 0, Math.PI * 2);
           c.fill();
         }
+      } else if (p.style === 'ga_ember_bolt') {
+        // ============================================================
+        // TYRIS FLARE EMBER BOLT: Swift Dragon-Flame Firebolt Spear
+        // ============================================================
+        const tailLen = (82 + 16 * pulse) * p.dir;
+        const tGrad = c.createLinearGradient(p.x - tailLen, p.y, p.x + p.dir * r * 0.6, p.y);
+        tGrad.addColorStop(0, 'rgba(185, 28, 28, 0)');
+        tGrad.addColorStop(0.40, 'rgba(255, 77, 46, 0.82)');
+        tGrad.addColorStop(0.80, '#fde047');
+        tGrad.addColorStop(1, '#ffffff');
+        c.fillStyle = tGrad;
+        c.beginPath();
+        c.moveTo(p.x - tailLen, p.y);
+        c.quadraticCurveTo(p.x - tailLen * 0.35, p.y - r * 0.95, p.x + p.dir * r * 0.85, p.y);
+        c.quadraticCurveTo(p.x - tailLen * 0.35, p.y + r * 0.95, p.x - tailLen, p.y);
+        c.closePath();
+        c.fill();
+
+        const orb = c.createRadialGradient(p.x, p.y, r * 0.12, p.x, p.y, r * 1.65);
+        orb.addColorStop(0, '#ffffff');
+        orb.addColorStop(0.32, '#fde047');
+        orb.addColorStop(0.68, '#ff4d2e');
+        orb.addColorStop(1, 'rgba(185, 28, 28, 0)');
+        c.fillStyle = orb;
+        c.beginPath();
+        c.arc(p.x, p.y, r * 1.65, 0, Math.PI * 2);
+        c.fill();
+      } else if (p.style === 'ga_golden_shockwave') {
+        // ============================================================
+        // DEATH ADDER GOLDEN AXE SHOCKWAVE: Ground-Tearing Crimson & Molten-Gold Crescent Wave
+        // ============================================================
+        const waveH = r * 2.55;
+        const waveW = r * 1.45;
+        // Scorched golden-crimson ground skid wake
+        const gWake = c.createRadialGradient(p.x - p.dir * 20, p.groundY - 4, 6, p.x - p.dir * 20, p.groundY - 4, 86);
+        gWake.addColorStop(0, 'rgba(253, 224, 71, 0.65)');
+        gWake.addColorStop(0.55, 'rgba(220, 38, 38, 0.34)');
+        gWake.addColorStop(1, 'rgba(220, 38, 38, 0)');
+        c.fillStyle = gWake;
+        c.beginPath();
+        c.ellipse(p.x - p.dir * 20, p.groundY - 4, 82, 14, 0, 0, Math.PI * 2);
+        c.fill();
+
+        // Towering forward-curving Golden-Crimson Shockwave Crescent
+        const cGrad = c.createLinearGradient(p.x - p.dir * waveW * 1.3, p.groundY - waveH, p.x + p.dir * waveW, p.groundY);
+        cGrad.addColorStop(0, 'rgba(220, 38, 38, 0.15)');
+        cGrad.addColorStop(0.45, 'rgba(220, 38, 38, 0.90)');
+        cGrad.addColorStop(0.78, '#fde047');
+        cGrad.addColorStop(1, '#ffffff');
+        c.fillStyle = cGrad;
+        c.beginPath();
+        c.moveTo(p.x - p.dir * waveW * 1.15, p.groundY - 2);
+        c.quadraticCurveTo(p.x + p.dir * waveW * 0.25, p.groundY - waveH * 0.58, p.x + p.dir * waveW * 0.65, p.groundY - waveH);
+        c.quadraticCurveTo(p.x + p.dir * waveW * 1.18, p.groundY - waveH * 0.46, p.x + p.dir * waveW * 0.85, p.groundY - 2);
+        c.closePath();
+        c.fill();
+
+        // Blazing gold leading edge arc
+        c.strokeStyle = '#ffffff';
+        c.lineWidth = 4.2;
+        c.beginPath();
+        c.moveTo(p.x + p.dir * waveW * 0.65, p.groundY - waveH);
+        c.quadraticCurveTo(p.x + p.dir * waveW * 1.15, p.groundY - waveH * 0.46, p.x + p.dir * waveW * 0.85, p.groundY - 2);
+        c.stroke();
+
+        // Trailing chaos lightning crackle along the floor
+        c.strokeStyle = '#fde047';
+        c.lineWidth = 2.4;
+        drawLightningArc(c, p.x - p.dir * 68, p.groundY - 8, p.x + p.dir * 12, p.groundY - waveH * 0.55, 5, 10, stageClockSec * 36 + p.seed);
       } else {
         // ============================================================
         // RYU HADOKEN: Disciplined Pure Ansatsuken Ki Wave (+ Denjin on Crit/Exceed)
@@ -3822,7 +4143,9 @@ const StandeeStage = (() => {
             }
             const impactType = p.style === 'metsu_denjin'
               ? 'ryu_metsu_impact'
-              : (p.style === 'fire_hadoken' ? 'ken_hadoken_impact' : 'ryu_hadoken_impact');
+              : ((p.style === 'fire_hadoken' || p.style === 'ga_ember_bolt' || p.style === 'ga_golden_shockwave')
+                ? 'ken_hadoken_impact'
+                : 'ryu_hadoken_impact');
             const targetPid = (fighters[p.defPid] && fighters[p.defPid].active) ? p.defPid : p.attPid;
             spawnStageVfx(targetPid, {
               type: impactType,
@@ -4710,6 +5033,773 @@ const StandeeStage = (() => {
               drawLightningArc(c, ix - 42, iy - 32 + da * 56, ix + 42, iy + 32 - da * 56, 5, 12, stageClockSec * 38 + da * 6);
             }
           }
+        }
+      } else if (v.type === 'ga_weapon_slash') {
+        // ============================================================
+        // GOLDEN AXE WEAPON SLASH: Crisp Metallic Broadsword / Longsword / Battle-Axe / Golden Axe Arc
+        // ============================================================
+        const fade = Math.max(0, 1 - t * 0.92);
+        const reachRadius = Math.max(v.width * 0.72, Math.min(280, (v.reachPx || 120) * 0.88));
+        const isLow = v.style === 'low_weapon_sweep';
+        const isOverhead = v.style === 'axe_overhead' || v.style === 'golden_axe_cleave';
+        const isLunge = v.style === 'longsword_lunge' || v.style === 'longsword_cast';
+        const cx = v.x + v.facingSign * (isLunge ? 34 : 20);
+        const cy = isLow
+          ? (v.groundY - 22)
+          : (isOverhead ? (v.groundY - v.height * 0.62) : (v.groundY - v.height * 0.52));
+        const rx = reachRadius * (0.76 + 0.30 * Math.min(1, t * 3.5));
+        const ry = isLow ? 26 : (isOverhead ? v.height * 0.52 : (isLunge ? v.height * 0.24 : v.height * 0.42));
+        const a0 = v.facingSign > 0
+          ? (isOverhead ? -1.45 : -0.95)
+          : (isOverhead ? Math.PI - 0.55 : Math.PI - 0.85);
+        const a1 = v.facingSign > 0
+          ? (isOverhead ? 0.55 : 0.85)
+          : (isOverhead ? Math.PI + 1.45 : Math.PI + 0.95);
+
+        // Outer metallic / elemental crescent sweep
+        c.strokeStyle = v.color || '#cbd5e1';
+        c.lineWidth = (isOverhead ? 14 : 10) * fade;
+        c.lineCap = 'round';
+        c.globalAlpha = fade * 0.90;
+        c.beginPath();
+        c.ellipse(cx, cy, rx, ry, 0, a0, a1);
+        c.stroke();
+
+        // Gleaming razor-steel / solid-gold inner highlight edge
+        c.strokeStyle = v.accent || '#ffffff';
+        c.lineWidth = (isOverhead ? 5.2 : 3.8) * fade;
+        c.globalAlpha = fade;
+        c.beginPath();
+        c.ellipse(cx + v.facingSign * 4, cy, rx * 0.97, ry * 0.94, 0, a0, a1);
+        c.stroke();
+
+        // Crisp spark flecks along the leading weapon cut
+        for (let sp = 0; sp < 6; sp++) {
+          const ang = a0 + (a1 - a0) * ((sp + 0.5) / 6);
+          const sx = cx + Math.cos(ang) * rx * (1 + t * 0.22);
+          const sy = cy + Math.sin(ang) * ry * (1 + t * 0.22);
+          c.fillStyle = sp % 2 === 0 ? '#ffffff' : (v.accent || '#fde047');
+          c.beginPath();
+          c.arc(sx, sy, Math.max(1.5, 4.0 * fade), 0, Math.PI * 2);
+          c.fill();
+        }
+      } else if (v.type === 'ga_earth_tremor') {
+        // AX BATTLER SPECIAL: Ground-hugging volcanic rock fissure racing toward defender
+        const fade = Math.max(0, 1 - t * 0.85);
+        const tx = v.targetX != null ? v.targetX : (v.x + v.facingSign * 190);
+        const gy = v.groundY - 4;
+        const headX = v.x + (tx - v.x) * Math.min(1, t * 1.85);
+
+        c.strokeStyle = '#f97316';
+        c.lineWidth = 6.5 * fade;
+        c.globalAlpha = fade * 0.92;
+        drawLightningArc(c, v.x, gy, headX, gy, 7, 9, v.seed * 7.1);
+        c.strokeStyle = '#fde047';
+        c.lineWidth = 2.6 * fade;
+        drawLightningArc(c, v.x, gy, headX, gy, 7, 9, v.seed * 7.1);
+
+        // Erupting jagged earth boulders along the crack
+        for (let rk = 0; rk < 5; rk++) {
+          const rf = (rk + 1) / 5;
+          const rx = v.x + (headX - v.x) * rf;
+          const lift = Math.sin(Math.min(1, t * 2.2) * Math.PI) * (24 + (rk % 3) * 14);
+          c.fillStyle = rk % 2 === 0 ? '#78350f' : '#f97316';
+          c.strokeStyle = '#fde047';
+          c.lineWidth = 1.6;
+          c.beginPath();
+          c.moveTo(rx - 10, gy - lift + 8);
+          c.lineTo(rx - 2, gy - lift - 14);
+          c.lineTo(rx + 11, gy - lift + 6);
+          c.closePath();
+          c.fill();
+          c.stroke();
+        }
+      } else if (v.type === 'ga_flame_ward' || v.type === 'ga_magic_potion') {
+        // TYRIS SPECIALS: Protective Crimson Flame Ward OR Iconic Blue/Gold Magic Potion Surge
+        const isPotion = v.type === 'ga_magic_potion';
+        const fade = Math.max(0, 1 - t * 0.88);
+        const cy = v.groundY - v.height * 0.50;
+        for (let r = 0; r < 3; r++) {
+          const rt = (t + r * 0.16) % 1.0;
+          c.strokeStyle = r % 2 === 0 ? (isPotion ? '#38bdf8' : '#ff4d2e') : '#fde047';
+          c.lineWidth = (4.2 - r * 0.9) * fade;
+          c.globalAlpha = fade * 0.88;
+          c.beginPath();
+          c.ellipse(v.x, isPotion ? (v.groundY - rt * v.height * 0.95) : cy, v.width * (0.48 + rt * 0.22), isPotion ? 12 : (v.height * 0.44), 0, 0, Math.PI * 2);
+          c.stroke();
+        }
+        for (let sp = 0; sp < 10; sp++) {
+          const ang = (sp / 10) * Math.PI * 2 + stageClockSec * 6;
+          const px = v.x + Math.cos(ang) * v.width * 0.54;
+          const py = cy + Math.sin(ang) * v.height * 0.36 - (isPotion ? t * 44 : 0);
+          c.fillStyle = sp % 2 === 0 ? '#ffffff' : (isPotion ? '#38bdf8' : '#fde047');
+          c.beginPath();
+          c.arc(px, py, Math.max(1.8, 4.4 * fade), 0, Math.PI * 2);
+          c.fill();
+        }
+      } else if (v.type === 'ga_volcano_eruption') {
+        // ============================================================
+        // AX BATTLER ULTRA: VOLCANO ERUPTION — Roaring Magma Geyser Columns + Lava Boulders
+        // ============================================================
+        const fade = t > 0.78 ? Math.max(0, (1 - t) / 0.22) : 1;
+        const grow = Math.min(1, t * 3.4);
+        const tx = v.targetX != null ? v.targetX : (v.x + v.facingSign * 220);
+        const gy = v.targetGroundY != null ? v.targetGroundY : v.groundY;
+
+        // 3 erupting volcanic magma columns rising across the strike zone
+        const cols = [
+          { x: v.x + (tx - v.x) * 0.42, w: 34, h: 175, delay: 0.0 },
+          { x: tx, w: 58, h: 270, delay: 0.08 },
+          { x: tx + v.facingSign * 56, w: 38, h: 195, delay: 0.14 },
+        ];
+        for (let ci = 0; ci < cols.length; ci++) {
+          const col = cols[ci];
+          const ct = Math.max(0, Math.min(1, (t - col.delay) / 0.72));
+          if (ct <= 0) continue;
+          const ch = col.h * Math.sin(Math.min(1, ct * 1.45) * Math.PI * 0.5) * (0.90 + 0.10 * Math.sin(stageClockSec * 28 + ci));
+          const cw = col.w * (0.78 + 0.34 * grow);
+
+          // Scorching volcanic ground vent glow
+          const vent = c.createRadialGradient(col.x, gy - 2, 6, col.x, gy - 2, cw * 1.75);
+          vent.addColorStop(0, '#ffffff');
+          vent.addColorStop(0.32, '#fde047');
+          vent.addColorStop(0.68, 'rgba(234, 88, 12, 0.85)');
+          vent.addColorStop(1, 'rgba(153, 27, 27, 0)');
+          c.fillStyle = vent;
+          c.globalAlpha = fade * 0.92;
+          c.beginPath();
+          c.ellipse(col.x, gy - 2, cw * 1.75, 20, 0, 0, Math.PI * 2);
+          c.fill();
+
+          // Roaring magma pillar body
+          const mGrad = c.createLinearGradient(col.x, gy, col.x, gy - ch);
+          mGrad.addColorStop(0, '#ffffff');
+          mGrad.addColorStop(0.24, '#fde047');
+          mGrad.addColorStop(0.60, 'rgba(249, 115, 22, 0.92)');
+          mGrad.addColorStop(0.88, 'rgba(185, 28, 28, 0.76)');
+          mGrad.addColorStop(1, 'rgba(127, 29, 29, 0)');
+          c.fillStyle = mGrad;
+          c.beginPath();
+          c.moveTo(col.x - cw, gy);
+          c.quadraticCurveTo(col.x - cw * 0.65, gy - ch * 0.55, col.x - cw * 0.36, gy - ch);
+          c.quadraticCurveTo(col.x, gy - ch * 1.12, col.x + cw * 0.36, gy - ch);
+          c.quadraticCurveTo(col.x + cw * 0.65, gy - ch * 0.55, col.x + cw, gy);
+          c.closePath();
+          c.fill();
+
+          // White-hot incandescent magma core
+          c.fillStyle = 'rgba(255, 251, 235, 0.88)';
+          c.beginPath();
+          c.ellipse(col.x, gy - ch * 0.42, cw * 0.30, ch * 0.42, 0, 0, Math.PI * 2);
+          c.fill();
+        }
+
+        // Arcing molten lava boulders & pyroclastic embers raining outward
+        for (let b = 0; b < 14; b++) {
+          const ang = -Math.PI * 0.12 - (b / 13) * Math.PI * 0.76;
+          const speed = 110 + (b % 4) * 48;
+          const bx = tx + Math.cos(ang) * speed * t;
+          const by = gy - 40 + Math.sin(ang) * speed * t + 210 * t * t;
+          const br = Math.max(2.5, (7.5 - (b % 3) * 1.6) * fade);
+          c.fillStyle = b % 3 === 0 ? '#ffffff' : (b % 2 === 0 ? '#fde047' : '#f97316');
+          c.globalAlpha = fade * 0.95;
+          c.beginPath();
+          c.arc(bx, by, br, 0, Math.PI * 2);
+          c.fill();
+        }
+      } else if (v.type === 'ga_earthshaker') {
+        // ============================================================
+        // AX BATTLER ULTRA: EARTHSHAKER — Tectonic Magma Fissure + Jagged Erupting Basalt Pillars
+        // ============================================================
+        const fade = t > 0.78 ? Math.max(0, (1 - t) / 0.22) : 1;
+        const grow = Math.min(1, t * 3.0);
+        const tx = v.targetX != null ? v.targetX : (v.x + v.facingSign * 220);
+        const gy = v.targetGroundY != null ? v.targetGroundY : v.groundY;
+
+        // Blazing magma floor fissure tearing from Ax Battler through opponent
+        const endX = tx + v.facingSign * 70;
+        c.globalAlpha = fade;
+        c.strokeStyle = '#ea580c';
+        c.lineWidth = 14 * fade;
+        drawLightningArc(c, v.x, gy - 3, endX, gy - 3, 9, 10, v.seed * 3.3);
+        c.strokeStyle = '#fde047';
+        c.lineWidth = 5.5 * fade;
+        drawLightningArc(c, v.x, gy - 3, endX, gy - 3, 9, 10, v.seed * 3.3);
+
+        // 5 colossal jagged basalt rock spires bursting upward with molten cracks
+        for (let sp = 0; sp < 5; sp++) {
+          const frac = (sp + 0.6) / 5;
+          const sx = v.x + (endX - v.x) * frac;
+          const spH = (115 + (sp === 3 ? 115 : (sp % 2) * 58)) * grow;
+          const spW = 24 + (sp === 3 ? 16 : 6);
+          const tilt = (sp - 2) * 7;
+
+          // Molten orange backlight halo behind spire
+          const hGrad = c.createRadialGradient(sx, gy - spH * 0.4, 4, sx, gy - spH * 0.4, spH * 0.85);
+          hGrad.addColorStop(0, 'rgba(253, 224, 71, 0.70)');
+          hGrad.addColorStop(0.55, 'rgba(234, 88, 12, 0.48)');
+          hGrad.addColorStop(1, 'rgba(185, 28, 28, 0)');
+          c.fillStyle = hGrad;
+          c.beginPath();
+          c.arc(sx, gy - spH * 0.4, spH * 0.85, 0, Math.PI * 2);
+          c.fill();
+
+          // Dark jagged bedrock spire with blazing gold-orange rim
+          c.save();
+          c.globalCompositeOperation = 'source-over';
+          c.globalAlpha = fade * 0.94;
+          const rGrad = c.createLinearGradient(sx, gy, sx + tilt, gy - spH);
+          rGrad.addColorStop(0, '#451a03');
+          rGrad.addColorStop(0.55, '#78350f');
+          rGrad.addColorStop(1, '#f97316');
+          c.fillStyle = rGrad;
+          c.strokeStyle = '#fde047';
+          c.lineWidth = 2.6;
+          c.beginPath();
+          c.moveTo(sx - spW, gy + 2);
+          c.lineTo(sx - spW * 0.48 + tilt * 0.4, gy - spH * 0.66);
+          c.lineTo(sx + tilt, gy - spH);
+          c.lineTo(sx + spW * 0.55 + tilt * 0.5, gy - spH * 0.58);
+          c.lineTo(sx + spW, gy + 2);
+          c.closePath();
+          c.fill();
+          c.stroke();
+          c.restore();
+        }
+
+        // Expanding twin seismic ground shock rings centered on opponent
+        for (let sr = 0; sr < 2; sr++) {
+          c.strokeStyle = sr === 0 ? '#fde047' : '#f97316';
+          c.lineWidth = (7.5 - sr * 2.5) * fade;
+          c.beginPath();
+          c.ellipse(tx, gy - 3, 36 + t * (165 + sr * 48), 14 + t * 24, 0, 0, Math.PI * 2);
+          c.stroke();
+        }
+      } else if (v.type === 'ga_fire_pillars') {
+        // ============================================================
+        // TYRIS FLARE ULTRA: FIRE PILLARS — Three Towering Spiraling Crimson-Gold Columns of Fire
+        // ============================================================
+        const fade = t > 0.78 ? Math.max(0, (1 - t) / 0.22) : 1;
+        const tx = v.targetX != null ? v.targetX : (v.x + v.facingSign * 220);
+        const gy = v.targetGroundY != null ? v.targetGroundY : v.groundY;
+        const pillars = [
+          { x: tx - v.facingSign * 78, w: 42, h: 255, delay: 0.0 },
+          { x: tx, w: 62, h: 325, delay: 0.08 },
+          { x: tx + v.facingSign * 74, w: 44, h: 265, delay: 0.15 },
+        ];
+
+        for (let pi = 0; pi < pillars.length; pi++) {
+          const p = pillars[pi];
+          const pt = Math.max(0, Math.min(1, (t - p.delay) / 0.74));
+          if (pt <= 0) continue;
+          const ph = p.h * Math.min(1, pt * 2.6);
+          const pw = p.w * (0.85 + 0.18 * Math.sin(stageClockSec * 22 + pi));
+
+          // Blazing floor scorch ring
+          c.strokeStyle = '#fde047';
+          c.lineWidth = 4.5 * fade;
+          c.globalAlpha = fade * 0.90;
+          c.beginPath();
+          c.ellipse(p.x, gy - 3, pw * (1.2 + pt * 0.5), 14 + pt * 8, 0, 0, Math.PI * 2);
+          c.stroke();
+
+          // Outer crimson-orange flame column
+          const fGrad = c.createLinearGradient(p.x - pw, gy, p.x + pw, gy);
+          fGrad.addColorStop(0, 'rgba(185, 28, 28, 0)');
+          fGrad.addColorStop(0.22, 'rgba(239, 68, 68, 0.85)');
+          fGrad.addColorStop(0.45, '#fde047');
+          fGrad.addColorStop(0.50, '#ffffff');
+          fGrad.addColorStop(0.55, '#fde047');
+          fGrad.addColorStop(0.78, 'rgba(239, 68, 68, 0.85)');
+          fGrad.addColorStop(1, 'rgba(185, 28, 28, 0)');
+          c.fillStyle = fGrad;
+          c.globalAlpha = fade * 0.94;
+          c.fillRect(p.x - pw, gy - ph, pw * 2, ph + 4);
+
+          // Spiraling flame vortex ribbons wrapping upward around each pillar
+          for (let h = 0; h < 2; h++) {
+            c.strokeStyle = h === 0 ? '#fde047' : '#ff4d2e';
+            c.lineWidth = (h === 0 ? 4.2 : 6.0) * fade;
+            c.beginPath();
+            for (let s = 0; s <= 12; s++) {
+              const sf = s / 12;
+              const sx = p.x + Math.sin(stageClockSec * 18 + sf * 9 + pi * 2 + h * Math.PI) * pw * (0.85 - sf * 0.18);
+              const sy = gy - sf * ph;
+              if (s === 0) c.moveTo(sx, sy);
+              else c.lineTo(sx, sy);
+            }
+            c.stroke();
+          }
+        }
+      } else if (v.type === 'ga_dragons_breath') {
+        // ============================================================
+        // TYRIS FLARE ULTRA (4G): DRAGON'S BREATH — Mythic 1989 9-Potion Fire Dragon + Full-Stage Inferno
+        // ============================================================
+        const fade = t > 0.80 ? Math.max(0, (1 - t) / 0.20) : 1;
+        const grow = Math.min(1, t * 2.8);
+        const tx = v.targetX != null ? v.targetX : (v.x + v.facingSign * 260);
+        const gy = v.targetGroundY != null ? v.targetGroundY : v.groundY;
+        const dir = v.facingSign;
+        const arenaTop = boardBounds ? (boardBounds.top + 10) : Math.max(0, gy - 360);
+
+        // 1. Mythic Translucent Fire Dragon hovering cleanly inside the upper arena canopy
+        const dragonX = v.x + dir * (22 + t * 34);
+        const dragonY = Math.max(arenaTop + 92, v.groundY - v.height * 1.04 - Math.sin(t * Math.PI) * 18);
+        const flap = Math.sin(stageClockSec * 12 + v.seed) * 14;
+
+        c.save();
+        c.translate(dragonX, dragonY);
+        c.scale(dir, 1);
+        c.globalAlpha = fade * 0.96;
+
+        // Radiant solar fire halo framing the mythic Fire Dragon
+        const dAura = c.createRadialGradient(12, -8, 12, 12, -8, 152 * grow);
+        dAura.addColorStop(0, 'rgba(255, 251, 235, 0.72)');
+        dAura.addColorStop(0.36, 'rgba(253, 224, 71, 0.54)');
+        dAura.addColorStop(0.70, 'rgba(234, 88, 12, 0.34)');
+        dAura.addColorStop(1, 'rgba(185, 28, 28, 0)');
+        c.fillStyle = dAura;
+        c.beginPath();
+        c.arc(12, -8, 152 * grow, 0, Math.PI * 2);
+        c.fill();
+
+        // Far-side scalloped dragon wing (deeper crimson behind neck)
+        const farWingGrad = c.createLinearGradient(-40, -96, 55, 10);
+        farWingGrad.addColorStop(0, 'rgba(153, 27, 27, 0.35)');
+        farWingGrad.addColorStop(0.65, 'rgba(220, 38, 38, 0.78)');
+        farWingGrad.addColorStop(1, 'rgba(249, 115, 22, 0.85)');
+        c.fillStyle = farWingGrad;
+        c.beginPath();
+        c.moveTo(4, -6);
+        c.quadraticCurveTo(22, -74 - flap * 0.6, 76, -82 - flap * 0.5);
+        c.quadraticCurveTo(54, -46 - flap * 0.3, 62, -30 - flap * 0.2);
+        c.quadraticCurveTo(36, -34, 18, 4);
+        c.closePath();
+        c.fill();
+
+        // Near-side sweeping bat-like dragon wing with scalloped membrane & golden bone ribs
+        const wingGrad = c.createLinearGradient(-158, -94, 18, 36);
+        wingGrad.addColorStop(0, 'rgba(185, 28, 28, 0.28)');
+        wingGrad.addColorStop(0.45, 'rgba(239, 68, 68, 0.90)');
+        wingGrad.addColorStop(0.84, '#f97316');
+        wingGrad.addColorStop(1, '#fde047');
+        c.fillStyle = wingGrad;
+        c.strokeStyle = '#fde047';
+        c.lineWidth = 2.6;
+        c.beginPath();
+        c.moveTo(-12, 12);
+        // Sweeping wing-arm to outer apex claw
+        c.quadraticCurveTo(-68, -78 + flap, -156, -68 + flap);
+        // Scalloped bat-membrane trailing bays
+        c.quadraticCurveTo(-124, -36 + flap * 0.8, -138, -14 + flap * 0.6);
+        c.quadraticCurveTo(-102, -16 + flap * 0.5, -110, 14 + flap * 0.4);
+        c.quadraticCurveTo(-74, 4 + flap * 0.2, -76, 32 + flap * 0.2);
+        c.quadraticCurveTo(-42, 18, -12, 34);
+        c.closePath();
+        c.fill();
+        c.stroke();
+
+        // Glowing golden bone-rib struts inside the near wing
+        c.strokeStyle = 'rgba(255, 251, 235, 0.72)';
+        c.lineWidth = 2.0;
+        const wingElbowX = -78, wingElbowY = -44 + flap * 0.65;
+        for (const tip of [[-154, -66 + flap], [-136, -14 + flap * 0.6], [-108, 14 + flap * 0.4], [-74, 30 + flap * 0.2]]) {
+          c.beginPath();
+          c.moveTo(wingElbowX, wingElbowY);
+          c.lineTo(tip[0], tip[1]);
+          c.stroke();
+        }
+
+        // Muscular S-curved Dragon Neck, Jagged Dorsal Spines & Fierce Horned Roaring Skull
+        const bodyGrad = c.createLinearGradient(-46, 56, 84, -30);
+        bodyGrad.addColorStop(0, 'rgba(185, 28, 28, 0.65)');
+        bodyGrad.addColorStop(0.45, '#ef4444');
+        bodyGrad.addColorStop(0.82, '#f97316');
+        bodyGrad.addColorStop(1, '#fde047');
+        c.fillStyle = bodyGrad;
+        c.strokeStyle = '#fef08a';
+        c.lineWidth = 2.8;
+        c.beginPath();
+        // Lower chest & curved neck base
+        c.moveTo(-42, 58);
+        c.quadraticCurveTo(-30, 14, -8, -14);
+        // Jagged dorsal neck crest spines
+        c.lineTo(-18, -28);
+        c.lineTo(4, -24);
+        c.lineTo(-2, -40);
+        c.lineTo(18, -32);
+        // Twin swept-back dragon crown horns
+        c.lineTo(-14, -68);
+        c.lineTo(32, -40);
+        c.lineTo(18, -64);
+        c.lineTo(48, -34);
+        // Brow ridge & fierce angular upper snout with fangs
+        c.lineTo(86, -24);
+        c.lineTo(96, -12);
+        c.lineTo(78, -6);
+        c.lineTo(74, 2);
+        c.lineTo(68, -6);
+        c.lineTo(46, -2);
+        // Wide open roaring lower jaw with lower fang & chin spikes
+        c.lineTo(80, 16);
+        c.lineTo(68, 26);
+        c.lineTo(36, 22);
+        c.lineTo(26, 32);
+        c.lineTo(18, 22);
+        // Muscular throat sweeping back down
+        c.quadraticCurveTo(-4, 34, -14, 62);
+        c.closePath();
+        c.fill();
+        c.stroke();
+
+        // Incandescent white-hot fire throat glow inside open jaws
+        const jawGlow = c.createRadialGradient(64, 4, 2, 64, 4, 28);
+        jawGlow.addColorStop(0, '#ffffff');
+        jawGlow.addColorStop(0.5, '#fde047');
+        jawGlow.addColorStop(1, 'rgba(249, 115, 22, 0)');
+        c.fillStyle = jawGlow;
+        c.beginPath();
+        c.arc(64, 4, 28, 0, Math.PI * 2);
+        c.fill();
+
+        // Blazing narrowed predator eye
+        c.fillStyle = '#ffffff';
+        c.beginPath();
+        c.moveTo(42, -20);
+        c.lineTo(56, -24);
+        c.lineTo(50, -16);
+        c.closePath();
+        c.fill();
+        c.restore();
+
+        // 2. Massive Roiling Dragon's Breath Inferno Stream (sinuous flame torrent — zero flat cutoff!)
+        const mouthX = dragonX + dir * 74;
+        const mouthY = dragonY + 5;
+        const targetHitY = gy - (v.targetHeight || 160) * 0.42;
+        const reach = Math.min(1, t * 2.5);
+        const endX = mouthX + (tx - mouthX) * reach;
+        const endY = mouthY + (targetHitY - mouthY) * reach;
+        const dx = endX - mouthX;
+        const dy = endY - mouthY;
+        const dist = Math.max(40, Math.hypot(dx, dy));
+        const ang = Math.atan2(dy, dx);
+
+        c.save();
+        c.translate(mouthX, mouthY);
+        c.rotate(ang);
+        c.globalAlpha = fade * 0.94;
+
+        // Outer roaring crimson-orange undulating flame torrent
+        const bGrad = c.createLinearGradient(0, 0, dist, 0);
+        bGrad.addColorStop(0, '#ffffff');
+        bGrad.addColorStop(0.20, '#fde047');
+        bGrad.addColorStop(0.55, 'rgba(249, 115, 22, 0.92)');
+        bGrad.addColorStop(0.88, 'rgba(220, 38, 38, 0.78)');
+        bGrad.addColorStop(1, 'rgba(185, 28, 28, 0)');
+        c.fillStyle = bGrad;
+        c.beginPath();
+        c.moveTo(0, -10);
+        c.bezierCurveTo(dist * 0.32, -24 - Math.sin(stageClockSec * 20) * 8, dist * 0.68, -62 * grow, dist, -48 * grow);
+        c.quadraticCurveTo(dist + 44 * grow, 0, dist, 48 * grow);
+        c.bezierCurveTo(dist * 0.68, 62 * grow, dist * 0.32, 24 + Math.cos(stageClockSec * 20) * 8, 0, 10);
+        c.closePath();
+        c.fill();
+
+        // Inner swirling incandescent white-gold core jet
+        const coreGrad = c.createLinearGradient(0, 0, dist * 0.92, 0);
+        coreGrad.addColorStop(0, '#ffffff');
+        coreGrad.addColorStop(0.45, '#fef08a');
+        coreGrad.addColorStop(1, 'rgba(253, 224, 71, 0)');
+        c.fillStyle = coreGrad;
+        c.beginPath();
+        c.moveTo(0, -5);
+        c.quadraticCurveTo(dist * 0.45, -20 * grow, dist * 0.94, -14 * grow);
+        c.quadraticCurveTo(dist * 1.02, 0, dist * 0.94, 14 * grow);
+        c.quadraticCurveTo(dist * 0.45, 20 * grow, 0, 5);
+        c.closePath();
+        c.fill();
+
+        // Billowing spiral flame eddies rolling along the breath stream
+        for (let w = 0; w < 5; w++) {
+          const frac = ((w / 5) + (t * 0.85)) % 1;
+          const wx = frac * dist;
+          const wr = (14 + frac * 42) * grow;
+          const eGrad = c.createRadialGradient(wx, 0, 2, wx, 0, wr);
+          eGrad.addColorStop(0, 'rgba(255, 251, 235, 0.78)');
+          eGrad.addColorStop(0.45, 'rgba(253, 224, 71, 0.62)');
+          eGrad.addColorStop(0.80, 'rgba(239, 68, 68, 0.34)');
+          eGrad.addColorStop(1, 'rgba(185, 28, 28, 0)');
+          c.fillStyle = eGrad;
+          c.beginPath();
+          c.arc(wx, Math.sin(w * 2.3 + stageClockSec * 18) * 10, wr, 0, Math.PI * 2);
+          c.fill();
+        }
+        c.restore();
+
+        // 3. Full-Stage Billowing Inferno Cloud & Lava Sea engulfing the defender
+        const blastR = 72 + grow * 112;
+        const lobes = [
+          { ox: 0, oy: 0, r: blastR },
+          { ox: -dir * 42, oy: -28, r: blastR * 0.68 },
+          { ox: dir * 48, oy: -22, r: blastR * 0.72 },
+          { ox: dir * 14, oy: -54, r: blastR * 0.64 },
+        ];
+        for (const lb of lobes) {
+          const expGrad = c.createRadialGradient(tx + lb.ox, targetHitY + lb.oy, 6, tx + lb.ox, targetHitY + lb.oy, lb.r);
+          expGrad.addColorStop(0, '#ffffff');
+          expGrad.addColorStop(0.28, '#fde047');
+          expGrad.addColorStop(0.60, 'rgba(249, 115, 22, 0.82)');
+          expGrad.addColorStop(0.84, 'rgba(220, 38, 38, 0.45)');
+          expGrad.addColorStop(1, 'rgba(185, 28, 28, 0)');
+          c.fillStyle = expGrad;
+          c.globalAlpha = fade * 0.92;
+          c.beginPath();
+          c.arc(tx + lb.ox, targetHitY + lb.oy, lb.r, 0, Math.PI * 2);
+          c.fill();
+        }
+
+        // Scorching ground inferno sea & rising dragon embers
+        const seaGrad = c.createRadialGradient(tx, gy - 4, 8, tx, gy - 4, 165 * grow);
+        seaGrad.addColorStop(0, '#fde047');
+        seaGrad.addColorStop(0.45, 'rgba(255, 77, 46, 0.78)');
+        seaGrad.addColorStop(1, 'rgba(185, 28, 28, 0)');
+        c.fillStyle = seaGrad;
+        c.beginPath();
+        c.ellipse(tx, gy - 4, 165 * grow, 26, 0, 0, Math.PI * 2);
+        c.fill();
+
+        for (let em = 0; em < 20; em++) {
+          const ex = tx + Math.cos(em * 2.1 + v.seed) * (34 + t * 155);
+          const ey = Math.max(arenaTop + 12, gy - 12 - ((t * 195 + em * 19) % 210));
+          c.fillStyle = em % 3 === 0 ? '#ffffff' : (em % 2 === 0 ? '#fde047' : '#ff4d2e');
+          c.beginPath();
+          c.arc(ex, ey, Math.max(1.8, 4.8 * fade), 0, Math.PI * 2);
+          c.fill();
+        }
+      } else if (v.type === 'ga_thunder_bolt' || v.type === 'ga_thunderheads_wrath') {
+        // ============================================================
+        // GILIUS THUNDERHEAD ULTRAS: THUNDER BOLT & THUNDERHEAD'S WRATH (Sky-to-Ground Storm)
+        // ============================================================
+        const isWrath = v.type === 'ga_thunderheads_wrath';
+        const fade = t > 0.78 ? Math.max(0, (1 - t) / 0.22) : 1;
+        const tx = v.targetX != null ? v.targetX : (v.x + v.facingSign * 210);
+        const gy = v.targetGroundY != null ? v.targetGroundY : v.groundY;
+        const skyY = boardBounds ? (boardBounds.top + 8) : Math.max(0, gy - 320);
+
+        const bolts = isWrath
+          ? [tx - 95, tx - 44, tx, tx + 48, tx + 96]
+          : [tx - 24, tx, tx + 24];
+
+        for (let bi = 0; bi < bolts.length; bi++) {
+          const bx = bolts[bi];
+          const isMain = bi === Math.floor(bolts.length / 2);
+          const seed = Math.floor(stageClockSec * 24) + bi * 13.7 + v.seed;
+
+          // Sky storm flash halo
+          const skyHalo = c.createRadialGradient(bx, skyY + 30, 8, bx, skyY + 30, isMain ? 120 : 72);
+          skyHalo.addColorStop(0, 'rgba(224, 242, 254, 0.85)');
+          skyHalo.addColorStop(0.55, 'rgba(56, 189, 248, 0.42)');
+          skyHalo.addColorStop(1, 'rgba(2, 132, 199, 0)');
+          c.fillStyle = skyHalo;
+          c.globalAlpha = fade;
+          c.beginPath();
+          c.arc(bx, skyY + 30, isMain ? 120 : 72, 0, Math.PI * 2);
+          c.fill();
+
+          // Outer electric cyan plasma bolt
+          c.strokeStyle = '#38bdf8';
+          c.lineWidth = (isMain ? 16 : 9) * fade;
+          c.globalAlpha = fade * 0.88;
+          drawLightningArc(c, bx + (bi - 1) * 18, skyY, bx, gy - 4, 10, isMain ? 24 : 16, seed);
+
+          // Inner blinding white lightning core
+          c.strokeStyle = '#ffffff';
+          c.lineWidth = (isMain ? 5.8 : 3.2) * fade;
+          c.globalAlpha = fade;
+          drawLightningArc(c, bx + (bi - 1) * 18, skyY, bx, gy - 4, 10, isMain ? 24 : 16, seed);
+        }
+
+        // Ground electro-crater blast & crackling discharge rings at target feet
+        const blastR = (isWrath ? 125 : 88) * Math.min(1, t * 2.8);
+        const bGrad = c.createRadialGradient(tx, gy - 20, 8, tx, gy - 20, blastR);
+        bGrad.addColorStop(0, '#ffffff');
+        bGrad.addColorStop(0.32, '#e0f2fe');
+        bGrad.addColorStop(0.68, 'rgba(56, 189, 248, 0.80)');
+        bGrad.addColorStop(1, 'rgba(2, 132, 199, 0)');
+        c.fillStyle = bGrad;
+        c.globalAlpha = fade;
+        c.beginPath();
+        c.arc(tx, gy - 20, blastR, 0, Math.PI * 2);
+        c.fill();
+
+        for (let sr = 0; sr < (isWrath ? 3 : 2); sr++) {
+          c.strokeStyle = sr === 0 ? '#ffffff' : '#38bdf8';
+          c.lineWidth = (6.5 - sr * 1.8) * fade;
+          c.beginPath();
+          c.ellipse(tx, gy - 3, 30 + t * (145 + sr * 40), 12 + t * 22, 0, 0, Math.PI * 2);
+          c.stroke();
+        }
+
+        // Wrath extra: spinning electrified double-axe whirlwind rings enveloping the strike
+        if (isWrath) {
+          for (let wh = 0; wh < 3; wh++) {
+            const wy = gy - 42 - wh * 48;
+            c.strokeStyle = wh % 2 === 0 ? '#e0f2fe' : '#38bdf8';
+            c.lineWidth = 4.6 * fade;
+            c.beginPath();
+            c.ellipse(tx, wy, 72 + wh * 18, 18, Math.sin(stageClockSec * 16 + wh) * 0.2, 0, Math.PI * 2);
+            c.stroke();
+          }
+        }
+      } else if (v.type === 'ga_crushing_judgment' || v.type === 'ga_wrath_of_the_golden_axe') {
+        // ============================================================
+        // DEATH ADDER ULTRAS: CRUSHING JUDGMENT & WRATH OF THE GOLDEN AXE
+        // ============================================================
+        const isWrath = v.type === 'ga_wrath_of_the_golden_axe';
+        const fade = t > 0.80 ? Math.max(0, (1 - t) / 0.20) : 1;
+        const grow = Math.min(1, t * 2.8);
+        const tx = v.targetX != null ? v.targetX : (v.x + v.facingSign * 195);
+        const gy = v.targetGroundY != null ? v.targetGroundY : v.groundY;
+        const dir = v.facingSign;
+
+        // 1. Colossal Overhead Golden-Crimson Execution Cleave Arc
+        const cleaveR = (isWrath ? 185 : 148) * (0.75 + 0.25 * grow);
+        const cx = tx - dir * 32;
+        const cy = gy - 98;
+        const startA = dir > 0 ? -1.75 : (Math.PI - 0.35);
+        const endA = dir > 0 ? 0.35 : (Math.PI + 1.75);
+
+        c.strokeStyle = '#dc2626';
+        c.lineWidth = (isWrath ? 26 : 18) * fade;
+        c.lineCap = 'round';
+        c.globalAlpha = fade * 0.90;
+        c.beginPath();
+        c.arc(cx, cy, cleaveR, startA, endA);
+        c.stroke();
+
+        c.strokeStyle = '#fde047';
+        c.lineWidth = (isWrath ? 12 : 8) * fade;
+        c.globalAlpha = fade;
+        c.beginPath();
+        c.arc(cx, cy, cleaveR * 0.96, startA, endA);
+        c.stroke();
+
+        c.strokeStyle = '#ffffff';
+        c.lineWidth = 4.2 * fade;
+        c.beginPath();
+        c.arc(cx, cy, cleaveR * 0.94, startA, endA);
+        c.stroke();
+
+        // 2. Wrath Exclusive: Giant Radiant Phantom GOLDEN AXE Double-Blade Silhouette + Chaos Lightning Storm!
+        if (isWrath) {
+          c.save();
+          c.translate(tx, gy - 126);
+          c.rotate(dir * (-0.52 + grow * 0.76));
+          c.globalAlpha = fade * 0.94;
+
+          // Heavy gilded shaft with spear-point crown finial & spiked pommel
+          const shaftGrad = c.createLinearGradient(-8, -138, 8, 108);
+          shaftGrad.addColorStop(0, '#ffffff');
+          shaftGrad.addColorStop(0.28, '#fde047');
+          shaftGrad.addColorStop(0.70, '#d97706');
+          shaftGrad.addColorStop(1, '#7c2d12');
+          c.fillStyle = shaftGrad;
+          c.strokeStyle = '#ffffff';
+          c.lineWidth = 2.2;
+          c.beginPath();
+          c.moveTo(0, -142); // Spear finial tip
+          c.lineTo(10, -104);
+          c.lineTo(7, 94);
+          c.lineTo(0, 112); // Pommel spike
+          c.lineTo(-7, 94);
+          c.lineTo(-10, -104);
+          c.closePath();
+          c.fill();
+          c.stroke();
+
+          // Twin sharp bearded crescent GOLDEN AXE blades (concave cheeks + flared horn tips + sweeping cutting edge)
+          const axGrad = c.createRadialGradient(0, -48, 8, 0, -48, 128);
+          axGrad.addColorStop(0, '#ffffff');
+          axGrad.addColorStop(0.32, '#fef08a');
+          axGrad.addColorStop(0.68, '#f59e0b');
+          axGrad.addColorStop(0.92, '#b45309');
+          axGrad.addColorStop(1, '#dc2626');
+          c.fillStyle = axGrad;
+          c.strokeStyle = '#ffffff';
+          c.lineWidth = 3.0;
+          for (const side of [-1, 1]) {
+            c.beginPath();
+            // Upper collar curving sharply upward-outward to razor top horn
+            c.moveTo(side * 8, -74);
+            c.quadraticCurveTo(side * 58, -72, side * 102, -112);
+            // Sweeping convex double-beveled outer cutting edge
+            c.quadraticCurveTo(side * 134, -48, side * 102, 16);
+            // Lower concave bearded cheek curving back to shaft collar
+            c.quadraticCurveTo(side * 58, -24, side * 8, -22);
+            c.closePath();
+            c.fill();
+            c.stroke();
+
+            // Glowing inner rune bevel edge parallel to cutting arc
+            c.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+            c.lineWidth = 2.4;
+            c.beginPath();
+            c.moveTo(side * 90, -98);
+            c.quadraticCurveTo(side * 116, -48, side * 90, 2);
+            c.stroke();
+            c.strokeStyle = '#ffffff';
+            c.lineWidth = 3.0;
+          }
+
+          // Central embossed diamond warlord crest at axe head collar
+          c.fillStyle = '#dc2626';
+          c.strokeStyle = '#fef08a';
+          c.lineWidth = 2.6;
+          c.beginPath();
+          c.moveTo(0, -82);
+          c.lineTo(18, -48);
+          c.lineTo(0, -14);
+          c.lineTo(-18, -48);
+          c.closePath();
+          c.fill();
+          c.stroke();
+          c.restore();
+
+          // 4 Crimson-Gold Chaos Lightning Bolts clamped cleanly inside the arena sky canopy
+          const skyY = boardBounds ? (boardBounds.top + 8) : Math.max(0, gy - 320);
+          for (let cl = 0; cl < 4; cl++) {
+            const lx = tx + (cl - 1.5) * 68;
+            const seed = Math.floor(stageClockSec * 22) + cl * 17.3 + v.seed;
+            c.strokeStyle = cl % 2 === 0 ? '#dc2626' : '#a855f7';
+            c.lineWidth = 10 * fade;
+            c.globalAlpha = fade * 0.86;
+            drawLightningArc(c, lx, skyY, tx + (cl - 1.5) * 28, gy - 6, 9, 20, seed);
+            c.strokeStyle = '#fde047';
+            c.lineWidth = 3.8 * fade;
+            c.globalAlpha = fade;
+            drawLightningArc(c, lx, skyY, tx + (cl - 1.5) * 28, gy - 6, 9, 20, seed);
+          }
+        }
+
+        // 3. Shattering Obsidian-and-Gold Floor Crater & Shockwave Pillars
+        const blastR = (isWrath ? 148 : 112) * grow;
+        const cGrad = c.createRadialGradient(tx, gy - 12, 8, tx, gy - 12, blastR);
+        cGrad.addColorStop(0, '#ffffff');
+        cGrad.addColorStop(0.28, '#fde047');
+        cGrad.addColorStop(0.64, 'rgba(220, 38, 38, 0.84)');
+        cGrad.addColorStop(1, 'rgba(127, 29, 29, 0)');
+        c.fillStyle = cGrad;
+        c.globalAlpha = fade;
+        c.beginPath();
+        c.arc(tx, gy - 12, blastR, 0, Math.PI * 2);
+        c.fill();
+
+        for (let sr = 0; sr < 3; sr++) {
+          c.strokeStyle = sr === 0 ? '#ffffff' : (sr === 1 ? '#fde047' : '#dc2626');
+          c.lineWidth = (8 - sr * 2) * fade;
+          c.beginPath();
+          c.ellipse(tx, gy - 3, 38 + t * (165 + sr * 44), 14 + t * 24, 0, 0, Math.PI * 2);
+          c.stroke();
         }
       } else if (v.type === 'sweep_arc' || v.type === 'strike_slash' || v.type === 'overhead_crash' || v.type === 'armor_pierce') {
         // Dynamic Ki/Limb Smear Trail: stretches horizontal radius to reachPx so Range 2..3 attacks visually bridge the gap

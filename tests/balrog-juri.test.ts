@@ -739,6 +739,25 @@ test('Phase 1 AI regressions: Exceeded Juri Fuha spend in Layer 2/3, Balrog thre
   }, () => null);
   assert.equal(r2p.life, 26, 'Kaisen Dankairaku ignores Block Guard (6 POW - 2 ARM = 4 dmg -> 26)');
 
+  // Juri Setup passive: >= 2 Fuha grants +1 GRD on Specials/Ultras, and Strike Preview accounts for fuhaSpent
+  const SimPrev = evalExpr('SimulateStrikePreview');
+  const eJf = new Engine('juri', 'ryu', { silent: true, seed: 709 });
+  const jf1 = eJf.P('p1'), jf2 = eJf.P('p2');
+  eJf.draw(jf1, 5); eJf.draw(jf2, 5);
+  jf1.pos = 4; jf2.pos = 5;
+  const fuhajinCard = pullCardToHand(jf1, 'juri_fuhajin'); // base GRD 2
+  jf1.fuhaCards = [jf1.deck.pop()]; // 1 Fuha -> no +1 GRD
+  const pv1Fuha = SimPrev.run(eJf.getInformationSet('p1'), fuhajinCard, { isInitiator: true, fuhaSpent: 0 });
+  assert.equal(pv1Fuha.effectiveStats.grd, 2, 'Juri with 1 Fuha does NOT get +1 GRD');
+  jf1.fuhaCards.push(jf1.deck.pop()); // 2 Fuha -> +1 GRD when keeping >=2, drops back if spending 1
+  const pv2Keep = SimPrev.run(eJf.getInformationSet('p1'), fuhajinCard, { isInitiator: true, fuhaSpent: 0 });
+  assert.equal(pv2Keep.effectiveStats.grd, 3, 'Juri with 2 Fuha keeping both gets +1 GRD on Specials/Ultras');
+  const pv2Spend1 = SimPrev.run(eJf.getInformationSet('p1'), fuhajinCard, { isInitiator: true, fuhaSpent: 1 });
+  assert.equal(pv2Spend1.effectiveStats.grd, 2, 'Juri spending from 2 -> 1 Fuha loses >=2 Fuha +1 GRD in Preview');
+  jf1.fuhaCards.push(jf1.deck.pop()); // 3 Fuha -> spending 1 still leaves 2 -> keeps +1 GRD!
+  const pv3Spend1 = SimPrev.run(eJf.getInformationSet('p1'), fuhajinCard, { isInitiator: true, fuhaSpent: 1 });
+  assert.equal(pv3Spend1.effectiveStats.grd, 3, 'Juri spending from 3 -> 2 Fuha retains >=2 Fuha +1 GRD');
+
   // 5. Phase 3 regression: sampleWeightedChargedIndex strongly prefers Turn Punch over Block
   let tpPicks = 0;
   let blockPicks = 0;

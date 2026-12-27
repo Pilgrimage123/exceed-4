@@ -40,25 +40,26 @@ function decodeScaledRgba(inputPath, width, height, cropRect = null) {
   return { data: new Uint8ClampedArray(raw), width, height };
 }
 
-function encodeJpegFromSrc(inputPath, outPath, width, height, quality = 93, cropRect = null) {
+function encodeWebpFromSrc(inputPath, outPath, width, height, quality = 72, cropRect = null) {
   const filters = [];
   if (cropRect) {
     filters.push(`crop=${cropRect.w}:${cropRect.h}:${cropRect.x}:${cropRect.y}`);
   }
   filters.push(`scale=${width}:${height}:flags=lanczos`);
   filters.push('unsharp=3:3:0.35:3:3:0.0');
-  const qScale = quality >= 94 ? '2' : quality >= 88 ? '3' : '4';
   execFileSync('ffmpeg', [
     '-v', 'error',
     '-y',
     '-i', inputPath,
     '-vf', filters.join(','),
-    '-q:v', qScale,
+    '-c:v', 'libwebp',
+    '-quality', String(quality),
+    '-compression_level', '5',
     outPath,
   ]);
 }
 
-function encodeWebpFromRgba({ data, width, height }, outPath, quality = 90) {
+function encodeWebpFromRgba({ data, width, height }, outPath, quality = 68) {
   execFileSync(
     'ffmpeg',
     [
@@ -75,19 +76,6 @@ function encodeWebpFromRgba({ data, width, height }, outPath, quality = 90) {
     ],
     { input: Buffer.from(data.buffer, data.byteOffset, data.byteLength) }
   );
-}
-
-function encodeFastWebpFromImage(srcPath, outPath, width, height, quality = 83) {
-  execFileSync('ffmpeg', [
-    '-v', 'error',
-    '-y',
-    '-i', srcPath,
-    '-vf', `scale=${width}:${height}:flags=lanczos`,
-    '-c:v', 'libwebp',
-    '-quality', String(quality),
-    '-compression_level', '5',
-    outPath,
-  ]);
 }
 
 function isProtectedPixel(nx, ny, protectRects) {
@@ -384,14 +372,15 @@ export function processPortraitKey(key, manifest, options = {}) {
   const srcPath = path.join(ROOT, entry.sourcePath);
   if (!fs.existsSync(srcPath)) throw new Error(`Missing raw source: ${srcPath}`);
 
-  const fullOutPath = path.join(PUBLIC_PORTRAITS, 'photos', `${key}.jpg`);
+  const fullOutPath = path.join(PUBLIC_PORTRAITS, 'photos', `${key}.webp`);
   if (!options.preserveExistingPhoto) {
-    encodeJpegFromSrc(srcPath, fullOutPath, 720, 720, 94, entry.fullCrop ?? null);
+    encodeWebpFromSrc(srcPath, fullOutPath, 720, 720, 72, entry.fullCrop ?? null);
+    entry.sourcePath = `public/assets/portraits/photos/${key}.webp`;
   }
 
-  const hsOutPath = path.join(PUBLIC_PORTRAITS, 'headshots', `${key}.jpg`);
+  const hsOutPath = path.join(PUBLIC_PORTRAITS, 'headshots', `${key}.webp`);
   if (!options.preserveExistingHeadshot) {
-    encodeJpegFromSrc(srcPath, hsOutPath, 480, 600, 94, entry.crop);
+    encodeWebpFromSrc(srcPath, hsOutPath, 480, 600, 72, entry.crop);
   }
 
   const raw720 = decodeScaledRgba(srcPath, 720, 720, entry.fullCrop ?? null);
@@ -408,23 +397,12 @@ export function processPortraitKey(key, manifest, options = {}) {
   const baseOutPath = path.join(PUBLIC_PORTRAITS, 'popouts', `${key}_base.webp`);
   const overhangOutPath = path.join(PUBLIC_PORTRAITS, 'popouts', `${key}_overhang.webp`);
   if (!options.preserveExistingPopouts) {
-    encodeWebpFromRgba(taperedBase, baseOutPath, 90);
-    encodeWebpFromRgba(overhangMasked, overhangOutPath, 90);
+    encodeWebpFromRgba(taperedBase, baseOutPath, 68);
+    encodeWebpFromRgba(overhangMasked, overhangOutPath, 68);
   }
 
-  const fastPhotoOut = path.join(PUBLIC_PORTRAITS, 'fast', 'photos', `${key}.webp`);
-  const fastHsOut = path.join(PUBLIC_PORTRAITS, 'fast', 'headshots', `${key}.webp`);
-  const fastBaseOut = path.join(PUBLIC_PORTRAITS, 'fast', 'popouts', `${key}_base.webp`);
-  const fastOverhangOut = path.join(PUBLIC_PORTRAITS, 'fast', 'popouts', `${key}_overhang.webp`);
-
-  // Retina fast/ WebP standard: 720x720 photos, 480x600 headshots, 720x720 popouts
-  encodeFastWebpFromImage(fullOutPath, fastPhotoOut, 720, 720, 72);
-  encodeFastWebpFromImage(hsOutPath, fastHsOut, 480, 600, 72);
-  encodeFastWebpFromImage(baseOutPath, fastBaseOut, 720, 720, 68);
-  encodeFastWebpFromImage(overhangOutPath, fastOverhangOut, 720, 720, 68);
-
-  entry.fullHash = sha256DataUri(fs.readFileSync(fullOutPath), 'image/jpeg');
-  entry.headshotHash = sha256DataUri(fs.readFileSync(hsOutPath), 'image/jpeg');
+  entry.fullHash = sha256DataUri(fs.readFileSync(fullOutPath), 'image/webp');
+  entry.headshotHash = sha256DataUri(fs.readFileSync(hsOutPath), 'image/webp');
   entry.popout.baseHash = sha256DataUri(fs.readFileSync(baseOutPath), 'image/webp');
   entry.popout.overhangHash = sha256DataUri(fs.readFileSync(overhangOutPath), 'image/webp');
   entry.status = options.keepStatus ? entry.status : 'approved';

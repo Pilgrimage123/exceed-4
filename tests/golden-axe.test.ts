@@ -120,9 +120,9 @@ test('Golden Axe roster registration (69 -> 73), 30-card 2x8 Normal decks, Core 
     };
   })()`);
 
-  assert.equal(res.totalFighters, 73);
-  assert.equal(res.uniqueCplxRanks, 73);
-  assert.equal(res.uniqueDiffRanks, 73);
+  assert.equal(res.totalFighters, 94);
+  assert.equal(res.uniqueCplxRanks, 94);
+  assert.equal(res.uniqueDiffRanks, 94);
 
   for (const k of GA_KEYS) {
     const f = res.out[k];

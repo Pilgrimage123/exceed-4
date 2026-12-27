@@ -83,17 +83,17 @@ test('FIGHTER_STANDEES registers Ryu, Ken, C. Viper, Cammy, and Zangief and supp
   })()`, ctx);
 
   assert.equal(res.hasRyu, true);
-  assert.equal(res.ryuSrc, '/assets/aistudio/ryu_standee.jpg');
+  assert.equal(res.ryuSrc, '/assets/aistudio/ryu_standee.webp');
   assert.deepEqual(Array.from(res.ryuFacings), ['left', 'right']);
   assert.equal(res.hasKen, true);
-  assert.equal(res.kenSrc, '/assets/aistudio/ken_standee.jpg');
+  assert.equal(res.kenSrc, '/assets/aistudio/ken_standee.webp');
   assert.deepEqual(Array.from(res.kenFacings), ['left', 'right']);
   assert.equal(res.hasCviper, true);
   assert.equal(res.hasCammy, true);
-  assert.equal(res.cammySrc, '/assets/aistudio/cammy_standee.jpg');
+  assert.equal(res.cammySrc, '/assets/aistudio/cammy_standee.webp');
   assert.deepEqual(Array.from(res.cammyFacings), ['left', 'right']);
   assert.equal(res.hasZangief, true);
-  assert.equal(res.zangiefSrc, '/assets/aistudio/zangief_standee.jpg');
+  assert.equal(res.zangiefSrc, '/assets/aistudio/zangief_standee.webp');
   assert.deepEqual(Array.from(res.zangiefFacings), ['left', 'right']);
   assert.ok(res.zangiefScale > 1.2, 'Zangief standee towers over standard fighters');
 
@@ -718,9 +718,9 @@ test('Universal procedural_exceed_only VFX policy and Multi-Frame Paradigm 2 Ryu
   // Multi-frame registry for Ryu and Ken
   assert.deepEqual(Array.from(res.ryuFrames), ['idle', 'sweep_windup', 'sweep_active', 'cross_windup', 'cross_strike', 'cross_retreat', 'hadoken_windup', 'hadoken_cast', 'metsu_charge']);
   assert.deepEqual(Array.from(res.kenFrames), ['idle', 'sweep_windup', 'sweep_active', 'sweep_flare', 'cross_windup', 'cross_strike', 'cross_retreat', 'hadoken_windup', 'hadoken_cast']);
-  assert.equal(res.ryuSweepActiveSpec.src, '/assets/aistudio/ryu_sweep.jpg');
+  assert.equal(res.ryuSweepActiveSpec.src, '/assets/aistudio/ryu_sweep.webp');
   assert.ok(res.ryuSweepActiveSpec.uvSockets.leadFoot.normX > 0.80, 'Ryu sweep_active leadFoot UV tracks extended sweeping foot');
-  assert.equal(res.kenCrossStrikeSpec.src, '/assets/aistudio/ken_cross.jpg');
+  assert.equal(res.kenCrossStrikeSpec.src, '/assets/aistudio/ken_cross.webp');
   assert.ok(res.kenCrossStrikeSpec.uvSockets.leadHand.normX > 0.85, 'Ken cross_strike leadHand UV tracks extended counter-punch fist');
 
   // Sweep reveal coils in sweep_windup frame
@@ -1038,11 +1038,11 @@ test('Ryu & Ken Hadoken and Metsu Hadoken use lore-differentiated poses, palm so
   })()`, ctx);
 
   // Dedicated art assets & calibrated palm sockets (Ken hip coil normX < 0.35 vs cast > 0.80)
-  assert.equal(res.ryuWindupSpec.src, '/assets/aistudio/ryu_hadoken_windup.jpg');
-  assert.equal(res.ryuCastSpec.src, '/assets/aistudio/ryu_hadoken_cast.jpg');
-  assert.equal(res.ryuMetsuSpec.src, '/assets/aistudio/ryu_metsu_charge.jpg');
-  assert.equal(res.kenWindupSpec.src, '/assets/aistudio/ken_hadoken_windup.jpg');
-  assert.equal(res.kenCastSpec.src, '/assets/aistudio/ken_hadoken_cast.jpg');
+  assert.equal(res.ryuWindupSpec.src, '/assets/aistudio/ryu_hadoken_windup.webp');
+  assert.equal(res.ryuCastSpec.src, '/assets/aistudio/ryu_hadoken_cast.webp');
+  assert.equal(res.ryuMetsuSpec.src, '/assets/aistudio/ryu_metsu_charge.webp');
+  assert.equal(res.kenWindupSpec.src, '/assets/aistudio/ken_hadoken_windup.webp');
+  assert.equal(res.kenCastSpec.src, '/assets/aistudio/ken_hadoken_cast.webp');
   assert.ok(res.kenWindupSpec.uvSockets.leadHand.normX < 0.38, 'Ken hip-coiled windup anchors flame orb back at his hip');
   assert.ok(res.kenCastSpec.uvSockets.leadHand.normX > 0.80, 'Ken cast snaps both palms forward');
   assert.ok(res.ryuCastSpec.uvSockets.leadHand.normX > 0.80, 'Ryu cast thrusts both palms forward');
@@ -1094,8 +1094,118 @@ test('Ryu & Ken Hadoken and Metsu Hadoken use lore-differentiated poses, palm so
   assert.equal(res.metsuPalette.isProjectile, true);
 });
 
+test('Golden Axe Quartet standees enforce Zero Baked-In VFX policy, calibrated weaponTip sockets, scale hierarchy, weapon Normals/Specials, and 8 thematic Ultra spell choreographies', () => {
+  const ctx = loadGameSandbox();
+  const res = vm.runInContext(`(() => {
+    const gaKeys = ['axbattler', 'tyris', 'gilius', 'deathadder'];
+    const specs = gaKeys.map(k => ({
+      key: k,
+      spec: getStandeeSpec(k),
+      idleFrame: getStandeeFrameSpec(k, 'idle'),
+    }));
 
+    // Weapon-based Normals (Sweep, Cross, Assault, Dive, Spike, Block)
+    const axSweep = resolveStandeeChoreography('axbattler', 'sweep', 'hit_attack', { damageDealt: 6, exceeded: false });
+    const tyrisCross = resolveStandeeChoreography('tyris', 'cross', 'hit_attack', { damageDealt: 3, exceeded: false });
+    const tyrisCrossAfter = resolveStandeeChoreography('tyris', 'cross', 'after', { exceeded: false });
+    const giliusAssault = resolveStandeeChoreography('gilius', 'assault', 'hit_attack', { damageDealt: 4, exceeded: false });
+    const deathadderSpike = resolveStandeeChoreography('deathadder', 'spike', 'hit_attack', { damageDealt: 5, exceeded: false });
+    const axBlock = resolveStandeeChoreography('axbattler', 'block', 'hit_attack', { damageDealt: 0 });
 
+    // Ranged Spell / Shockwave Specials (Hit + Whiff)
+    const tyrisBoltHit = resolveStandeeChoreography('tyris', 'tyris_ember_bolt', 'hit_attack', { damageDealt: 4, rangeSpaces: 3 });
+    const tyrisBoltWhiff = resolveStandeeChoreography('tyris', 'tyris_ember_bolt', 'range', { hitLanded: false });
+    const daWaveHit = resolveStandeeChoreography('deathadder', 'deathadder_golden_axe_shockwave', 'hit_attack', { damageDealt: 5, rangeSpaces: 3 });
+    const daWaveWhiff = resolveStandeeChoreography('deathadder', 'deathadder_golden_axe_shockwave', 'range', { hitLanded: false });
+    const axTremor = resolveStandeeChoreography('axbattler', 'ax_earth_tremor', 'hit_attack', { damageDealt: 5 });
 
+    // Exceed Awakening battle cries
+    const exceeds = gaKeys.map(k => resolveStandeeChoreography(k, null, 'exceed', { exceeded: true }));
 
+    // All 8 Thematic Ultra Spells
+    const ultras = {
+      axVolcano: resolveStandeeChoreography('axbattler', 'ax_volcano_eruption', 'hit_attack', { damageDealt: 6, rangeSpaces: 3 }),
+      axEarthshaker: resolveStandeeChoreography('axbattler', 'ax_earthshaker', 'hit_attack', { damageDealt: 7, rangeSpaces: 2 }),
+      tyrisPillars: resolveStandeeChoreography('tyris', 'tyris_fire_pillars', 'hit_attack', { damageDealt: 6, rangeSpaces: 3 }),
+      tyrisDragon: resolveStandeeChoreography('tyris', 'tyris_dragons_breath', 'hit_attack', { damageDealt: 8, rangeSpaces: 4 }),
+      giliusBolt: resolveStandeeChoreography('gilius', 'gilius_thunder_bolt', 'hit_attack', { damageDealt: 5, rangeSpaces: 2 }),
+      giliusWrath: resolveStandeeChoreography('gilius', 'gilius_thunderheads_wrath', 'hit_attack', { damageDealt: 7, rangeSpaces: 2 }),
+      daJudgment: resolveStandeeChoreography('deathadder', 'deathadder_crushing_judgment', 'hit_attack', { damageDealt: 7, rangeSpaces: 1 }),
+      daWrath: resolveStandeeChoreography('deathadder', 'deathadder_wrath_of_the_golden_axe', 'hit_attack', { damageDealt: 9, rangeSpaces: 1 }),
+    };
 
+    return {
+      specs,
+      axSweep,
+      tyrisCross,
+      tyrisCrossAfter,
+      giliusAssault,
+      deathadderSpike,
+      axBlock,
+      tyrisBoltHit,
+      tyrisBoltWhiff,
+      daWaveHit,
+      daWaveWhiff,
+      axTremor,
+      exceeds,
+      ultras,
+    };
+  })()`, ctx);
+
+  // Every Golden Axe standee enforces procedural_exceed_only, right nativeFacing, and calibrated weaponTip UV sockets
+  for (const entry of res.specs) {
+    assert.ok(entry.spec, `${entry.key} standee spec registered`);
+    assert.equal(entry.spec.nativeFacing, 'right');
+    assert.equal(entry.spec.vfxPolicy, 'procedural_exceed_only');
+    assert.equal(entry.spec.src, `/assets/aistudio/${entry.key}_standee.webp`);
+    assert.ok(entry.idleFrame && entry.idleFrame.uvSockets && entry.idleFrame.uvSockets.weaponTip, `${entry.key} has calibrated weaponTip UV socket`);
+    assert.ok(entry.idleFrame.uvSockets.weaponTip.normX >= 0.80, `${entry.key} weaponTip extends forward`);
+  }
+
+  // Canonical arcade height hierarchy: stocky dwarf Gilius < agile Tyris < barbarian Ax Battler < towering boss Death Adder
+  const hMap = Object.fromEntries(res.specs.map((e: any) => [e.key, e.spec.heightScale]));
+  assert.ok(hMap.gilius < hMap.tyris, 'Gilius is shorter than Tyris');
+  assert.ok(hMap.tyris < hMap.axbattler, 'Tyris is slightly sleeker than Ax Battler');
+  assert.ok(hMap.axbattler < hMap.deathadder, 'Death Adder towers over Ax Battler');
+
+  // Weapon-based Normals
+  assert.equal(res.axSweep.poseKind, 'ax_low_broadsword_sweep');
+  assert.equal(res.axSweep.vfx.type, 'ga_weapon_slash');
+  assert.equal(res.tyrisCross.poseKind, 'tyris_cross_saber_cut');
+  assert.equal(res.tyrisCrossAfter.poseKind, 'tyris_amazon_backvault');
+  assert.equal(res.giliusAssault.poseKind, 'gilius_assault_axe_chop');
+  assert.equal(res.deathadderSpike.poseKind, 'deathadder_golden_axe_pierce');
+  assert.equal(res.axBlock.poseKind, 'ax_broadsword_guard');
+
+  // Ranged Spell / Shockwave Specials
+  assert.equal(res.tyrisBoltHit.projectile.style, 'ga_ember_bolt');
+  assert.equal(res.tyrisBoltWhiff.projectile.whiff, true);
+  assert.equal(res.daWaveHit.projectile.style, 'ga_golden_shockwave');
+  assert.equal(res.daWaveWhiff.projectile.whiff, true);
+  assert.equal(res.axTremor.vfx.type, 'ga_earth_tremor');
+
+  // Distinct Exceed Battle Cries
+  assert.equal(res.exceeds[0].battleCry, "EARTHSHAKER'S MIGHT!!");
+  assert.equal(res.exceeds[1].battleCry, "DRAGON QUEEN'S FLAME!!");
+  assert.equal(res.exceeds[2].battleCry, "THUNDERHEAD'S STAND!!");
+  assert.equal(res.exceeds[3].battleCry, 'POWER OF THE GOLDEN AXE!!');
+
+  // All 8 Thematic Ultra Spells use dedicated procedural VFX and ultra shake/hitstop
+  const expectedUltras: Record<string, string> = {
+    axVolcano: 'ga_volcano_eruption',
+    axEarthshaker: 'ga_earthshaker',
+    tyrisPillars: 'ga_fire_pillars',
+    tyrisDragon: 'ga_dragons_breath',
+    giliusBolt: 'ga_thunder_bolt',
+    giliusWrath: 'ga_thunderheads_wrath',
+    daJudgment: 'ga_crushing_judgment',
+    daWrath: 'ga_wrath_of_the_golden_axe',
+  };
+  for (const [k, vfxType] of Object.entries(expectedUltras)) {
+    const u = res.ultras[k];
+    assert.equal(u.vfx.type, vfxType, `${k} uses thematic spell VFX ${vfxType}`);
+    assert.equal(u.vfx.isUltra, true, `${k} is marked as Ultra VFX`);
+    assert.equal(u.shake, 'ultra', `${k} triggers ultra screen shake`);
+    assert.ok(u.hitstopSec >= 0.22, `${k} triggers full Ultra hitstop`);
+  }
+});

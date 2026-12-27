@@ -44,29 +44,52 @@
 | 13 | `ramlethal` | `footsies` | GGST | `10–16–0` | `38.5%` | `[OUT-OF-BAND]` |
 | 14 | `jacko` | `setup` | GGST | `7–19–0` | **`26.9%`** | `[OUT-OF-BAND]` (`diff -4.27`, replaced for `v1`) |
 
-### 1.4 Cross-Owner Continuous Boost Fixes for `faust` (In Progress)
-Testing `faust` (`faust_snip_snip_snip`, which attaches itself to the opponent's `boostsInPlay` with `ownerId !== recipient.id`) uncovered cross-owner snapshot/belief bugs. Two fixes were applied and verified against unit tests (`tests/belief-engine.test.ts` **12/12** and `tests/roster-consistency.test.ts` **7/7**, plus `node scripts/build-game.mjs`):
+### 1.4 Cross-Owner Continuous Boost Fixes for `faust` (Completed)
+Testing `faust` (`faust_snip_snip_snip`, which attaches itself to the opponent's `boostsInPlay` with `ownerId !== recipient.id`) uncovered cross-owner snapshot/belief bugs. All three fixes are implemented, rebuilt (`node scripts/build-game.mjs`), and verified against unit tests (`tests/belief-engine.test.ts` **12/12**, `tests/layer2-strike.test.ts` **8/8**, `tests/roster-consistency.test.ts` **7/7**):
 1. [`game/engine.js`](../game/engine.js):
    - Updated `buildPlayerFromSnapshot` (`Engine.fromInformationSet`) to resolve `boostEntries` card definitions via `charKeyForOwner(ownerId)` instead of always using `snap.characterKey`.
    - Updated `fullDeck` construction in `buildPlayerFromSnapshot` to subtract boosts owned by `pid` even when they reside in the opponent's `boostEntries`, while skipping foreign-owned boosts in `snap.boostEntries`.
 2. [`src/ai/layer1/roster-adapter.ts`](../src/ai/layer1/roster-adapter.ts):
-   - Updated `createBeliefStateFromPublicSnapshot` and `buildOpponentBeliefForTier` to filter `snapshot.boostKeys` by `pool.hasKey(k)` and include opponent-owned boosts sitting in `infoSet.actor.boostEntries` (`extraOppBoostKeys`).
+   - Added `id` and `boostEntries` to `EnginePublicSnapshot` and extracted shared owner-aware helpers `extractOwnPublicBoostKeys` and `extractExtraOppBoostKeys`.
+   - Wired both helpers into `createBeliefStateFromPublicSnapshot` and `buildOpponentBeliefForTier` so foreign-owned boosts attached to `snapshot` are excluded (fixing mirror matches like `faust vs faust`) while opponent-owned boosts attached to `actor` are counted.
+3. [`src/ai/layer2/strike-resolver.ts`](../src/ai/layer2/strike-resolver.ts) & [`tests/layer2-strike.test.ts`](../tests/layer2-strike.test.ts):
+   - Fixed the remaining 1-card `BeliefState` mismatch (`unknownHand + unknownDeck !== unknownPool`): `normalizeOpponentSnapshotForStrike` previously counted only `oppSnap.boostKeys`, missing opponent boosts attached to `actor` and artificially inflating `handCount` by `+1` before `buildOpponentBeliefForTier` counted `extraOppBoostKeys`.
+   - Wired `extractExtraOppBoostKeys` + `extractOwnPublicBoostKeys` into `normalizeOpponentSnapshotForStrike` and `solveStrike`, and added deterministic cross-fighter (`platinum vs faust`) and mirror (`faust vs faust`) regression tests in `tests/layer2-strike.test.ts`.
+
+### 1.5 Post-Fix `faust` vs `zato1` Sanity Probes & Checkpointing Tooling
+- **`faust` sanity probe** (`node scripts/benchmark-ai.mjs --mode=gauntlet-rr --fighters=faust,platinum,zangief,baiken --runs=1 --rollouts=16 --workers=4`):
+  - **12/12 games completed in `108.25s`**, **`0` errors**, **`0` illegal fallbacks**, **`0/12` draws** (`P1 6W / P2 6W`).
+  - `faust`: `4W–2L` (`66.7%`, `diff -0.83`), `zangief`: `4W–2L` (`66.7%`, `diff +3.83`), `platinum`: `2W–4L` (`33.3%`, `diff +2.33`), `baiken`: `2W–4L` (`33.3%`, `diff -5.33`).
+- **`zato1` sanity probe** (`node scripts/benchmark-ai.mjs --mode=gauntlet-rr --fighters=zato1,platinum,zangief,baiken --runs=1 --rollouts=16 --workers=4`):
+  - **12/12 games completed in `121.19s`**, **`0` errors**, **`0` illegal fallbacks**, **`0/12` draws**.
+  - `zangief`: `5W–1L` (`83.3%`), `platinum`: `3W–3L` (`50.0%`), `baiken`: `3W–3L` (`50.0%`), **`zato1`: `1W–5L` (`16.7%`, `diff -5.5`)** — mirrors `jacko`'s weak sanity result (`1W–5L`), making **`faust`** the preferred `GGST` `setup` candidate for Stage 1 `v1`.
+- **Checkpointing / Chunking in [`scripts/benchmark-ai.mjs`](../scripts/benchmark-ai.mjs):**
+  - Added `--checkpoint=<path.jsonl>` (streams every completed game keyed by `p1|p2|seed` to disk and resumes cleanly) and `--batch=<N>` (runs up to `N` pending games per invocation) to `--mode=gauntlet-rr`.
 
 ---
 
-## 2. Open Issue & Remaining Steps
+## 2. Remaining Benchmark & Certification Steps (Deferred to Local / Dedicated Run)
 
-1. **Remaining `faust` 1-card `BeliefState` mismatch:**
-   - `node scripts/benchmark-ai.mjs --mode=gauntlet-rr --fighters=faust,platinum,zangief,baiken --runs=1 --rollouts=16 --workers=4` still fails with:
-     `Error: Hidden zone mismatch: unknownHand (8) + unknownDeck (17) !== unknownPool (24)` (and `unknownHand (5) + unknownDeck (16) !== unknownPool (20)` in 1v1 `faust vs platinum`).
-   - Next: finish isolating why `unknownPool` is 1 card smaller than `unknownHand + unknownDeck` during `faust vs platinum` `planNeutralTurn`, fix it, rebuild (`node scripts/build-game.mjs`), and verify the `faust` sanity probe passes with `0` errors.
-2. **Switch `setup` candidate to `zato1` (`GGST`) & screen (`v1`):**
-   - Run sanity probe on `zato1,platinum,zangief,baiken` (`runs=1, rollouts=16`).
-   - Run Stage 1 `v1` screening (`182` games, `runs=1, rollouts=32, workers=8`) on:
-     `ragna,ramlethal,akuma,ken,tager,zangief,axl,guile,bang,millia,hakumen,baiken,platinum,zato1`
-3. **Stage 2 Full Certification (`546` games, `runs=3, rollouts=64, workers=8`):**
+1. **Stage 1 `v1` Screening (`182` games, `runs=1, rollouts=32`) with `faust` (`GGST`, `setup`):**
+   ```bash
+   node scripts/benchmark-ai.mjs --mode=gauntlet-rr \
+     --fighters=faust,ragna,ramlethal,akuma,ken,tager,zangief,axl,guile,bang,millia,hakumen,baiken,platinum \
+     --runs=1 --rollouts=32 --workers=8 \
+     --checkpoint=/tmp/gauntlet14_v1_faust.jsonl \
+     --out=/tmp/gauntlet14_v1_faust.json
+   ```
+   *(Putting `faust` first runs all 26 `faust` matchups in the first 26 games; add `--batch=16` to chunk safely if running in time-boxed environments. If `zato1` is also screened as a backup, swap `faust` → `zato1`.)*
+2. **Stage 2 Full Certification (`546` games, `runs=3, rollouts=64`):**
+   ```bash
+   node scripts/benchmark-ai.mjs --mode=gauntlet-rr \
+     --fighters=ragna,ramlethal,akuma,ken,tager,zangief,axl,guile,bang,millia,hakumen,baiken,platinum,faust \
+     --runs=3 --rollouts=64 --workers=8 \
+     --checkpoint=/tmp/gauntlet14_s2.jsonl \
+     --out=/tmp/gauntlet14_s2.json
+   ```
    - Target bar: all 14 fighters inside `[40.0%, 60.0%]`, `0` illegal fallbacks, `<= 5%` draws, zero 95% Wilson CIs wholly outside `[35%, 65%]`.
-4. **Update Code & Docs after `CERTIFIED: YES`:**
+3. **Update Code & Docs after `CERTIFIED: YES`:**
    - Update `BALANCE_GAUNTLET` in [`scripts/benchmark-ai.mjs`](../scripts/benchmark-ai.mjs).
    - Create `docs/adr/0021-calibrated-14-fighter-balance-gauntlet.md` (superseding `ADR-0019`, noting `ADR-0020` is already used by `0020-custom-fighter-power-budget-and-counterplay-guardrails.md`, and updating the `--runs=5` acceptance gate from 120 to **140** games).
    - Update [`docs/balance-gauntlet-calibration.md`](./balance-gauntlet-calibration.md) with the certified `546`-game tables, archetype breakdown, and `14 × 14` matchup matrix.
+

@@ -897,12 +897,13 @@ export function createModernAiPolicy(
       opp: Layer2EnginePlayer,
       card: Layer2CardInstance,
       isInitiator: boolean,
-    ): { pay: boolean; forceUids?: string[] } | null {
+    ): { pay: boolean; forceUids?: string[]; choiceKey?: string | null } | null {
       const offer = engine.setTimeOptionFor(player, card, isInitiator);
       if (!offer) return null;
       const commit = getMatchingCommit(engine, player, card, false);
       const wantsPay = commit ? !!commit.spendSetTimeOption : false;
       if (!wantsPay) return { pay: false };
+      const choiceKey = commit && commit.setTimeChoiceKey ? commit.setTimeChoiceKey : null;
       const forceCost = (offer.cost && offer.cost.force) || 0;
       if (forceCost > 0) {
         const charDef = globals.CHARACTERS[player.characterKey] as Record<string, any> | undefined;
@@ -912,9 +913,9 @@ export function createModernAiPolicy(
           charDef,
         });
         if (!plan) return { pay: false };
-        return { pay: true, forceUids: [...plan.forceUids] };
+        return { pay: true, forceUids: [...plan.forceUids], choiceKey };
       }
-      return { pay: true };
+      return { pay: true, choiceKey };
     },
 
     chooseFaceUp(

@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title data-i18n="app.title">Exceed Fighting System</title>
-<meta name="description" content="Tactical 2D dueling card game inspired by Exceed Fighting System featuring 41 fighters, adaptive AI, strike previews, and animated standees.">
+<meta name="description" content="Tactical 2D dueling card game inspired by Exceed Fighting System featuring 83 fighters, adaptive AI, strike previews, and animated standees.">
 <meta property="og:title" content="Exceed Fighting System">
-<meta property="og:description" content="Tactical 2D dueling card game inspired by Exceed Fighting System featuring 41 fighters, adaptive AI, strike previews, and animated standees.">
+<meta property="og:description" content="Tactical 2D dueling card game inspired by Exceed Fighting System featuring 83 fighters, adaptive AI, strike previews, and animated standees.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,800;1,900&family=JetBrains+Mono:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -72,6 +72,7 @@
   .hud-charge-badge{color:#fbbf24;background:rgba(245,158,11,.14);border:1px solid rgba(251,191,36,.35);border-radius:4px;padding:1px 5px;}
   .hud-fuha-badge{color:#e879f9;background:rgba(192,38,211,.15);border:1px solid rgba(232,121,249,.35);border-radius:4px;padding:1px 5px;}
   .hud-poison-clouds-badge{color:#c084fc;background:rgba(126,34,206,.18);border:1px solid rgba(192,132,252,.42);border-radius:4px;padding:1px 5px;}
+  .hud-mines-badge{color:#fb923c;background:rgba(234,88,12,.18);border:1px solid rgba(251,146,60,.45);border-radius:4px;padding:1px 5px;}
   .hud-poisoned-badge{display:inline-flex;align-items:center;gap:2px;font-size:10px;font-weight:900;letter-spacing:.04em;color:#d9f99d;background:linear-gradient(135deg,rgba(88,28,135,.92),rgba(77,124,15,.88));border:1px solid #a3e635;border-radius:4px;padding:1px 5px;margin-left:4px;box-shadow:0 0 8px rgba(163,230,53,.35);vertical-align:middle;}
   .innate-line{margin-top:6px;font-size:11.5px;color:#d6d0ff;background:#241a42;border-radius:6px;padding:5px 7px;}
   .boosts-active{margin-top:5px;display:flex;flex-direction:column;gap:3px;}
@@ -104,6 +105,8 @@
   .token.eddie{background:transparent;border:1px dashed #a78bfa;color:#c4b5fd;font-size:14px;line-height:1;padding:2px 3px;}
   .token.whirlwind{background:transparent;border:1px dashed #38bdf8;color:#7dd3fc;font-size:14px;line-height:1;padding:2px 3px;}
   .token.poison-cloud{background:rgba(46,16,74,.78);border:1px dashed #a3e635;color:#c084fc;font-size:14px;line-height:1;padding:2px 3px;box-shadow:0 0 8px rgba(168,85,247,.45);}
+  .token.mine{background:rgba(67,20,7,.84);border:1px dashed #fb923c;color:#fed7aa;font-size:13px;line-height:1;padding:2px 3px;box-shadow:0 0 8px rgba(249,115,22,.45);}
+  .arena-mine-readout{color:#fdba74;font-weight:700;margin-left:6px;}
   .range-readout{text-align:center;color:var(--text-dim);font-size:14px;margin-bottom:10px;font-weight:600;position:relative;}
   .range-readout b{color:var(--text);}
 
@@ -1295,7 +1298,7 @@
     background-color:#101522;
     background-image:
       linear-gradient(180deg, rgba(8,11,18,.72) 0%, rgba(8,11,18,.26) 13%, rgba(8,11,18,0) 28%, rgba(8,11,18,0) 72%, rgba(8,11,18,.58) 100%),
-      url('/assets/aistudio/image_bd17a63b.png');
+      url('/assets/aistudio/image_bd17a63b.webp');
     background-size:100% 100%, cover;
     background-position:center, center 84%;
     background-repeat:no-repeat;
@@ -3392,6 +3395,14 @@
     --fp-aura-1: rgba(245,196,81,.32);
     --fp-aura-2: rgba(204,62,54,.26);
   }
+  .fp-modal.season-ff{
+    --fp-aura-1: rgba(249,115,22,.32);
+    --fp-aura-2: rgba(59,130,246,.26);
+  }
+  .fp-modal.season-sor{
+    --fp-aura-1: rgba(168,85,247,.34);
+    --fp-aura-2: rgba(251,191,36,.28);
+  }
 
   /* Top animated arcade energy edge beam */
   .fp-top-energy-beam{
@@ -5280,7 +5291,7 @@
 <div id="app">
   <div class="char-select" id="charSelect">
     <div class="title-hero">
-      <img class="title-logo-img" src="/assets/aistudio/image_8e2d2a86.png" alt="Exceed Fighting System — The Videogame" referrerpolicy="no-referrer" decoding="async"/>
+      <img class="title-logo-img" src="/assets/aistudio/image_8e2d2a86.webp" alt="Exceed Fighting System — The Videogame" referrerpolicy="no-referrer" decoding="async" fetchpriority="high"/>
     </div>
     <!-- Card-economy explainer: this loop (hit->Gauge, miss->discard, Force paid by
          discarding) is the single mechanic the rest of the UI assumes the player
@@ -5734,6 +5745,8 @@ const SET_ORDER = [
   { key: 'bb', label: 'BlazBlue' },
   { key: 'mk', label: 'Mortal Kombat' },
   { key: 'ga', label: 'Golden Axe' },
+  { key: 'ff', label: 'Final Fight' },
+  { key: 'sor', label: 'Streets of Rage' },
 ];
 function isHideCustomEnabled(){
   return typeof UXSettings !== 'undefined' && typeof UXSettings.get === 'function' && !!UXSettings.get('hideCustomFighters');
@@ -5888,7 +5901,7 @@ function fighterCardHTML(c, onclick, isRecommended, opts){
   const hasPhoto = !!(FIGHTER_PHOTOS[c.key] || (typeof FIGHTER_HEADSHOTS !== 'undefined' && FIGHTER_HEADSHOTS[c.key]));
   const sub = fighterCardSubtitle(c);
   const customCls = c.isCustom ? ' is-custom' : '';
-  const imgOpts = opts ? { loading: opts.lazy ? 'lazy' : undefined, fetchPriority: opts.priority || undefined } : undefined;
+  const imgOpts = { card: true, loading: (opts && opts.lazy) ? 'lazy' : undefined, fetchPriority: (opts && opts.priority) || undefined };
   const blurb = typeof I18n !== 'undefined' ? I18n.charField(c.key, 'blurb', c.blurb || '') : (c.blurb || '');
   return `
     <div class="fighter-card${customCls}" role="button" tabindex="0" aria-label="${esc(c.name)}" onclick="${onclick}" onmouseenter="preloadFighterPreview('${c.key}')" onfocus="preloadFighterPreview('${c.key}')" onpointerdown="preloadFighterPreview('${c.key}')">
@@ -6056,21 +6069,8 @@ function quickStart(){
 if (typeof document !== 'undefined' && document.body && document.body.dataset && !document.body.dataset.state) {
   document.body.dataset.state = 'title';
 }
-// Defer standee idle warmup until after initial page + portraits finish loading
-// so standee JPEGs and canvas matting never starve portrait bandwidth at boot.
-if (typeof window !== 'undefined' && typeof window.addEventListener === 'function' && typeof StandeeAssets !== 'undefined' && StandeeAssets.ensureLoaded) {
-  window.addEventListener('load', () => {
-    const warmStandees = () => {
-      StandeeAssets.ensureLoaded('ryu');
-      StandeeAssets.ensureLoaded('ken');
-    };
-    if (typeof requestIdleCallback === 'function') {
-      requestIdleCallback(warmStandees, { timeout: 1500 });
-    } else {
-      setTimeout(warmStandees, 600);
-    }
-  }, { once: true });
-}
+// Standees load on demand when a fighter is selected, previewed, or a match starts
+// so initial title-screen bandwidth and CPU stay focused on portraits and logo.
 function setGameLang(lang){
   if (typeof I18n !== 'undefined' && typeof I18n.setLang === 'function') {
     I18n.setLang(lang, { persist: true });

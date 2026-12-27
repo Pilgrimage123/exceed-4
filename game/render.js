@@ -1,7 +1,7 @@
 // ============================================================
 // RENDER — pure DOM rendering, no game logic
 // ============================================================
-function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
+function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
 function _t(key, params, fallback) {
   return typeof I18n !== 'undefined' ? I18n.t(key, params, fallback) : (fallback || key);
 }
@@ -526,7 +526,11 @@ function fighterPhotoSrc(characterKey, opts) {
   const raw = useHeadshot ? FIGHTER_HEADSHOTS[characterKey] : FIGHTER_PHOTOS[characterKey];
   if (!raw) return null;
   const cacheKey = characterKey + (useHeadshot ? ':headshot' : ':full');
-  return _dataUriToCachedUrl(cacheKey, raw, 'image/jpeg');
+  const baseUrl = _dataUriToCachedUrl(cacheKey, raw, 'image/webp');
+  if (!baseUrl || typeof baseUrl !== 'string' || baseUrl.startsWith('data:') || baseUrl.startsWith('blob:')) {
+    return baseUrl;
+  }
+  return _withPortraitRev(baseUrl);
 }
 function fighterPopoutData(characterKey) {
   if (typeof FIGHTER_POPOUTS === 'undefined' || !FIGHTER_POPOUTS) return null;
@@ -891,7 +895,7 @@ function boardFighterTokenHTML(player, sideCls, facingCls, currentFx) {
     const styleVars = `--standee-scale:${spec.heightScale || 1};--standee-foot-offset:${spec.footOffsetPct || 0}%;--standee-shadow-w:${spec.shadowWidthPct || 70}%;`;
     return `<div class="token ${sideCls} ${facingCls} has-standee" data-pid="${player.id}" data-char="${esc(player.characterKey)}" data-facing="${esc(facingState.facing)}" title="${title}">${fxBadgeHTML(currentFx, player.id)}<div class="standee-anchor" style="${styleVars}"><div class="standee-ground-ring" aria-hidden="true"></div><div class="standee-shadow" aria-hidden="true"></div><div class="standee-sprite${flipped ? ' standee-flipped' : ''}" data-native-facing="${esc(facingState.nativeFacing)}" data-facing="${esc(facingState.facing)}"><img class="standee-img${isReady ? ' standee-ready' : ''}" data-standee-key="${esc(player.characterKey)}" data-standee-matted="${isReady ? 'true' : 'false'}" src="${esc(readyUrl || facingState.src)}" alt="${esc(player.name)}" referrerpolicy="no-referrer"/></div></div></div>`;
   }
-  return `<div class="token ${sideCls} ${facingCls} has-plaque" data-pid="${player.id}" data-char="${esc(player.characterKey)}" title="${title}">${fxBadgeHTML(currentFx, player.id)}<div class="plaque-anchor"><div class="plaque-ground-ring" aria-hidden="true"></div><div class="plaque-shadow" aria-hidden="true"></div><div class="plaque-frame">${fighterSilhouette(player.characterKey)}</div></div></div>`;
+  return `<div class="token ${sideCls} ${facingCls} has-plaque" data-pid="${player.id}" data-char="${esc(player.characterKey)}" title="${title}">${fxBadgeHTML(currentFx, player.id)}<div class="plaque-anchor"><div class="plaque-ground-ring" aria-hidden="true"></div><div class="plaque-shadow" aria-hidden="true"></div><div class="plaque-frame">${fighterSilhouette(player.characterKey, '', { card: true })}</div></div></div>`;
 }
 
 // Distance is always measured from the HUMAN's own token — that's the number a
@@ -935,6 +939,12 @@ function boardHTML(engine) {
       if (Array.isArray(p.poisonClouds) && p.poisonClouds.includes(i)) {
         occupant += `<div class="token poison-cloud" data-owner="${p.id}" title="Poison Cloud (${p.name})">☣</div>`;
       }
+      if (Array.isArray(p.mines) && p.mines.includes(i)) {
+        occupant += `<div class="token mine" data-owner="${p.id}" title="Mine (${p.name})">💣</div>`;
+      }
+      if (Array.isArray(p.mooks) && p.mooks.includes(i)) {
+        occupant += `<div class="token mook" data-owner="${p.id}" title="Syndicate Mook (${p.name})">🕶</div>`;
+      }
     }
     const dist = Math.abs(i - humanPos);
     const selfCls = i === humanPos ? ' band-self' : '';
@@ -959,7 +969,11 @@ function boardHTML(engine) {
   const whirlwindReadout = whirlwindOwners.map(wo => `<span class="arena-whirlwind-readout">· 🌀 (${wo.id === humanId ? 'yours' : 'CPU'}): Sp ${wo.whirlwindPos + 1}</span>`).join('');
   const poisonOwners = [p1, p2].filter(p => Array.isArray(p.poisonClouds) && p.poisonClouds.length > 0);
   const poisonReadout = poisonOwners.map(po => `<span class="arena-poison-readout">· ☣ (${po.id === humanId ? 'yours' : 'CPU'}): ${po.poisonClouds.map(s => `Sp ${s + 1}`).join(', ')}</span>`).join('');
-  const moveHint = canTapMoveNow && !eddieOwner && whirlwindOwners.length === 0 && poisonOwners.length === 0 && !skipBtn
+  const mineOwners = [p1, p2].filter(p => Array.isArray(p.mines) && p.mines.length > 0);
+  const mineReadout = mineOwners.map(mo => `<span class="arena-mine-readout">· 💣 (${mo.id === humanId ? 'yours' : 'CPU'}): ${mo.mines.map(s => `Sp ${s + 1}`).join(', ')}</span>`).join('');
+  const mookOwners = [p1, p2].filter(p => Array.isArray(p.mooks) && p.mooks.length > 0);
+  const mookReadout = mookOwners.map(mo => `<span class="arena-mook-readout">· 🕶 (${mo.id === humanId ? 'yours' : 'CPU'}): ${mo.mooks.map(s => `Sp ${s + 1}`).join(', ')}</span>`).join('');
+  const moveHint = canTapMoveNow && !eddieOwner && whirlwindOwners.length === 0 && poisonOwners.length === 0 && mineOwners.length === 0 && mookOwners.length === 0 && !skipBtn
     ? '<span class="arena-move-hint">Tap open space to Move</span>'
     : '';
   return `<div class="arena-board-frame" style="--arena-focus-x:${midPct}%">
@@ -983,7 +997,7 @@ function boardHTML(engine) {
       <span class="arena-range-core">${statPillHTML('rng', distBetween, { showFullLabel: true, extraClass: 'stat-inline' })}</span>
       <span class="arena-range-track" aria-hidden="true"></span>
       <span class="arena-coord cpu-coord">CPU · Sp ${p2.pos + 1}</span>
-      ${eddieReadout}${whirlwindReadout}${poisonReadout}${moveHint}${skipBtn}
+      ${eddieReadout}${whirlwindReadout}${poisonReadout}${mineReadout}${mookReadout}${moveHint}${skipBtn}
     </div>
   </div>`;
 }
@@ -1036,6 +1050,7 @@ function boostEffectSummary(card, { full = false } = {}) {
 // naively taking the text before the first em-dash gives you).
 function charActionLabel(player) {
   const char = CHARACTERS[player.characterKey];
+  if (char && char.action && typeof char.action.label === 'function') return char.action.label(player);
   if (!player.exceeded && char && char.action && char.action.buttonLabel) return char.action.buttonLabel;
   const text = player.exceeded ? char.exceedText : char.innateText;
   const afterDash = text.split(' \u2014 ')[1] || text;
@@ -1156,7 +1171,7 @@ function lifeBar(g, who) {
   }
   return `<div class="life-panel slim-hud-bar ${accentClass}${lowHpCls}${exceedAuraCls}" onclick="G.openInfo('${who}')" role="button" tabindex="0" aria-label="${esc(_t('hud.details_aria', { label }, `${label} details`))}">
     <div class="life-top-row">
-      ${fighterSilhouette(player.characterKey, silhouetteAccent)}
+      ${fighterSilhouette(player.characterKey, silhouetteAccent, { card: true })}
       <div class="life-main">
         <div class="life-header">
           <span class="pname">${esc(label)} ${strikerBadge} ${player.exceeded ? `<span class="exceeded-badge">${esc(_t('hud.exceeded_badge', {}, 'EXCEEDED'))}</span>` : ''}${player.poisoned ? `<span class="hud-poisoned-badge" title="${esc(_t('hud.poisoned_title', {}, 'Poisoned: loses 1 life at the end of their turns (cannot reduce below 1)'))}">☠ ${esc(_t('hud.poisoned_badge', {}, 'POISONED'))}</span>` : ''}</span>
@@ -1181,6 +1196,18 @@ function lifeBar(g, who) {
         : ''}
       ${(CHARACTERS[player.characterKey] && CHARACTERS[player.characterKey].usesPoison)
         ? `<span class="hud-poison-clouds-badge" title="${esc(_t('hud.poison_clouds', { count: (player.poisonClouds || []).length }, `Active Poison Clouds: ${(player.poisonClouds || []).length}/2 (max 2, 1 per space)`))}">☣ Clouds ${(player.poisonClouds || []).length}/2</span>`
+        : ''}
+      ${(CHARACTERS[player.characterKey] && CHARACTERS[player.characterKey].usesMines)
+        ? `<span class="hud-mines-badge" title="${esc(_t('hud.mines', { count: (player.mines || []).length }, `Active Mines: ${(player.mines || []).length}/2 (max 2, non-blocking)`))}">💣 ${_t('badge.mines', {}, 'Mines')} ${(player.mines || []).length}/2</span>`
+        : ''}
+      ${(CHARACTERS[player.characterKey] && CHARACTERS[player.characterKey].usesMooks)
+        ? `<span class="hud-mooks-badge" title="${esc(_t('hud.mooks', { count: (player.mooks || []).length }, `Active Syndicate Mooks: ${(player.mooks || []).length}/2 (max 2, non-blocking)`))}">🕶 ${_t('badge.mooks', {}, 'Mooks')} ${(player.mooks || []).length}/2</span>`
+        : ''}
+      ${(CHARACTERS[player.characterKey] && CHARACTERS[player.characterKey].greenHealthBank)
+        ? `<span class="hud-green-health-badge" title="${esc(_t('hud.green_health', { count: player.greenHealth || 0 }, `Banked Green Health: ${player.greenHealth || 0}/4`))}">💚 ${_t('badge.green_health', {}, 'Green')} ${player.greenHealth || 0}/4</span>`
+        : ''}
+      ${(CHARACTERS[player.characterKey] && CHARACTERS[player.characterKey].usesAirborne && ((player.airborneTurns || 0) > 0 || player.exceeded))
+        ? `<span class="hud-airborne-badge" title="${esc(_t('hud.airborne', {}, 'Airborne: unboosted Range-1-only Normals whiff'))}">🛫 ${_t('badge.airborne', {}, 'Airborne')}</span>`
         : ''}
       ${player.overdrive && player.overdrive.length
         ? `<span title="${esc(_termHelp('Overdrive'))}">${esc(_t('badge.overdrive_short', {}, 'OD'))} ${player.overdrive.length}</span>`
@@ -1239,7 +1266,8 @@ function actionButtons(g) {
         : (!canAfford
           ? _t('action.needs_force', { count: actionCost }, `Needs ${actionCost} Force`)
           : (actionCost > 0 ? `${_t('badge.force_cost', { count: actionCost }, `${actionCost} Force`)} \u00B7 ${baseSub}` : baseSub));
-      return [{ fn: 'G.actionSpecial()', icon: '\u2605', label: _charField(p.characterKey, 'actionLabel', charActionLabel(p)), sub, disabled: !canAfford || !!blockedReason }];
+      const dynActionLabel = (p.exceeded ? _charField(p.characterKey, 'actionLabelExceeded', '') : '') || _charField(p.characterKey, 'actionLabel', charActionLabel(p));
+      return [{ fn: 'G.actionSpecial()', icon: '\u2605', label: dynActionLabel, sub, disabled: !canAfford || !!blockedReason }];
     })() : []),
     ...p.boostsInPlay.filter(b => b.card.boost && b.card.boost.grantsBurstAction).map(b => ({
       fn: `G.actionBurst('${b.card.uid}')`, icon: '\u{1F4A5}',
@@ -2236,7 +2264,16 @@ function promptCardModPreviewHTML(g) {
   } else if (mode === 'set_time_option_choice' && card) {
     titleText = card.name + (card.isEX ? ' (EX)' : '');
     const key = p.characterKey;
-    if (key === 'noel') deltas.spd += 1;
+    if (card.setTimeOption && card.key === 'haggar_double_lariat') {
+      deltas.arm += 2;
+      tags.push('Stun Immune', 'Cost: 2 Life');
+    } else if (card.setTimeOption && card.key === 'maxthunder_thunder_tackle') {
+      deltas.arm += 2;
+      tags.push('Close 3', 'Cost: 2 Life');
+    } else if (card.setTimeOption && card.key === 'ash_overcharge_blitz') {
+      deltas.pow += 2;
+      tags.push('Cost: 1 Life');
+    } else if (key === 'noel') deltas.spd += 1;
     else if (key === 'may') deltas.pow += p.exceeded ? 2 : 1;
     else if (key === 'anji') {
       deltas.spd -= 1;
@@ -2442,10 +2479,13 @@ function stagePromptBarHTML(g) {
     </div>`;
   } else if (g.mode === 'set_time_option_choice') {
     const card = g.sel && g.sel.card;
+    const choices = g.sel && Array.isArray(g.sel.choices) ? g.sel.choices : null;
     content = `<div class="stage-prompt-inline">
       <span class="stage-prompt-title">${esc((g.sel && g.sel.text) || 'Use your Innate?')} (${esc(card ? card.name : 'attack')})</span>
       <div class="btn-row">
-        <button type="button" class="big-btn" onclick="G.resolveSetTimeOption(true)">${esc((g.sel && g.sel.text) || 'Pay')}</button>
+        ${choices && choices.length
+          ? choices.map(ch => `<button type="button" class="big-btn" onclick="G.resolveSetTimeOption(true, '${esc(ch.key)}')">${esc(ch.label)}</button>`).join('')
+          : `<button type="button" class="big-btn" onclick="G.resolveSetTimeOption(true)">${esc((g.sel && g.sel.text) || 'Pay')}</button>`}
         <button type="button" class="cancel-btn" onclick="G.resolveSetTimeOption(false)">Skip</button>
       </div>
     </div>`;
@@ -2985,6 +3025,35 @@ function stagePromptBarHTML(g) {
       <span class="stage-prompt-title">${esc((g.sel && g.sel.promptText) || 'Exceed — Pull up to 2:')}</span>
       <div class="btn-row">
         ${opts.map(o => `<button type="button" class="big-btn" onclick="G.pickExceedPull(${o.steps})">${o.steps === 0 ? 'Stay' : `Pull ${o.steps}`} (Rng ${o.endRange})</button>`).join('')}
+      </div>
+    </div>`;
+  } else if (g.mode === 'exceed_push_pull_choice') {
+    const sel = g.sel || {};
+    const amt = sel.amount || 2;
+    content = `<div class="stage-prompt-inline">
+      <span class="stage-prompt-title">${esc(sel.promptText || `Exceed — Push or Pull ${amt}:`)}</span>
+      <div class="btn-row">
+        <button type="button" class="big-btn" onclick="G.pickExceedPushPull('push')">Push ${amt} (CPU Sp ${sel.pushEnd + 1})</button>
+        <button type="button" class="big-btn" onclick="G.pickExceedPushPull('pull')">Pull ${amt} (CPU Sp ${sel.pullEnd + 1})</button>
+      </div>
+    </div>`;
+  } else if (g.mode === 'exceed_move_choice') {
+    const sel = g.sel || {};
+    const maxSt = sel.max || 1;
+    content = `<div class="stage-prompt-inline">
+      <span class="stage-prompt-title">${esc(sel.promptText || `Exceed — Move up to ${maxSt}:`)}</span>
+      <div class="btn-row">
+        <button type="button" class="big-btn" onclick="G.pickExceedMove('advance')">Advance ${maxSt} (Sp ${sel.advEnd + 1})</button>
+        <button type="button" class="big-btn" onclick="G.pickExceedMove('retreat')">Retreat ${maxSt} (Sp ${sel.retEnd + 1})</button>
+        <button type="button" class="cancel-btn" onclick="G.pickExceedMove('stay')">Stay (Sp ${(sel.stayPos || 0) + 1})</button>
+      </div>
+    </div>`;
+  } else if (g.mode === 'exceed_retreat_choice') {
+    const opts = (g.sel && g.sel.options) || [];
+    content = `<div class="stage-prompt-inline">
+      <span class="stage-prompt-title">${esc((g.sel && g.sel.promptText) || 'Exceed — Retreat up to 2:')}</span>
+      <div class="btn-row">
+        ${opts.map(o => `<button type="button" class="big-btn" onclick="G.pickExceedRetreat(${o.steps})">${o.steps === 0 ? 'Stay' : `Retreat ${o.steps}`} (Sp ${o.endPos + 1})</button>`).join('')}
       </div>
     </div>`;
   } else if (g.mode === 'boost_advance_choice') {

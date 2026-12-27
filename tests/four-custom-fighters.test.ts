@@ -142,9 +142,9 @@ test('Roster registration, seasons, 30-card main decks, 3/1 Normal splits, and u
     };
   })()`);
 
-  assert.equal(res.totalFighters, 73);
-  assert.equal(res.uniqueCplxRanks, 73);
-  assert.equal(res.uniqueDiffRanks, 73);
+  assert.equal(res.totalFighters, 94);
+  assert.equal(res.uniqueCplxRanks, 94);
+  assert.equal(res.uniqueDiffRanks, 94);
 
   assert.equal(res.info.rose.seasonKey, 'sf');
   assert.equal(res.info.rose.mainDeckSize, 30);
@@ -242,7 +242,7 @@ test('Rose: defensive +1 ARM (+1 ARM/+1 GRD & Range 3+ +1 POW in Exceed), Soul R
   assert.ok(a1.gauge.length >= gaugeBefore + 2, 'Soul Reflect adds +1 extra Gauge on hit (plus card to Gauge)');
 });
 
-test('Slayer: Cancel passive (+1 SPD & Ignore Armor; +1 POW/+1 SPD/Ignore Armor & Stun lifesteal in Exceed) and Strike Preview parity', () => {
+test('Slayer: Counter passive (defending +1 GRD & Ignore Armor; Exceed +1 POW & non-Stun Life drain), Dandy Step reversal, and Strike Preview parity', () => {
   const { evalExpr } = loadGameSandbox();
   const { Engine, SimulateStrikePreview } = evalExpr('({ Engine, SimulateStrikePreview })');
 
@@ -253,48 +253,61 @@ test('Slayer: Cancel passive (+1 SPD & Ignore Armor; +1 POW/+1 SPD/Ignore Armor 
   e.draw(p2, 5);
   p1.pos = 4;
   p2.pos = 5; // dist 1
+  p1.life = 22;
 
-  const pilebunker = [...p1.hand, ...p1.deck].find((c: any) => c.key === 'slayer_pilebunker');
-  const potFocus = [...p2.hand, ...p2.deck].find((c: any) => c.key === 'gg_focus'); // ARM 2, GRD 5
+  const pilebunker = [...p1.hand, ...p1.deck].find((c: any) => c.key === 'slayer_pilebunker'); // 6/2/1/4
+  const dandyStep = [...p1.hand, ...p1.deck].find((c: any) => c.key === 'slayer_dandy_step'); // 3/4/0/2 (+2 SPD defending)
+  const potFocus = [...p2.hand, ...p2.deck].find((c: any) => c.key === 'gg_focus'); // 4/1/2/5
 
-  const preCancelPrev = SimulateStrikePreview.run(e.getInformationSet('p1'), pilebunker, { isEX: false, isInitiator: true });
-  assert.equal(preCancelPrev.effectiveStats.spd, pilebunker.spd);
-  assert.equal(preCancelPrev.effectiveStats.ignoreArmor, false);
+  // Initiating does NOT grant Slayer's defending bonus
+  const initPrev = SimulateStrikePreview.run(e.getInformationSet('p1'), pilebunker, { isEX: false, isInitiator: true });
+  assert.equal(initPrev.effectiveStats.grd, pilebunker.grd);
+  assert.equal(initPrev.effectiveStats.ignoreArmor, false);
 
-  p1.turnState.canceledThisTurn = true;
-  const postCancelPrev = SimulateStrikePreview.run(e.getInformationSet('p1'), pilebunker, { isEX: false, isInitiator: true });
-  assert.equal(postCancelPrev.effectiveStats.spd, pilebunker.spd + 1);
-  assert.equal(postCancelPrev.effectiveStats.ignoreArmor, true);
+  // Defending grants +1 GRD and Ignore Armor on Specials/Ultras, and Dandy Step gets +2 SPD
+  const defPrev = SimulateStrikePreview.run(e.getInformationSet('p1'), pilebunker, { isEX: false, isInitiator: false });
+  assert.equal(defPrev.effectiveStats.grd, pilebunker.grd + 1);
+  assert.equal(defPrev.effectiveStats.ignoreArmor, true);
 
+  const dandyDefPrev = SimulateStrikePreview.run(e.getInformationSet('p1'), dandyStep, { isEX: false, isInitiator: false });
+  assert.equal(dandyDefPrev.effectiveStats.spd, dandyStep.spd + 2);
+  assert.equal(dandyDefPrev.effectiveStats.grd, dandyStep.grd + 1);
+
+  // Live defending Strike: Potemkin initiates gg_focus (SPD 1) into Slayer Pilebunker (SPD 2, Ignore Armor defending)
   const potLifeBefore = p2.life;
-  runStrike(e, 'p1', pilebunker, potFocus);
-  assert.equal(p2.life, potLifeBefore - 6, 'Canceled Slayer ignores Potemkin Focus Armor (deals full 6)');
+  runStrike(e, 'p2', potFocus, pilebunker);
+  assert.equal(p2.life, potLifeBefore - 6, 'Defending Slayer Pilebunker ignores Potemkin Focus Armor (deals full 6)');
+  assert.equal(p1.life, 23, 'Defending Slayer gains +1 Life after dealing damage without being Stunned');
 
-  // Exceeded Slayer: onExceed Close 2; canceled +1 POW/+1 SPD/Ignore Armor; Stun heals 1 Life
+  // Exceeded Slayer: onExceed Draw 1; defending gets +1 POW/+1 GRD/Ignore Armor and +2 Life after unbroken hit
   const e2 = new Engine('slayer', 'sol', { silent: true, seed: 302 });
   const s1 = e2.P('p1');
   const s2 = e2.P('p2');
   e2.draw(s1, 5);
   e2.draw(s2, 5);
-  s1.pos = 2;
-  s2.pos = 5; // dist 3
+  s1.pos = 4;
+  s2.pos = 5; // dist 1
   s1.life = 20;
+  const handBeforeEx = s1.hand.length;
   s1.gauge.push(s1.deck.pop(), s1.deck.pop(), s1.deck.pop());
   e2.doExceed(s1);
   assert.equal(s1.exceeded, true);
-  assert.equal(s1.pos, 4, 'Slayer onExceed closes 2');
-  assert.equal(s1.life, 20, 'Slayer onExceed keeps Life unchanged until stunning');
+  assert.equal(s1.hand.length, handBeforeEx + 1, 'Slayer onExceed draws 1 card');
 
-  s1.turnState.canceledThisTurn = true;
-  const mappa = [...s1.hand, ...s1.deck].find((c: any) => c.key === 'slayer_mappa_hunch');
-  const solSlash = [...s2.hand, ...s2.deck].find((c: any) => c.key === 'gg_slash'); // SPD 5, GRD 0 — stunned by POW 4 / SPD 5 initiator Mappa Hunch
-  runStrike(e2, 'p1', mappa, solSlash);
-  assert.equal(s1.life, 21, 'Exceeded Slayer gains +1 Life after stunning opponent');
+  const mappa = [...s1.hand, ...s1.deck].find((c: any) => c.key === 'slayer_mappa_hunch'); // 3/4/0/3 -> defending EX 4/4/0/4
+  const solSlash = [...s2.hand, ...s2.deck].find((c: any) => c.key === 'gg_slash'); // 4/5/0/0 — hits Slayer for 4 (equals GRD 4 -> not stunned!)
+  const exDefPrev = SimulateStrikePreview.run(e2.getInformationSet('p1'), mappa, { isEX: false, isInitiator: false });
+  assert.equal(exDefPrev.effectiveStats.pow, mappa.pow + 1);
+  assert.equal(exDefPrev.effectiveStats.grd, mappa.grd + 1);
+  assert.equal(exDefPrev.effectiveStats.ignoreArmor, true);
+
+  runStrike(e2, 'p2', solSlash, mappa);
+  assert.equal(s1.life, 20 - 4 + 2, 'Exceeded defending Slayer absorbs 4 dmg against GRD 4, counters, and gains +2 Life');
 });
 
-test('Makoto Nanaya: Impact Drive (>=5 dmg -> +1 Gauge; Exceed +1 Life & +1 Gauge), Overdrive AI options, and Planet Crusher Astral', () => {
+test('Makoto Nanaya: Counter passive (+1 ARM/+1 GRD defending; Exceed wasHit +2 POW), Impact Drive (>=5 dmg), Overdrive AI, and Planet Crusher Astral', () => {
   const { evalExpr } = loadGameSandbox();
-  const { Engine, CHARACTERS } = evalExpr('({ Engine, CHARACTERS })');
+  const { Engine, CHARACTERS, SimulateStrikePreview } = evalExpr('({ Engine, CHARACTERS, SimulateStrikePreview })');
 
   // Innate: >= 5 damage triggers +1 extra Gauge
   const e = new Engine('makoto', 'ryu', { silent: true, seed: 401 });
@@ -311,7 +324,14 @@ test('Makoto Nanaya: Impact Drive (>=5 dmg -> +1 Gauge; Exceed +1 Life & +1 Gaug
   runStrike(e, 'p1', makSweep, ryuSpike);
   assert.equal(p1.gauge.length, gaugeBefore + 2, 'Makoto gains +1 extra Gauge from Impact Drive on 5+ damage');
 
-  // < 5 damage does NOT trigger extra Gauge (use Comet Cannon POW 3)
+  // Defending passive: +1 ARM and +1 GRD on defending Specials/Ultras + Lunatic Upper +1 SPD defending
+  const lunatic = [...p1.hand, ...p1.deck].find((c: any) => c.key === 'makoto_lunatic_upper'); // 5/3/0/3
+  const defPrev = SimulateStrikePreview.run(e.getInformationSet('p1'), lunatic, { isEX: false, isInitiator: false });
+  assert.equal(defPrev.effectiveStats.arm, 1, 'Defending Makoto Special gains +1 ARM');
+  assert.equal(defPrev.effectiveStats.grd, lunatic.grd + 1, 'Defending Makoto Special gains +1 GRD');
+  assert.equal(defPrev.effectiveStats.spd, lunatic.spd + 1, 'Defending Lunatic Upper gains +1 SPD');
+
+  // < 5 damage does NOT trigger extra Gauge (Comet Cannon POW 3)
   const eLow = new Engine('makoto', 'ryu', { silent: true, seed: 402 });
   const l1 = eLow.P('p1');
   const l2 = eLow.P('p2');
@@ -325,33 +345,35 @@ test('Makoto Nanaya: Impact Drive (>=5 dmg -> +1 Gauge; Exceed +1 Life & +1 Gaug
   runStrike(eLow, 'p1', cometCannon, ryuSweepLow);
   assert.equal(l1.gauge.length, lowGaugeBefore + 1, 'Makoto Impact Drive does NOT trigger on 3 damage');
 
-  // Exceed: Close 2 + Draw 1, Specials/Ultras +1 POW, >= 4 dmg gives +1 Life & +1 Gauge, Overdrive options
+  // Exceed: Draw 1 + Gain 1 Life, defending Special gets +1 ARM/+1 GRD and +2 POW when hit and not Stunned -> triggers >=5 dmg (+1 Life & +1 Gauge)
   const e2 = new Engine('makoto', 'ragna', { silent: true, seed: 403 });
   const m1 = e2.P('p1');
   const m2 = e2.P('p2');
   e2.draw(m1, 5);
   e2.draw(m2, 5);
-  m1.pos = 2;
-  m2.pos = 5; // dist 3
+  m1.pos = 4;
+  m2.pos = 5; // dist 1
   m1.life = 22;
   const handBefore = m1.hand.length;
   m1.gauge.push(m1.deck.pop(), m1.deck.pop(), m1.deck.pop(), m1.deck.pop());
   e2.doExceed(m1);
   assert.equal(m1.exceeded, true);
-  assert.equal(m1.pos, 4, 'Makoto onExceed closes 2');
   assert.equal(m1.hand.length, handBefore + 1, 'Makoto onExceed draws 1');
+  assert.equal(m1.life, 23, 'Makoto onExceed gains 1 Life');
 
   const bestOd = selectBestOverdriveOption(e2, m1, m2, CHARACTERS.makoto.overdrive.options(), CHARACTERS);
   assert.ok(bestOd === 'close' || bestOd === 'draw', 'AI picks a valid Makoto Overdrive option');
 
-  const upper = [...m1.hand, ...m1.deck].find((c: any) => c.key === 'makoto_lunatic_upper'); // POW 4 +1 Exceed = 5, SPD 3
-  const ragSpike = [...m2.hand, ...m2.deck].find((c: any) => c.key === 'spike'); // Range 2–3, ARM 0, GRD 4 — stunned by POW 5 Lunatic Upper
-  const lifeBefore = m1.life;
+  const upper = [...m1.hand, ...m1.deck].find((c: any) => c.key === 'makoto_lunatic_upper'); // 5/3/0/3 -> defending 5/4/1/4
+  const ragAssault = [...m2.hand, ...m2.deck].find((c: any) => c.key === 'assault'); // 4/5/0/0 -> hits Makoto for 3 dmg (ARM 1), GRD 4 not stunned -> +2 POW counter = 7 dmg!
+  const ragLifeBefore = m2.life;
   const gaugeBeforeExc = m1.gauge.length;
-  runStrike(e2, 'p1', upper, ragSpike);
-  assert.equal(m1.life, lifeBefore + 1, 'Exceeded Makoto heals 1 Life on 4+ damage');
-  assert.equal(m1.gauge.length, gaugeBeforeExc + 2, 'Exceeded Makoto gains +1 extra Gauge on 4+ damage');
+  runStrike(e2, 'p2', ragAssault, upper);
+  assert.equal(m2.life, ragLifeBefore - 7, 'Exceeded Makoto answered Assault hit with +2 POW Impact Counter (5 + 2 = 7 dmg)');
+  assert.equal(m1.life, 23 - 3 + 1, 'Exceeded Makoto takes 3 dmg after ARM 1 and heals 1 Life from >=5 dmg Impact Drive');
+  assert.equal(m1.gauge.length, gaugeBeforeExc + 2, 'Exceeded Makoto gains +1 extra Gauge on >=5 damage');
   assert.equal(m1.astralCard?.key, 'makoto_planet_crusher');
+  assert.equal(!!m1.astralCard?.hooks?.ignoreGuard, false, 'Planet Crusher Astral Heat must not carry Ignore Guard (ADR-0020)');
 });
 
 test('Baraka: Range 1 Ignore Armor (Range 1–2 +1 POW & Ignore Armor in Exceed), Gutted life loss, and Blade Impale Fatality', () => {

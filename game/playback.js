@@ -1815,10 +1815,14 @@ const HitParticleEngine = (() => {
         criticalPaid: payload.criticalPaid,
       };
       const normKey = String(payload.cardKey || '').replace(/^gg_/, '');
-      const isHadokenProj = normKey === 'hadoken_ryu' || normKey === 'hadoken_ken' || normKey === 'metsu_hadoken';
+      const isHadokenProj = normKey === 'hadoken_ryu' ||
+        normKey === 'hadoken_ken' ||
+        normKey === 'metsu_hadoken' ||
+        normKey === 'tyris_ember_bolt' ||
+        normKey === 'deathadder_golden_axe_shockwave';
       const stageActive = typeof StandeeStage !== 'undefined' && StandeeStage.isFighterActive && StandeeStage.isFighterActive(attId);
       if (isHadokenProj && stageActive && !isReducedMotion() && typeof setTimeout === 'function') {
-        const arrivalMs = normKey === 'metsu_hadoken' ? 680 : 420;
+        const arrivalMs = normKey === 'metsu_hadoken' ? 680 : 400;
         setTimeout(() => triggerHit(hitOpts), arrivalMs);
       } else {
         triggerHit(hitOpts);

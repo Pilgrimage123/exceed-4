@@ -84,9 +84,9 @@
         actionLabel: 'Nabít úder',
       },
       juri: {
-        blurb: 'Nátlaková bojovnice s Feng Shui Engine. Ukládá až 3 lícem otočené zásoby Fuha pro zrychlení a posílení kopů, v Exceedu má všechny efekty Fuha trvale aktivní.',
-        innateText: 'Základní — Akce: Polož kartu z Ruky na kartu postavy jako Fuha (max. 3). Při vyložení útoku můžeš odhodit Fuha pro +1 Rychlost a jeho Fuha efekt.',
-        exceedText: 'Exceed — Při aktivaci Exceedu polož až 2 karty z odkládacího balíčku na kartu postavy jako Fuha (max. 3). Tvé efekty Fuha jsou vždy aktivní. Při vyložení útoku můžeš odhodit Fuha pro +1 Sílu a +1 Rychlost.',
+        blurb: 'Přípravná bojovnice s technikou Fuha a instalací Feng Shui Engine. Ukládá až 3 zásoby Fuha pro posílení Obrany Speciálních/Ultra útoků a smrtících kopů, v Exceedu má všechny efekty Fuha trvale aktivní.',
+        innateText: 'Základní — Akce: Polož kartu z Ruky na kartu postavy jako Fuha (max. 3). Dokud máš uložené alespoň 2 Fuha, tvé Speciální a Ultra útoky mají +1 Obrana. Při vyložení útoku můžeš odhodit Fuha pro +1 Rychlost a jeho Fuha efekt.',
+        exceedText: 'Exceed — Při aktivaci Exceedu polož až 2 karty z odkládacího balíčku na kartu postavy jako Fuha (max. 3). Tvé efekty Fuha jsou vždy aktivní. Dokud máš uložené alespoň 2 Fuha, tvé Speciální a Ultra útoky mají +1 Obrana. Při vyložení útoku můžeš odhodit Fuha pro +1 Sílu a +1 Rychlost.',
         actionLabel: 'Uložit Fuha',
       },
       ehonda: {
@@ -106,8 +106,8 @@
       },
       fang: {
         blurb: 'Ničemný jedový zónovač a mistr pastí. Otravuje soupeře postupným ubíráním životů, rozmísťuje až 2 Jedové mraky a bez jediného bodu Zbroje se musí vyhýbat zásahům, jinak jed zmizí.',
-        innateText: 'Základní — Otrávený soupeř na konci každého svého tahu ztratí 1 život (min. 1). Pokud tě zasáhne, Otrava zmizí. Jednou za tah, když způsobíš poškození Otrávenému soupeři, můžeš Ustoupit 1. Po Úderu, nebyl-li jsi zasažen a soupeř je na Dosahu 1~2, můžeš utratit 1 Energii a Otrávit jej.',
-        exceedText: 'Exceed — Při aktivaci Exceedu umísti 1 Jedový mrak na prázdné pole v Dosahu 1~3. Otrava zmizí jen tehdy, jsi-li Omráčen. Proti Otrávenému soupeři máš +1 Sílu. Jedové mraky vybuchují při vstupu soupeře nebo na začátku Úderu (Otrava + ztráta 1 života).',
+        innateText: 'Základní — Otrávený soupeř na konci každého svého tahu ztratí 1 život (min. 1). Pokud tě zasáhne, Otrava zmizí. Jedové mraky (max 2, 1/pole) se aktivují při vstupu/začátku Úderu: Otrava a -1 život. Jednou za tah, když způsobíš poškození Otrávenému soupeři, můžeš Ustoupit 1. Po Úderu, nebyl-li jsi zasažen a soupeř je na Dosahu 1~2, můžeš utratit 1 Energii a Otrávit jej.',
+        exceedText: 'Exceed — Při aktivaci Exceedu umísti 1 Jedový mrak na prázdné pole v Dosahu 1~3. Otrava zmizí jen tehdy, jsi-li Omráčen. Proti Otrávenému soupeři máš +1 Sílu.',
       },
       kimberly: {
         blurb: 'Nezastavitelná nindža školy Bušinrjú. S +1 Rychlostí vyhrává každý souboj Běžných útoků, nastražuje posílení Shuriken Bomb a v Exceed módu přepíná na bleskový rushdown s +1 Sílou při iniciaci.',
@@ -120,9 +120,9 @@
         exceedText: 'Exceed — Při aktivaci Exceedu dober 1 kartu. Když se bráníš v Úderu, máš +1 Zbroj a +1 Obrana. Na Dosahu 3 nebo více mají tvé útoky +1 Síla.',
       },
       laura: {
-        blurb: 'Brazilská zápasnice stylu Matsuda Jiu-Jitsu. Kryje nástup za pomalými projektily Thunder Clap, mění získanou Výhodu v drtivé série s +1 Rychlostí/+1 Sílou a láme Zbroj chvatem Sunset Wheel.',
-        innateText: 'Základní — Když zahájíš Úder v tahu získaném z Výhody, má tvůj útok +1 Rychlost.',
-        exceedText: 'Exceed — Při aktivaci Exceedu Přiblížení 2 a dober 1. Když zahájíš Úder v tahu získaném z Výhody, má tvůj útok +1 Síla a +1 Rychlost.',
+        blurb: 'Brazilská zápasnice stylu Matsuda Jiu-Jitsu zaměřená na klinč. Stahuje soupeře na Dosah 1 za pomalými projektily Thunder Clap, řetězí Výhodu do chvatu Sunset Wheel a v Exceedu drtí i obrněné obránce.',
+        innateText: 'Základní — Na Dosahu 1 mají tvé Speciální a Ultra útoky +1 Síla a +1 Obrana. Když zahájíš Úder v tahu získaném z Výhody, má tvůj útok +1 Rychlost.',
+        exceedText: 'Exceed — Při aktivaci Exceedu Přitažení 1 a dober 1 kartu. Na Dosahu 1 mají tvé Speciální a Ultra útoky +1 Síla, +1 Obrana a Ignoruje Zbroj. Když zahájíš Úder v tahu získaném z Výhody, má tvůj útok +1 Rychlost a +1 Obrana.',
       },
       birdie: {
         blurb: 'Britský punkový těžkotonážník s ocelovým řetězem. Ovládá střední Dosah 2–3 s bonusovou Zbrojí, přitahuje soupeře do těžkých chvatů a doplňuje životy svačinou.',
@@ -132,12 +132,12 @@
       gouken: {
         blurb: 'Velmistr Pěsti nicoty. V obraně pohlcuje rány bez omráčení, přetváří přežité zásahy v Ukazatel a ztrátu životů soupeře a trestá protiúdery Kongoshin a Denjin Hadoken.',
         innateText: 'Základní — Po Úderu, ve kterém ses bránil, pokud jsi byl zasažen a nebyl Omráčen, přidej vrchní kartu Balíčku do Ukazatele a soupeř ztratí 1 život.',
-        exceedText: 'Exceed — Při aktivaci Exceedu získej 2 životy a dober 1 kartu. Když se bráníš v Úderu, tvé útoky mají +1 Zbroj. Po Úderu, ve kterém ses bránil, pokud jsi byl zasažen a nebyl Omráčen, přidej vrchní kartu Balíčku do Ukazatele a soupeř ztratí 2 životy.',
+        exceedText: 'Exceed — Při aktivaci Exceedu získej 1 život a dober 1 kartu. Když se bráníš v Úderu, tvé útoky mají +1 Zbroj. Po Úderu, ve kterém ses bránil, pokud jsi byl zasažen a nebyl Omráčen, přidej vrchní kartu Balíčku do Ukazatele a soupeř ztratí 2 životy.',
       },
       urien: {
         blurb: 'Místopředseda Iluminátů a mistr bariér Aegis Reflector. Rozmisťuje Trvalá posílení, která z každého Odtlačení či Přitažení dělají zrcadlovou ztrátu životů a uzamykají soupeře na místě.',
-        innateText: 'Základní — Dokud máš ve hře Trvalé posílení, tvé útoky mají +1 Síla. Jednou za Úder, když Odtlačíš nebo Přitáhneš soupeře a máš ve hře Trvalé posílení, soupeř ztratí 1 život.',
-        exceedText: 'Exceed — Při aktivaci Exceedu dober 1 kartu a Odtlačení 2. Dokud máš ve hře Trvalé posílení, tvé útoky mají +1 Síla a +1 Zbroj a jednou za Úder při Odtlačení nebo Přitažení soupeř ztratí 2 životy.',
+        innateText: 'Základní — Jednou za Úder, když Odtlačíš nebo Přitáhneš soupeře a máš ve hře Trvalé posílení, soupeř ztratí 1 život.',
+        exceedText: 'Exceed — Při aktivaci Exceedu dober 1 kartu a Odtlačení 2. Dokud máš ve hře Trvalé posílení, tvé útoky mají +1 Zbroj a jednou za Úder při Odtlačení nebo Přitažení soupeř ztratí 2 životy.',
       },
     },
     cards: {
@@ -678,7 +678,7 @@
       },
       juri_shikusen: {
         text: 'Před: Přiblížení 3.\nFuha: +1 Síla a Po: Ústup 2.',
-        boostText: 'Soupeř dobere 1. Postup nebo Ústup až o 2, poté Úder.',
+        boostText: 'Postup nebo Ústup až o 2, poté Úder.',
       },
       juri_sakkai_fuhazan: {
         text: 'Fuha: +0~1 Dosah a ignoruje Zbroj.\nZásah: Odtlačení 3.',
@@ -746,15 +746,15 @@
       },
       ibuki_rokushaku_horokudama: {
         text: 'Po: Pokud soupeř nebyl během tohoto Úderu omráčen, získej 2 Kunai.',
-        boostText: '[+] Úklid: Pokud je soupeř na Dosahu 1~2, ztratí 2 životy.',
+        boostText: '[+] +1 Obrana. Úklid: Pokud je soupeř na Dosahu 1~2, ztratí 2 životy.',
         criticalText: 'Kritický: +2 Obrana.',
       },
       ibuki_hashinsho: {
-        text: 'Před: Přiblížení 2. Můžeš utratit až 3 Kunai pro +1 Síla za každý.\nZásah: Odtlačení 2.',
+        text: 'Před: Přiblížení 2. Můžeš utratit až 2 Kunai pro +1 Síla za každý.\nZásah: Odtlačení 2.',
         boostText: '[+] +1 Síla, +1 Rychlost. Úklid: Získej 2 Kunai.',
       },
       ibuki_kasumi_suzaku: {
-        text: 'Před: Můžeš Ustoupit 1.\nZásah: Můžeš utratit libovolný počet Kunai; soupeř ztratí 1 život za každý utracený Kunai.',
+        text: 'Před: Můžeš Ustoupit 1.\nZásah: Můžeš utratit až 4 Kunai; soupeř ztratí 1 život za každý utracený Kunai.',
         boostText: 'Doplň si Kunai na 6, pak lízni 1.',
       },
       // Rashid
@@ -789,7 +789,7 @@
       },
       rashid_altair: {
         text: 'Před: Postup 1. Pokud je Vír na tvém nebo soupeřově poli, můžeš jej odstranit pro +2 Síla a Ignoruje Obranu (při <=8 životech získáš tento bonus bez odstranění Víru).\nZásah: Odtlačení 2.',
-        boostText: '[+] +1 Zbroj, +2 Obrana.',
+        boostText: '[+] +2 Zbroj, +3 Obrana.',
       },
       // F.A.N.G
       fang_nishikyu: {
@@ -855,7 +855,7 @@
         boostText: 'Přiblížení až o 2, poté přidej tuto kartu do Ukazatele.',
       },
       kimberly_bushin_scramble: {
-        text: 'Před: Postup 3.\nZásah: Odtlačení nebo Přitažení 2. Pokud jsi během tohoto Úderu prošel přes soupeře, +2 Síla.',
+        text: 'Před: Postup 2 nebo 3.\nZásah: Odtlačení nebo Přitažení 2. Pokud jsi během tohoto Úderu prošel přes soupeře, +2 Síla.',
         boostText: 'Postup až o 3, poté proveď Úder.',
       },
       // Rose
@@ -872,7 +872,7 @@
       rose_soul_reflect: {
         text: 'Útoky na Dosahu 4+ tě nezasáhnou.\nZásah: Přidej vrchní kartu Balíčku do Ukazatele.',
         criticalText: 'Kritický: +2 Síla.',
-        boostText: '[+] Útoky na Dosahu 4+ tě nezasáhnou. +1 Zbroj.',
+        boostText: '[+] Útoky na Dosahu 4+ tě nezasáhnou. +1 Obrana.',
       },
       rose_soul_throw: {
         text: 'Ignoruje Zbroj.\nZásah: Odtlačení 2. Získej Výhodu.',
@@ -890,7 +890,7 @@
       },
       rose_soul_satellite: {
         text: 'Před: Přiblížení 1.\nZásah: Získej Výhodu. Dober 1.',
-        boostText: '[+] +1 Síla, +1 Rychlost, +1 Zbroj. Udrž: Pokud jsi nebyl Omráčen.',
+        boostText: '[+] +1 Síla, +1 Rychlost, +1 Obrana. Udrž: Pokud jsi nebyl Omráčen.',
       },
       // Laura
       laura_bolt_charge: {
@@ -899,22 +899,22 @@
         boostText: '[+] +1 Rychlost. Před: Postup 1.',
       },
       laura_thunder_clap: {
-        text: 'Zásah: Přitažení 1. Získej Výhodu.',
+        text: 'Zásah: Přitažení 2. Získej Výhodu.',
         criticalText: 'Kritický: +1 Síla, +2 Rychlost.',
-        boostText: '[+] +0~1 Dosah. Zásah: Získej Výhodu.',
+        boostText: '[+] +0~1 Dosah. Zásah: Přitažení 1. Získej Výhodu.',
       },
       laura_sunset_wheel: {
-        text: 'Ignoruje Zbroj.\nZásah: Odtlačení 1. Získej Výhodu.',
+        text: 'Ignoruje Obranu.\nZásah: Získej Výhodu.',
         criticalText: 'Kritický: +2 Síla.',
         boostText: 'Přiblížení 2. Dober 1.',
       },
       laura_split_river: {
-        text: 'Před: Postup 2.\nZásah: Odtlačení 1.',
+        text: 'Před: Postup 2. Pokud jsi přešel přes soupeře, +1 Síla.\nZásah: Přitažení 1.',
         criticalText: 'Kritický: Ignoruje Obranu.',
         boostText: 'Pohyb až o 2, poté proveď Úder.',
       },
       laura_linear_movement: {
-        text: 'Před: Přiblížení 1.\nPo: Ústup 1.',
+        text: 'Před: Přiblížení 1.\nZásah: Přitažení 1.',
         criticalText: 'Kritický: +1 Síla, +1 Rychlost.',
         boostText: 'Dober 1. Postup 2 nebo Ústup 2.',
       },
@@ -924,7 +924,7 @@
       },
       laura_shock_stance: {
         text: 'Před: Přiblížení 2.\nZásah: Přitažení 2. Dober 1.',
-        boostText: '[+] +1 Síla, +1 Rychlost, +1 Obrana. Udrž: Pokud jsi nebyl Omráčen.',
+        boostText: '[+] +1 Síla, +1 Obrana. Udrž: Pokud jsi nebyl Omráčen.',
       },
       // Birdie
       birdie_hanging_chain: {
@@ -935,7 +935,7 @@
       birdie_bull_head: {
         text: 'Před: Přiblížení 2.\nZásah: Odtlačení 1.',
         criticalText: 'Kritický: Ignoruje Zbroj.',
-        boostText: '[+] +1 Zbroj, +2 Obrana.',
+        boostText: '[+] +2 Zbroj, +1 Obrana.',
       },
       birdie_bull_horn: {
         text: 'Před: Postup 2.\nZásah: Odtlačení 2.',
@@ -974,7 +974,7 @@
       gouken_tatsumaki_gorasen: {
         text: 'Zásah: Odtlačení 2. Dober 1.',
         criticalText: 'Kritický: +1 Síla, +1 Zbroj.',
-        boostText: '[+] +1 Síla, +1 Zbroj. Imunita vůči Omráčení.',
+        boostText: '[+] +1 Zbroj. Imunita vůči Omráčení.',
       },
       gouken_senkugoshoha: {
         text: 'Před: Přiblížení 2.\nZásah: Odtlačení 2.',
@@ -984,10 +984,10 @@
       gouken_hyakkishu: {
         text: 'Před: Postup 2. Ignoruje Zbroj.',
         criticalText: 'Kritický: Zásah: Získej Výhodu.',
-        boostText: 'Ústup 2. Získej 1 život.',
+        boostText: 'Ústup 2. Dober 1.',
       },
       gouken_forbidden_shoryuken: {
-        text: 'V obraně +2 Rychlost a +1 Zbroj.\nZásah: Odtlačení 2.',
+        text: 'V obraně +2 Rychlost.\nZásah: Odtlačení 2.',
         criticalText: 'Kritický: +2 Síla. Ignoruje Obranu.',
         boostText: 'Získej 2 životy. Dober 1.',
       },
@@ -1000,7 +1000,7 @@
       urien_metallic_sphere: {
         text: 'Zásah: Odtlačení 1.',
         criticalText: 'Kritický: +1 Síla, +1 Rychlost.',
-        boostText: '[+] +0~1 Dosah, +1 Rychlost. Udrž: Pokud jsi nebyl Omráčen.',
+        boostText: '[+] +0~1 Dosah, +1 Rychlost.',
       },
       urien_chariot_tackle: {
         text: 'Před: Přiblížení 2.\nZásah: Odtlačení 2.',
@@ -1015,7 +1015,7 @@
       urien_violence_knee_drop: {
         text: 'Před: Postup 1 nebo 2. Ignoruje Zbroj.\nZásah: Odtlačení 1.',
         criticalText: 'Kritický: +1 Síla, +1 Rychlost.',
-        boostText: '[+] +2 Síla.',
+        boostText: 'Odtlačení 1. Dober 1.',
       },
       urien_temporal_thunder: {
         text: 'Zásah: Přitažení 2.',
@@ -1025,7 +1025,7 @@
       urien_aegis_reflector: {
         text: 'Soupeř se během tohoto Úderu nemůže pohybovat.\nZásah: Odtlačení 2. Získej Výhodu.',
         criticalText: 'Kritický: +2 Síla.',
-        boostText: '[+] Soupeř se během tohoto Úderu nemůže pohybovat. +1 Síla, +1 Zbroj. Udrž: Pokud jsi nebyl Omráčen.',
+        boostText: '[+] Soupeř se během tohoto Úderu nemůže pohybovat. +1 Zbroj. Udrž: Pokud jsi nebyl Omráčen.',
       },
       urien_tyrant_slaughter: {
         text: 'Před: Přiblížení 2. Ignoruje Obranu.\nZásah: Odtlačení 3.',

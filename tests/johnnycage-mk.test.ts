@@ -174,6 +174,28 @@ test('Johnny Cage Spotlight Face-Up mechanics, initiator-only restriction, Excee
     e2.doExceed(jc2);
     const exDrawDelta = jc2.hand.length - handBeforeEx;
 
+    // Defending Counter mechanics: +1 GRD innate (+1 ARM/+1 GRD Exceed), Nut Punch +2 SPD defending, defending Hit grants Spotlight Gauge (+Advantage in Exceed)
+    const eDef = new Engine('johnnycage', 'ryu', { silent: true, seed: 203 });
+    const jcD = eDef.P('p1'), ryuD = eDef.P('p2');
+    eDef.draw(jcD, 5); eDef.draw(ryuD, 5);
+    jcD.pos = 4; ryuD.pos = 5;
+    const npD = pullCard(jcD, 'johnnycage_nut_punch'); // 3/4/0/2 (+2 SPD defending)
+    const pvDefNp = SimulateStrikePreview.run(eDef.getInformationSet('p1'), npD, { isEX: false, isInitiator: false });
+    if (pvDefNp.effectiveStats.spd !== 6 || pvDefNp.effectiveStats.grd !== 3) {
+      throw new Error('Expected defending Nut Punch SPD 6 / GRD 3, got ' + JSON.stringify(pvDefNp.effectiveStats));
+    }
+    const ryuSweepD = pullCard(ryuD, 'sweep'); // 6/2/0/0 — slower than defending Nut Punch SPD 6
+    const gBeforeDef = jcD.gauge.length;
+    eDef.runStrikeAuto({
+      initiator: 'p2',
+      attackerSel: eDef.resolveStrikeCardSelection(ryuD, { type: 'hand', uid: ryuSweepD.uid }),
+      defenderSel: eDef.resolveStrikeCardSelection(jcD, { type: 'hand', uid: npD.uid }),
+      gaugePay: {},
+    }, () => false);
+    if (jcD.gauge.length !== gBeforeDef + 2) {
+      throw new Error('Expected defending Johnny Cage Nut Punch hit to grant Spotlight +1 Gauge + 1 cleanup = +2 Gauge, got ' + (jcD.gauge.length - gBeforeDef));
+    }
+
     jc2.pos = 3; ryu2.pos = 6;
     const sk2 = pullCard(jc2, 'johnnycage_shadow_kick');
     const pvExUp = SimulateStrikePreview.run(e2.getInformationSet('p1'), sk2, { isEX: false, isInitiator: true, faceUp: true });

@@ -6,7 +6,7 @@
       scorpion: {
         blurb: 'Nemrtvý přízrak z klanu Shirai Ryu. Přitahuje soupeře do pekelných plamenů, teleportuje se za jejich záda a zakončuje boj smrtící Fatalitou.',
         innateText: 'Základní — Jednou za tah, když Přitáhneš soupeře, dober 1 kartu.',
-        exceedText: 'Exceed — Před: Můžeš utratit {1} pro Přitažení 1.',
+        exceedText: 'Exceed — Jednou za tah, když Přitáhneš soupeře, dober 1 kartu. Před: Můžeš utratit {1} pro Přitažení 1.',
       },
       subzero: {
         blurb: 'Velmistr klanu Lin Kuei Kuai Liang. Zmrazuje rychlost soupeře trvalými Posíleními, nastražuje ledové klony a zakončuje boj Fatalitou Spine Rip.',
@@ -26,9 +26,9 @@
         actionLabel: 'Přiblížení 2, Úder',
       },
       johnnycage: {
-        blurb: 'Hollywoodská akční hvězda a bojovník Říše Země. Hlásí své údery lícem nahoru pro nabíjení Ukazatele zeleným stínem, v Exceedu bere Výhodu a zakončuje boj Fatalitou Head Uppercut.',
-        innateText: 'Základní — Když zahájíš Úder Speciálním nebo Ultra útokem, můžeš ho vyložit lícem nahoru za +1 Síla. Zásah (Lícem nahoru): Přidej vrchní kartu Balíčku do Ukazatele.',
-        exceedText: 'Exceed — Při aktivaci Exceedu dober 1 kartu. Když zahájíš Úder Speciálním nebo Ultra útokem, můžeš ho vyložit lícem nahoru za +1 Síla a +1 Rychlost. Zásah (Lícem nahoru): Přidej vrchní kartu Balíčku do Ukazatele a získej Výhodu.',
+        blurb: 'Hollywoodský showman a mistr protiúderů Říše Země. Mění soupeřovu agresi v Ukazatel zeleného stínu za obrněnými Speciálními protiúdery, případně hlásí úder lícem nahoru a zakončuje Fatalitou Head Uppercut.',
+        innateText: 'Základní — Když se bráníš Speciálním nebo Ultra útokem, má +1 Obrana. Když zahájíš Úder Speciálním nebo Ultra útokem, můžeš ho vyložit lícem nahoru za +1 Síla. Zásah (Lícem nahoru nebo Při obraně): Přidej vrchní kartu Balíčku do Ukazatele.',
+        exceedText: 'Exceed — Při aktivaci Exceedu dober 1 kartu. Když se bráníš Speciálním nebo Ultra útokem, má +1 Zbroj a +1 Obrana. Když zahájíš Úder Speciálním nebo Ultra útokem, můžeš ho vyložit lícem nahoru za +1 Síla a +1 Rychlost. Zásah (Lícem nahoru nebo Při obraně): Přidej vrchní kartu Balíčku do Ukazatele a získej Výhodu.',
       },
       sonya: {
         blurb: 'Poručice Speciálních sil Říše Země. Ovládá střední vzdálenost bonusem na Dosah 2+, pálí Energy Ringy a akrobatické výpady a zakončuje cíle Fatalitou Kiss of Death.',
@@ -47,13 +47,13 @@
       },
       kenshi: {
         blurb: 'Slepý telekinetický šermíř s rodovým mečem Sento. Ovládá střední obranu na Dosahu 2–4, odráží projektily zpět jako ztrátu životů a Ukazatel útokem Blade Reflect a zakončuje Fatalitou Telekinetic Shred.',
-        innateText: 'Základní — Když se bráníš v Úderu na Dosahu 2–4, tvé útoky mají +1 Rychlost a +1 Zbroj.',
-        exceedText: 'Exceed — Při aktivaci Exceedu dober 1 kartu a Ústup 1. Když se bráníš v Úderu na Dosahu 2–4, tvé útoky mají +1 Síla, +1 Rychlost a +1 Zbroj. Zásah (V obraně): Odtlačení 1.',
+        innateText: 'Základní — Když se bráníš v Úderu na Dosahu 2–4, tvé útoky mají +1 Zbroj.',
+        exceedText: 'Exceed — Při aktivaci Exceedu dober 1 kartu a Ústup 1. Když se bráníš v Úderu na Dosahu 2–4, tvé útoky mají +1 Síla a +1 Zbroj. Zásah (V obraně): Odtlačení 1.',
       },
       kitana: {
         blurb: 'Princezna Edenie s párem ocelových bojových vějířů. Drží soupeře na Dosahu 3–6 rychlými hody Fan Toss, zastavuje přiblížení vichrem Fan Lift a zakončuje boj Fatalitou Royal Decapitation.',
         innateText: 'Základní — Když zahájíš Úder na Dosahu 3 nebo více, má tvůj útok +1 Rychlost.',
-        exceedText: 'Exceed — Při aktivaci Exceedu Ústup 2 a dober 1 kartu. Když zahájíš Úder na Dosahu 3 nebo více, má tvůj útok +1 Síla a +1 Rychlost. Zásah (Dosah 3+): Můžeš Ustoupit o 1.',
+        exceedText: 'Exceed — Při aktivaci Exceedu Ústup 1 a dober 1 kartu. Když zahájíš Úder na Dosahu 3 nebo více, má tvůj útok +1 Síla a +1 Rychlost. Zásah (Dosah 3+): Můžeš Ustoupit o 1.',
       },
     },
     cards: {
@@ -75,7 +75,7 @@
       },
       scorpion_demon_breath: {
         text: 'Před: Ústup 1.',
-        boostText: 'Přidej vrchní kartu Balíčku do Ukazatele a dober 1 kartu.',
+        boostText: 'Přidej vrchní kartu Balíčku do Ukazatele.',
       },
       scorpion_netherrealm_chains: {
         text: 'Zásah: Přitažení 3. Získej Výhodu.',
@@ -86,12 +86,12 @@
         boostText: '[+] +3 Síla, +2 Zbroj.',
       },
       scorpion_toasty: {
-        text: 'DOKONČI HO! (Odemkne se v Exceedu při ≤ 8 životech soupeře. Jen Útočník.)\nZásah: Pokud tento útok způsobí poškození, vyhráváš hru.\nÚklid: Odstraň tuto kartu ze hry.',
+        text: 'DOKONČI HO! (Odemkne se v Exceedu při ≤ 7 životech soupeře. Jen Útočník.)\nZásah: Pokud tento útok způsobí poškození, vyhráváš hru.\nÚklid: Odstraň tuto kartu ze hry.',
         boostText: 'Fatalita: Nelze zahrát jako Posílení, utratit za Energii ani odhodit.',
       },
       subzero_ice_ball: {
         text: 'Zásah: Získej Výhodu. Pokud by tato karta měla při Úklidu jít do Ukazatele, můžeš ji místo toho položit do hry jako její Posílení.',
-        boostText: '[+] +2 Síla.',
+        boostText: '[+] +2 Síla, +1 Obrana.',
       },
       subzero_ice_slide: {
         text: 'Před: Přiblížení 3. Pokud ses posunul o 2 nebo více polí, +1 Síla.\nZásah: Odtlačení 1.',
@@ -135,7 +135,7 @@
       },
       raiden_storm_cell: {
         text: 'Zásah: Odtlačení 2.',
-        boostText: '[+] +2 Zbroj, +2 Obrana.',
+        boostText: '[+] +2 Zbroj, +1 Obrana.',
       },
       raiden_sparkport: {
         text: 'Před: Postup 2 nebo Ústup 2.\nZásah: Získej Výhodu.',
@@ -150,7 +150,7 @@
         boostText: '[+] +3 Síla. Zásah: Odtlačení 3.',
       },
       raiden_electric_decapitation: {
-        text: 'DOKONČI HO! (Odemkne se v Exceedu při ≤ 8 životech soupeře. Jen Útočník.)\nPřed: Přiblížení 1.\nZásah: Pokud tento útok způsobí poškození, vyhráváš hru.\nÚklid: Odstraň tuto kartu ze hry.',
+        text: 'DOKONČI HO! (Odemkne se v Exceedu při ≤ 7 životech soupeře. Jen Útočník.)\nPřed: Přiblížení 1.\nZásah: Pokud tento útok způsobí poškození, vyhráváš hru.\nÚklid: Odstraň tuto kartu ze hry.',
         boostText: 'Fatalita: Nelze zahrát jako Posílení, utratit za Energii ani odhodit.',
       },
       goro_shokan_grab: {
@@ -190,7 +190,7 @@
         boostText: '[+] Před: Přiblížení 2. +1 Rychlost.',
       },
       johnnycage_nut_punch: {
-        text: 'Před: Ignoruje Obranu.\nZásah: Získej Výhodu.',
+        text: 'Pokud Úder zahájil soupeř, +2 Rychlost.\nIgnoruje Obranu.\nZásah: Odtlačení 1. Soupeř odhodí 1 kartu.',
         boostText: '[+] +1 Síla. Ignoruje Obranu.',
       },
       johnnycage_forceball: {
@@ -199,19 +199,19 @@
       },
       johnnycage_rising_shadow: {
         text: 'Před: Ignoruje Zbroj.\nZásah: Odtlačení 2.',
-        boostText: '[+] +1 Zbroj, +2 Obrana.',
+        boostText: '[+] +2 Obrana. Při obraně +1 Zbroj, +1 Síla.',
       },
       johnnycage_flip_kick: {
         text: 'Před: Postup 2 nebo Ústup 2.\nZásah: Odtlačení 1.',
         boostText: 'Pohyb až o 2. Dober 1 kartu.',
       },
       johnnycage_shadow_rush: {
-        text: 'Před: Přiblížení 2.\nZásah: Odtlačení 1. Získej Výhodu.',
+        text: 'Před: Přiblížení 2.\nZásah: Odtlačení 1. Dober 1 kartu.',
         boostText: 'Pohyb až o 2, poté proveď Úder.',
       },
       johnnycage_showstopper: {
         text: 'Před: Postup 2. Ignoruje Zbroj.\nZásah: Odtlačení 2.',
-        boostText: '[+] +2 Síla, +1 Rychlost.',
+        boostText: '[+] +2 Síla, +1 Obrana.',
       },
       johnnycage_head_uppercut: {
         text: 'DOKONČI HO! (Odemkne se v Exceedu při ≤ 6 životech soupeře. Jen Útočník.)\nPřed: Přiblížení 1.\nZásah: Pokud tento útok způsobí poškození, vyhráváš hru.\nÚklid: Odstraň tuto kartu ze hry.',
@@ -231,19 +231,19 @@
       },
       sonya_arc_kick: {
         text: 'Před: Ignoruje Zbroj.\nZásah: Odtlačení 2.',
-        boostText: '[+] +1 Zbroj, +2 Obrana.',
+        boostText: '[+] +1 Zbroj. Po: Ústup 1.',
       },
       sonya_tactical_roll: {
-        text: 'Před: Ústup 2.\nZásah: Získej Výhodu.',
+        text: 'Před: Ústup 1 nebo 2.\nZásah: Získej Výhodu.',
         boostText: 'Pohyb až o 2. Dober 1 kartu.',
       },
       sonya_ring_barrage: {
         text: 'Před: Ústup 1. Ignoruje Zbroj.\nZásah: Odtlačení 2. Získej Výhodu.',
-        boostText: '[+] +2 Síla, +1 Rychlost.',
+        boostText: '[+] +1 Síla, +1 Rychlost, +0~1 Dosah.',
       },
       sonya_special_forces_assault: {
         text: 'Před: Přiblížení 2. Ignoruje Obranu.\nZásah: Odtlačení 2.',
-        boostText: 'Pohyb až o 2, poté proveď Úder.',
+        boostText: 'Ústup 1. Dober 1 kartu, poté proveď Úder.',
       },
       sonya_kiss_of_death: {
         text: 'DOKONČI HO! (Odemkne se v Exceedu při ≤ 6 životech soupeře. Jen Útočník.)\nZásah: Pokud tento útok způsobí poškození, vyhráváš hru.\nÚklid: Odstraň tuto kartu ze hry.',
@@ -262,16 +262,16 @@
         boostText: '[+] +1 Síla. Ignoruje Obranu.',
       },
       liukang_bicycle_kick: {
-        text: 'Před: Postup 2.\nZásah: Odtlačení 2. Získej Výhodu.',
-        boostText: 'Postup 2, poté proveď Úder.',
+        text: 'Před: Postup 2.\nZásah: Odtlačení 2. Získej Výhodu. Získej 1 život.',
+        boostText: '[+] Tvé Normální útoky mají „Zásah: Odtlačení 1.“',
       },
       liukang_shaolin_stance: {
         text: 'Před: Ignoruje Zbroj.\nZásah: Odtlačení 1.',
-        boostText: '[+] +1 Zbroj, +2 Obrana.',
+        boostText: '[+] +1 Zbroj, +2 Obrana. V obraně +1 Rychlost.',
       },
       liukang_flaming_bicycle: {
         text: 'Před: Přiblížení 3.\nZásah: Odtlačení 3. Získej Výhodu.',
-        boostText: 'Pohyb až o 2. Dober 1 kartu.',
+        boostText: 'Získej 2 životy. Přiblížení 1.',
       },
       liukang_dragons_wrath: {
         text: 'Před: Postup 2. Ignoruje Zbroj.\nZásah: Odtlačení 2.',
@@ -284,7 +284,7 @@
       // Baraka
       baraka_chop_chop: {
         text: 'Před: Přiblížení 1.\nZásah: Odtlačení 1.',
-        boostText: '[+] +2 Síla.',
+        boostText: '[+] +2 Síla, +1 Rychlost.',
       },
       baraka_blade_spark: {
         text: 'Zásah: Odtlačení 1.',
@@ -296,15 +296,15 @@
       },
       baraka_blade_spin: {
         text: 'Zásah: Odtlačení 2. Získej Výhodu.',
-        boostText: '[+] +1 Zbroj, +2 Obrana.',
+        boostText: '[+] Zásah: Soupeř ztratí 1 život.',
       },
       baraka_gutted: {
         text: 'Ignoruje Obranu.\nZásah: Soupeř ztratí 1 život.',
         boostText: '[+] +1 Síla. Ignoruje Obranu.',
       },
       baraka_tarkatan_rush: {
-        text: 'Před: Přiblížení 3.\nZásah: Odtlačení 2. Získej Výhodu.',
-        boostText: 'Pohyb až o 2. Dober 1.',
+        text: 'Před: Přiblížení 2.\nZásah: Odtlačení 2. Získej Výhodu.',
+        boostText: 'Soupeř ztratí 1 život. Přiblížení 2.',
       },
       baraka_severed_fury: {
         text: 'Před: Přiblížení 2. Ignoruje Obranu.\nZásah: Odtlačení 3.',
@@ -320,15 +320,15 @@
         boostText: '[+] +1 Rychlost, +0~1 Dosah.',
       },
       kenshi_blade_reflect: {
-        text: 'Útoky na Dosahu 3 a více tě nezasáhnou. Když soupeřův útok mine, soupeř ztratí 1 život a přidáš vrchní kartu Balíčku do Ukazatele.',
-        boostText: '[+] +1 Zbroj, +2 Obrana.',
+        text: 'Útoky na Dosahu 4 a více tě nezasáhnou. Když soupeřův útok mine, soupeř ztratí 1 život a přidáš vrchní kartu Balíčku do Ukazatele.',
+        boostText: '[+] +2 Zbroj, +1 Obrana.',
       },
       kenshi_tele_flurry: {
         text: 'Ignoruje Zbroj.\nZásah: Odtlačení 1.',
-        boostText: '[+] +2 Síla.',
+        boostText: '[+] +2 Síla. Ignoruje Zbroj.',
       },
       kenshi_rising_karma: {
-        text: 'V obraně +2 Rychlost.\nZásah: Odtlačení 2. Získej Výhodu.',
+        text: 'V obraně +1 Rychlost.\nZásah: Odtlačení 2. Získej Výhodu.',
         boostText: '[+] V obraně +1 Síla, +1 Rychlost, +1 Zbroj.',
       },
       kenshi_telekinetic_push: {
@@ -349,7 +349,7 @@
       },
       // Kitana
       kitana_fan_toss: {
-        text: 'Zásah: Odtlačení 1. Dober 1.',
+        text: 'Zásah: Odtlačení 1.',
         boostText: '[+] +0~1 Dosah, +1 Rychlost.',
       },
       kitana_fan_lift: {
@@ -362,11 +362,11 @@
       },
       kitana_throat_slice: {
         text: 'Před: Postup 2. Ignoruje Zbroj.\nPo: Ústup 2.',
-        boostText: '[+] +2 Síla.',
+        boostText: '[+] +2 Síla, +1 Rychlost.',
       },
       kitana_edenian_razors: {
         text: 'Zásah: Odtlačení 2.\nPo: Ústup 1.',
-        boostText: '[+] +1 Zbroj, +2 Obrana. Udrž: Pokud jsi nebyl Omráčen.',
+        boostText: '[+] +1 Zbroj, +2 Obrana. Po: Ústup 1.',
       },
       kitana_fan_nado: {
         text: 'Zásah: Odtlačení 2. Získej Výhodu.',
@@ -377,7 +377,7 @@
         boostText: '[+] +2 Síla, +0~1 Dosah.',
       },
       kitana_royal_decapitation: {
-        text: 'DOKONČI HO! (Odemkne se v Exceedu při ≤ 7 životech soupeře. Jen Útočník.)\nIgnoruje Zbroj.\nZásah: Pokud tento útok způsobí poškození, vyhráváš hru.\nÚklid: Odstraň tuto kartu ze hry.',
+        text: 'DOKONČI HO! (Odemkne se v Exceedu při ≤ 6 životech soupeře. Jen Útočník.)\nZásah: Pokud tento útok způsobí poškození, vyhráváš hru.\nÚklid: Odstraň tuto kartu ze hry.',
         boostText: 'Fatalita: Nelze zahrát jako Posílení, utratit za Energii ani odhodit.',
       },
     },

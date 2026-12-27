@@ -130,7 +130,7 @@ test('Laura and Birdie roster registration, 30-card decks, 3/1 Normal splits, an
   assert.equal(res.out.birdie.diffRank, 63);
 });
 
-test('Laura: Advantage-turn passive (+1 SPD; +1 POW/+1 SPD in Exceed), Bolt Charge Advantage chain, and Strike Preview parity', () => {
+test('Laura: Grappler Range 1 clinch aura (+1 POW/+1 GRD; +Ignore Armor in Exceed), Advantage-turn passive, Exceed Pull 1, and Strike Preview parity', () => {
   const { evalExpr } = loadGameSandbox();
   const res = evalExpr(`(() => {
     const e = new Engine('laura', 'ryu', () => 0.5);
@@ -146,9 +146,18 @@ test('Laura: Advantage-turn passive (+1 SPD; +1 POW/+1 SPD in Exceed), Bolt Char
     p1.exceeded = true;
     const infoEx = e.getInformationSet('p1');
     const prevEx = SimulateStrikePreview.run(infoEx, card, { isInitiator: true }).effectiveStats;
-    const normMods = CHARACTERS.laura.attackStatMods({ ...p1, exceeded: false }, card, { initiator: true, dist: 1 });
-    const defMods = CHARACTERS.laura.attackStatMods({ ...p1, exceeded: true }, card, { initiator: false, dist: 1 });
-    const exMods = CHARACTERS.laura.attackStatMods(p1, card, { initiator: true, dist: 1 });
+    const normR1InitMods = CHARACTERS.laura.attackStatMods({ ...p1, exceeded: false }, card, { initiator: true, dist: 1 });
+    const normR2InitMods = CHARACTERS.laura.attackStatMods({ ...p1, exceeded: false }, card, { initiator: true, dist: 2 });
+    const exR1DefMods = CHARACTERS.laura.attackStatMods({ ...p1, exceeded: true }, card, { initiator: false, dist: 1 });
+    const exR1InitMods = CHARACTERS.laura.attackStatMods(p1, card, { initiator: true, dist: 1 });
+    // onExceed Pull 1 + Draw 1
+    const eEx = new Engine('laura', 'ryu', () => 0.5);
+    const l1 = eEx.P('p1'), l2 = eEx.P('p2');
+    l1.pos = 2; l2.pos = 4; // dist 2
+    const handBeforeEx = l1.hand.length;
+    CHARACTERS.laura.onExceed(eEx, l1, l2);
+    const distAfterExceed = eEx.range(l1, l2);
+    const drawAfterExceed = l1.hand.length - handBeforeEx;
     // Bolt Charge Boost grantsBeforeAdvance: 1
     const bolt = Engine.createCardInstance('laura', 'laura_bolt_charge', () => e.nextUid());
     p1.hand = [bolt];
@@ -156,26 +165,40 @@ test('Laura: Advantage-turn passive (+1 SPD; +1 POW/+1 SPD in Exceed), Bolt Char
     return {
       sameTurnContinue: !!endRes.sameTurnContinue,
       flagAfterAdvantage,
-      normMods,
-      defMods,
-      exMods,
+      normR1InitMods,
+      normR2InitMods,
+      exR1DefMods,
+      exR1InitMods,
       prevNormSpd: prevNorm.spd,
       prevNormPow: prevNorm.pow,
+      prevNormGrd: prevNorm.grd,
+      prevNormIgnoreGuard: !!prevNorm.ignoreGuard,
       prevExSpd: prevEx.spd,
       prevExPow: prevEx.pow,
+      prevExGrd: prevEx.grd,
+      prevExIgnoreArmor: !!prevEx.ignoreArmor,
+      distAfterExceed,
+      drawAfterExceed,
       boltBoostOk: !!bRes && p1.boostsInPlay.some(b => b.card.key === 'laura_bolt_charge'),
     };
   })()`);
 
   assert.equal(res.sameTurnContinue, true);
   assert.equal(res.flagAfterAdvantage, true);
-  assert.deepEqual(JSON.parse(JSON.stringify(res.normMods)), { spd: 1 });
-  assert.deepEqual(JSON.parse(JSON.stringify(res.defMods)), {});
-  assert.deepEqual(JSON.parse(JSON.stringify(res.exMods)), { pow: 1, spd: 1 });
+  assert.deepEqual(JSON.parse(JSON.stringify(res.normR1InitMods)), { pow: 1, grd: 1, spd: 1 });
+  assert.deepEqual(JSON.parse(JSON.stringify(res.normR2InitMods)), { spd: 1 });
+  assert.deepEqual(JSON.parse(JSON.stringify(res.exR1DefMods)), { pow: 1, grd: 1, ignoreArmor: true });
+  assert.deepEqual(JSON.parse(JSON.stringify(res.exR1InitMods)), { pow: 1, grd: 2, ignoreArmor: true, spd: 1 });
   assert.equal(res.prevNormSpd, 5, 'Preview reflects +1 SPD on Advantage turn');
-  assert.equal(res.prevNormPow, 4);
+  assert.equal(res.prevNormPow, 5, 'Preview reflects +1 POW at Range 1');
+  assert.equal(res.prevNormGrd, 3, 'Preview reflects +1 GRD at Range 1');
+  assert.equal(res.prevNormIgnoreGuard, true, 'Sunset Wheel carries Ignore Guard');
   assert.equal(res.prevExSpd, 5, 'Preview reflects Exceed +1 SPD on Advantage turn');
-  assert.equal(res.prevExPow, 5, 'Preview reflects Exceed +1 POW on Advantage turn');
+  assert.equal(res.prevExPow, 5, 'Preview reflects Exceed +1 POW at Range 1');
+  assert.equal(res.prevExGrd, 4, 'Preview reflects Exceed +2 GRD (Range 1 + Advantage)');
+  assert.equal(res.prevExIgnoreArmor, true, 'Preview reflects Exceed Range 1 Ignore Armor');
+  assert.equal(res.distAfterExceed, 1, 'Laura onExceed Pulls opponent 1 space into Range 1 clinch');
+  assert.equal(res.drawAfterExceed, 1, 'Laura onExceed draws 1 card');
   assert.equal(res.boltBoostOk, true);
 });
 

@@ -9,6 +9,7 @@
 **Cílové hodnocení (`fighter_rating.md`):**
 - **Mechanical Complexity:** **`1.0 ★`** *(nejnižší v celé hře — 0 vlastních zón, 0 tokenů, 0 sezónních mechanik, 0 Character Action tlačítek, **0 vlastních interaktivních promptů**)*
 - **Play Difficulty:** **`1.0 ★`** *(nejpřístupnější pilotování v celé hře — 0 rozsahových slepých míst, 0 sebe-poškození, 0 pastí na ekonomiku ruky, automatická ochrana před deck-outem)*
+- **Status / Reuse Note (2026-12-26):** Kael je prozatím ponechán jako referenční návrh (neimplementován); jednotlivé části jeho návrhu (karty, statové profily, zero-prompt pasivní vzorce) lze v budoucnu znovu použít pro nové tematické bojovníky.
 
 ---
 

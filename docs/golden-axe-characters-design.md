@@ -65,7 +65,7 @@ In *Exceed*, **Gauge → Exceed / Ultras** captures that exact *Golden Axe* asym
 - **Range Coverage:** `R1: 4`, **`R2: 7`, `R3: 6` (true `R2–3` footsies peak)**, `R4: 2`. Keywords: `1` Ignore Armor, `1` Ignore Guard (`3G`), `0` Stun Immunity.
 - **Why True `Footsies` & Anti-Clone:** Unlike `Mai Natsume` (`R2–3` initiator burst + BB Overdrive), `Ryu` (`Action: Move 1` + SF Criticals), `Liu Kang` (Normal rushdown), `Urien` (Push → Life Loss), or `E. Honda` (wall-push Life Loss), Ax Battler turns **spacing control (Push)** directly into **card advantage (`Draw 1`)**—including on `Grasp` when choosing Push—and rewards holding the `R2–4` midrange pocket in Exceed rather than mindless `R1` brawling. `Volcano Eruption` (`2G`) no longer grants `Advantage`, eliminating the v1 autopilot button.
 - **Counterplay:** Stay inside `R1` to deny his Exceed `R2–4` bonus (`+1 POW, +1 GRD`), use movement-immune attacks (`Focus`, `Iron March`) to stop his Push-draw engine, or zone him from `R5+`.
-- **Portrait Direction:** Classic 1989 arcade barbarian in blue loincloth, leather harness & wristbands (bare hands gripping a weathered steel broadsword), golden-brown wind-whipped hair, amber-earth volcanic sparks against `#000000`.
+- **Portrait Direction:** Classic 1989 arcade barbarian with bare muscular chest, royal-blue loincloth & weathered leather waist belt, studded brown leather forearm bracers, bare hands gripping a battle-nicked two-handed steel broadsword in a 12° Dutch-tilt foreshortened cleave, golden-brown wind-whipped hair, and shattering volcanic magma shards against `#000000`.
 
 ---
 
@@ -100,7 +100,7 @@ In *Exceed*, **Gauge → Exceed / Ultras** captures that exact *Golden Axe* asym
   - Capping Exceed at `+1 POW, +1 SPD` (down from `+2 POW, +1 SPD`) and setting `Dragon's Breath` to **`4G` / `7 POW / 3 SPD`** eliminates the v1 railgun: with `0F Sweep` Exceeded it hits `8/6/0/3` (ties `Cross`, loses to `Grasp`, stunnable at `3 GRD`, costs `7G` total across Exceed + Ultra); with `0F Grasp` Exceeded it hits `10/4/0/3` (slow `SPD 4`, easily outsped & stunned).
 - **Anti-Clone Check:** Distinct from `Urien` (Push/Pull mirror-bounce Life Loss + SF Criticals), `Rachel Alucard` (directional Silpheed Action + Range 2–4 shock trap + BB Overdrive), and `Sub-Zero` (`-1 opp SPD` chill aura + MK Fatality). Tyris is the roster's pure **Sustained Potion-Brewing Gauge Engine → `4G` Dragon Finisher**.
 - **Counterplay:** Clear her Sustained Boost with `Dive` (`Tech`), or Stun her modest `GRD 0–2` attacks to strip *both* her Sustained Boosts and her Cleanup Gauge brew in one hit.
-- **Portrait Direction:** Classic crimson-armored Amazon warrior with crimson-gold boots/bracers, bare hands gripping her curved saber, wind-whipped auburn hair, and a blazing miniature **Fire Dragon** flame arc surging across the outer wings against `#000000`.
+- **Portrait Direction:** Canonical 1989 *Golden Axe* Amazon warrior (matching Storm Collectibles equipment reference): crisp white halter bikini top & white briefs with crimson-red edge trim and crossed neck straps (no shoulder pauldrons or metal armor), white forearm bracers with crimson-red trim, bare hands gripping her straight double-edged silver medieval longsword with dark ornate crossguard & gold ricasso filigree, wind-whipped vibrant ginger-auburn hair with bangs, fierce kiai shout, and a roaring **Fire Dragon** flame spirit erupting across the outer wings against `#000000`.
 
 ---
 
@@ -136,7 +136,7 @@ In *Exceed*, **Gauge → Exceed / Ultras** captures that exact *Golden Axe* asym
   - **Canonical Low-Magic Dwarf:** Removed all non-canon healing (`0F Gain 2 Life, Draw 1`) and non-canon `SPD 5` ninja rolls (`Dwarven Roll`), and gave him canonical **3-Pot `1G` + `2G` close-range Thunder Ultras**.
 - **Anti-Clone Check:** Distinct from `Gouken` (defensive hit → `+1 Gauge` & non-attack Life Loss + SF Criticals), `Kenshi` (`R2–4` pocket + `R3+` Reflect + MK Fatality), `Anji` (`{1}` Force `-1 SPD / +2 GRD`), `Hakumen` (`8G` Overdrive), and `Baiken` (`{1} Pull 2` Action).
 - **Counterplay:** `Spike` (`Ignore Armor, Ignore Guard`, `SPD 3`) cleanly stuns his `SPD 2` Specials and denies the counter-swing; `Ignore Armor` grapplers (`Death Adder`) punish his Armor-heavy cards at `R1`; Zoners keep him outside `R3`.
-- **Portrait Direction:** Stocky, broad-shouldered veteran dwarf in emerald-green tunic & horned iron helmet, roaring behind a braided white beard, two-handed grip on a notched double-headed battle-axe crackling with electric cyan-white **Thunder** arcs against `#000000`.
+- **Portrait Direction:** Stocky, broad-shouldered veteran dwarf in emerald-green tunic with rugged leather shoulder trim, brown belt/bracers & riveted horned iron Viking helmet, roaring behind a whipping braided snow-white beard, bare hands swinging a foreshortened notched double-headed battle-axe crackling with electric cyan-white **Thunder** arcs against `#000000`.
 
 ---
 
@@ -171,7 +171,7 @@ In *Exceed*, **Gauge → Exceed / Ultras** captures that exact *Golden Axe* asym
   - **100% Canonical Boss Kit:** Replaced the non-canon `Shield Bash` with **Axe Shoulder Charge**, renamed his ranged fissure to **Golden Axe Shockwave**, upgraded **Wrath of the Golden Axe** to a true **`4G` `R1–1`** boss command-grab climax (`9/2/2/6` → `11/2/2/6` Exceeded, directly calibrated against `Potemkin`'s `4G` `11/0/0/7` and `Zangief`'s `4G` `11/5/0/0`), and priced `Crushing Judgment`'s approach Boost at **`1F`** so his Grappler mobility tax stays intact.
 - **Anti-Clone Check:** Distinct from `Potemkin` (`R1` init `+1/+2 POW & ARM` + GGST Cancel), `Zangief` (`R1` Critical), `Goro` (`+1 ARM` Normals + `{1} Close 2` Action + MK Fatality), `Iron Tager` (`selfMoveCap: 2`), and `E. Honda` (wall-push Life Loss).
 - **Counterplay:** Stay at `R2+` (`Cross` Retreat 3, `Assault` Boost Retreat 4, `Push`) to completely turn off *both* his `Ignore Armor` and Exceed `+2 POW`, or outspeed and Stun his `SPD 2–4` Specials (`Tyrant's Choke Slam` only has `2 GRD`!).
-- **Portrait Direction:** Towering dark-skinned armored giant wearing a horned dark-steel helmet and crimson-trimmed obsidian plate, gripping the blazing two-handed **Golden Axe** overhead with glowing purple-crimson dark fire sparks against `#000000`.
+- **Portrait Direction:** Towering, monstrously muscular dark-bronze warlord boss in a battered dark-steel helmet with two massive curved bull horns (no bat-wings), spiked dark-gunmetal pauldrons, crimson-trimmed barbarian armor & whipping crimson waist sash, lunging asymmetrically in a 12° Dutch-tilt foreshortened smash with the radiant solid-gold **Golden Axe** amid crimson-violet chaos lightning and molten gold sparks against `#000000`.
 
 ---
 

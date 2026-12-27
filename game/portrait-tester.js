@@ -5,12 +5,12 @@
 
 var TESTER_ALT_PORTRAITS = {
   cammy_original: {
-    full: "/assets/portraits/reference/cammy_original_full.jpg",
-    headshot: "/assets/portraits/reference/cammy_original_headshot.jpg",
+    full: "/assets/portraits/reference/cammy_original_full.webp",
+    headshot: "/assets/portraits/reference/cammy_original_headshot.webp",
   },
   cammy_alt: {
-    full: "/assets/portraits/reference/cammy_alt_full.jpg",
-    headshot: "/assets/portraits/reference/cammy_alt_headshot.jpg",
+    full: "/assets/portraits/reference/cammy_alt_full.webp",
+    headshot: "/assets/portraits/reference/cammy_alt_headshot.webp",
   }
 };
 

@@ -1,28 +1,33 @@
 # Analýza archetypů bojovníků & návrh vyvážení Custom rosteru
 
-**Datum:** 2026-12-25 *(aktualizováno z původního 63-bojovníkového auditu ze dne 2026-12-24)*  
+**Datum:** 2026-12-26 *(aktualizováno po Option B předesignování 5 Custom Rushdown bojovníků při `N = 73`)*  
 **Rozsah:** Všech **73** hratelných bojovníků v `game/cards.js` (**41 Official** + **32 Custom** napříč sezónami `Street Fighter`, `Guilty Gear Strive`, `BlazBlue`, `Mortal Kombat` a `Golden Axe`).  
 **Zdroje dat:** `game/cards.js` (`CHARACTERS[key].persona`, statistiky karet, rozsahy, sezónní příznaky), `src/ai/layer3/persona.ts` (`PersonaStyle`, `resolveCharacterPersona`), `tests/roster-consistency.test.ts`, `fighter_rating.md` a `docs/new-fighter-design-and-portraits-guide.md`.
 
 ---
 
-## 1. Exekutivní shrnutí (Verdikt po aktualizaci na `N = 73`)
+## 1. Exekutivní shrnutí (Verdikt po Option B předesignování 5 Custom postav při `N = 73`)
 
-> **Je poměr archetypů v aktuálním 73-bojovníkovém rosteru vyvážený? ANO (`χ² = 7.45`, `p = 0.28 > 0.05`).**
+> **Je poměr archetypů v aktuálním 73-bojovníkovém rosteru vyvážený? ANO — téměř ideálně rovnoměrný (`χ² = 0.93`, `p = 0.99`).**
 
-Oproti původnímu 63-bojovníkovému stavu (`χ² = 28.89` raw / `19.56` efektivně, `p < 0.01 ❌`) byly provedeny tři klíčové kroky:
+Oproti původnímu 63-bojovníkovému stavu (`χ² = 28.89` raw / `19.56` efektivně, `p < 0.01 ❌`) a mezistavu `N = 73` (`χ² = 7.45`, `rushdown 18 = 24.7 %`) byly provedeny čtyři klíčové kroky:
 1. **Implementována Vlna 1 (`+6`):** `Gouken` (`SF counter`), `Kenshi` (`MK counter`), `Kitana` (`MK zoner`), `Mai Natsume` (`BB footsies`), `Urien` (`SF setup`), `Rachel Alucard` (`BB setup`) — uzavřely se **všechny 4 prázdné buňky** hlavních sezón (`SF×Counter`, `MK×Counter`, `MK×Zoner`, `BB×Footsies`).
 2. **Implementován začátečnický kvartet `Golden Axe` (`+4`):** `Ax Battler` (`footsies`), `Tyris Flare` (`setup`), `Gilius Thunderhead` (`counter`), `Death Adder` (`grappler`) — vše s `1.0 ★` komplexitou, čímž se vyrovnala i osa **Archetyp × Náročnost** (`Counter` a `Setup` už nejsou výhradně pro experty).
 3. **Kritický audit a oprava `persona` v `game/cards.js` (`7` postav + trvalý guardrail test):**
    - Doplněna explicitní `persona` pro všechny 4 dříve neanotované oficiální postavy (`bang → mixup`, `ramlethal → footsies`, `ino → mixup`, `may → rushdown`).
    - Překlasifikovány 3 mechanicky jednoznačně špatně označené hybridy: **`goldlewis` (`rushdown → grappler`)**, **`ragna` (`rushdown → footsies`)**, **`rose` (`zoner → counter`)**.
-   - **Kritická zdrženlivost (záměrně ponecháno):** `may` zůstala `rushdown` (kit `Close 3` *Totsugeki* + `Close 2` *Mr. Dolphin* + defenzivní *Goshogawara* reversal, v souladu s `tests/gauntlet-miscalculation-fixes.test.ts`) a `laura` zůstala `rushdown` (0 ARM na 6/7 kartách, *Advantage* speed vortex).
    - Přidán automatický test v `tests/roster-consistency.test.ts` ověřující, že **všech 73 postav má validní explicitní `persona` se skutečnými `signatureKeys`**, každý archetyp leží v pásmu **`9 %–26 %`** a `χ² < 12.59`.
+4. **Option B — plnohodnotné mechanické předesignování 5 Custom `rushdown` postav (`2026-12-26`, bez přidání nových postav či portrétů):**
+   - **`slayer`** (`GG`): `rushdown` → **`counter`** (Dandy counter-hit upír: při obraně Speciály/Ultra `+1 GRD` + `Ignore Armor`, v Exceedu `+1 POW` a lifesteal po nezomráčeném zásahu; `Dandy Step` `+2 SPD` při obraně; `3× gg_focus, gg_sweep`).
+   - **`laura`** (`SF`): `rushdown` → **`grappler`** (Matsuda Jiu-Jitsu klinč grappler: živá Range 1 aura `+1 POW / +1 GRD` + Exceed `Ignore Armor` přes `attackStatModsDynamicRange: true`, `Pull 2` *Thunder Clap*, `Ignore Guard` *Sunset Wheel*, `Pull 1` na *Split River* / *Linear Movement* / `onExceed`).
+   - **`johnnycage`** (`MK`): `rushdown` → **`counter`** (Showman counter-puncher: obranné Speciály/Ultra `+1 GRD` / Exceed `+1 ARM, +1 GRD` + Spotlight Gauge/Advantage při Zásahu jak Lícem nahoru, tak při obraně; `Nut Punch` `+2 SPD` reversal; `Rising Shadow` obranný Boost; `3× Focus, Sweep`).
+   - **`makoto`** (`BB`): `rushdown` → **`counter`** (Tonfa impact counter-brawler: obranné Speciály/Ultra `+1 ARM, +1 GRD`, v Exceedu `+2 POW` při zásahu bez omráčení přes `attackBeforeHook`, opraveny ADR-0020 Boosty a odstraněno `Ignore Guard` z Astral Heat *Planet Crusher*; `3× Focus, Sweep`).
+   - **`juri`** (`SF`): `rushdown` → **`setup`** (Fuha stock setup specialistka: při `≥ 2` uložených Fuha mají Speciály/Ultra `+1 GRD`, mírná kalibrace rychlosti/obrany karet, `3× Cross, Sweep / 1× Assault, Grasp`).
 
 ### Co zůstává k hlídání do budoucna
-- **Tvrdé moratorium na čistý `Rushdown` (`+0`) a `Mix-Up` (`+0`)**, dokud `rushdown` (`18 / 73 = 24.7 %`) a aggro klastr `R+M` (`29 / 73 = 39.7 %`) neklesnou pohodlně pod strop.
-- **Zúžená volitelná Vlna 2 (`+4` místo původních `+6`):** Protože `setup` (`9`) i `footsies` (`10`) už cíle splnily díky *Golden Axe* a *Ragnovi*, jedinými relativně nejtenčími archetypy a hlavními sezónami zůstávají **`Counter` (`7`), `Grappler` (`8`), `MK` (`10`) a `BB` (`12`)** — tj. případně doplnit jen 4 postavy: `Azrael` (`BB counter`), `Jade` (`MK counter`), `Bullet` (`BB grappler`), `Jax Briggs` (`MK grappler`).
-- **`Golden Axe` držet jako kompaktní 4-postavový začátečnický set** (nenutit ho pokrývat všech 7 archetypů za cenu zbytečných `rushdown`/`mixup` postav).
+- **`Rushdown` (`13 / 73 = 17.8 %`) a aggro klastr `R+M` (`24 / 73 = 32.9 %`) jsou nyní zcela vyvážené** — Custom roster má dokonce dokonale ploché rozložení (`5 rushdown, 7 counter, 5 grappler, 5 setup, 4 footsies, 3 mixup, 3 zoner`).
+- **Volitelná budoucí expanze (`MK` a `BB`):** Pokud se v budoucnu přidají další postavy, nejvhodnější jsou **`Grappler`** v `BB` (`1`) nebo `MK` (`1`) či **`Zoner`** v `MK` (`1`), bez přidávání čistého `Rushdown` v `SF`.
+- **`Golden Axe` držet jako kompaktní 4-postavový začátečnický set** (`1.0 ★`).
 
 ---
 
@@ -37,10 +42,10 @@ Kanonický AI systém v `src/ai/layer3/persona.ts` rozlišuje **7 primárních a
 | **`mixup`** | Mobilita, cross-upy (`Advance` za soupeře), teleporty, nepředvídatelné úhly a vysoká rychlost (`SPD`), většinou s nízkou obranou. |
 | **`grappler`** | Dominuje na `Range 1–2` (nebo `2–3` přes `Pull`), vysoký `POW` a `ARM`/`GRD`, pomalejší `SPD`, silné `Critical`/throw odměny. |
 | **`footsies`** | Vyvážený střední dosah (`Range 1–4`), hra o prostor (spacing), whiff-punish a adaptivní přechod mezi útokem a obranou. |
-| **`setup`** | Budování výhody přes více tahů: board tokeny (`Eddie`, `Aegis`, `Lightning Rod`), Continuous Boost motory/armory, pasti nebo manipulace s balíčkem. |
+| **`setup`** | Budování výhody přes více tahů: board tokeny (`Eddie`, `Aegis`, `Lightning Rod`, `Fuha`), Continuous Boost motory/armory, pasti nebo manipulace s balíčkem. |
 | **`counter`** | Obranně-reaktivní styl (`defensiveHabit` vysoko), parry/guard/armor okna, trestání soupeřovy iniciativy a trpělivá ekonomika. |
 
-### Provedené opravy `persona` v `game/cards.js` (2026-12-25)
+### Provedené opravy `persona` a redesigny v `game/cards.js` (2026-12-25 → 2026-12-26)
 
 | Bojovník | Sezóna | Původní stav | Nová explicitní `persona` | Kritické mechanické odůvodnění |
 | :--- | :---: | :---: | :---: | :--- |
@@ -51,41 +56,60 @@ Kanonický AI systém v `src/ai/layer3/persona.ts` rozlišuje **7 primárních a
 | **Goldlewis Dickinson** (`goldlewis`) | GG | `rushdown` `[1, 3]` | **`grappler`** `[1, 3]` (`0.72 / 0.48`) | 6/10 Behemoth Typhoonů má `SPD 2–3` a masivní `GRD 6 / ARM 3` + `Pull` efekty; odstranění `rushdown` brání Student/Warrior AI honit rychlé wake-upy místo obrněných tradeů. |
 | **Ragna the Bloodedge** (`ragna`) | BB | `rushdown` `[1, 2]` | **`footsies`** `[1, 3]` (`0.70 / 0.42`) | All-rounder s `Dead Spike` (`R2–4`), `Blood Scythe` (`GRD 6`), `Gauntlet Hades` (`GRD 4`) a univerzálním lifestealem; `[1, 3]` zahrnuje `Dead Spike`. |
 | **Rose** (`rose`) | SF | `zoner` `[2, 5]` | **`counter`** `[2, 5]` (`0.48 / 0.64`) | Její design doc ji přímo definuje jako *Defensive Counter-Controller*; Innate/Exceed dává čistě obranné `+1 ARM / +1 GRD` a 5/7 karet má dosah `R1–2`/`R1–3` včetně `Soul Reflect`. |
+| **Slayer** (`slayer`) | GG | `rushdown` `[1, 2]` | **`counter`** `[1, 2]` (`0.54 / 0.66`) | **Option B redesign (2026-12-26):** Obranné Speciály/Ultra `+1 GRD` + `Ignore Armor` (`+1 POW` v Exceedu), lifesteal po obraně bez omráčení, `Dandy Step` `+2 SPD` reversal a `3× gg_focus, gg_sweep`. |
+| **Laura** (`laura`) | SF | `rushdown` `[1, 2]` | **`grappler`** `[1, 2]` (`0.68 / 0.48`) | **Option B redesign (2026-12-26):** Dynamická Range 1 aura `+1 POW / +1 GRD` (+ `Ignore Armor` v Exceedu), `Ignore Guard` *Sunset Wheel*, `Pull 2` *Thunder Clap*, `Pull 1` na *Split River* / *Linear Movement* / Exceed. |
+| **Johnny Cage** (`johnnycage`) | MK | `rushdown` `[1, 3]` | **`counter`** `[1, 3]` (`0.50 / 0.66`) | **Option B redesign (2026-12-26):** Obranné Speciály/Ultra `+1 GRD` (`+1 ARM, +1 GRD` v Exceedu), Spotlight Gauge/Advantage při Zásahu Lícem nahoru i při obraně, `Nut Punch` `+2 SPD` reversal, `3× Focus, Sweep`. |
+| **Makoto Nanaya** (`makoto`) | BB | `rushdown` `[1, 2]` | **`counter`** `[1, 2]` (`0.52 / 0.64`) | **Option B redesign (2026-12-26):** Obranné Speciály/Ultra `+1 ARM, +1 GRD`, v Exceedu `+2 POW` při zásahu bez omráčení (`attackBeforeHook`), 5+ DMG Gauge/Life motor, oprava ADR-0020 Boostů a Astral Heat. |
+| **Juri Han** (`juri`) | SF | `rushdown` `[1, 3]` | **`setup`** `[1, 3]` (`0.58 / 0.46`) | **Option B redesign (2026-12-26):** Při `≥ 2` uložených Fuha mají Speciály/Ultra `+1 GRD`, kalibrované rychlosti/obrany karet a `3× Cross, Sweep / 1× Assault, Grasp`. |
 
 ---
 
 ## 3. Poměr archetypů a statistické vyhodnocení (`N = 73`)
 
-### 3.1 Celkový poměr všech 73 bojovníků (63 původně → 73 po Vlně 1, GA a auditu `persona`)
+### 3.1 Celkový poměr všech 73 bojovníků (63 původně → 73 po Vlně 1/GA → 73 po Option B)
 
-Ideální rovnoměrný podíl při 7 archetech je **`14.3 %`** (**`10.43`** bojovníků na archetyp při `N = 73`). Zdravé pásmo v bojové hře typu Exceed je **`9 %–25 %`** na archetyp a `χ² < 12.59` (`p > 0.05`).
+Teoretický rovnoměrný podíl při 7 archetech je **`14.3 %`** (**`10.43`** bojovníků na archetyp při `N = 73`). Pro bojovou hru typu Exceed to však **není povinný ani nejzdravější cíl** (viz §3.4) — přirozenější jsou vážená pásma (**~15–22 %** proaktivní jádro, **~10–15 %** specialisté), zatímco automatický guardrail v `tests/roster-consistency.test.ts` hlídá **`9 %–26 %`** na archetyp, `R+M ≤ 41 %` a `χ² < 12.59` (`p > 0.05`).
 
-| Archetyp | Původní raw (`N = 63`) | Aktuální (`N = 73`) | Podíl (`N = 73`) | Official (41) | Custom (32) | Odchylka od `10.43` | Stav |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
-| **`rushdown`** | 23 (`36.5 %`) | **18** | **24.7 %** | 8 (`19.5 %`) | 10 (`31.3 %`) | +7.6 | **V limitu (`< 25 %`, držet stop-stav)** |
-| **`mixup`** | 9 (`14.3 %`) | **11** | **15.1 %** | 8 (`19.5 %`) | 3 (`9.4 %`) | +0.6 | Vyváženo |
-| **`zoner`** | 10 (`15.9 %`) | **10** | **13.7 %** | 7 (`17.1 %`) | 3 (`9.4 %`) | −0.4 | Vyváženo |
-| **`footsies`** | 6 (`9.5 %`) | **10** | **13.7 %** | 6 (`14.6 %`) | 4 (`12.5 %`) | −0.4 | Vyváženo |
-| **`setup`** | 6 (`9.5 %`) | **9** | **12.3 %** | 5 (`12.2 %`) | 4 (`12.5 %`) | −1.4 | Vyváženo |
-| **`grappler`** | 6 (`9.5 %`) | **8** | **11.0 %** | 4 (`9.8 %`) | 4 (`12.5 %`) | −2.4 | Vyváženo *(kandidát na +2 v BB/MK)* |
-| **`counter`** | 3 (`4.8 %`) | **7** | **9.6 %** | 3 (`7.3 %`) | 4 (`12.5 %`) | −3.4 | Vyváženo *(kandidát na +2 v BB/MK)* |
-| **Celkem** | **63** (`χ² = 28.89 ❌`) | **73** | **100 %** | **41** | **32** | **`χ² = 7.45`** | **Vyváženo (`p = 0.28 ✅`)** |
+| Archetyp | Původní raw (`N = 63`) | Před Option B (`N = 73`) | Aktuální (`N = 73`) | Podíl (`N = 73`) | Official (41) | Custom (32) | Odchylka od `10.43` | Stav |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| **`rushdown`** | 23 (`36.5 %`) | 18 (`24.7 %`) | **13** | **17.8 %** | 8 (`19.5 %`) | 5 (`15.6 %`) | +2.6 | **Vyváženo ✅** |
+| **`mixup`** | 9 (`14.3 %`) | 11 (`15.1 %`) | **11** | **15.1 %** | 8 (`19.5 %`) | 3 (`9.4 %`) | +0.6 | **Vyváženo ✅** |
+| **`zoner`** | 10 (`15.9 %`) | 10 (`13.7 %`) | **10** | **13.7 %** | 7 (`17.1 %`) | 3 (`9.4 %`) | −0.4 | **Vyváženo ✅** |
+| **`footsies`** | 6 (`9.5 %`) | 10 (`13.7 %`) | **10** | **13.7 %** | 6 (`14.6 %`) | 4 (`12.5 %`) | −0.4 | **Vyváženo ✅** |
+| **`setup`** | 6 (`9.5 %`) | 9 (`12.3 %`) | **10** | **13.7 %** | 5 (`12.2 %`) | 5 (`15.6 %`) | −0.4 | **Vyváženo ✅** |
+| **`counter`** | 3 (`4.8 %`) | 7 (`9.6 %`) | **10** | **13.7 %** | 3 (`7.3 %`) | 7 (`21.9 %`) | −0.4 | **Vyváženo ✅** |
+| **`grappler`** | 6 (`9.5 %`) | 8 (`11.0 %`) | **9** | **12.3 %** | 4 (`9.8 %`) | 5 (`15.6 %`) | −1.4 | **Vyváženo ✅** |
+| **Celkem** | **63** (`χ² = 28.89 ❌`) | **73** (`χ² = 7.45`) | **73** | **100 %** | **41** | **32** | **`χ² = 0.93`** | **Téměř ideální (`p = 0.99 ✅`)** |
 
 ### 3.2 Matice `Sezóna × Archetyp` (`N = 73`, 100 % explicitní `persona`)
 
 | Sezóna | Celkem (Off / Cust) | `rushdown` | `zoner` | `mixup` | `grappler` | `footsies` | `setup` | `counter` |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Street Fighter (`SF`)** | **26** (12 / 14) | 8 | 4 | 5 | 3 | 2 | 2 | **2** ✅ |
-| **Guilty Gear (`GG`)** | **21** (20 / 1) | 5 | 3 | 3 | 2 | 3 | 3 | 2 |
-| **BlazBlue (`BB`)** | **12** (9 / 3) | 2 | 2 | 2 | 1 | **2** ✅ | 2 | 1 |
-| **Mortal Kombat (`MK`)** | **10** (0 / 10) | 3 | **1** ✅ | 1 | 1 | 2 | 1 | **1** ✅ |
+| **Street Fighter (`SF`)** | **26** (12 / 14) | 6 | 4 | 5 | **4** ✅ | 2 | **3** ✅ | 2 |
+| **Guilty Gear (`GG`)** | **21** (20 / 1) | 4 | 3 | 3 | 2 | 3 | 3 | **3** ✅ |
+| **BlazBlue (`BB`)** | **12** (9 / 3) | 1 | 2 | 2 | 1 | 2 | 2 | **2** ✅ |
+| **Mortal Kombat (`MK`)** | **10** (0 / 10) | 2 | 1 | 1 | 1 | 2 | 1 | **2** ✅ |
 | **Golden Axe (`GA`, Core 1.0★)** | **4** (0 / 4) | 0 | 0 | 0 | 1 | 1 | 1 | 1 |
-| **Celkem** | **73** (41 / 32) | **18** | **10** | **11** | **8** | **10** | **9** | **7** |
+| **Celkem** | **73** (41 / 32) | **13** | **10** | **11** | **9** | **10** | **10** | **10** |
 
 ### 3.3 Makro-klastry (taktický profil rosteru při `N = 73`)
-- **Agresivní close-range (`Rushdown + Mix-Up`):** `29 / 73` (**39.7 %**; pokles z původních `50.8 %` raw; u Custom `13 / 32 = 40.6 %` oproti původním `59.1 %`).
+- **Agresivní close-range (`Rushdown + Mix-Up`):** `24 / 73` (**32.9 %**; pokles z původních `50.8 %` raw a `39.7 %` před Option B; u Custom `8 / 32 = 25.0 %`).
 - **Prostor & kontrola (`Zoner + Footsies`):** `20 / 73` (**27.4 %**; u Custom `7 / 32 = 21.9 %`).
-- **Taktická / specializovaná osa (`Grappler + Setup + Counter`):** `24 / 73` (**32.9 %**; nárůst z `25.4 %`; u Custom rovnoměrných `12 / 32 = 37.5 %`, přesně `4 + 4 + 4`).
+- **Taktická / specializovaná osa (`Grappler + Setup + Counter`):** `29 / 73` (**39.7 %**; nárůst z `25.4 %`; u Custom `17 / 32 = 53.1 %`, čímž Custom roster přesně vyvažuje oficiální náklon k `Rushdown + Mix-Up`).
+
+### 3.4 Filozofie rovnováhy: Proč není nutný (ani přirozený) přesně stejný počet archetypů
+Těsná blízkost k poměru `1/7` (`χ² = 0.93`) po Option B je užitečný vedlejší výsledek odlehčení přetíženého `Rushdownu`, **nikoli** trvalý cíl, který by bylo nutné silou udržovat u budoucích postav:
+
+1. **Oficiální roster i samotný žánr jsou přirozeně asymetrické:** I **41 oficiálních bojovníků** v Exceed má přirozené rozvrstvení ve prospěch proaktivních stylů (`Rushdown 8, Mix-Up 8, Zoner 7, Footsies 6`) oproti užším specialistům (`Setup 5, Grappler 4, Counter 3`) — stejně jako předlohy *Street Fighter*, *Guilty Gear*, *BlazBlue* a *Mortal Kombat*.
+2. **Designový prostor, tempo zápasů a apel na hráče:**
+   - *Designový prostor:* Proaktivní archetypy (`Rushdown`, `Mix-Up`, `Footsies`) unesou více mechanicky odlišných sad, aniž by působily jako klony.
+   - *Zdraví matchupů a mirrorů:* Příliš mnoho pasivních `Counterů` vytváří pomalé patové duely (*Counter vs. Counter*), příliš mnoho `Grapplerů` činí zápasy extrémně výkyvovými kolem `Range 1` a nadbytek `Setup` postav zbytečně zvyšuje pravidlovou složitost celého rosteru.
+   - *Preference hráčů:* Většina hráčů přirozeně sahá po intuitivních proaktivních stylech a specialisty bere jako výraznou protihru či koření.
+3. **Vážená zdravá pásma místo matematického `1/7` (`14.3 %`):**
+   - **Proaktivní jádro (`rushdown`, `mixup`, `footsies`, `zoner`):** cílové pásmo **~15–22 %** na archetyp.
+   - **Specializované styly (`grappler`, `setup`, `counter`):** cílové pásmo **~10–15 %** na archetyp.
+   - **Co skutečně hlídat:** Nepotřebujeme rovnat všech 7 přihrádek na stejné číslo — stačí bránit **hladovění** (např. dřívější `3` `Countery` nebo prázdné sezónní buňky a absence začátečnických variant) a **přehušťování / klonování** (`> 26 %` u jednoho archetypu nebo `Rushdown + Mix-Up > 41 %`, což hlídá `tests/roster-consistency.test.ts`).
+4. **Kanonická identita má přednost před statistikou:** Redesign 5 postav v Option B dával smysl hlavně proto, že přirozeně odpovídal jejich bojové identitě (Laura jako BJJ klinč grappler, Juri přes zásoby Fuha, Slayer/Makoto/Johnny Cage jako counter-puncher/parry sady) a vyřešil tlačenici v `Rushdownu`. Do budoucna má při návrhu nových postav vést **věrnost postavě, odlišitelnost mechanik a pestrost obtížnosti** uvnitř vážených pásem, nikoli honba za `χ² ≈ 0`.
 
 ---
 
@@ -189,13 +213,13 @@ Ideální rovnoměrný podíl při 7 archetech je **`14.3 %`** (**`10.43`** bojo
 ## 5. Stav expanzního plánu (`63 → 73` hotovo, volitelná zúžená Vlna 2 `73 → 77`)
 
 ### Co už bylo splněno
-- ✅ **Audit `persona` (`73 / 73` explicitně + `tests/roster-consistency.test.ts` guardrail):** `χ²` kleslo na **`7.45` (`p = 0.28`)**, každý archetyp leží v pásmu `9.6 %–24.7 %`.
-- ✅ **Vlna 1 (`+6`):** `Gouken`, `Kenshi`, `Kitana`, `Mai Natsume`, `Urien`, `Rachel Alucard` — všechny 4 nulové buňky hlavních sezón jsou odstraněny.
-- ✅ **Golden Axe (`+4`):** `Ax Battler` (`footsies`), `Tyris Flare` (`setup`), `Gilius Thunderhead` (`counter`), `Death Adder` (`grappler`) — vše `1.0 ★` začátečnický profil.
+- ✅ **Audit `persona` (`73 / 73` explicitně + `tests/roster-consistency.test.ts` guardrail):** Všech 73 postav má validní explicitní `persona`; test hlídá pásmo **`9 %–26 %`**, aggro klastr **`≤ 41 %`** a `χ² < 12.59`.
+- ✅ **Vlna 1 (`+6`) + Golden Axe (`+4`):** `Gouken`, `Kenshi`, `Kitana`, `Mai Natsume`, `Urien`, `Rachel Alucard` a začátečnický kvartet `Golden Axe` (`1.0 ★`) uzavřely všechny 4 nulové buňky hlavních sezón i mezeru v obtížnosti specialistů.
+- ✅ **Option B (`5` Custom redesignů):** `Slayer`, `Laura`, `Johnny Cage`, `Makoto Nanaya` a `Juri Han` přesunuli těžiště z přehuštěného `Rushdownu` (`18 → 13 = 17.8 %`) do `Counter` (`10`), `Grappler` (`9`) a `Setup` (`10`) při `χ² = 0.93` (`p = 0.99`).
 
 ### Aktualizovaná pravidla pro případnou další expanzi
-1. **Žádný nový čistý `Rushdown` ani `Mix-Up` (`+0`)** — aggro klastr je přesně na hraně (`39.7 %`).
-2. **Zúžená Vlna 2 (`+4` místo původních `+6`):** `Setup` (`9`) i `Footsies` (`10`) jsou již naplněny; prioritou pro volitelné rozšíření na `77` bojovníků jsou čistě **`+2 Counter`** (`Azrael` [BB], `Jade` [MK]) a **`+2 Grappler`** (`Bullet` [BB], `Jax Briggs` [MK]), což zároveň dotáhne `BB → 14` a `MK → 12`. `Bedman?` a `Johnny` zůstávají volitelní pouze pokud chcete zvýšit podíl Custom postav v `GG`.
+1. **Řídit se váženými pásmy (§3.4), ne rovností `1/7`:** Proaktivní archetypy držet v přirozeně vyšším pásmu (`~15–22 %`) a specialisty v pásmu (`~10–15 %`) při dodržení testových limitů (`9 %–26 %`, `R+M ≤ 41 %`, `χ² < 12.59`).
+2. **Priorita pro případné rozšíření (`MK` a `BB`):** Největší sezónní mezery jsou už jen v **`BB` (`12`)** a **`MK` (`10`)** — ideálně **`+1~2 Grappler`** (`Bullet` [BB], `Jax Briggs` [MK]) nebo podle potřeby unikátní mechaniky (`Zoner` / `Setup` / `Footsies`) tam, kde postava přináší nový herní háček bez duplikování stávajících sad.
 3. **Vyvažovat i `Archetyp × Play Difficulty`:** U budoucích `Counter` a `Grappler` postav cílit na střední náročnost (`2.5–3.0 ★`) místo dalších `4.0+ ★` zdrojových pastí.
 4. **Soulad s pravidly repozitáře (`docs/new-fighter-design-and-portraits-guide.md`):** 30 karet v hlavním balíčku, `3/1` Normal split bez `0`-copy cutů, 6-osý Anti-Clone test.
 
@@ -293,27 +317,51 @@ Ideální rovnoměrný podíl při 7 archetech je **`14.3 %`** (**`10.43`** bojo
 
 ---
 
-## 6. Porovnání „Před vs. Dnes vs. Volitelná zúžená Vlna 2“ (`63 → 73 → 77`)
+## 6. Porovnání „Před vs. Po Option B vs. Volitelné rozšíření“ (`63 → 73 → 75`)
 
 ### 6.1 Distribuce archetypů (vše explicitní `persona`)
 
-| Archetyp | Výchozí raw (`N = 63`) | **Aktuální (`N = 73`) ✅** | Volitelná zúžená Vlna 2 (`+4`, `N = 77`) | Custom (`22 → 32 → 36`) |
-| :--- | :---: | :---: | :---: | :---: |
-| **`rushdown`** | 23 (`36.5 %`) | **18 (`24.7 %`)** | 18 (`23.4 %`) | `10 → 10 → 10` (`27.8 %`) |
-| **`mixup`** | 9 (`14.3 %`) | **11 (`15.1 %`)** | 11 (`14.3 %`) | `3 → 3 → 3` (`8.3 %`) |
-| **`zoner`** | 10 (`15.9 %`) | **10 (`13.7 %`)** | 10 (`13.0 %`) | `3 → 3 → 3` (`8.3 %`) |
-| **`footsies`** | 6 (`9.5 %`) | **10 (`13.7 %`)** | 10 (`13.0 %`) | `2 → 4 → 4` (`11.1 %`) |
-| **`setup`** | 6 (`9.5 %`) | **9 (`12.3 %`)** | 9 (`11.7 %`) | `1 → 4 → 4` (`11.1 %`) |
-| **`grappler`** | 6 (`9.5 %`) | **8 (`11.0 %`)** | **10 (`13.0 %`)** | `3 → 4 → 6` (`16.7 %`) |
-| **`counter`** | 3 (`4.8 %`) | **7 (`9.6 %`)** | **9 (`11.7 %`)** | `0 → 4 → 6` (`16.7 %`) |
-| **Chi-kvadrát (`χ²`, `df=6`)** | `28.89` *(p < 0.01 ❌)* | **`7.45` *(p = 0.28 ✅)*** | **`5.64` *(p = 0.46 ✅)*** | — |
-| **Aggro klastr (`R + M`)** | `50.8 %` | **`39.7 %`** | **`37.7 %`** | `59.1 % → 40.6 % → 36.1 %` |
+| Archetyp | Výchozí raw (`N = 63`) | Před Option B (`N = 73`) | **Aktuální po Option B (`N = 73`) ✅** | Volitelné `+2 Grappler` (`N = 75`) | Custom (`22 → 32 → 34`) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **`rushdown`** | 23 (`36.5 %`) | 18 (`24.7 %`) | **13 (`17.8 %`)** | 13 (`17.3 %`) | `10 → 5 → 5` (`14.7 %`) |
+| **`mixup`** | 9 (`14.3 %`) | 11 (`15.1 %`) | **11 (`15.1 %`)** | 11 (`14.7 %`) | `3 → 3 → 3` (`8.8 %`) |
+| **`zoner`** | 10 (`15.9 %`) | 10 (`13.7 %`) | **10 (`13.7 %`)** | 10 (`13.3 %`) | `3 → 3 → 3` (`8.8 %`) |
+| **`footsies`** | 6 (`9.5 %`) | 10 (`13.7 %`) | **10 (`13.7 %`)** | 10 (`13.3 %`) | `2 → 4 → 4` (`11.8 %`) |
+| **`setup`** | 6 (`9.5 %`) | 9 (`12.3 %`) | **10 (`13.7 %`)** | 10 (`13.3 %`) | `1 → 5 → 5` (`14.7 %`) |
+| **`counter`** | 3 (`4.8 %`) | 7 (`9.6 %`) | **10 (`13.7 %`)** | 10 (`13.3 %`) | `0 → 7 → 7` (`20.6 %`) |
+| **`grappler`** | 6 (`9.5 %`) | 8 (`11.0 %`) | **9 (`12.3 %`)** | **11 (`14.7 %`)** | `3 → 5 → 7` (`20.6 %`) |
+| **Chi-kvadrát (`χ²`, `df=6`)** | `28.89` *(p < 0.01 ❌)* | `7.45` *(p = 0.28 ✅)* | **`0.93` *(p = 0.99 ✅)*** | **`0.69` *(p = 0.99 ✅)*** | — |
+| **Aggro klastr (`R + M`)** | `50.8 %` | `39.7 %` | **`32.9 %`** | **`32.0 %`** | `59.1 % → 25.0 % → 23.5 %` |
 
 ---
 
 ## 7. Aktuální stav kroků
 
 1. ✅ **Hotovo — Hygiene & kritický audit `persona`:** Všech `73` postav v `game/cards.js` má explicitní `persona` (`bang`, `may`, `ramlethal`, `ino` doplněny; `goldlewis → grappler`, `ragna → footsies`, `rose → counter`), hlídáno trvalým testem v `tests/roster-consistency.test.ts`.
-2. ✅ **Hotovo — Vlna 1 (`+6`) + Golden Axe (`+4`):** Všech `28` buněk v matici `4 hlavní sezóny × 7 archetypů` je obsazeno a `χ² = 7.45` (`p = 0.28`).
-3. **Volitelný další krok — Zúžená Vlna 2 (`+4`):** Pokud budete chtít dotáhnout `MK → 12` a `BB → 14`, přidejte pouze **`Azrael` (`BB counter`) → `Jade` (`MK counter`) → `Bullet` (`BB grappler`) → `Jax Briggs` (`MK grappler`)** (`Bedman?` a `Johnny` jen při zájmu o další Custom `GG`).
+2. ✅ **Hotovo — Vlna 1 (`+6`) + Golden Axe (`+4`) + Option B (`5` redesignů):** Všech `28` buněk v matici `4 hlavní sezóny × 7 archetypů` je obsazeno, `Rushdown` klesl na `17.8 %`, `χ² = 0.93` (`p = 0.99`).
+3. **Zásada pro další vývoj:** Nesnažit se o nucenou `1/7` paritu (`14.3 %`) — držet proaktivní archetypy v pásmu **~15–22 %** a specialisty v pásmu **~10–15 %** a nechávat vést **kanonickou identitu a herní jedinečnost** (případné další přírůstky směrovat prioritně do méně početných sezón `MK` / `BB`, např. `Bullet` nebo `Jax Briggs`).
 4. **Ověření každého nového bojovníka:** `npm test` (včetně persona/balance guardrailu v `tests/roster-consistency.test.ts`) + `Balance Gauntlet` (`node scripts/benchmark-ai.mjs --mode=balance --fighters=<key> --runs=5 --rollouts=64`, cíl `40 %–60 %` WR, `0` illegal fallbacks).
+
+---
+
+## 8. Návrh expanze *Final Fight* (`+9`) & *Streets of Rage* (`+10`) (`N = 73 → 92`, pouze design MD)
+
+Kompletní kartové a mechanické specifikace všech **19** postav z příručky `Final_Fight___Streets_of_Rage_Guide_8eb04603.md` byly zpracovány do dvou samostatných návrhových dokumentů:
+- **[`docs/final-fight-characters-design.md`](./final-fight-characters-design.md)** (`9` postav, Core Exceed pravidla, komplexita **`1.5 ★½ – 2.0 ★★`** na úrovni Ryua): `Mike Haggar` (`grappler`), `Cody Travers` (`footsies`), `Guy` (`rushdown`), `Maki Genryusai` (`mixup`), `Poison` (`zoner`), `Andore / Hugo` (`grappler`), `Abigail` (`setup`), `Sodom` (`footsies`), `Belger` (`zoner`).
+- **[`docs/streets-of-rage-characters-design.md`](./streets-of-rage-characters-design.md)** (`10` postav, hlubší *SoR 2–4* mechaniky, komplexita **`2.0 ★★ – 3.5 ★★★½`**): `Axel Stone` (`rushdown`), `Blaze Fielding` (`footsies`), `Adam Hunter` (`counter`), `Max Thunder` (`grappler`), `Eddie "Skate" Hunter` (`mixup`), `Roo (Victy)` (`mixup`), `Ash` (`rushdown`), `Mr. X` (`setup`), `Shiva` (`counter`), `Electra` (`zoner`).
+
+### Dodržení doporučeného poměru archetypů (`+19` samostatně i při `N = 92`)
+
+| Archetyp | Aktuální (`N = 73`) | Final Fight (`9`) | Streets of Rage (`10`) | Vlna FF+SoR (`19`) | Po implementaci (`N = 92`) | Cílové pásmo (§3.4) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`rushdown`** | 13 (`17.8 %`) | 1 (`guy`) | 2 (`axel`, `ash`) | **3 (`15.8 %`)** | **16 (`17.4 %`)** | ~15–22 % ✅ |
+| **`mixup`** | 11 (`15.1 %`) | 1 (`maki`) | 2 (`skate`, `roo`) | **3 (`15.8 %`)** | **14 (`15.2 %`)** | ~15–22 % ✅ |
+| **`footsies`** | 10 (`13.7 %`) | 2 (`cody`, `sodom`) | 1 (`blaze`) | **3 (`15.8 %`)** | **13 (`14.1 %`)** | ~15–22 % ✅ |
+| **`zoner`** | 10 (`13.7 %`) | 2 (`poison`, `belger`) | 1 (`electra`) | **3 (`15.8 %`)** | **13 (`14.1 %`)** | ~15–22 % ✅ |
+| **`grappler`** | 9 (`12.3 %`) | 2 (`haggar`, `hugo`) | 1 (`maxthunder`) | **3 (`15.8 %`)** | **12 (`13.0 %`)** | ~10–15 % ✅ |
+| **`setup`** | 10 (`13.7 %`) | 1 (`abigail`) | 1 (`mrx`) | **2 (`10.5 %`)** | **12 (`13.0 %`)** | ~10–15 % ✅ |
+| **`counter`** | 10 (`13.7 %`) | 0 | 2 (`adam`, `shiva`) | **2 (`10.5 %`)** | **12 (`13.0 %`)** | ~10–15 % ✅ |
+| **Souhrn / Kontrola** | `χ² = 0.93` | **9** | **10** | **`R+M = 31.6 %`** | **`χ² = 0.98` (`p = 0.99`), `R+M = 32.6 %`** | `9–26 %`, `R+M ≤ 41 %`, `Cust R ≤ 32 %` (`15.7 %`) ✅ |
+
+- **Bonus Crossover Box (`+2`: `Rolento` [FF `setup`] + `Jet` [SoR `zoner`], inspirováno `Exceed_Crossover_Box_43514ea0.md`):** Při zahrnutí obou bonusových postav (`N = 73 → 94`) klesne **`χ²` ještě níž na `0.87` (`p = 0.99`)** (`zoner 14 = 14.9 %`, `setup 13 = 13.8 %`, `R+M = 31.9 %`, `Cust R = 15.1 %`), a oba dokumenty přebírají klíčové mechanické nápady (*Haggar* corner-herding & *Mega Crash*, *Poison* `±1 RNG` shift, *Max Thunder* Green-Health bank + *Iron Curtain*, *Mr. X* dvoufázový *The Throne → Off the Throne*, a volitelný režim *Street Drops*).
+

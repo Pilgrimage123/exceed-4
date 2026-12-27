@@ -116,9 +116,9 @@ test('Wave 1 roster registration, 30-card decks, 3/1 Normal splits, seasons, arc
     };
   })()`);
 
-  assert.equal(res.totalFighters, 73);
-  assert.equal(res.uniqueCplxRanks, 73);
-  assert.equal(res.uniqueDiffRanks, 73);
+  assert.equal(res.totalFighters, 94);
+  assert.equal(res.uniqueCplxRanks, 94);
+  assert.equal(res.uniqueDiffRanks, 94);
 
   for (const k of WAVE1_KEYS) {
     const f = res.out[k];

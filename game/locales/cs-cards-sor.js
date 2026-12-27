@@ -1,0 +1,158 @@
+// Czech ('cs') Locale Overlay — Streets of Rage Roster (11 fighters, 77 cards)
+(function () {
+  if (typeof I18n === 'undefined') return;
+  I18n.registerLocale('cs', {
+    characters: {
+      axel: {
+        blurb: 'Bývalý detektiv z Wood Oak City a ohnivý rváč. Spojuje tlak akcí Postup s Úderem a obnovuje Zelené zdraví, kdykoliv ustojí zásah a vrátí ho Speciálem nebo Ultra útokem.',
+        innateText: 'Základní — Akce: Postup 1, potom Úder. Po Úderu, v němž jsi zasáhl Speciálním nebo Ultra útokem a dříve v témže Úderu utrpěl poškození, získej 1 Život.',
+        exceedText: 'Exceed — Při aktivaci Exceedu Přiblížení 2 a dober 1 kartu. Akce: Postup 2, potom Úder s +1 Síla. Po Úderu, v němž jsi zasáhl Speciálním nebo Ultra útokem a dříve v témže Úderu utrpěl poškození, získej 2 Životy.',
+        actionLabel: 'Postup 1, potom Úder',
+        actionLabelExceeded: 'Postup 2, potom Úder (+1 Síla)',
+      },
+      blaze: {
+        blurb: 'Hbitá mistryně juda zaměřená na neutrální boj a přerušování chvatů. Ignoruje odtlačení z Normálních útoků, při obraně si kupuje Rychlost i Obranu a po zásahu určuje vzdálenost.',
+        innateText: 'Základní — Při vyložení v obraně smíš utratit {1} Energii za +1 Rychlost a +1 Obrana. Normální útoky soupeře tě nemohou Odtlačit ani Přitáhnout.',
+        exceedText: 'Exceed — Při aktivaci Exceedu dober 1 kartu a můžeš se pohnout až o 1 pole. Při vyložení v obraně smíš utratit {1} Energii za +1 Rychlost a +2 Obrana. Po zásahu tvým Speciálním nebo Ultra útokem smíš Odtlačit 1 nebo Přitáhnout 1 (ne přes sebe).',
+      },
+      adam: {
+        blurb: 'Disciplinovaný detektiv a přesný boxerský protiútočník. Odolává náletům za silnou Obranou a trestá jakýkoliv pohyb soupeře před úderem drtivým bonusem +2 Síla.',
+        innateText: 'Základní — Když se bráníš v Úderu, tvé Speciální a Ultra útoky mají +1 Obrana. Pokud se soupeř v témže Úderu dříve pohnul, tvé Speciální a Ultra útoky mají +2 Síla.',
+        exceedText: 'Exceed — Při aktivaci Exceedu dober 1 kartu a Odtlačení 1. Když se bráníš v Úderu, tvé Speciální a Ultra útoky mají +1 Zbroj a +1 Obrana. Pokud se soupeř v témže Úderu dříve pohnul, tvé Speciální a Ultra útoky mají +2 Síla a +1 Rychlost.',
+      },
+      maxthunder: {
+        blurb: 'Mocný wrestler hrající na Zelené zdraví. Investuje vlastní Životy do průrazu na Dosah 1, léčí je přeskokovými chvaty a v režimu Iron Curtain zesiluje každý ustátý zásah.',
+        innateText: 'Základní — Kdykoliv zaplatíš Život za efekt karty nebo Posílení, ulož toto množství jako Zelené zdraví (max. 4). Při zásahu Speciálním nebo Ultra útokem na Dosahu 1 se vyléčíš o celé Zelené zdraví a smíš provést Postup 1 přes soupeře nebo Odtlačení 1. Při Omráčení o všechno Zelené zdraví přijdeš.',
+        exceedText: 'Exceed — Při aktivaci Exceedu Přiblížení 2 a dober 1 kartu. Tvé Speciální a Ultra útoky na Dosahu 1 mají +1 Síla a +1 Zbroj. Kdykoliv utrpíš poškození bez Omráčení, ihned proveď Postup 1 a tvůj příští útok má +2 Síla.',
+      },
+      skate: {
+        blurb: 'Hyperaktivní jezdec na kolečkových bruslích s nepřekonatelným pohybem o 2 pole. Projíždí skrz soupeře během Úderu pro bonusy +Síla/+Rychlost, ale nízká Obrana trestá chyby.',
+        innateText: 'Základní — Akce: Pohni se až o 2 pole (smíš projít přes soupeře). Kdykoliv během Úderu projdeš přes soupeře, tvůj útok má +1 Síla a +1 Rychlost.',
+        exceedText: 'Exceed — Při aktivaci Exceedu Postup 2 (smíš projít) a dober 1 kartu. Akce: Pohni se až o 2 pole (smíš projít) a dober 1 kartu. Kdykoliv během Úderu projdeš přes soupeře, tvůj útok má +2 Síla a +1 Rychlost.',
+        actionLabel: 'Pohyb až o 2',
+        actionLabelExceeded: 'Pohyb až o 2 a dober 1',
+      },
+      roo: {
+        blurb: 'Boxující klokaní trikster s rychlým Exceedem za 2 karty z Ukazatele. Kombinuje naznačený pohyb před odhalením, skákavý Dosah 1/3 i záměrné Wild Swing útoky.',
+        innateText: 'Základní — Při vyložení, když zahajuješ, smíš utratit {1} Energii a pohnout se o 1 pole před odhalením. Při Wild Swingu má tvůj útok +1 Síla a +1 Rychlost.',
+        exceedText: 'Exceed — Při aktivaci Exceedu dober 1 kartu a pohni se až o 2 pole. Při vyložení, když zahajuješ, smíš utratit {1} Energii a pohnout se o 1 pole před odhalením. Při Wild Swingu nebo pokud jsi v tomto Úderu prošel přes soupeře, má tvůj útok +2 Síla a +1 Rychlost.',
+      },
+      ash: {
+        blurb: 'Extrémní skleněné dělo na Dosahu 1 přímo z Bare Knuckle III. Téměř celá sada míří na kontakt s obrovskou silou a rychlostí za cenu nízké Obrany a popálení v Exceedu.',
+        innateText: 'Základní — Tvé Speciální a Ultra útoky na Dosahu 1 mají +2 Síla, +1 Rychlost a −1 Obrana (min. 0).',
+        exceedText: 'Exceed — Při aktivaci Exceedu Přiblížení 2 a dober 1 kartu. Tvé Speciální a Ultra útoky na Dosahu 1 mají +2 Síla, +2 Rychlost, Ignoruje Zbroj a −1 Obrana (min. 0). Po každém Úderu, ve kterém jsi minul nebo byl Omráčen, ztratíš 1 Život.',
+      },
+      mrx: {
+        blurb: 'Dvoufázový boss Syndikátu: zpočátku brzdí soupeře za Trvalými posíleními a Poskoky, pak v Exceedu opustí trůn a obětuje vše na stole pro drtivý tah s samopalem.',
+        innateText: 'Základní — Akce: Polož 1 žeton Poskoka Syndikátu na pole do Dosahu 2 od sebe (max. 2 na ploše). Když soupeř vstoupí nebo je Odtlačen/Přitažen na Poskoka, odstraň ho a soupeř zahodí 1 kartu (nebo ztratí 1 Život při prázdné ruce).',
+        exceedText: 'Exceed — Při aktivaci Exceedu zahoď všechna aktivní Trvalá posílení ve hře i všechny Poskoky; za každou odstraněnou (max. 3) získej +1 Síla a +1 Rychlost pro tento tah, Přiblížení 2 a dober 1 kartu. V Exceedu mají tvé Speciální a Ultra útoky na Dosahu 1–4 +1 Síla a +1 Rychlost.',
+        actionLabel: 'Položit Poskoka (Dosah 2)',
+      },
+      shiva: {
+        blurb: 'Mistr bojových umění, který mění obranné vítězství na Rychlost v devastující protiúdery. Překonání soupeřovy Rychlosti v obraně přidává +2 Síla a Výhodu.',
+        innateText: 'Základní — Když se bráníš v Úderu a tvá odhalená Rychlost je přísně vyšší než soupeřova, tvůj Speciální nebo Ultra útok má +2 Síla a Zásah: Získej Výhodu.',
+        exceedText: 'Exceed — Při aktivaci Exceedu dober 1 kartu a Přiblížení 1. Když se bráníš v Úderu, tvé Speciální a Ultra útoky mají +1 Rychlost a +1 Obrana a při přísně vyšší Rychlosti také +2 Síla a Zásah: Získej Výhodu.',
+      },
+      electra: {
+        blurb: 'Vysokonapěťová bojovnice s bičem ze Syndikátu. Ovládá Dosah 2–5 interaktivními tahy Odtlačení/Přitažení a při zásahu vysává soupeřovu ruku i Ukazatel.',
+        innateText: 'Základní — Jednou za Úder, když tvůj Speciální nebo Ultra útok zasáhne na Dosahu 2–4, soupeř zahodí 1 kartu z ruky (nebo ztratí 1 z Ukazatele, pokud má prázdnou ruku).',
+        exceedText: 'Exceed — Při aktivaci Exceedu Odtlačení 2 a dober 1 kartu. Jednou za Úder, když tvůj Speciální nebo Ultra útok zasáhne na Dosahu 2–5, soupeř zahodí 1 kartu z ruky a ztratí 1 z Ukazatele (je-li to možné).',
+      },
+      jet: {
+        blurb: 'Vzdušný zoner s jetpackem ze SoR 2. Střídá nálety s Ústupem, díky němuž se vznáší nad neposílenými Normály Dosahu 1, a v Exceedu přeskočí soupeře z každého rohu.',
+        innateText: 'Základní — Kdykoliv během Úderu nebo Posílení provedeš Ústup, vzneseš se do vzduchu až do konce příštího tahu soupeře. Ve vzduchu tě neposílené Normální útoky s Dosahem 1 bez pohybu minou a tvé Speciální a Ultra útoky mají +1 Rychlost.',
+        exceedText: 'Exceed — Při aktivaci Exceedu Ústup 2 a dober 1 kartu. Jsi trvale Ve vzduchu a kdykoliv bys ustoupil v rohu (Pole 1 nebo 9), smíš místo toho postoupit přes soupeře až o 3 pole.',
+      },
+    },
+    cards: {
+      // Axel Stone
+      axel_grand_upper: { name: 'Grand Upper', text: 'Před: Postup 2.\nZásah: Odtlačení 1.', boostText: '[+] Nyní: Postup 1. +1 Síla.' },
+      axel_dragon_smash: { name: 'Dragon Smash', text: 'Zásah: Získej Výhodu.', boostText: '[+] +1 Síla, +1 Rychlost.' },
+      axel_bare_knuckle_combo: { name: 'Bare Knuckle Combo', text: 'Zásah: Dober 1.', boostText: 'Postup 1, potom Úder.' },
+      axel_dragon_kick: { name: 'Dragon Kick', text: 'Ignoruje Zbroj.\nZásah: Odtlačení 2.', boostText: '[+] +1 Síla, +1 Zbroj.' },
+      axel_spinning_backfist: { name: 'Spinning Backfist', text: 'Pokud zahájil soupeř, +2 Rychlost.', boostText: '[+] +1 Rychlost, +2 Obrana.' },
+      axel_dragon_wing: { name: 'Dragon Wing', text: 'Před: Přiblížení 2.\nZásah: Odtlačení 2.', boostText: 'Přiblížení 2, potom Úder.' },
+      axel_grand_fire_upper: { name: 'Grand Fire Upper', text: 'Před: Postup 2. Ignoruje Obranu.\nZásah: Odtlačení 2.', boostText: '[+] +2 Síla, +2 Rychlost.' },
+      // Blaze Fielding
+      blaze_kikou_shou: { name: 'Kikou Shou', text: 'Zásah: Odtlačení 1.', boostText: '[+] +0~1 Dosah, +1 Rychlost.' },
+      blaze_embukyaku: { name: 'Embukyaku', text: 'Před: Postup 2.\nZásah: Ústup 1.', boostText: '[+] Nyní: Postup 1. +1 Rychlost.' },
+      blaze_hishou_souzan: { name: 'Hishou Souzan', text: 'Ignoruje Zbroj.\nZásah: Odtlačení 1.', boostText: '[+] +1 Síla, +1 Obrana.' },
+      blaze_judo_shoulder_throw: { name: 'Judo Shoulder Throw', text: 'Zásah: Posuň soupeře o 2 (Odtlačení nebo Přitažení).', boostText: 'Odtlačení nebo Přitažení 2.' },
+      blaze_uraken_back_attack: { name: 'Uraken Back-Attack', text: 'Pokud zahájil soupeř, +2 Rychlost.\nZásah: Získej Výhodu.', boostText: '[+] +1 Rychlost, +2 Obrana.' },
+      blaze_shinryu_dance: { name: 'Shinryu Dance', text: 'Před: Přiblížení 2.\nZásah: Dober 1. Získej Výhodu.', boostText: 'Pohni se až o 2, potom Úder.' },
+      blaze_uranage_tempest: { name: 'Uranage Tempest', text: 'Před: Přiblížení 1. Ignoruje Obranu.\nZásah: Posuň soupeře o 2.', boostText: '[+] +2 Síla, +1 Zbroj.' },
+      // Adam Hunter
+      adam_sword_upper: { name: 'Sword Upper', text: 'Pokud zahájil soupeř, +2 Rychlost.\nZásah: Odtlačení 1.', boostText: '[+] +1 Rychlost, +2 Obrana.' },
+      adam_chopper_overhead: { name: 'Chopper Overhead', text: 'Ignoruje Zbroj.', boostText: '[+] +1 Síla, +1 Zbroj.' },
+      adam_howl_fang: { name: 'Howl Fang', text: 'Před: Přiblížení 2.\nZásah: Získej Výhodu.', boostText: '[+] Nyní: Přiblížení 1. +1 Obrana.' },
+      adam_police_stance_guard: { name: 'Police Stance Guard', text: 'Nemůžeš být Odtlačen ani Přitažen.\nPo: Dober 1.', boostText: '[+] +2 Zbroj, +2 Obrana. Udržet: Pokud jsi nebyl Omráčen.' },
+      adam_back_fist_counter: { name: 'Back-Fist Counter', text: 'Zásah: Soupeř náhodně zahodí 1 kartu.', boostText: 'Nyní: Odtlačení 1. Přidej tuto kartu do Ukazatele.' },
+      adam_air_raid_upper: { name: 'Air-Raid Upper', text: 'Pokud zahájil soupeř, +1 Síla a +2 Rychlost.\nZásah: Odtlačení 2.', boostText: 'Odtlačení 2. Dober 1.' },
+      adam_absolute_justice: { name: 'Absolute Justice', text: 'Ignoruje Obranu.\nZásah: Odtlačení 2.', boostText: '[+] +2 Síla, +2 Obrana.' },
+      // Max Thunder
+      maxthunder_thunder_tackle: { name: 'Thunder Tackle', text: 'Při vyložení smíš ztratit 2 Životy pro Přiblížení 3 a +2 Zbroj.', boostText: '[+] Nyní: Přiblížení 2. +1 Zbroj.' },
+      maxthunder_atomic_drop: { name: 'Atomic Drop', text: 'Ignoruje Zbroj.', boostText: '[+] +1 Síla, +1 Zbroj.' },
+      maxthunder_german_suplex: { name: 'German Suplex', text: 'Zásah: Posuň soupeře o 2 (Odtlačení nebo Přitažení). Získej Výhodu.', boostText: 'Přitažení 2 (ne přes sebe).' },
+      maxthunder_spinning_knuckle_bomb: { name: 'Spinning Knuckle Bomb', text: 'Pokud zahájil soupeř, +2 Rychlost.\nZásah: Odtlačení 2.', boostText: '[+] +2 Zbroj, +1 Obrana.' },
+      maxthunder_iron_body: { name: 'Iron Body', text: 'Nemůžeš být Odtlačen ani Přitažen.\nZásah: Dober 1.', boostText: '[+] Ztrať 1 Život. +2 Zbroj, +2 Obrana. Udržet: Pokud jsi nebyl Omráčen.' },
+      maxthunder_power_bomb: { name: 'Power Bomb', text: 'Před: Přiblížení 1.\nZásah: Posuň soupeře o 2.', boostText: 'Přiblížení 2, potom Úder.' },
+      maxthunder_max_overdrive: { name: 'Max Overdrive', text: 'Před: Přiblížení 2. Ignoruje Obranu.', boostText: '[+] +3 Síla, +1 Zbroj.' },
+      // Skate
+      skate_inline_rush: { name: 'Inline Rush', text: 'Před: Postup 3 (smíš projít).\nPo: Ústup 1.', boostText: 'Pohni se až o 3.' },
+      skate_corkscrew_kick: { name: 'Corkscrew Kick', text: 'Před: Postup 2 (smíš projít).\nZásah: Dober 1.', boostText: '[+] +1 Rychlost. Zásah: Dober 1.' },
+      skate_headbutt_mount: { name: 'Headbutt Mount', text: 'Zásah: Postup 1 (smíš projít) a získej Výhodu.', boostText: 'Postup 2 (smíš projít), potom Úder.' },
+      skate_dynamite_headbutt: { name: 'Dynamite Headbutt', text: 'Před: Přiblížení 2. Ignoruje Zbroj.', boostText: '[+] +1 Síla, +1 Rychlost.' },
+      skate_breakdance_spin: { name: 'Breakdance Spin', text: 'Pokud zahájil soupeř, +2 Rychlost.\nPo: Ústup 2.', boostText: '[+] Nyní: Ústup 2. +1 Rychlost.' },
+      skate_double_tempest: { name: 'Double Tempest', text: 'Před: Postup 3 (smíš projít).\nZásah: Odtlačení 1. Získej Výhodu.', boostText: '[+] Nyní: Dober 1. +2 Rychlost.' },
+      skate_ground_shaker: { name: 'Ground Shaker', text: 'Před: Postup 2. Ignoruje Obranu.\nZásah: Ústup 2.', boostText: 'Pohni se až o 2, potom Úder.' },
+      // Roo
+      roo_rolling_kangaroo_kick: { name: 'Rolling Kangaroo Kick', text: 'Před: Postup 2.\nPo: Ústup 2.', boostText: 'Postup 1 nebo Ústup 2.' },
+      roo_tail_whip_back_attack: { name: 'Tail Whip Back-Attack', text: 'V obraně +2 Rychlost a +1 Síla.\nPokud soupeř prošel přes tebe, +1 Síla.', boostText: '[+] +1 Rychlost, +1 Obrana. Zásah: Dober 1.' },
+      roo_spring_bounce: { name: 'Spring Bounce', text: 'Dosah 1 nebo 3 (přeskakuje 2).\nPřed: Postup 2 (smíš projít).\nZásah: Odtlačení 1.', boostText: '[+] +0~1 Dosah, +1 Rychlost.' },
+      roo_pouch_fake_out: { name: 'Pouch Fake-Out', text: 'Ignoruje Zbroj.\nPo: Odhal vrchní kartu balíčku; je-li Speciální nebo Ultra, dober ji.', boostText: '[+] +1 Síla. Ihned: Wild Swing.' },
+      roo_bruces_whip_assist: { name: "Bruce's Whip Assist", text: 'Zásah: Přitažení 1 (ne přes sebe). Soupeř náhodně zahodí 1 kartu.', boostText: 'Přitažení 1. Ústup 1.' },
+      roo_kangaroo_dropkick: { name: 'Kangaroo Dropkick', text: 'Před: Postup 2.\nZásah: Odtlačení 2. Ústup 1.', boostText: 'Pohyb o 2, potom Úder.' },
+      roo_marsupial_mania: { name: 'Marsupial Mania', text: 'Před: Přiblížení 2. Ignoruje Obranu.\nZásah: Získej Výhodu.', boostText: '[+] +2 Síla, +2 Rychlost.' },
+      // Ash
+      ash_rushing_claw: { name: 'Rushing Claw', text: 'Před: Přiblížení 2.', boostText: '[+] Nyní: Přiblížení 2. +1 Síla.' },
+      ash_spinning_backhand: { name: 'Spinning Backhand', text: 'Zásah: Získej Výhodu.', boostText: '[+] +1 Síla, +1 Rychlost.' },
+      ash_psychic_grab: { name: 'Psychic Grab', text: 'Zásah: Posuň soupeře o 1. Soupeř náhodně zahodí 1 kartu.', boostText: 'Přitažení 1 (ne přes sebe), potom Úder.' },
+      ash_overcharge_blitz: { name: 'Overcharge Blitz', text: 'Při vyložení smíš ztratit 1 Život pro +2 Síla.', boostText: '[+] Ztrať 1 Život. +3 Síla.' },
+      ash_stage_1_ambush: { name: 'Stage-1 Ambush', text: 'Před: Postup 2 (smíš projít).', boostText: '[+] Nyní: Postup 2 (smíš projít). +1 Rychlost.' },
+      ash_crimson_cyclone: { name: 'Crimson Cyclone', text: 'Před: Přiblížení 2.\nZásah: Získej Výhodu.', boostText: 'Přiblížení 2, potom Úder.' },
+      ash_forbidden_rush: { name: 'Forbidden Rush', text: 'Před: Přiblížení 1. Ignoruje Obranu.', boostText: '[+] Ztrať 1 Život. +4 Síla.' },
+      // Mr. X
+      mrx_tommy_gun_burst: { name: 'Tommy Gun Burst', text: 'Zásah: Odtlačení 1.', boostText: '[+] +0~2 Dosah, +1 Síla.' },
+      mrx_donovan_squad: { name: 'Donovan Squad', text: 'Po: Polož 1 Poskoka Syndikátu vedle soupeře.', boostText: '[+] Pokud soupeř zahájí kartou Assault nebo Dive, +2 Obrana. Udržet: Pokud jsi nebyl Omráčen.' },
+      mrx_signal_slide: { name: 'Signal Slide', text: 'Před: Postup 2.\nZásah: Odtlačení 1.', boostText: '[+] Zásah: Odtlačení 1 (i když soupeř vyhraje Rychlost). Udržet: Pokud jsi nebyl Omráčen.' },
+      mrx_cigar_smoke_screen: { name: 'Cigar Smoke Screen', text: 'Před: Ústup 2. Pokud zahájil soupeř, +1 Rychlost.', boostText: 'Ústup 2. Přidej tuto kartu do Ukazatele.' },
+      mrx_galsia_bodyguard: { name: 'Galsia Bodyguard', text: 'Zásah: Odtlačení 2.', boostText: '[+] +1 Zbroj, +2 Obrana. Polož 1 Poskoka vedle sebe.' },
+      mrx_executive_leadstorm: { name: 'Executive Leadstorm', text: 'Zásah: Odtlačení 2. Soupeř náhodně zahodí 1 kartu.', boostText: 'Ústup 2. Dober 1.' },
+      mrx_syndicate_takedown: { name: 'Syndicate Takedown', text: 'Ignoruje Obranu.\nZásah: Odtlačení 3.', boostText: '[+] +2 Síla, +0~1 Dosah.' },
+      // Shiva
+      shiva_final_crash: { name: 'Final Crash', text: 'Před: Postup 2.', boostText: '[+] Nyní: Postup 2. +1 Síla.' },
+      shiva_atemi_parry: { name: 'Atemi Parry', text: 'Pokud zahájil soupeř, +2 Rychlost a +1 Zbroj.', boostText: '[+] +1 Rychlost, +2 Obrana.' },
+      shiva_spirit_palm: { name: 'Spirit Palm', text: 'Ignoruje Zbroj.\nZásah: Odtlačení 1.', boostText: '[+] +1 Síla, +1 Obrana.' },
+      shiva_kuchuu_tenkyaku: { name: 'Kuchuu Tenkyaku', text: 'Před: Přiblížení 1.\nZásah: Dober 1.', boostText: 'Přiblížení 1, potom Úder.' },
+      shiva_shadow_clone_mirage: { name: 'Shadow Clone Mirage', text: 'Po: Ústup 1.', boostText: 'Ústup 1. Přidej tuto kartu do Ukazatele.' },
+      shiva_shin_final_crash: { name: 'Shin Final Crash', text: 'Před: Postup 2.\nZásah: Odtlačení 2.', boostText: '[+] +2 Rychlost. Zásah: Získej Výhodu.' },
+      shiva_senretsu_spirit_dance: { name: 'Senretsu Spirit Dance', text: 'Před: Přiblížení 1. Ignoruje Obranu.', boostText: '[+] +2 Síla, +2 Rychlost.' },
+      // Electra
+      electra_electric_lash: { name: 'Electric Lash', text: 'Zásah: Odtlačení 1.', boostText: '[+] +0~1 Dosah, +1 Obrana.' },
+      electra_whip_snare: { name: 'Whip Snare', text: 'Zásah: Odtlačení 2 nebo Přitažení 1 (ne přes sebe).', boostText: 'Odtlačení 2 nebo Přitažení 1.' },
+      electra_high_voltage_coils: { name: 'High-Voltage Coils', text: 'Ignoruje Zbroj.', boostText: '[+] +0~1 Dosah, +1 Síla. Udržet: Pokud jsi nebyl Omráčen.' },
+      electra_taser_snap: { name: 'Taser Snap', text: 'Pokud zahájil soupeř, +1 Rychlost a +2 Obrana.', boostText: '[+] Nyní: Ústup 2. +1 Obrana.' },
+      electra_overload_pulse: { name: 'Overload Pulse', text: 'Zásah: Odtlačení 2.', boostText: '[+] +1 Síla, +0~1 Dosah.' },
+      electra_lightning_barrage: { name: 'Lightning Barrage', text: 'Zásah: Odtlačení 2. Dober 1.', boostText: 'Ústup 2. Přidej tuto kartu do Ukazatele.' },
+      electra_syndicate_shockwave: { name: 'Syndicate Shockwave', text: 'Ignoruje Obranu.\nZásah: Odtlačení 3.', boostText: '[+] +2 Síla, +0~1 Dosah.' },
+      // Jet
+      jet_jet_swoop: { name: 'Jet Swoop', text: 'Před: Přiblížení 2.\nPo: Ústup 2.', boostText: 'Ústup 2. Dober 1.' },
+      jet_hover_tackle: { name: 'Hover Tackle', text: 'Před: Postup 2.\nZásah: Odtlačení 1.\nPo: Ústup 1.', boostText: '[+] Nyní: Ústup 2. +1 Rychlost.' },
+      jet_thruster_backdraft: { name: 'Thruster Backdraft', text: 'Pokud zahájil soupeř, +2 Rychlost.\nZásah: Odtlačení 2. Ústup 1.', boostText: '[+] +1 Rychlost, +2 Obrana.' },
+      jet_rocket_grab: { name: 'Rocket Grab', text: 'Ignoruje Zbroj.\nZásah: Přitažení 1 (ne přes sebe), pak Ústup 2.', boostText: '[+] +0~1 Dosah, +1 Síla.' },
+      jet_afterburner_flare: { name: 'Afterburner Flare', text: 'Po: Ústup 2.', boostText: '[+] +1 Rychlost, +0~1 Dosah. Udržet: Pokud jsi nebyl Omráčen.' },
+      jet_mach_divebomb: { name: 'Mach Divebomb', text: 'Před: Přiblížení 3.\nZásah: Ústup 3.', boostText: 'Ústup 3, potom Úder.' },
+      jet_supersonic_blitz: { name: 'Supersonic Blitz', text: 'Před: Přiblížení 2. Ignoruje Obranu.\nPo: Ústup 2.', boostText: '[+] +2 Síla, +2 Rychlost.' },
+    },
+  });
+})();

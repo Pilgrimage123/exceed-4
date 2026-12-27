@@ -9,7 +9,7 @@
         exceedText: 'Exceed — Při aktivaci Exceedu Odtlač soupeře o 1 a dober 1 kartu. Tvé Speciální a Ultra útoky na Dosahu 2–4 mají +1 Síla a +1 Obrana. Jednou za Úder, když tvůj útok Odtlačí soupeře, dober 1 kartu.',
       },
       tyris: {
-        blurb: 'Ohnivá amazonka v karmínové zbroji vládnoucí devítinádobové magii ohně. Udržuje ochranná Posílení a Magic Potiony přes Úklid a plní tak Ukazatel pro Dragon\'s Breath.',
+        blurb: 'Ohnivá amazonka s mečem vládnoucí devítinádobové magii ohně. Udržuje ochranná Posílení a Magic Potiony přes Úklid a plní tak Ukazatel pro Dragon\'s Breath.',
         innateText: 'Základní — Při Úklidu, pokud máš stále ve hře alespoň 1 Trvalé posílení a nebyl jsi v tomto Úderu Omráčený, přidej vrchní kartu Balíčku do Ukazatele.',
         exceedText: 'Exceed — Při aktivaci Exceedu dober 1 kartu a Ústup 1. Dokud máš ve hře alespoň 1 Trvalé posílení, tvé Speciální a Ultra útoky mají +1 Síla a +1 Rychlost. Při Úklidu, pokud máš stále ve hře alespoň 1 Trvalé posílení a nebyl jsi Omráčený, přidej vrchní kartu Balíčku do Ukazatele.',
       },
@@ -74,7 +74,7 @@
       },
       tyris_magic_potion: {
         text: 'Ignoruje Zbroj.\nZásah: Přidej vrchní kartu Balíčku do Ukazatele.',
-        boostText: '[+] +1 Rychlost. Na začátku tvého příštího tahu přidej tuto kartu do Ukazatele.',
+        boostText: '[+] +1 Rychlost, +2 Obrana. Na začátku tvého příštího tahu přidej tuto kartu do Ukazatele.',
       },
       tyris_fire_pillars: {
         text: 'Zásah: Odtlačení 2.',
@@ -95,7 +95,7 @@
         boostText: 'Přiblížení 2, poté proveď Úder.',
       },
       gilius_iron_beard_overhead: {
-        text: 'Ignoruje Zbroj.\nZásah: Odtlačení 2.',
+        text: 'Ignoruje Zbroj.\nZásah: Odtlačení 1.',
         boostText: '[+] +1 Síla, +2 Obrana.',
       },
       gilius_dwarven_tackle: {
@@ -111,7 +111,7 @@
         boostText: '[+] +1 Síla, +1 Zbroj, +2 Obrana.',
       },
       gilius_thunderheads_wrath: {
-        text: 'Ignoruje Obranu.\nZásah: Odtlačení 2.',
+        text: 'Ignoruje Obranu.\nZásah: Odtlačení 1.',
         boostText: '[+] +2 Síla, +2 Zbroj.',
       },
 
@@ -122,7 +122,7 @@
       },
       deathadder_tyrants_choke_slam: {
         text: 'Zásah: Získej Výhodu.',
-        boostText: 'Přitažení 2 (ne za tebe).',
+        boostText: 'Přitažení 2 (ne za tebe). Dober 1.',
       },
       deathadder_axe_shoulder_charge: {
         text: 'Před: Přiblížení 2.',

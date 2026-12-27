@@ -10,47 +10,24 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, '..');
 const PORTRAITS_DIR = path.join(ROOT, 'public', 'assets', 'portraits');
-const FAST_DIR = path.join(PORTRAITS_DIR, 'fast');
+const AISTUDIO_DIR = path.join(ROOT, 'public', 'assets', 'aistudio');
 
 const JOBS = [
   {
     name: 'photos',
-    srcDir: path.join(PORTRAITS_DIR, 'photos'),
-    dstDir: path.join(FAST_DIR, 'photos'),
-    ext: '.jpg',
-    args: (src, dst) => [
-      src,
-      '-strip',
-      '-resize', '720x720>',
-      '-quality', '72',
-      '-define', 'webp:method=5',
-      dst,
-    ],
+    dir: path.join(PORTRAITS_DIR, 'photos'),
+    args: (src, dst) => [src, '-strip', '-resize', '720x720>', '-quality', '72', '-define', 'webp:method=5', dst],
   },
   {
     name: 'headshots',
-    srcDir: path.join(PORTRAITS_DIR, 'headshots'),
-    dstDir: path.join(FAST_DIR, 'headshots'),
-    ext: '.jpg',
-    args: (src, dst) => [
-      src,
-      '-strip',
-      '-resize', '480x600>',
-      '-quality', '72',
-      '-define', 'webp:method=5',
-      dst,
-    ],
+    dir: path.join(PORTRAITS_DIR, 'headshots'),
+    args: (src, dst) => [src, '-strip', '-resize', '480x600>', '-quality', '72', '-define', 'webp:method=5', dst],
   },
   {
     name: 'popouts',
-    srcDir: path.join(PORTRAITS_DIR, 'popouts'),
-    dstDir: path.join(FAST_DIR, 'popouts'),
-    ext: '.webp',
+    dir: path.join(PORTRAITS_DIR, 'popouts'),
     args: (src, dst) => [
-      src,
-      '-strip',
-      '-resize', '720x720>',
-      '-quality', '68',
+      src, '-strip', '-resize', '720x720>', '-quality', '68',
       '-define', 'webp:lossless=false',
       '-define', 'webp:alpha-compression=1',
       '-define', 'webp:alpha-filtering=1',
@@ -60,19 +37,22 @@ const JOBS = [
     ],
   },
   {
+    name: 'reference',
+    dir: path.join(PORTRAITS_DIR, 'reference'),
+    args: (src, dst) => [src, '-strip', '-quality', '76', '-define', 'webp:method=5', dst],
+  },
+  {
     name: 'aistudio',
-    srcDir: path.join(ROOT, 'public', 'assets', 'aistudio'),
-    dstDir: path.join(FAST_DIR, 'aistudio'),
-    ext: '.png',
-    onlyFiles: new Set(['image_8e2d2a86.png']),
-    args: (src, dst) => [
-      src,
-      '-strip',
-      '-resize', '1200x1200>',
-      '-quality', '85',
-      '-define', 'webp:method=4',
-      dst,
-    ],
+    dir: AISTUDIO_DIR,
+    args: (src, dst, file) => {
+      if (file === 'image_8e2d2a86.webp') {
+        return [src, '-strip', '-resize', '1024x576>', '-quality', '80', '-define', 'webp:method=5', dst];
+      }
+      if (file === 'image_bd17a63b.webp') {
+        return [src, '-strip', '-resize', '1280x720>', '-quality', '74', '-define', 'webp:method=5', dst];
+      }
+      return [src, '-strip', '-resize', '480x640>', '-quality', '76', '-define', 'webp:method=5', dst];
+    },
   },
 ];
 
@@ -88,65 +68,34 @@ async function runPool(items, concurrency, worker) {
 }
 
 async function main() {
-  const force = process.argv.includes('--force');
+  const dryRun = process.argv.includes('--dry-run');
   const concurrency = Math.max(2, Math.min(8, os.cpus().length));
   const tasks = [];
 
   for (const job of JOBS) {
-    fs.mkdirSync(job.dstDir, { recursive: true });
-    if (!fs.existsSync(job.srcDir)) continue;
-    for (const file of fs.readdirSync(job.srcDir).sort()) {
-      if (!file.endsWith(job.ext)) continue;
-      if (job.onlyFiles && !job.onlyFiles.has(file)) continue;
-      const src = path.join(job.srcDir, file);
-      const base = file.slice(0, -job.ext.length);
-      const dst = path.join(job.dstDir, `${base}.webp`);
-      const srcStat = fs.statSync(src);
-      let skip = false;
-      if (!force && fs.existsSync(dst)) {
-        const dstStat = fs.statSync(dst);
-        if (dstStat.mtimeMs >= srcStat.mtimeMs && dstStat.size > 1000) {
-          skip = true;
-        }
-      }
-      tasks.push({ job, src, dst, srcBytes: srcStat.size, skip });
+    if (!fs.existsSync(job.dir)) continue;
+    for (const file of fs.readdirSync(job.dir).sort()) {
+      if (!file.endsWith('.webp')) continue;
+      const filePath = path.join(job.dir, file);
+      tasks.push({ job, file, filePath, srcBytes: fs.statSync(filePath).size });
     }
   }
 
-  let built = 0;
-  let skipped = 0;
-  const totals = {
-    photos: { src: 0, dst: 0, count: 0 },
-    headshots: { src: 0, dst: 0, count: 0 },
-    popouts: { src: 0, dst: 0, count: 0 },
-    aistudio: { src: 0, dst: 0, count: 0 },
-  };
-
+  let savedBytes = 0;
   await runPool(tasks, concurrency, async (t) => {
-    if (!t.skip) {
-      await execFileAsync('convert', t.job.args(t.src, t.dst));
-      built++;
+    if (dryRun) return;
+    const tmp = `${t.filePath}.tmp.webp`;
+    await execFileAsync('convert', t.job.args(t.filePath, tmp, t.file));
+    const newBytes = fs.statSync(tmp).size;
+    if (newBytes > 1000 && newBytes < t.srcBytes) {
+      fs.renameSync(tmp, t.filePath);
+      savedBytes += t.srcBytes - newBytes;
     } else {
-      skipped++;
+      fs.unlinkSync(tmp);
     }
-    const dstBytes = fs.statSync(t.dst).size;
-    const bucket = totals[t.job.name];
-    bucket.src += t.srcBytes;
-    bucket.dst += dstBytes;
-    bucket.count++;
   });
 
-  const fmtMB = (b) => `${(b / 1024 / 1024).toFixed(2)} MB`;
-  const pct = (s, d) => (s > 0 ? `${Math.round((1 - d / s) * 100)}%` : '0%');
-  console.log(`Optimized portraits (${built} generated, ${skipped} up-to-date):`);
-  let allSrc = 0;
-  let allDst = 0;
-  for (const [name, b] of Object.entries(totals)) {
-    allSrc += b.src;
-    allDst += b.dst;
-    console.log(`  ${name.padEnd(10)} ${String(b.count).padStart(3)} files: ${fmtMB(b.src)} -> ${fmtMB(b.dst)} (-${pct(b.src, b.dst)})`);
-  }
-  console.log(`  TOTAL          : ${fmtMB(allSrc)} -> ${fmtMB(allDst)} (-${pct(allSrc, allDst)})`);
+  console.log(`Checked ${tasks.length} canonical WebP assets (${(savedBytes / 1024).toFixed(1)} KB saved).`);
 }
 
 main().catch((err) => {

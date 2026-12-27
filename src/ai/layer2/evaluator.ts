@@ -340,6 +340,15 @@ export function evaluateSinglePlayerPotential(
       vPos += 0.55 + (between ? 0.45 : Math.abs(sp - opponent.pos) === 1 ? 0.35 : 0);
     }
   }
+  const pMines = (player as Record<string, any>).mines as number[] | undefined;
+  if (Array.isArray(pMines) && pMines.length > 0) {
+    for (let i = 0; i < pMines.length; i++) {
+      const sp = pMines[i];
+      const distOpp = Math.abs(sp - opponent.pos);
+      const between = (player.pos < sp && sp < opponent.pos) || (opponent.pos < sp && sp < player.pos);
+      vPos += 0.65 + (distOpp === 0 ? 0.55 : between ? 0.45 : distOpp === 1 ? 0.35 : 0);
+    }
+  }
   if (charDef && charDef.usesEddie && player.eddiePos != null) {
     const ed = Math.abs((player.eddiePos as number) - opponent.pos);
     vPos += ed >= 1 && ed <= 3 ? 0.75 : ed === 0 ? 0.6 : 0.35;

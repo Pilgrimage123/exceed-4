@@ -22,6 +22,7 @@ export interface StrikeAction {
   readonly spendCrit: boolean;
   readonly faceUp: boolean;
   readonly spendSetTimeOption: boolean;
+  readonly setTimeChoiceKey?: string | null;
   readonly fromChargedCard?: boolean;
   readonly fuhaSpent?: number;
   readonly kunaiMode?: 'none' | 'pow' | 'spd' | 'both';
@@ -252,6 +253,7 @@ export interface Layer2EnginePlayer {
   kunai?: number;
   poisoned?: boolean;
   poisonClouds?: number[];
+  mines?: number[];
   chargedCard?: Layer2CardInstance | null;
   fuhaCards?: Layer2CardInstance[];
   fatalityCard?: Layer2CardInstance | null;
@@ -264,6 +266,7 @@ export interface Layer2EnginePlayer {
     canceledThisTurn?: boolean;
     actionStrikeThisTurn?: boolean;
     hadAdvantageThisTurn?: boolean;
+    movedActionThisTurn?: boolean;
     firstCancelThisTurn?: boolean;
   };
   strikeState: {
@@ -346,8 +349,8 @@ export interface Layer2EngineInstance {
   mustWildSwing(initiator: Layer2EnginePlayer, defender: Layer2EnginePlayer): boolean;
   canPayCritical(player: Layer2EnginePlayer): boolean;
   hasFreeCriticalBoost(player: Layer2EnginePlayer, card?: Layer2CardInstance | null): boolean;
-  setTimeOptionFor(player: Layer2EnginePlayer, card: Layer2CardInstance, isInitiator: boolean): { text?: string; cost?: { gauge?: number; force?: number } } | null;
-  applySetTimeOption(player: Layer2EnginePlayer, opponent: Layer2EnginePlayer, card: Layer2CardInstance, chosenForceUids?: string[] | null): boolean;
+  setTimeOptionFor(player: Layer2EnginePlayer, card: Layer2CardInstance, isInitiator: boolean): { text?: string; cost?: { gauge?: number; force?: number; life?: number }; choices?: { key: string; label?: string }[] } | null;
+  applySetTimeOption(player: Layer2EnginePlayer, opponent: Layer2EnginePlayer, card: Layer2CardInstance, chosenForceUids?: string[] | null, choiceKey?: string | null): boolean;
   setFaceUpThisStrike(player: Layer2EnginePlayer, val: boolean): void;
   spendFuha?(player: Layer2EnginePlayer, count?: number): number;
   spendSetTimeKunai?(player: Layer2EnginePlayer): boolean;

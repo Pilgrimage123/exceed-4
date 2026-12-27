@@ -9,3 +9,8 @@ native/Cargo.lock
 .env*
 !.env.example
 .playwright-cli/
+.aistudio/
+assets/portraits/archive/
+exceed_poc.html
+scripts/modern-ai-bundle.js
+

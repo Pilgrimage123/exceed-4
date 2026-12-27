@@ -17,5 +17,10 @@ All 32 **Custom Fighters** received P0 bugfixes, Modern Planner AI fixes, and Ti
 - **Secondary re-benchmark (Tier B):** `mai`, `scorpion`, `baraka`, `ibuki`, `makoto`, `raiden`, `liukang`, `rose`, `kimberly`, `deathadder`
 - **Polish verification (Tier C):** `birdie`, `dhalsim`, `subzero`, `johnnycage`, `slayer`, `laura`, `axbattler`, `gilius`, `balrog`, `juri`, `ehonda` (`goro` remains frozen at `52.8%`; `blanka` stats unchanged)
 
+## 2026-12-26 — Option B Archetype Rebalance (5 Custom Fighters Redesigned)
+
+Five previously `rushdown` Custom Fighters were mechanically redesigned into less represented archetypes (`χ²: 7.45 → 0.93`, `R+M: 39.7% → 32.9%` across `N = 73`):
+- **Priority re-benchmark (Full Archetype Redesign):** `slayer` (`rushdown → counter`), `laura` (`rushdown → grappler`, `attackStatModsDynamicRange: true`), `johnnycage` (`rushdown → counter`), `makoto` (`rushdown → counter`, plus ADR-0020 boost & Astral Heat fixes), `juri` (`rushdown → setup`, `≥ 2` Fuha `+1 GRD` threshold).
+
 ## Recommended Follow-Up
 Run `npm run ai:benchmark` (`--mode=balance --runs=5 --rollouts=64`) once ready to establish fresh post-fix `Champion` win-rate baselines.

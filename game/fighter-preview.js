@@ -17,7 +17,7 @@ var FighterPreview = (() => {
     portraitZoomScaled: false,
   };
 
-  // Canonical Mechanical Complexity ratings for all 73 playable fighters (Section 1 of fighter_rating.md)
+  // Canonical Mechanical Complexity ratings for all 83 playable fighters (Section 1 of fighter_rating.md)
   // Measures rules machinery, extra zones/tokens, non-standard deck rules, and interactive engine prompts.
   const FIGHTER_COMPLEXITY = {
     zato1:      { score: 5.0, stars: '★★★★★', rank: 1,  tier: 'Master',       hook: 'Eddie (eddiePos) — third board token with two space pickers, Eddie-origin range math, and post-Special removal' },
@@ -34,7 +34,7 @@ var FighterPreview = (() => {
     goldlewis:  { score: 3.5, stars: '★★★½',  rank: 12, tier: 'High',         hook: 'Non-standard 36-card deck with 10 distinct kit cards, 9-card hand limit, +2 opening hand draw, and four boost choices' },
     cammy:      { score: 3.5, stars: '★★★½',  rank: 13, tier: 'High',         hook: 'Pass-through range inclusion (sideSwapRangeInclude), stacked range-immunity windows, and sustain cleanup prompt' },
     dhalsim:    { score: 3.5, stars: '★★★½',  rank: 14, tier: 'High',         hook: '+1~1 RNG shifted onto all Normals, free top-4 and top-3 deck digs (Yoga Meditation & Agni’s Discipline), 3-space Yoga Teleport, and free Criticals at Range 3+ in Exceed' },
-    juri:       { score: 3.5, stars: '★★★½',  rank: 15, tier: 'High',         hook: 'Dedicated face-up Fuha zone (max 3), set-time Fuha spend for +1 SPD + Fuha clauses, Exceed auto-Fuha install, multi-Fuha Ultra spend, and commit-before-reveal Pure Sadism' },
+    juri:       { score: 3.5, stars: '★★★½',  rank: 15, tier: 'High',         hook: 'Dedicated face-up Fuha zone (max 3), ≥2 Fuha +1 GRD threshold on Specials/Ultras, set-time Fuha spend for +1 SPD + Fuha clauses, Exceed auto-Fuha install, and multi-Fuha Ultra spend' },
     ibuki:      { score: 3.5, stars: '★★★½',  rank: 47, tier: 'High',         hook: 'Kunai stockpile (start 3, max 6) earned via paid Move/Change Cards, secret set-time +1 POW/+1 SPD choice (+both in Exceed), variable Before/Hit Kunai spends, and Exceeded Afterimage micro-step' },
     rashid:     { score: 3.5, stars: '★★★½',  rank: 48, tier: 'High',         hook: 'Movable Whirlwind launchpad placed ahead on Setup/Prepare, +1 movement surfing via Tailwind, on-reveal Wind-Enhanced free Criticals, and +1 POW Updraft space control' },
     fang:       { score: 4.0, stars: '★★★★',  rank: 49, tier: 'Very High',    hook: 'Persistent Poisoned DoT status (non-lethal end-of-turn tick, Hit vs Exceed-Stun cure), up to 2 Poison Cloud trap tokens with entry & Strike-start triggers, and conditional Poison payoff boosts' },
@@ -43,14 +43,14 @@ var FighterPreview = (() => {
     subzero:    { score: 3.0, stars: '★★★',   rank: 52, tier: 'Intermediate', hook: 'Set-Aside Fatality (FINISH HIM! at ≤6 opp Life in Exceed), Continuous Boost aura (-1 opp SPD, +1 ARM & Move 1 in Exceed), Ice Ball cleanup boost loop, Ice Klone retreat/miss trap, and Ground Freeze movement lock' },
     raiden:     { score: 3.0, stars: '★★★',   rank: 53, tier: 'Intermediate', hook: 'Set-Aside Fatality (FINISH HIM! at ≤8 opp Life in Exceed), 1-Force Normal-side adjacent placement + cross-up draw, Exceed {1} Push 2 yield with once-per-Strike 2 Life short-push burn, and Sparkport choice' },
     goro:       { score: 2.5, stars: '★★½',   rank: 54, tier: 'Moderate',     hook: 'Set-Aside Fatality (FINISH HIM! at ≤7 opp Life in Exceed), +1 ARM on all Normals, 1-Force Close 2 + Strike action (+1 POW in Exceed), armor-breaking Shokan grapples, and Leaping Stomp adjacent placement' },
-    johnnycage: { score: 2.5, stars: '★★½',   rank: 55, tier: 'Moderate',     hook: 'Set-Aside Fatality (FINISH HIM! at ≤6 opp Life in Exceed), optional Face-Up initiation on Specials/Ultras (+1 POW & Hit: +1 Gauge; +1 POW/+1 SPD & Advantage in Exceed), and Flip Kick direction choice' },
+    johnnycage: { score: 2.5, stars: '★★½',   rank: 55, tier: 'Moderate',     hook: 'Set-Aside Fatality (FINISH HIM! at ≤6 opp Life in Exceed), defensive Special/Ultra fortification (+1 GRD; +1 ARM/+1 GRD in Exceed), dual Face-Up or Defending Spotlight Gauge/Advantage trigger, and Nut Punch reversal' },
     sonya:      { score: 2.0, stars: '★★',    rank: 56, tier: 'Moderate',     hook: 'Set-Aside Fatality (FINISH HIM! at ≤6 opp Life in Exceed), Range 2+ initiator bonus (+1 SPD; +1 POW/+1 SPD in Exceed with Retreat 1 & Draw 1), Square Wave cross-up bonus, and variable-step mobility boosts' },
     liukang:    { score: 2.0, stars: '★★',    rank: 57, tier: 'Moderate',     hook: 'Set-Aside Fatality (FINISH HIM! at ≤6 opp Life in Exceed), Normal-Attack initiator passive (+1 POW; +1 POW/+1 SPD in Exceed with Close 2 & Draw 1), and Exceed Dragon Spirit (+1 Life on Special/Ultra hits)' },
     rose:       { score: 2.5, stars: '★★½',   rank: 58, tier: 'Moderate',     hook: 'Defensive Soul Barrier (+1 ARM when defending; +1 ARM/+1 GRD & Range 3+ +1 POW in Exceed), Range 4+ Soul Reflect projectile immunity, and sustained Soul Satellite pressure' },
-    slayer:     { score: 2.5, stars: '★★½',   rank: 59, tier: 'Moderate',     hook: 'Cancel-fueled vampiric strikes (+1 SPD & Ignore Armor after Cancel; +1 POW/+1 SPD/Ignore Armor & Exceed Stun lifesteal), Cancelable GGST boosts, and Pilebunker/Last Horizon punishes' },
-    makoto:     { score: 3.0, stars: '★★★',   rank: 60, tier: 'Intermediate', hook: 'Impact Drive high-damage Gauge engine (5+ damage deals +1 Gauge; +1 Life & +1 Gauge in Exceed plus +1 POW Specials/Ultras), dual-choice Overdrive (Close 1 / Draw 1), and Planet Crusher Astral Heat' },
+    slayer:     { score: 2.5, stars: '★★½',   rank: 59, tier: 'Moderate',     hook: 'Defensive vampiric counters (+1 GRD & Ignore Armor on defending Specials/Ultras; +1 POW & 1–2 Life drain on unbroken hits), Dandy Step reversal (+2 SPD defending), and Cancelable GGST bait boosts' },
+    makoto:     { score: 3.0, stars: '★★★',   rank: 60, tier: 'Intermediate', hook: 'Defensive Impact Counter (+1 ARM/+1 GRD on defending Specials/Ultras; +2 POW when hit & not Stunned in Exceed), 5+ damage Gauge/Life engine, dual-choice Overdrive, and Planet Crusher Astral Heat' },
     baraka:     { score: 2.0, stars: '★★',    rank: 61, tier: 'Moderate',     hook: 'Set-Aside Fatality (FINISH HIM! at ≤7 opp Life in Exceed), Tarkatan Blades armor-piercing initiation (Range 1; Range 1–2 with +1 POW in Exceed), and direct bleed/shredding close specials' },
-    laura:      { score: 2.5, stars: '★★½',   rank: 62, tier: 'Moderate',     hook: 'Advantage-turn initiator bonus (+1 SPD; +1 POW/+1 SPD in Exceed), slow Thunder Clap Pull/Advantage setup, and armor-breaking Sunset Wheel command throws' },
+    laura:      { score: 2.5, stars: '★★½',   rank: 62, tier: 'Moderate',     hook: 'Dynamic Range 1 clinch aura (+1 POW/+1 GRD on Specials/Ultras; plus Ignore Armor in Exceed), Advantage-turn initiator bonus (+1 SPD; +1 SPD/+1 GRD in Exceed), Pull 2 Thunder Clap, and guard-breaking Sunset Wheel throws' },
     birdie:     { score: 2.0, stars: '★★',    rank: 63, tier: 'Moderate',     hook: 'Mid-range Range 2–3 Armor pocket (+1 ARM; +1 POW/+1 ARM in Exceed), forged-chain Pull throws, and stamina-restoring snack boosts' },
     gouken:     { score: 2.5, stars: '★★½',   rank: 64, tier: 'Moderate',     hook: 'Defensive after-Strike counter trigger (survived hit on defense adds top deck to Gauge and inflicts 1/2 Life Loss), Kongoshin wasHit retaliation, and defensive Exceed Armor' },
     kenshi:     { score: 2.5, stars: '★★½',   rank: 65, tier: 'Moderate',     hook: 'Set-Aside Fatality (FINISH HIM! at ≤7 opp Life in Exceed), Range 2–4 defensive stat aura (+1 SPD/+1 ARM, +1 POW & Hit Push 1 in Exceed), and Blade Reflect miss punishment' },
@@ -93,9 +93,30 @@ var FighterPreview = (() => {
     axbattler:  { score: 1.0, stars: '★',     rank: 71, tier: 'Low',          hook: 'Zero custom actions or prompts; automatic once-per-Strike Push Draw 1 and Exceeded Range 2–4 +1 POW/+1 GRD pocket' },
     gilius:     { score: 1.0, stars: '★',     rank: 72, tier: 'Low',          hook: 'Zero custom actions or prompts; defending Specials/Ultras gain +1 GRD (+1 ARM/+1 GRD in Exceed) and survived hits trigger +2/+3 POW counter-swings' },
     deathadder: { score: 1.0, stars: '★',     rank: 73, tier: 'Low',          hook: 'Zero custom actions or prompts; pure Range 1 Ignore Armor on Specials/Ultras (+2 POW in Exceed) paired with Pull setup' },
+    rolento:    { score: 3.0, stars: '★★★',   rank: 74, tier: 'Intermediate', hook: 'Continuous-Boost Mine Token trap placement (max 2 non-blocking mines), entry/Strike-end 2-Life triggers, Exceed Retreat 2 + Range-1 detonation, and Push/Pull Special/Ultra power boost' },
+    haggar:     { score: 2.5, stars: '★★½',   rank: 75, tier: 'Moderate',     hook: 'Dynamic Range 1 armor/corner aura (+1 ARM; +2 POW & Ignore Armor at edge in Exceed), +1 edge-ward Push/Pull carry, and Double Lariat set-time 2-Life trade for +2 ARM & Stun Immunity' },
+    maki:       { score: 2.5, stars: '★★½',   rank: 76, tier: 'Moderate',     hook: 'Fast 2-Gauge Exceed (optional Retreat 2), Range 2–3 Exceeded initiator bonus, and automatic Shadow Step after-Strike Retreat 1 prompt whenever she moved during the Strike' },
+    poison:     { score: 2.5, stars: '★★½',   rank: 77, tier: 'Moderate',     hook: 'Range 2–4 initiator Speed/Power scaling plus Exceeded set-time 1-Force prompt offering four distinct Min/Max Range ±1 shifts on any attack' },
+    guy:        { score: 2.5, stars: '★★½',   rank: 78, tier: 'Moderate',     hook: 'Once-per-Strike pass-through Draw 1 (+1 POW in Exceed), Bushin Ninjutsu Advance Action (scaling from 1 to 2 in Exceed), and cross-up Tornado Sweep bonus' },
+    cody:       { score: 2.0, stars: '★★',    rank: 79, tier: 'Moderate',     hook: 'Move-action momentum trigger (movedActionThisTurn: +1 POW; +2 POW & +1 SPD in Exceed) and optional 1-space Move Exceed' },
+    sodom:      { score: 2.0, stars: '★★',    rank: 80, tier: 'Moderate',     hook: 'Dual-distance initiator passive (+1/+2 SPD at Range 2–3, +1/+2 POW at Range 1) and optional 1-space Move Exceed' },
+    abigail:    { score: 2.0, stars: '★★',    rank: 81, tier: 'Moderate',     hook: 'Continuous-Boost idle trade (+2 POW, -1 SPD min 0 in Base; sheds Speed penalty for +3 POW in Exceed) and heavy armored Ultras' },
+    hugo:       { score: 1.5, stars: '★½',    rank: 82, tier: 'Low',          hook: 'Dynamic Range 1–2 Armor/Power aura (+1 ARM; +1 POW/+1 ARM in Exceed) and Exceed Close 2 with zero extra tokens or set-time prompts' },
+    belger:     { score: 1.5, stars: '★½',    rank: 83, tier: 'Low',          hook: 'Range 4+ initiator firepower passive (+1 POW; +1 POW/+1 SPD in Exceed) and Retreat 2 Exceed with zero extra resource zones' },
+    axel:       { score: 2.0, stars: '★★',    rank: 84, tier: 'Moderate',     hook: 'Blitz Action (Advance 1/2 then Strike, +1 POW in Exceed) and post-Strike Green Health recovery after trading damage on a Special or Ultra hit' },
+    blaze:      { score: 2.5, stars: '★★½',   rank: 85, tier: 'Moderate',     hook: 'Set-time 1-Force defending throw-break (+1 SPD, +1/+2 GRD), Normal Push/Pull immunity, and Exceed hit Push/Pull 1 choice' },
+    adam:       { score: 2.5, stars: '★★½',   rank: 86, tier: 'Moderate',     hook: 'Defending Special/Ultra Guard/Armor discipline and automatic +2 POW punish whenever the opponent moved earlier in the Strike' },
+    maxthunder: { score: 3.0, stars: '★★★',   rank: 87, tier: 'Intermediate', hook: 'Self-Life Green Health bank (max 4, wiped on Stun), Range-1 vault-over heal throws, and Exceed Iron Curtain non-Stun snowball' },
+    skate:      { score: 3.0, stars: '★★★',   rank: 88, tier: 'Intermediate', hook: 'Directional 2-space Rollerblade Action (with pass-through + Exceed Draw 1) and mid-Strike cross-up +POW/+SPD scaling' },
+    roo:        { score: 3.0, stars: '★★★',   rank: 89, tier: 'Intermediate', hook: 'Set-time 1-Force initiating Move 1 feint, Wild Swing +POW/+SPD boost synergy, and [1, 3] gap-range Spring Bounce' },
+    ash:        { score: 3.0, stars: '★★★',   rank: 90, tier: 'Intermediate', hook: 'Extreme Range-1 live aura (+2 POW, +1/+2 SPD, Ignore Armor in Exceed, -1 GRD), Overcharge self-Life option, and Exceed miss/Stun burn' },
+    mrx:        { score: 3.5, stars: '★★★½',  rank: 91, tier: 'High',         hook: 'Two-phase Syndicate boss: places non-blocking Mook traps (max 2) and sacrifices all Continuous Boosts + Mooks on Exceed for turn burst' },
+    shiva:      { score: 3.0, stars: '★★★',   rank: 92, tier: 'Intermediate', hook: 'Atemi Speed Parry: defending Specials/Ultras beating opponent revealed Speed gain +2 POW and Hit: Advantage' },
+    electra:    { score: 3.0, stars: '★★★',   rank: 93, tier: 'Intermediate', hook: 'Once-per-Strike Range 2–4/2–5 Hand & Gauge drain on Special/Ultra hit plus interactive Push 2 / Pull 1 whip snares' },
+    jet:        { score: 3.0, stars: '★★★',   rank: 94, tier: 'Intermediate', hook: 'Retreat-triggered Airborne state evading unboosted Range-1-only Normals (+1 SPD on Specials/Ultras) and Exceed corner-vault' },
   };
 
-  // Canonical Play Difficulty (Náročnost hraní / Pilot Difficulty) ratings for all 73 fighters (Section 2 of fighter_rating.md)
+  // Canonical Play Difficulty (Náročnost hraní / Pilot Difficulty) ratings for all 83 fighters (Section 2 of fighter_rating.md)
   // Measures tactical execution demand, spacing/resource error margins, self-bricking risk, and multi-turn setup pressure.
   const FIGHTER_DIFFICULTY = {
     zato1:      { score: 5.0, stars: '★★★★★', rank: 1,  tier: 'Master',       hook: 'Must choreograph a two-step plant-with-Normals / spend-with-Specials cycle while protecting Zato on two spatial fronts' },
@@ -119,7 +140,7 @@ var FighterPreview = (() => {
     sol:        { score: 3.5, stars: '★★★½',  rank: 19, tier: 'High',         hook: 'Must balance burning Gauge on Cancel chains for +1/+2 POW burst against starving his 3-Gauge Exceed and Ultra finishers' },
     noel:       { score: 3.5, stars: '★★★½',  rank: 20, tier: 'High',         hook: 'Paying 1 Gauge at set time for +1 SPD is an economy trap unless +1 SPD flips the exact initiative breakpoint' },
     blanka:     { score: 3.5, stars: '★★★½',  rank: 21, tier: 'High',         hook: 'High-tempo cross-up geometry: overshooting Rolling Attack or mistiming Surprise Hop leaves him stranded, while Exceed turns every pass-through into lethal pressure' },
-    juri:       { score: 3.5, stars: '★★★½',  rank: 22, tier: 'High',         hook: 'Demands strict Fuha resource tempo: banking stocks early without sacrificing board position, then timing Feng Shui Engine to unlock permanent Fuha clauses and explosive Kaisen Dankairaku finishers' },
+    juri:       { score: 3.5, stars: '★★★½',  rank: 22, tier: 'High',         hook: 'Fuha stock setup specialist who must maintain ≥2 stored Fuha for +1 GRD defense while timing spends and Feng Shui Engine installs to unlock permanent Fuha clauses and Kaisen Dankairaku finishers' },
     ibuki:      { score: 4.0, stars: '★★★★',  rank: 47, tier: 'Very High',    hook: 'Zero-armor kunoichi with 3/1 Normals split (3× Cross/Dive, 1× Block/Focus) requiring disciplined Shinobi Footwork Kunai economy, secret Power/Speed mindgames, and Horokudama setplay' },
     rashid:     { score: 3.5, stars: '★★★½',  rank: 48, tier: 'High',         hook: 'Zero-Armor rushdown who must balance surfing his Whirlwind launchpad for cross-ups against burning it on Reveal for free Criticals while avoiding Stun on Going Viral!' },
     fang:       { score: 4.0, stars: '★★★★',  rank: 49, tier: 'Very High',    hook: 'Zero-Armor glass zoner whose Poison vanishes the instant he takes a Normal-side hit; demands tight trap geometry, defensive evades, and disciplined Exceed timing' },
@@ -128,14 +149,14 @@ var FighterPreview = (() => {
     subzero:    { score: 3.0, stars: '★★★',   rank: 52, tier: 'Intermediate', hook: 'Tempo-driven cryomancer who must keep Continuous Boosts active to chill opponent Speed, convert Ice Ball hits into free +2 POW setups, and close to Range 1–2 for Spine Rip' },
     raiden:     { score: 3.0, stars: '★★★',   rank: 53, tier: 'Intermediate', hook: 'Explosive corner-pushing mixup brawler who uses 1-Force adjacent teleports to cross up and draw cards, then pins opponents at the wall with Exceeded short-Push burn and Electric Decapitation' },
     goro:       { score: 2.0, stars: '★★',    rank: 54, tier: 'Low',          hook: 'Forgiving four-armed Shokan bruiser with +1 ARM Normals, Stun-immune leaps, and a 1-Force gap-closing Strike action that bullies foes into Range 1 for Torso Rip' },
-    johnnycage: { score: 3.0, stars: '★★★',   rank: 55, tier: 'Intermediate', hook: 'High-swagger rushdown who must weigh revealing Specials face up for +1 POW and Spotlight Gauge acceleration against giving the defender perfect information to counter-pick' },
+    johnnycage: { score: 3.0, stars: '★★★',   rank: 55, tier: 'Intermediate', hook: 'Showman counter-puncher who baits aggression into fortified defensive Specials and Nut Punch reversals for Spotlight Gauge, while choosing risky Face-Up call-shots to close out Head Uppercut' },
     sonya:      { score: 3.0, stars: '★★★',   rank: 56, tier: 'Intermediate', hook: 'Disciplined midrange specialist who thrives at Range 2–4 with +1 SPD Precision and retreats, but must respect close-range blind spots while setting up Kiss of Death' },
     liukang:    { score: 2.0, stars: '★★',    rank: 57, tier: 'Low',          hook: 'Accessible Earthrealm champion with straightforward Normal-Attack pressure, reliable gap closers, Exceed Dragon Spirit healing, and clean Range 1–2 Dragon Transformation setups' },
     rose:       { score: 3.0, stars: '★★★',   rank: 58, tier: 'Intermediate', hook: 'Reactive mystic controller who thrives by absorbing pokes on defense, timing Soul Reflect against ranged threats, and pivoting to Range 3+ Soul Sparks once Exceeded' },
-    slayer:     { score: 3.5, stars: '★★★½',  rank: 59, tier: 'High',         hook: 'Explosive close-range vampire bruiser who must weave Cancelable Boosts to flip slow heavy swings like Pilebunker into fast armor-piercing knockouts without starving Gauge' },
-    makoto:     { score: 2.5, stars: '★★½',   rank: 60, tier: 'Moderate',     hook: 'High-tempo tonfa rusher who chains 5+ damage hits into rapid 4-Gauge Exceed and Overdrive snowballs while managing close-range engagements and cross-up Asteroid Vision angles' },
+    slayer:     { score: 3.5, stars: '★★★½',  rank: 59, tier: 'High',         hook: 'Patient dandy counter-puncher who baits opponents into swinging into Dandy Step reversals and armor-piercing Pilebunker counters, demanding sharp guard math to stay unstunned and siphon Life' },
+    makoto:     { score: 2.5, stars: '★★½',   rank: 60, tier: 'Moderate',     hook: 'Sturdy tonfa counter-brawler who absorbs incoming blows with defensive Armor/Guard and Exceeded +2 POW Impact Counters to hit 5+ damage Gauge breakpoints and snowball Overdrive' },
     baraka:     { score: 2.5, stars: '★★½',   rank: 61, tier: 'Moderate',     hook: 'Relentless Tarkatan shredder whose Range 1–2 armor-piercing slashes tear through defensive hands, trading defensive Block/Focus copies for direct damage toward Blade Impale' },
-    laura:      { score: 3.0, stars: '★★★',   rank: 62, tier: 'Intermediate', hook: 'Fragile Zero-Armor grappler who must convert Thunder Clap and Bolt Charge hits into Advantage turns to flip Sunset Wheel and Inazuma Spin Hold above opposing Speed checks' },
+    laura:      { score: 3.0, stars: '★★★',   rank: 62, tier: 'Intermediate', hook: 'Clinch-focused Matsuda Jiu-Jitsu grappler who must drag foes to Range 1 with Thunder Clap and Pull hooks to activate +1 POW/+1 GRD clinch throws and Advantage Sunset Wheel vortexes' },
     birdie:     { score: 2.5, stars: '★★½',   rank: 63, tier: 'Moderate',     hook: 'Heavyweight chain bully who thrives inside the Range 2–3 sweet spot for free Armor and Pulls, trading slow Speed for durable trades and timely Banana Break healing' },
     gouken:     { score: 3.0, stars: '★★★',   rank: 64, tier: 'Intermediate', hook: 'Patient defensive grandmaster who must judge guard thresholds precisely so he absorbs hits without getting Stunned, cashing in Power of Nothingness Gauge and Life Loss before countering with Kongoshin' },
     kenshi:     { score: 3.0, stars: '★★★',   rank: 65, tier: 'Intermediate', hook: 'Midrange telekinetic counter-fighter who must hold the Range 2–4 defensive pocket, time Blade Reflect against ranged pokes, and convert defensive Push spacing into Telekinetic Shred' },
@@ -171,6 +192,27 @@ var FighterPreview = (() => {
     tyris:      { score: 1.25, stars: '★',    rank: 71, tier: 'Low',          hook: 'Beginner-friendly setup mage who only asks to protect Sustained Boosts and Magic Potion through Cleanup without getting Stunned' },
     axbattler:  { score: 1.0, stars: '★',     rank: 72, tier: 'Low',          hook: 'Accessible spacing bruiser where every Push yields fresh cards and holding Range 2–4 in Exceed turns midrange trades automatic' },
     gilius:     { score: 1.0, stars: '★',     rank: 73, tier: 'Low',          hook: 'Forgiving armored counter tank whose high Special/Ultra Guard and cheap 1G/2G Thunder Ultras make absorbing pokes and striking back intuitive' },
+    rolento:    { score: 3.0, stars: '★★★',   rank: 74, tier: 'Intermediate', hook: 'Tactical Mine trap geometry: balancing Continuous Boost placement against Push/Pull wires and Patriot Circles to shepherd opponents into 2-Life blasts' },
+    haggar:     { score: 2.5, stars: '★★½',   rank: 75, tier: 'Moderate',     hook: 'Corner-herding grappler who weighs Double Lariat’s 2-Life Stun Immunity trade while marching opponents into Space 1 or 9 for Ignore Armor slams' },
+    maki:       { score: 2.5, stars: '★★½',   rank: 76, tier: 'Moderate',     hook: 'Agile hit-and-run spacer who leverages a fast 2-Gauge Exceed and Shadow Step retreats while shielding fragile 0-Armor exchanges' },
+    poison:     { score: 2.5, stars: '★★½',   rank: 77, tier: 'Moderate',     hook: 'Midrange whip controller whose Range-shift Exceed lets her stretch Whip of Love or shrink minimum ranges to catch closing rushdown' },
+    guy:        { score: 2.5, stars: '★★½',   rank: 78, tier: 'Moderate',     hook: 'High-speed side-swap ninja who sequences Advance Actions and Bushin Flip passes to keep his hand loaded without eating unguarded counters' },
+    cody:       { score: 2.0, stars: '★★',    rank: 79, tier: 'Moderate',     hook: 'Honest footsies brawler who converts simple Advance/Retreat Force moves into surging Criminal Upper and Ruffian Kick swings' },
+    sodom:      { score: 2.0, stars: '★★',    rank: 80, tier: 'Moderate',     hook: 'Intuitive midrange/brawler hybrid: pokes fast with katana slashes at Range 2–3, then steps inside Range 1 for heavy power throws' },
+    abigail:    { score: 2.5, stars: '★★½',   rank: 81, tier: 'Moderate',     hook: 'Lumbering tank who weathers slower -1 SPD Base swings with heavy Guard/Armor and Nitro Charge boosts until Exceed flips into +3 POW dominance' },
+    hugo:       { score: 1.5, stars: '★½',    rank: 82, tier: 'Low',          hook: 'Straightforward armored powerhouse: walk to Range 1–2, absorb pokes with built-in Armor and Moonsault Press immunity, and crush with Gigas Breaker' },
+    belger:     { score: 2.0, stars: '★★',    rank: 83, tier: 'Moderate',     hook: 'Classic long-range crossbow zoner: hold Range 4–8 with Repeating Crossbow and Executive Retreat while keeping Bodyguard Ambush ready up close' },
+    axel:       { score: 2.0, stars: '★★',    rank: 84, tier: 'Moderate',     hook: 'Aggressive all-rounder: Blitz Actions force clean openings while surviving incoming damage with Specials/Ultras pays back Life' },
+    blaze:      { score: 2.5, stars: '★★½',   rank: 85, tier: 'Moderate',     hook: 'Disciplined neutral fighter who times 1-Force defending throw-breaks and shrugs off Normal knockback to dictate Judo throw range' },
+    adam:       { score: 3.0, stars: '★★★',   rank: 86, tier: 'Intermediate', hook: 'Patient counter-puncher who baits lunging Advance/Close moves behind Police Stance Guard and punishes with +2 POW swings' },
+    maxthunder: { score: 3.0, stars: '★★★',   rank: 87, tier: 'Intermediate', hook: 'Risk-reward grappler who spends Life on Thunder Tackle/Iron Body without eating Stun before cashing Green Health back at Range 1' },
+    skate:      { score: 3.5, stars: '★★★½',  rank: 88, tier: 'High',         hook: 'Fragile 0-Armor rollerblade rusher whose paper-thin Guard punishes misread cross-ups unless he exploits 2-space pass-through spacing' },
+    roo:        { score: 3.5, stars: '★★★½',  rank: 89, tier: 'High',         hook: 'High-variance trickster juggling pre-reveal Move 1 feints, [1, 3] Spring Bounce gap spacing, and deliberate Wild Swing gambles' },
+    ash:        { score: 4.0, stars: '★★★★',  rank: 90, tier: 'Very High',    hook: 'Razor-edge Range-1 glass cannon with almost no ranged kit, brittle 0–1 Guard, and Exceed self-burn on any miss or Stun' },
+    mrx:        { score: 3.5, stars: '★★★½',  rank: 91, tier: 'High',         hook: 'Two-phase boss piloting: tax approaches with Mooks and Continuous Boosts early, then cash out the entire board on the exact Exceed turn' },
+    shiva:      { score: 3.5, stars: '★★★½',  rank: 92, tier: 'High',         hook: 'Speed-read martial artist who turns defensive SPD wins into +2 POW Advantage swings rather than hiding behind heavy Armor' },
+    electra:    { score: 3.0, stars: '★★★',   rank: 93, tier: 'Intermediate', hook: 'Attritional whip zoner managing Range 2–5 resource drain and Push/Pull choices while guarding against Range-1 dives' },
+    jet:        { score: 3.5, stars: '★★★½',  rank: 94, tier: 'High',         hook: 'Pendulum airborne zoner looping dive-ins with Retreat hovers and corner vaults while respecting boosted Range-1 approaches' },
   };
 
   function resolveComplexity(charKey, char) {
@@ -357,6 +399,14 @@ var FighterPreview = (() => {
       season = 'Golden Axe';
       seasonMechanic = 'Core Rules (No Season Mechanic)';
       seasonKey = 'ga';
+    } else if (char.isFinalFight) {
+      season = 'Final Fight';
+      seasonMechanic = 'Core Rules (No Season Mechanic)';
+      seasonKey = 'ff';
+    } else if (char.isStreetsOfRage) {
+      season = 'Streets of Rage';
+      seasonMechanic = 'Core Rules (No Season Mechanic)';
+      seasonKey = 'sor';
     } else if (char.overdrive) {
       season = 'BlazBlue';
       seasonMechanic = 'Overdrive & Astral Heat';

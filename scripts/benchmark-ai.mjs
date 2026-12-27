@@ -571,10 +571,11 @@ function runWorkerMatchTasks(data) {
         p1Policy: p1Pol,
         p2Policy: p2Pol,
       });
-      const telemetry = extractBalanceMatchTelemetry(res, ctx);
-      out.push({
+      const telemetry = t.skipTelemetry ? null : extractBalanceMatchTelemetry(res, ctx);
+      const item = {
         p1: t.p1,
         p2: t.p2,
+        seed: t.seed,
         targetFighter: t.targetFighter,
         targetSeat: t.targetSeat,
         opponent: t.opponent,
@@ -588,7 +589,12 @@ function runWorkerMatchTasks(data) {
         p2ReshuffleUsed: res.p2ReshuffleUsed,
         illegalFallbacks: res.illegalFallbacks || 0,
         telemetry,
-      });
+      };
+      if (data.streamResults && parentPort) {
+        parentPort.postMessage({ type: 'result', item });
+      } else {
+        out.push(item);
+      }
     }
   }
   return out;
@@ -919,24 +925,46 @@ function extractBalanceMatchTelemetry(res, ctx) {
 
 if (!isMainThread && workerData && workerData.__benchmarkWorker) {
   const out = runWorkerMatchTasks(workerData);
-  parentPort.postMessage(out);
+  if (workerData.streamResults) {
+    parentPort.postMessage({ type: 'done' });
+  } else {
+    parentPort.postMessage(out);
+  }
 }
 
-async function dispatchParallelTasks(kind, tasks, workersCount) {
+async function dispatchParallelTasks(kind, tasks, workersCount, onResult = null) {
+  if (!tasks.length) return [];
   const workers = Math.max(1, Math.min(workersCount || os.cpus().length || 4, tasks.length));
   const modernBundle = compileModernAiBundle();
   if (workers === 1) {
-    return runWorkerMatchTasks({ kind, tasks, modernBundle });
+    const out = runWorkerMatchTasks({ kind, tasks, modernBundle, streamResults: false });
+    if (onResult) {
+      for (const item of out) onResult(item);
+    }
+    return out;
   }
   const buckets = Array.from({ length: workers }, () => []);
   for (let i = 0; i < tasks.length; i++) buckets[i % workers].push(tasks[i]);
+  const streamResults = typeof onResult === 'function' && kind === 'balance';
   const promises = buckets.map(
     (bucket) =>
       new Promise((resolve, reject) => {
+        const collected = [];
         const w = new Worker(__filename, {
-          workerData: { __benchmarkWorker: true, kind, tasks: bucket, modernBundle },
+          workerData: { __benchmarkWorker: true, kind, tasks: bucket, modernBundle, streamResults },
         });
-        w.on('message', resolve);
+        w.on('message', (msg) => {
+          if (streamResults) {
+            if (msg && msg.type === 'result') {
+              collected.push(msg.item);
+              onResult(msg.item);
+            } else if (msg && msg.type === 'done') {
+              resolve(collected);
+            }
+          } else {
+            resolve(msg);
+          }
+        });
         w.on('error', reject);
         w.on('exit', (code) => {
           if (code !== 0) reject(new Error(`Benchmark worker exited with code ${code}`));
@@ -1268,6 +1296,7 @@ export async function runGauntletRoundRobinParallel(opts = {}) {
             targetSeat: 'p1',
             opponent: p2,
             isH2H: true,
+            skipTelemetry: true,
             seed: pairSeed,
             maxTurns,
             rollouts,
@@ -1279,7 +1308,38 @@ export async function runGauntletRoundRobinParallel(opts = {}) {
     }
   }
 
-  const results = await dispatchParallelTasks('balance', tasks, opts.workers);
+  const taskKey = (t) => `${t.p1}|${t.p2}|${t.seed}`;
+  const validKeys = new Set(tasks.map(taskKey));
+  const completedByKey = new Map();
+  const checkpointPath = opts.checkpoint ? path.resolve(opts.checkpoint) : null;
+  if (checkpointPath && fs.existsSync(checkpointPath)) {
+    const lines = fs.readFileSync(checkpointPath, 'utf8').split('\n').filter(Boolean);
+    for (const line of lines) {
+      const rec = JSON.parse(line);
+      const k = taskKey(rec);
+      if (validKeys.has(k)) completedByKey.set(k, rec);
+    }
+  }
+  if (checkpointPath) {
+    fs.mkdirSync(path.dirname(checkpointPath), { recursive: true });
+  }
+
+  const pendingAll = tasks.filter((t) => !completedByKey.has(taskKey(t)));
+  const batchLimit = opts.batch && opts.batch > 0 ? opts.batch : pendingAll.length;
+  const toRun = pendingAll.slice(0, batchLimit);
+  const newResults = await dispatchParallelTasks('balance', toRun, opts.workers, (item) => {
+    const { telemetry: _telemetry, ...clean } = item;
+    completedByKey.set(taskKey(clean), clean);
+    if (checkpointPath) {
+      fs.appendFileSync(checkpointPath, `${JSON.stringify(clean)}\n`, 'utf8');
+    }
+  });
+  for (const item of newResults) {
+    const { telemetry: _telemetry, ...clean } = item;
+    completedByKey.set(taskKey(clean), clean);
+  }
+  const results = tasks.map((t) => completedByKey.get(taskKey(t))).filter(Boolean);
+  const isComplete = results.length === tasks.length;
 
   const acc = {};
   for (const f of fighters) {
@@ -1431,6 +1491,8 @@ export async function runGauntletRoundRobinParallel(opts = {}) {
 
   return {
     totalGames: results.length,
+    expectedGames: tasks.length,
+    isComplete,
     fighters,
     runsPerPair: runs,
     rollouts,
@@ -1443,7 +1505,7 @@ export async function runGauntletRoundRobinParallel(opts = {}) {
       totalIllegalFallbacks,
       totalDraws,
       drawRate,
-      certified,
+      certified: isComplete && certified,
     },
     results: results.map(({ telemetry: _telemetry, ...rest }) => rest),
   };
@@ -1468,6 +1530,10 @@ if (isMainThread && process.argv[1] && path.resolve(process.argv[1]) === path.re
     : (mode === 'gauntlet-rr' ? BALANCE_GAUNTLET : ['blanka', 'dhalsim']);
   const outArg = process.argv.find((a) => a.startsWith('--out='));
   const outPath = outArg ? outArg.slice('--out='.length) : null;
+  const checkpointArg = process.argv.find((a) => a.startsWith('--checkpoint='));
+  const checkpointPath = checkpointArg ? checkpointArg.slice('--checkpoint='.length) : null;
+  const batchArg = process.argv.find((a) => a.startsWith('--batch='));
+  const batch = batchArg ? parseInt(batchArg.split('=')[1], 10) : 0;
   const noH2h = process.argv.includes('--no-h2h');
 
   const t0 = Date.now();
@@ -1541,9 +1607,19 @@ if (isMainThread && process.argv[1] && path.resolve(process.argv[1]) === path.re
     console.log(
       `[benchmark-ai] Running Gauntlet Round-Robin (Modern Champion vs Modern Champion, N=${fighters.length} fighters, runs=${runs}/seat-pair, rollouts=${rollouts}, workers=${workers})...`,
     );
-    const rep = await runGauntletRoundRobinParallel({ fighters, runs, seed, rollouts, workers });
+    const rep = await runGauntletRoundRobinParallel({
+      fighters,
+      runs,
+      seed,
+      rollouts,
+      workers,
+      checkpoint: checkpointPath,
+      batch,
+    });
     const dt = ((Date.now() - t0) / 1000).toFixed(2);
-    console.log(`[benchmark-ai] Completed ${rep.totalGames} games in ${dt}s.`);
+    console.log(
+      `[benchmark-ai] Completed ${rep.totalGames}/${rep.expectedGames} games (${rep.isComplete ? 'COMPLETE' : 'PARTIAL'}) in ${dt}s.`,
+    );
     const ranked = Object.values(rep.summaries).sort((a, b) => b.winRate - a.winRate || b.avgLifeDiff - a.avgLifeDiff);
     for (let idx = 0; idx < ranked.length; idx++) {
       const s = ranked[idx];

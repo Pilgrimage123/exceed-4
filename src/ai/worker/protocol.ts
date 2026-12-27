@@ -19,6 +19,8 @@ import type {
 export interface BoostEntrySnapshot {
   readonly key: string;
   readonly uid?: string;
+  readonly ownerId?: string;
+  readonly _sustainOnce?: boolean;
   readonly turnsUntilExpire?: number | null;
   readonly _skipNextExpiryCheck?: boolean;
   readonly turnsUntilStartExpire?: number | null;
@@ -49,6 +51,7 @@ export interface PublicPlayerSnapshot {
   readonly eddiePos?: number | null;
   readonly poisoned?: boolean;
   readonly poisonClouds?: readonly number[];
+  readonly mines?: readonly number[];
   readonly hasChargedCard?: boolean;
   readonly chargedCardKey?: string | null;
   readonly chargedCardUid?: string | null;
@@ -63,6 +66,7 @@ export interface PublicPlayerSnapshot {
   readonly canceledThisTurn?: boolean;
   readonly actionStrikeThisTurn?: boolean;
   readonly hadAdvantageThisTurn?: boolean;
+  readonly movedActionThisTurn?: boolean;
   readonly fangRetreatUsedThisTurn?: boolean;
   readonly scorpionPullDrawUsedThisTurn?: boolean;
   readonly firstCancelThisTurn?: boolean;

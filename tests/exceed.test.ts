@@ -1125,7 +1125,7 @@ test('Selecting a fighter opens the Big Fighter Card with unzoomed full portrait
         && kenHtml.includes('2 / ' + totalRoster)
         && kenHtml.includes('Ken');
       let firstElevenRenderPopoutSandwich = isPopoutHtml(kenHtml);
-      for (const expectedKey of ['giovanna', 'potemkin', 'may', 'ky', 'akuma', 'anji', 'axbattler', 'axl', 'baiken']) {
+      for (const expectedKey of ['giovanna', 'potemkin', 'may', 'ky', 'abigail', 'adam', 'akuma', 'hugo', 'anji']) {
         FighterPreview.nextFighter();
         const h = overlay.innerHTML;
         if (FighterPreview.getState().charKey !== expectedKey || !isPopoutHtml(h)) {

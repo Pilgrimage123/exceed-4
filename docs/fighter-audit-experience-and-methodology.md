@@ -3,11 +3,12 @@
 A practical, battle-tested field guide synthesizing our engineering experience auditing and fixing **53 fighters** across *Exceed Revival*: the 12 calibrated **Balance Gauntlet** fighters (`ragna`, `akuma`, `ken`, `ino`, `may`, `tager`, `axl`, `guile`, `bang`, `millia`, `ramlethal`, `hakumen`) and the 41 non-gauntlet fighters completed across Waves 1–4 (Official BlazBlue, Official Street Fighter, Official Guilty Gear Strive, and Custom Street Fighter).
 
 > **Companion Docs:**
+> - **94-fighter differential & semantic audit field report (Waves 5–8):** [`./full-roster-94-audit-experience.md`](./full-roster-94-audit-experience.md)
 > - Failure-class catalog (per-wave appendix): [`./fighter-ai-audit-playbook.md`](./fighter-ai-audit-playbook.md)
 > - New **Custom Fighter** Definition-of-Done: [`./custom-fighter-authoring-lessons.md`](./custom-fighter-authoring-lessons.md)
 > - External audit rules & §4 conflict boundary: [`./cards-and-rules-external-audit.md`](./cards-and-rules-external-audit.md)
 > - Legacy **Classic JS** post-mortem: [`./ai-mechanics-retrospective.md`](./ai-mechanics-retrospective.md)
-> - Cross-layer & gauntlet ADRs: [`./adr/0018-custom-fighter-cross-layer-contract.md`](./adr/0018-custom-fighter-cross-layer-contract.md) · [`./adr/0019-calibrated-balance-gauntlet.md`](./adr/0019-calibrated-balance-gauntlet.md)
+> - Cross-layer & gauntlet ADRs: [`./adr/0018-custom-fighter-cross-layer-contract.md`](./adr/0018-custom-fighter-cross-layer-contract.md) · [`./adr/0019-calibrated-balance-gauntlet.md`](./adr/0019-calibrated-balance-gauntlet.md) · [`./adr/0020-custom-fighter-balance-and-boost-discipline.md`](./adr/0020-custom-fighter-balance-and-boost-discipline.md)
 
 Use this document **alongside** `./fighter-ai-audit-playbook.md` when auditing Wave 5 (`scorpion`, `subzero`, `raiden`, `goro`, `johnnycage`, `sonya`, `liukang`, `baraka`, `makoto`, `slayer`) or any future fighter.
 

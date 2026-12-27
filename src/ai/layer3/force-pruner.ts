@@ -355,6 +355,12 @@ export function estimateQuickBoostValue(
     v += (player as unknown as Record<string, any>).whirlwindPos == null ? 0.45 : 0.22;
   }
   if (bSum.placesPoisonCloud) v += 0.35;
+  if (charDef && charDef.usesMines && b.continuous) {
+    const activeMines = Array.isArray((player as unknown as Record<string, any>).mines)
+      ? ((player as unknown as Record<string, any>).mines as number[]).length
+      : 0;
+    if (activeMines < 2) v += 0.45;
+  }
   if (bSum.teleportsBehind) {
     const behind = opp.pos + (player.pos < opp.pos ? 1 : -1);
     if (behind >= 0 && behind <= 8) v += 0.45;
@@ -595,6 +601,8 @@ export function estimateQuickBoostValue(
     v += dist >= 3 ? 0.65 : 0.2;
   } else if (b.choice && b.choice.kind === 'teleport_space' && !isRequiresEdgeBlocked) {
     v += dist <= 2 ? 0.55 : 0.25;
+  } else if (b.choice && b.choice.kind === 'self_move_up_to' && !isRequiresEdgeBlocked) {
+    v += dist > 3 ? 0.35 : 0.2;
   }
   if (b.toFuhaInstead && (player.fuhaCards ? player.fuhaCards.length : 0) < 3) {
     v += 0.85;
@@ -2470,8 +2478,9 @@ export function selectBestOverdriveOption(
           : Math.max(1, dist - stepAmt);
       s = handReaches(nextDist) - handReaches(dist) + (nextDist < dist ? 0.55 : -0.25);
       if (charDef && typeof charDef.attackStatMods === 'function') {
-        const curMod = charDef.attackStatMods(player, { type: 'special' }, { initiator: true, dist }) || {};
-        const nextMod = charDef.attackStatMods(player, { type: 'special' }, { initiator: true, dist: nextDist }) || {};
+        const oppAtEdge = opp.pos === 0 || opp.pos === 8;
+        const curMod = charDef.attackStatMods(player, { type: 'special' }, { initiator: true, dist, oppAtEdge }) || {};
+        const nextMod = charDef.attackStatMods(player, { type: 'special' }, { initiator: true, dist: nextDist, oppAtEdge }) || {};
         s += 0.35 * ((nextMod.pow || 0) - (curMod.pow || 0)) + 0.4 * ((nextMod.spd || 0) - (curMod.spd || 0));
       }
       if (Array.isArray(player.boostsInPlay)) {
@@ -2491,8 +2500,9 @@ export function selectBestOverdriveOption(
       const nextDist = Math.min(8, dist + actualStep);
       s = handReaches(nextDist) - handReaches(dist) + (player.life <= 8 ? 0.65 : 0);
       if (charDef && typeof charDef.attackStatMods === 'function') {
-        const curMod = charDef.attackStatMods(player, { type: 'special' }, { initiator: true, dist }) || {};
-        const nextMod = charDef.attackStatMods(player, { type: 'special' }, { initiator: true, dist: nextDist }) || {};
+        const oppAtEdge = opp.pos === 0 || opp.pos === 8;
+        const curMod = charDef.attackStatMods(player, { type: 'special' }, { initiator: true, dist, oppAtEdge }) || {};
+        const nextMod = charDef.attackStatMods(player, { type: 'special' }, { initiator: true, dist: nextDist, oppAtEdge }) || {};
         s += 0.35 * ((nextMod.pow || 0) - (curMod.pow || 0)) + 0.4 * ((nextMod.spd || 0) - (curMod.spd || 0));
       }
       if (Array.isArray(player.boostsInPlay)) {

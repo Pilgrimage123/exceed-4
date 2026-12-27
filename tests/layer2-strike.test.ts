@@ -607,4 +607,70 @@ test('ADR-0015 Layer 2: Opponent setTimeOption/spendCrit columns, Bayesian obser
   assert.ok(graspMove.amount >= 1 && graspMove.amount <= 2);
 });
 
+test('Cross-owner continuous boosts (Faust Snip, Snip, Snip) preserve exact BeliefState invariants in solveStrike and mirror matches', async () => {
+  const globals = loadHeadlessGlobals();
+  const { buildOpponentBeliefForTier } = await import('../src/ai/layer1/index.ts');
 
+  // 1. Cross-fighter: Faust (p2) attaches faust_snip_snip_snip onto Platinum (p1)
+  const eCross = makeStartedEngine(globals.Engine, 'platinum', 'faust', 1001);
+  const p1 = eCross.P('p1');
+  const p2 = eCross.P('p2');
+  p1.pos = 3;
+  p2.pos = 5;
+  const snipIdx = p2.deck.findIndex((c: any) => c.key === 'faust_snip_snip_snip');
+  const snipCard = snipIdx >= 0
+    ? p2.deck.splice(snipIdx, 1)[0]
+    : p2.hand.splice(p2.hand.findIndex((c: any) => c.key === 'faust_snip_snip_snip'), 1)[0];
+  assert.ok(snipCard, 'Faust must have faust_snip_snip_snip in deck or hand');
+  p1.boostsInPlay.push({ card: snipCard, ownerId: 'p2' });
+
+  const infoCross: InformationSetSnapshot = eCross.getInformationSet('p1');
+  assert.equal(
+    infoCross.actor.boostEntries?.some((be) => be.key === 'faust_snip_snip_snip' && be.ownerId === 'p2'),
+    true,
+    'Actor snapshot must expose opponent-owned boost entry',
+  );
+  const beliefCross = buildOpponentBeliefForTier(infoCross, globals, 'bayesian');
+  assert.equal(
+    beliefCross.belief.boostsInPlay[beliefCross.pool.indexOf('faust_snip_snip_snip')],
+    1,
+    'Opponent belief must count Faust boost attached to actor',
+  );
+  const eqCross = solveStrike(infoCross, globals, { mode: 'harsanyi', tier: 'champion', seed: 1001, sampleCount: 16 });
+  assert.ok(eqCross.chosenAction, 'solveStrike must succeed without Hidden zone mismatch when opponent boost is attached to actor');
+
+  // 2. Mirror match: Faust (p1) attaches faust_snip_snip_snip onto Faust (p2)
+  const eMirror = makeStartedEngine(globals.Engine, 'faust', 'faust', 1002);
+  const m1 = eMirror.P('p1');
+  const m2 = eMirror.P('p2');
+  m1.pos = 3;
+  m2.pos = 5;
+  const mSnipIdx = m1.deck.findIndex((c: any) => c.key === 'faust_snip_snip_snip');
+  const mSnipCard = mSnipIdx >= 0
+    ? m1.deck.splice(mSnipIdx, 1)[0]
+    : m1.hand.splice(m1.hand.findIndex((c: any) => c.key === 'faust_snip_snip_snip'), 1)[0];
+  assert.ok(mSnipCard, 'p1 Faust must have faust_snip_snip_snip');
+  m2.boostsInPlay.push({ card: mSnipCard, ownerId: 'p1' });
+
+  // From p1's POV, p2 does NOT own the attached snip card
+  const infoMirrorP1: InformationSetSnapshot = eMirror.getInformationSet('p1');
+  const beliefMirrorP1 = buildOpponentBeliefForTier(infoMirrorP1, globals, 'bayesian');
+  assert.equal(
+    beliefMirrorP1.belief.boostsInPlay[beliefMirrorP1.pool.indexOf('faust_snip_snip_snip')],
+    0,
+    'Mirror match must not count p1-owned boost sitting on p2 as p2 card',
+  );
+  const eqMirrorP1 = solveStrike(infoMirrorP1, globals, { mode: 'harsanyi', tier: 'champion', seed: 1002, sampleCount: 16 });
+  assert.ok(eqMirrorP1.chosenAction, 'Mirror p1 solveStrike must preserve exact invariants');
+
+  // From p2's POV, p1 DOES own the attached snip card sitting on p2
+  const infoMirrorP2: InformationSetSnapshot = eMirror.getInformationSet('p2');
+  const beliefMirrorP2 = buildOpponentBeliefForTier(infoMirrorP2, globals, 'bayesian');
+  assert.equal(
+    beliefMirrorP2.belief.boostsInPlay[beliefMirrorP2.pool.indexOf('faust_snip_snip_snip')],
+    1,
+    'Mirror match must count p1-owned boost sitting on p2 as p1 card',
+  );
+  const eqMirrorP2 = solveStrike(infoMirrorP2, globals, { mode: 'harsanyi', tier: 'champion', seed: 1003, sampleCount: 16 });
+  assert.ok(eqMirrorP2.chosenAction, 'Mirror p2 solveStrike must preserve exact invariants');
+});

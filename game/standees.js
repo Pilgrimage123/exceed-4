@@ -9,7 +9,7 @@
 
 const FIGHTER_STANDEES = {
   ryu: {
-    src: '/assets/aistudio/ryu_standee.jpg',
+    src: '/assets/aistudio/ryu_standee.webp',
     nativeFacing: 'right',
     supportedFacings: ['left', 'right'],
     heightScale: 1.02,
@@ -21,7 +21,7 @@ const FIGHTER_STANDEES = {
     vfxPolicy: 'procedural_exceed_only',
     frames: {
       idle: {
-        src: '/assets/aistudio/ryu_standee.jpg',
+        src: '/assets/aistudio/ryu_standee.webp',
         uvSockets: {
           leadHand: { normX: 0.86, h: 0.79 },
           rearHand: { normX: 0.54, h: 0.78 },
@@ -32,7 +32,7 @@ const FIGHTER_STANDEES = {
         },
       },
       sweep_windup: {
-        src: '/assets/aistudio/ryu_sweep_windup.jpg',
+        src: '/assets/aistudio/ryu_sweep_windup.webp',
         uvSockets: {
           leadHand: { normX: 0.60, h: 0.25 },
           rearHand: { normX: 0.38, h: 0.66 },
@@ -43,7 +43,7 @@ const FIGHTER_STANDEES = {
         },
       },
       sweep_active: {
-        src: '/assets/aistudio/ryu_sweep.jpg',
+        src: '/assets/aistudio/ryu_sweep.webp',
         uvSockets: {
           leadHand: { normX: 0.49, h: 0.60 },
           rearHand: { normX: 0.12, h: 0.30 },
@@ -54,7 +54,7 @@ const FIGHTER_STANDEES = {
         },
       },
       cross_windup: {
-        src: '/assets/aistudio/ryu_cross_windup.jpg',
+        src: '/assets/aistudio/ryu_cross_windup.webp',
         uvSockets: {
           leadHand: { normX: 0.90, h: 0.58 },
           rearHand: { normX: 0.42, h: 0.60 },
@@ -65,7 +65,7 @@ const FIGHTER_STANDEES = {
         },
       },
       cross_strike: {
-        src: '/assets/aistudio/ryu_cross.jpg',
+        src: '/assets/aistudio/ryu_cross.webp',
         uvSockets: {
           leadHand: { normX: 0.90, h: 0.79 },
           rearHand: { normX: 0.61, h: 0.83 },
@@ -76,7 +76,7 @@ const FIGHTER_STANDEES = {
         },
       },
       cross_retreat: {
-        src: '/assets/aistudio/ryu_backdash.jpg',
+        src: '/assets/aistudio/ryu_backdash.webp',
         uvSockets: {
           leadHand: { normX: 0.69, h: 0.78 },
           rearHand: { normX: 0.52, h: 0.78 },
@@ -87,7 +87,7 @@ const FIGHTER_STANDEES = {
         },
       },
       hadoken_windup: {
-        src: '/assets/aistudio/ryu_hadoken_windup.jpg',
+        src: '/assets/aistudio/ryu_hadoken_windup.webp',
         uvSockets: {
           leadHand: { normX: 0.85, h: 0.76 },
           rearHand: { normX: 0.82, h: 0.65 },
@@ -98,7 +98,7 @@ const FIGHTER_STANDEES = {
         },
       },
       hadoken_cast: {
-        src: '/assets/aistudio/ryu_hadoken_cast.jpg',
+        src: '/assets/aistudio/ryu_hadoken_cast.webp',
         uvSockets: {
           leadHand: { normX: 0.94, h: 0.70 },
           rearHand: { normX: 0.91, h: 0.63 },
@@ -109,7 +109,7 @@ const FIGHTER_STANDEES = {
         },
       },
       metsu_charge: {
-        src: '/assets/aistudio/ryu_metsu_charge.jpg',
+        src: '/assets/aistudio/ryu_metsu_charge.webp',
         uvSockets: {
           leadHand: { normX: 0.63, h: 0.58 },
           rearHand: { normX: 0.58, h: 0.51 },
@@ -122,7 +122,7 @@ const FIGHTER_STANDEES = {
     },
   },
   ken: {
-    src: '/assets/aistudio/ken_standee.jpg',
+    src: '/assets/aistudio/ken_standee.webp',
     nativeFacing: 'right',
     supportedFacings: ['left', 'right'],
     heightScale: 1.02,
@@ -134,7 +134,7 @@ const FIGHTER_STANDEES = {
     vfxPolicy: 'procedural_exceed_only',
     frames: {
       idle: {
-        src: '/assets/aistudio/ken_standee.jpg',
+        src: '/assets/aistudio/ken_standee.webp',
         uvSockets: {
           leadHand: { normX: 0.82, h: 0.81 },
           rearHand: { normX: 0.31, h: 0.59 },
@@ -145,7 +145,7 @@ const FIGHTER_STANDEES = {
         },
       },
       sweep_windup: {
-        src: '/assets/aistudio/ken_sweep_windup.jpg',
+        src: '/assets/aistudio/ken_sweep_windup.webp',
         uvSockets: {
           leadHand: { normX: 0.66, h: 0.19 },
           rearHand: { normX: 0.23, h: 0.66 },
@@ -156,7 +156,7 @@ const FIGHTER_STANDEES = {
         },
       },
       sweep_active: {
-        src: '/assets/aistudio/ken_sweep.jpg',
+        src: '/assets/aistudio/ken_sweep.webp',
         uvSockets: {
           leadHand: { normX: 0.35, h: 0.73 },
           rearHand: { normX: 0.10, h: 0.27 },
@@ -167,7 +167,7 @@ const FIGHTER_STANDEES = {
         },
       },
       sweep_flare: {
-        src: '/assets/aistudio/ken_sweep_flare.jpg',
+        src: '/assets/aistudio/ken_sweep_flare.webp',
         uvSockets: {
           leadHand: { normX: 0.58, h: 0.16 },
           rearHand: { normX: 0.58, h: 0.81 },
@@ -178,7 +178,7 @@ const FIGHTER_STANDEES = {
         },
       },
       cross_windup: {
-        src: '/assets/aistudio/ken_cross_windup.jpg',
+        src: '/assets/aistudio/ken_cross_windup.webp',
         uvSockets: {
           leadHand: { normX: 0.83, h: 0.54 },
           rearHand: { normX: 0.20, h: 0.52 },
@@ -189,7 +189,7 @@ const FIGHTER_STANDEES = {
         },
       },
       cross_strike: {
-        src: '/assets/aistudio/ken_cross.jpg',
+        src: '/assets/aistudio/ken_cross.webp',
         uvSockets: {
           leadHand: { normX: 0.90, h: 0.79 },
           rearHand: { normX: 0.59, h: 0.82 },
@@ -200,7 +200,7 @@ const FIGHTER_STANDEES = {
         },
       },
       cross_retreat: {
-        src: '/assets/aistudio/ken_backflip.jpg',
+        src: '/assets/aistudio/ken_backflip.webp',
         uvSockets: {
           leadHand: { normX: 0.53, h: 0.61 },
           rearHand: { normX: 0.41, h: 0.35 },
@@ -211,7 +211,7 @@ const FIGHTER_STANDEES = {
         },
       },
       hadoken_windup: {
-        src: '/assets/aistudio/ken_hadoken_windup.jpg',
+        src: '/assets/aistudio/ken_hadoken_windup.webp',
         uvSockets: {
           leadHand: { normX: 0.30, h: 0.55 },
           rearHand: { normX: 0.24, h: 0.61 },
@@ -222,7 +222,7 @@ const FIGHTER_STANDEES = {
         },
       },
       hadoken_cast: {
-        src: '/assets/aistudio/ken_hadoken_cast.jpg',
+        src: '/assets/aistudio/ken_hadoken_cast.webp',
         uvSockets: {
           leadHand: { normX: 0.93, h: 0.72 },
           rearHand: { normX: 0.90, h: 0.64 },
@@ -235,7 +235,7 @@ const FIGHTER_STANDEES = {
     },
   },
   cammy: {
-    src: '/assets/aistudio/cammy_standee.jpg',
+    src: '/assets/aistudio/cammy_standee.webp',
     nativeFacing: 'right',
     supportedFacings: ['left', 'right'],
     heightScale: 1.00,
@@ -247,7 +247,7 @@ const FIGHTER_STANDEES = {
     vfxPolicy: 'procedural_exceed_only',
   },
   zangief: {
-    src: '/assets/aistudio/zangief_standee.jpg',
+    src: '/assets/aistudio/zangief_standee.webp',
     nativeFacing: 'right',
     supportedFacings: ['left', 'right'],
     heightScale: 1.24,
@@ -258,8 +258,112 @@ const FIGHTER_STANDEES = {
     matteMode: 'auto',
     vfxPolicy: 'procedural_exceed_only',
   },
+  axbattler: {
+    src: '/assets/aistudio/axbattler_standee.webp',
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.04,
+    aspectRatio: 896 / 1200,
+    footOffsetPct: 1.7,
+    footCenterPct: 50,
+    shadowWidthPct: 82,
+    matteMode: 'auto',
+    vfxPolicy: 'procedural_exceed_only',
+    frames: {
+      idle: {
+        src: '/assets/aistudio/axbattler_standee.webp',
+        uvSockets: {
+          leadHand: { normX: 0.67, h: 0.56 },
+          rearHand: { normX: 0.63, h: 0.51 },
+          weaponTip: { normX: 0.96, h: 0.90 },
+          leadFoot: { normX: 0.75, h: 0.06 },
+          rearFoot: { normX: 0.14, h: 0.05 },
+          chest: { normX: 0.54, h: 0.72 },
+          head: { normX: 0.56, h: 0.89 },
+        },
+      },
+    },
+  },
+  tyris: {
+    src: '/assets/aistudio/tyris_standee.webp',
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 0.99,
+    aspectRatio: 896 / 1200,
+    footOffsetPct: 1.1,
+    footCenterPct: 50,
+    shadowWidthPct: 76,
+    matteMode: 'auto',
+    vfxPolicy: 'procedural_exceed_only',
+    frames: {
+      idle: {
+        src: '/assets/aistudio/tyris_standee.webp',
+        uvSockets: {
+          leadHand: { normX: 0.81, h: 0.54 },
+          rearHand: { normX: 0.30, h: 0.54 },
+          weaponTip: { normX: 0.91, h: 0.68 },
+          leadFoot: { normX: 0.74, h: 0.06 },
+          rearFoot: { normX: 0.14, h: 0.05 },
+          chest: { normX: 0.52, h: 0.70 },
+          head: { normX: 0.55, h: 0.89 },
+        },
+      },
+    },
+  },
+  gilius: {
+    src: '/assets/aistudio/gilius_standee.webp',
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 0.90,
+    aspectRatio: 896 / 1200,
+    footOffsetPct: 1.8,
+    footCenterPct: 50,
+    shadowWidthPct: 86,
+    matteMode: 'auto',
+    vfxPolicy: 'procedural_exceed_only',
+    frames: {
+      idle: {
+        src: '/assets/aistudio/gilius_standee.webp',
+        uvSockets: {
+          leadHand: { normX: 0.66, h: 0.60 },
+          rearHand: { normX: 0.35, h: 0.45 },
+          weaponTip: { normX: 0.86, h: 0.69 },
+          leadFoot: { normX: 0.79, h: 0.07 },
+          rearFoot: { normX: 0.16, h: 0.06 },
+          chest: { normX: 0.48, h: 0.63 },
+          head: { normX: 0.53, h: 0.84 },
+        },
+      },
+    },
+  },
+  deathadder: {
+    src: '/assets/aistudio/deathadder_standee.webp',
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.26,
+    aspectRatio: 896 / 1200,
+    footOffsetPct: 1.4,
+    footCenterPct: 50,
+    shadowWidthPct: 96,
+    matteMode: 'auto',
+    vfxPolicy: 'procedural_exceed_only',
+    frames: {
+      idle: {
+        src: '/assets/aistudio/deathadder_standee.webp',
+        uvSockets: {
+          leadHand: { normX: 0.72, h: 0.61 },
+          rearHand: { normX: 0.31, h: 0.45 },
+          weaponTip: { normX: 0.88, h: 0.66 },
+          leadFoot: { normX: 0.77, h: 0.06 },
+          rearFoot: { normX: 0.14, h: 0.05 },
+          chest: { normX: 0.48, h: 0.66 },
+          head: { normX: 0.52, h: 0.86 },
+        },
+      },
+    },
+  },
   cviper: {
-    src: '/assets/aistudio/cviper_standee.jpg',
+    src: '/assets/aistudio/cviper_standee.webp',
     nativeFacing: 'right',
     supportedFacings: ['left', 'right'],
     heightScale: 1.04,
@@ -647,7 +751,7 @@ const StandeeAssets = (() => {
   const inflight = {};
   const failed = {};
   const readyListeners = new Set();
-  const MAX_CANVAS_HEIGHT = 960;
+  const MAX_CANVAS_HEIGHT = 640;
 
   function canProcessInBrowser() {
     return (
@@ -1334,6 +1438,11 @@ function resolveStandeeChoreography(characterKey, cardKey, phase, ctx = {}) {
   const isRyu = charKey === 'ryu';
   const isCammy = charKey === 'cammy';
   const isZangief = charKey === 'zangief';
+  const isAx = charKey === 'axbattler';
+  const isTyris = charKey === 'tyris';
+  const isGilius = charKey === 'gilius';
+  const isDeathAdder = charKey === 'deathadder';
+  const isGoldenAxe = isAx || isTyris || isGilius || isDeathAdder;
   const reduced = !!ctx.reducedHitStop;
   const sideSwapped = !!ctx.sideSwapped;
   const criticalPaid = !!ctx.criticalPaid;
@@ -1346,7 +1455,23 @@ function resolveStandeeChoreography(characterKey, cardKey, phase, ctx = {}) {
 
   const primaryTrailColor = isCammy
     ? '#10b981'
-    : (isZangief ? '#ef4444' : (isKen ? '#ff7b54' : '#4de6d1'));
+    : (isZangief
+      ? '#ef4444'
+      : (isAx
+        ? '#f97316'
+        : (isTyris
+          ? '#ff4d2e'
+          : (isGilius
+            ? '#38bdf8'
+            : (isDeathAdder ? '#dc2626' : (isKen ? '#ff7b54' : '#4de6d1'))))));
+
+  const gaWeaponAccent = isDeathAdder
+    ? '#fde047'
+    : (isAx
+      ? (isExceeded ? '#fb923c' : '#e2e8f0')
+      : (isTyris
+        ? (isExceeded ? '#fde047' : '#f8fafc')
+        : (isExceeded ? '#7dd3fc' : '#cbd5e1')));
 
   const base = {
     characterKey: charKey,
@@ -1437,6 +1562,33 @@ function resolveStandeeChoreography(characterKey, cardKey, phase, ctx = {}) {
           springPreset: { scaleX: 1.12, scaleY: 0.90, stiffness: 360, damping: 24, landingScaleX: 1.16, landingScaleY: 0.86 },
           afterimage: { count: 2, spacingMs: 36, alpha: 0.24, color: '#ef4444' },
           vfx: { type: 'ground_crater', color: '#f59e0b', accent: '#ef4444' },
+        };
+      }
+      if (isGoldenAxe) {
+        const agileBack = isTyris && !reduced;
+        return {
+          ...base,
+          track: 0,
+          poseKind: isTyris
+            ? 'tyris_amazon_backvault'
+            : (isAx ? 'ax_barbarian_backstep' : (isGilius ? 'gilius_iron_stepback' : 'deathadder_tyrant_stepback')),
+          durationSec: agileBack ? 0.42 : 0.40,
+          hopHeight: agileBack ? 38 : (isAx ? 22 : (isGilius ? 10 : 8)),
+          airWindow: [0.12, 0.86],
+          wholeSpinRad: agileBack ? -Math.PI * 2 : 0,
+          spinWindow: [0.14, 0.82],
+          pelvis: { dx: -7, dy: agileBack ? 2 : 5, rotRad: agileBack ? -0.10 : 0.04, scaleX: isDeathAdder ? 1.08 : 0.98 },
+          waist: { dx: agileBack ? -9 : 6, dy: 3, rotRad: agileBack ? -0.16 : 0.07, scaleX: isDeathAdder ? 1.10 : 0.96 },
+          head: { dx: agileBack ? -10 : 8, dy: 2, rotRad: agileBack ? -0.20 : 0.05, scaleX: 1 },
+          springPreset: agileBack
+            ? { scaleX: 0.88, scaleY: 1.12, stiffness: 400, damping: 20, landingScaleX: 1.16, landingScaleY: 0.86 }
+            : { scaleX: 1.12, scaleY: 0.90, stiffness: 360, damping: 22, landingScaleX: 1.16, landingScaleY: 0.86 },
+          afterimage: isExceeded
+            ? { count: 4, spacingMs: 24, alpha: 0.40, color: primaryTrailColor }
+            : { count: 2, spacingMs: 32, alpha: 0.24, color: '#cbd5e1' },
+          vfx: (isDeathAdder || isGilius)
+            ? { type: 'ground_crater', color: isDeathAdder ? '#fde047' : '#94a3b8', accent: primaryTrailColor }
+            : { type: 'dust', color: isExceeded ? primaryTrailColor : '#cbd5e1' },
         };
       }
       if (isKen && !reduced) {
@@ -1559,40 +1711,50 @@ function resolveStandeeChoreography(characterKey, cardKey, phase, ctx = {}) {
   if (phase === 'prepare' || phase === 'change_cards' || phase === 'reshuffle') {
     const poseKind = isCammy
       ? 'cammy_gauntlet_check'
-      : (isZangief ? 'zangief_chest_flex' : (isKen ? 'ken_knuckle_crack' : 'ryu_headband_focus'));
+      : (isZangief
+        ? 'zangief_chest_flex'
+        : (isAx
+          ? 'ax_broadsword_heft'
+          : (isTyris
+            ? 'tyris_longsword_flourish'
+            : (isGilius
+              ? 'gilius_axe_thump'
+              : (isDeathAdder ? 'deathadder_golden_axe_heft' : (isKen ? 'ken_knuckle_crack' : 'ryu_headband_focus'))))));
+    const isHeavyPrep = isZangief || isGilius || isDeathAdder;
+    const isAgilePrep = isCammy || isKen || isTyris;
     return {
       ...base,
       track: 1,
       poseKind,
       durationSec: 0.38,
-      hopHeight: isCammy ? 8 : (isKen ? 6 : 0),
+      hopHeight: isCammy || isTyris ? 8 : (isKen ? 6 : 0),
       pelvis: {
-        dx: isCammy ? 4 : (isKen ? 2 : 0),
-        dy: isZangief ? 6 : (isKen ? -3 : 4),
-        rotRad: isCammy ? 0.06 : (isKen ? 0.04 : -0.02),
-        scaleX: isZangief ? 1.08 : 1.03,
+        dx: isAgilePrep ? 4 : 0,
+        dy: isHeavyPrep ? 6 : (isKen ? -3 : 4),
+        rotRad: isAgilePrep ? 0.06 : -0.02,
+        scaleX: isHeavyPrep ? 1.08 : 1.03,
       },
       waist: {
-        dx: isCammy ? 8 : (isKen ? 6 : -3),
-        dy: isZangief ? 4 : (isKen ? -4 : 3),
-        rotRad: isCammy ? 0.10 : (isKen ? 0.08 : -0.05),
-        scaleX: isZangief ? 1.12 : 1.05,
+        dx: isAgilePrep ? 8 : (isAx ? 5 : -3),
+        dy: isHeavyPrep ? 4 : (isKen ? -4 : 3),
+        rotRad: isAgilePrep ? 0.10 : (isAx ? 0.06 : -0.05),
+        scaleX: isHeavyPrep ? 1.12 : 1.05,
       },
       head: {
-        dx: isCammy ? 10 : (isKen ? 8 : -2),
+        dx: isAgilePrep ? 10 : (isAx ? 4 : -2),
         dy: isKen ? -4 : 2,
-        rotRad: isCammy ? 0.08 : (isKen ? 0.06 : -0.04),
+        rotRad: isAgilePrep ? 0.08 : -0.04,
         scaleX: 1.02,
       },
-      springPreset: isZangief
+      springPreset: isHeavyPrep
         ? { scaleX: 1.14, scaleY: 0.88, stiffness: 360, damping: 20 }
-        : (isKen || isCammy
+        : (isAgilePrep
           ? { scaleX: 0.92, scaleY: 1.09, stiffness: 380, damping: 20 }
           : { scaleX: 1.06, scaleY: 0.94, stiffness: 340, damping: 22 }),
       vfx: {
         type: 'prepare_pulse',
         color: primaryTrailColor,
-        accent: isCammy ? '#ff2a4b' : (isZangief ? '#fde047' : '#ffffff'),
+        accent: isCammy ? '#ff2a4b' : (isZangief || isDeathAdder || isTyris ? '#fde047' : '#ffffff'),
       },
     };
   }
@@ -1600,22 +1762,31 @@ function resolveStandeeChoreography(characterKey, cardKey, phase, ctx = {}) {
   if (phase === 'boost') {
     const poseKind = isCammy
       ? 'cammy_delta_install'
-      : (isZangief ? 'zangief_muscle_install' : (isKen ? 'ken_flame_install' : 'ryu_ki_install'));
+      : (isZangief
+        ? 'zangief_muscle_install'
+        : (isAx
+          ? 'ax_earth_potions_install'
+          : (isTyris
+            ? 'tyris_dragon_potion_install'
+            : (isGilius
+              ? 'gilius_thunder_potion_install'
+              : (isDeathAdder ? 'deathadder_chaos_aura_install' : (isKen ? 'ken_flame_install' : 'ryu_ki_install'))))));
+    const isHeavyBoost = isZangief || isGilius || isDeathAdder;
     return {
       ...base,
       track: 1,
       poseKind,
       durationSec: 0.44,
-      pelvis: { dx: 0, dy: 6, rotRad: -0.03, scaleX: isZangief ? 1.10 : 1.05 },
-      waist: { dx: 4, dy: 3, rotRad: -0.08, scaleX: isZangief ? 1.14 : 1.08 },
+      pelvis: { dx: 0, dy: 6, rotRad: -0.03, scaleX: isHeavyBoost ? 1.10 : 1.05 },
+      waist: { dx: 4, dy: 3, rotRad: -0.08, scaleX: isHeavyBoost ? 1.14 : 1.08 },
       head: { dx: 2, dy: -2, rotRad: -0.1, scaleX: 1.03 },
-      springPreset: isZangief
+      springPreset: isHeavyBoost
         ? { scaleX: 1.18, scaleY: 0.85, stiffness: 360, damping: 18 }
         : { scaleX: 0.88, scaleY: 1.15, stiffness: 380, damping: 18 },
       flashWhiteMs: reduced ? 0 : 45,
       flashColorHex: primaryTrailColor,
       vfx: {
-        type: 'boost_install',
+        type: isTyris ? 'ga_magic_potion' : 'boost_install',
         color: primaryTrailColor,
         accent: isCammy ? '#ff2a4b' : '#fde047',
       },
@@ -1625,20 +1796,37 @@ function resolveStandeeChoreography(characterKey, cardKey, phase, ctx = {}) {
   if (phase === 'exceed') {
     const battleCry = isCammy
       ? 'KILLER BEE ASSAULT!!'
-      : (isZangief ? 'RED CYCLONE MUSCLE!!' : (isKen ? 'SHORYU FLAME!!' : 'DENJIN KIAI!!'));
+      : (isZangief
+        ? 'RED CYCLONE MUSCLE!!'
+        : (isAx
+          ? "EARTHSHAKER'S MIGHT!!"
+          : (isTyris
+            ? "DRAGON QUEEN'S FLAME!!"
+            : (isGilius
+              ? "THUNDERHEAD'S STAND!!"
+              : (isDeathAdder ? 'POWER OF THE GOLDEN AXE!!' : (isKen ? 'SHORYU FLAME!!' : 'DENJIN KIAI!!'))))));
     const subCry = isCammy
       ? 'EXCEED OVERDRIVE · CROSS-UP +2 POW & ADVANTAGE'
       : (isZangief
         ? 'EXCEED OVERDRIVE · CRITICAL RANGE 1 DOMINANCE'
-        : (isKen ? 'EXCEED OVERDRIVE · +2 POW INITIATE' : 'EXCEED OVERDRIVE · CRITICAL POWER'));
+        : (isAx
+          ? 'EXCEED OVERDRIVE · VOLCANIC BROADSWORD FURY'
+          : (isTyris
+            ? 'EXCEED OVERDRIVE · 9-POTION INFERNO MASTERY'
+            : (isGilius
+              ? 'EXCEED OVERDRIVE · DWARVEN THUNDER ARMOR'
+              : (isDeathAdder
+                ? "EXCEED OVERDRIVE · TYRANT'S DARK DOMINION"
+                : (isKen ? 'EXCEED OVERDRIVE · +2 POW INITIATE' : 'EXCEED OVERDRIVE · CRITICAL POWER'))))));
+    const isHeavyExceed = isZangief || isGilius || isDeathAdder;
     return {
       ...base,
       poseKind: 'exceed_awakening',
       durationSec: reduced ? 0.55 : 1.55,
-      pelvis: { dx: 0, dy: 8, rotRad: 0, scaleX: isZangief ? 1.10 : 1.05 },
-      waist: { dx: 3, dy: 4, rotRad: -0.09, scaleX: isZangief ? 1.14 : 1.08 },
+      pelvis: { dx: 0, dy: 8, rotRad: 0, scaleX: isHeavyExceed ? 1.10 : 1.05 },
+      waist: { dx: 3, dy: 4, rotRad: -0.09, scaleX: isHeavyExceed ? 1.14 : 1.08 },
       head: { dx: -4, dy: -3, rotRad: -0.15, scaleX: 1.03 },
-      springPreset: isZangief
+      springPreset: isHeavyExceed
         ? { scaleX: 1.22, scaleY: 0.82, stiffness: 360, damping: 16 }
         : { scaleX: 0.85, scaleY: 1.20, stiffness: 380, damping: 18 },
       flashWhiteMs: reduced ? 0 : 90,
@@ -1646,7 +1834,7 @@ function resolveStandeeChoreography(characterKey, cardKey, phase, ctx = {}) {
       vfx: {
         type: 'exceed_burst',
         color: primaryTrailColor,
-        accent: isCammy ? '#ff2a4b' : (isZangief || isKen ? '#fde047' : '#ffffff'),
+        accent: isCammy ? '#ff2a4b' : (isZangief || isKen || isAx || isTyris || isDeathAdder ? '#fde047' : '#ffffff'),
       },
       battleCry,
       subCry,
@@ -1943,6 +2131,87 @@ function resolveStandeeChoreography(characterKey, cardKey, phase, ctx = {}) {
       };
     }
 
+    // ============================================================
+    // GOLDEN AXE BEFORE-MOVEMENT CHOREOGRAPHY (Charges, Lunges, Mounts & Boss Leaps)
+    // ============================================================
+    if (cKey === 'ax_flying_tackle' || cKey === 'ax_chicken_leg_bizarrian') {
+      const isBizarrian = cKey === 'ax_chicken_leg_bizarrian';
+      return {
+        ...base,
+        track: 0,
+        poseKind: isBizarrian ? 'ax_bizarrian_charge' : 'ax_flying_tackle_rush',
+        durationSec: 0.36,
+        hopHeight: isBizarrian ? 36 : 24,
+        airWindow: [0.08, 0.92],
+        pelvis: { dx: 14, dy: -2, rotRad: 0.16, scaleX: 1.12 },
+        waist: { dx: 22, dy: 0, rotRad: 0.24, scaleX: 1.16 },
+        head: { dx: 26, dy: 2, rotRad: 0.18, scaleX: 1.02 },
+        springPreset: { scaleX: 1.18, scaleY: 0.84, stiffness: 390, damping: 20 },
+        afterimage: { count: 4, spacingMs: 20, alpha: 0.36, color: isExceeded ? '#f97316' : '#fbbf24' },
+        vfx: { type: 'dust', color: isExceeded ? '#f97316' : '#d6c7b2', accent: '#fde047' },
+      };
+    }
+
+    if (cKey === 'tyris_amazon_saber' || cKey === 'tyris_red_dragon_mount') {
+      const isDragonMount = cKey === 'tyris_red_dragon_mount';
+      return {
+        ...base,
+        track: 0,
+        poseKind: isDragonMount ? 'tyris_dragon_mount_rush' : 'tyris_saber_lunge',
+        durationSec: 0.34,
+        hopHeight: isDragonMount ? 42 : 16,
+        airWindow: [0.06, 0.94],
+        pelvis: { dx: 14, dy: isDragonMount ? -6 : 4, rotRad: 0.18, scaleX: 1.08 },
+        waist: { dx: 22, dy: isDragonMount ? -4 : 2, rotRad: 0.24, scaleX: 1.12 },
+        head: { dx: 24, dy: 0, rotRad: 0.16, scaleX: 1 },
+        springPreset: { scaleX: 1.16, scaleY: 0.86, stiffness: 410, damping: 20 },
+        afterimage: { count: 4, spacingMs: 18, alpha: 0.38, color: isDragonMount || isExceeded ? '#ff4d2e' : '#f8fafc' },
+        vfx: isDragonMount
+          ? { type: 'ga_weapon_slash', color: '#ff4d2e', accent: '#fde047', style: 'longsword_lunge', isExceeded: true }
+          : { type: 'dust', color: '#fca5a5' },
+      };
+    }
+
+    if (cKey === 'gilius_dwarven_headbutt' || cKey === 'gilius_dwarven_tackle') {
+      const isHeadbutt = cKey === 'gilius_dwarven_headbutt';
+      return {
+        ...base,
+        track: 0,
+        poseKind: isHeadbutt ? 'gilius_headbutt_charge' : 'gilius_tackle_charge',
+        durationSec: 0.36,
+        hopHeight: isHeadbutt ? 18 : 10,
+        airWindow: [0.10, 0.90],
+        pelvis: { dx: 12, dy: 8, rotRad: 0.14, scaleX: 1.14 },
+        waist: { dx: 22, dy: 8, rotRad: 0.24, scaleX: 1.18 },
+        head: { dx: 28, dy: 10, rotRad: isHeadbutt ? 0.32 : 0.20, scaleX: 1.06 },
+        springPreset: { scaleX: 1.20, scaleY: 0.82, stiffness: 370, damping: 19 },
+        afterimage: { count: 3, spacingMs: 22, alpha: 0.34, color: isExceeded ? '#38bdf8' : '#cbd5e1' },
+        vfx: { type: 'ground_crater', color: isExceeded ? '#38bdf8' : '#94a3b8', accent: '#e0f2fe' },
+      };
+    }
+
+    if (cKey === 'deathadder_axe_shoulder_charge' || cKey === 'deathadder_iron_march' || cKey === 'deathadder_crushing_judgment') {
+      const isJudgment = cKey === 'deathadder_crushing_judgment';
+      const isIronMarch = cKey === 'deathadder_iron_march';
+      return {
+        ...base,
+        track: 0,
+        poseKind: isJudgment ? 'deathadder_judgment_leap' : (isIronMarch ? 'deathadder_iron_march_step' : 'deathadder_pauldron_charge'),
+        durationSec: isJudgment ? 0.42 : 0.38,
+        hopHeight: isJudgment ? 48 : (isIronMarch ? 4 : 12),
+        airWindow: [0.08, 0.92],
+        pelvis: { dx: 12, dy: isJudgment ? -6 : 6, rotRad: isJudgment ? -0.10 : 0.12, scaleX: 1.14 },
+        waist: { dx: 20, dy: isJudgment ? -8 : 4, rotRad: isJudgment ? -0.14 : 0.20, scaleX: 1.18 },
+        head: { dx: 20, dy: isJudgment ? -6 : 4, rotRad: isJudgment ? -0.10 : 0.16, scaleX: 1.05 },
+        springPreset: isJudgment
+          ? { scaleX: 0.86, scaleY: 1.20, stiffness: 360, damping: 18 }
+          : { scaleX: 1.20, scaleY: 0.84, stiffness: 360, damping: 20 },
+        afterimage: { count: isJudgment ? 5 : 3, spacingMs: 22, alpha: 0.40, color: isJudgment ? '#fde047' : '#dc2626' },
+        vfx: { type: 'ground_crater', color: '#dc2626', accent: '#fde047', isUltra: isJudgment },
+        cameraPunch: (!reduced && isJudgment) ? 0.036 : 0,
+      };
+    }
+
     // Shared Normals Before movements (Dive & Assault — tailored to Cammy, Zangief, Ryu, Ken)
     if (cKey === 'dive') {
       if (isCammy) {
@@ -2108,8 +2377,44 @@ function resolveStandeeChoreography(characterKey, cardKey, phase, ctx = {}) {
 
   if (phase === 'range' && ctx.hitLanded === false) {
     // Universal "Whiff Recovery" Blending: Startup -> early Active cancel -> off-balance stumble recovery
-    const isProjectile = cKey.startsWith('hadoken') || cKey === 'metsu_hadoken';
+    const isGaProjectile = cKey === 'tyris_ember_bolt' || cKey === 'deathadder_golden_axe_shockwave';
+    const isProjectile = cKey.startsWith('hadoken') || cKey === 'metsu_hadoken' || isGaProjectile;
     if (isProjectile) {
+      if (isGaProjectile) {
+        const isShockwave = cKey === 'deathadder_golden_axe_shockwave';
+        return {
+          ...base,
+          clipMode: 'whiff_3clip',
+          poseKind: isShockwave ? 'deathadder_shockwave_whiff' : 'tyris_ember_bolt_whiff',
+          durationSec: 0.58,
+          lungePx: isShockwave ? 20 : 14,
+          pelvis: { dx: 8, dy: 6, rotRad: 0.08, scaleX: 1.06 },
+          waist: { dx: 18, dy: 4, rotRad: 0.16, scaleX: 1.10 },
+          head: { dx: 18, dy: 3, rotRad: 0.10, scaleX: 1 },
+          springPreset: { scaleX: 1.14, scaleY: 0.88, stiffness: 370, damping: 20 },
+          vfx: {
+            type: 'ga_weapon_slash',
+            color: isShockwave ? '#dc2626' : '#ff4d2e',
+            accent: '#fde047',
+            style: isShockwave ? 'golden_axe_cleave' : 'longsword_cast',
+            isExceeded,
+          },
+          projectile: {
+            style: isShockwave ? 'ga_golden_shockwave' : 'ga_ember_bolt',
+            loreVariant: isShockwave ? 'deathadder_golden_axe_shockwave' : 'tyris_ember_bolt',
+            radius: isShockwave ? 26 : 19,
+            trailColor: isShockwave ? '#dc2626' : '#ff4d2e',
+            secondaryColor: isShockwave ? '#f59e0b' : '#fb923c',
+            accentColor: '#fde047',
+            coreColor: '#fffbeb',
+            releaseAtSec: 0.08,
+            travelDuration: 0.38,
+            isExceeded,
+            criticalPaid,
+            whiff: true,
+          },
+        };
+      }
       const isMetsu = cKey === 'metsu_hadoken';
       const hasHadokenFrames = isRyu || isKen;
       const denjinCharged = !isKen && (isMetsu || criticalPaid || isExceeded || isEX);
@@ -2258,8 +2563,16 @@ function resolveStandeeChoreography(characterKey, cardKey, phase, ctx = {}) {
       cKey === 'gyro_drive_smasher' ||
       cKey === 'cqc' ||
       cKey === 'siberian_blizzard' ||
-      cKey === 'ultimate_atomic_buster';
-    const isHeavy = (ctx.damageDealt || 0) >= 5 || !!ctx.guardBroken || isEX || isUltraCard || isZangief;
+      cKey === 'ultimate_atomic_buster' ||
+      cKey === 'ax_volcano_eruption' ||
+      cKey === 'ax_earthshaker' ||
+      cKey === 'tyris_fire_pillars' ||
+      cKey === 'tyris_dragons_breath' ||
+      cKey === 'gilius_thunder_bolt' ||
+      cKey === 'gilius_thunderheads_wrath' ||
+      cKey === 'deathadder_crushing_judgment' ||
+      cKey === 'deathadder_wrath_of_the_golden_axe';
+    const isHeavy = (ctx.damageDealt || 0) >= 5 || !!ctx.guardBroken || isEX || isUltraCard || isZangief || isDeathAdder || isGilius;
     const hitstop = reduced ? 0 : (isUltraCard ? 0.24 : (isHeavy ? 0.20 : 0.12));
     const shake = reduced ? 'none' : (isUltraCard ? 'ultra' : (isHeavy ? 'heavy' : 'medium'));
     const ikReach = StandeeRigMath.computeIkReachPx(distanceToTargetPx, rangeSpaces, 36);
@@ -2273,6 +2586,568 @@ function resolveStandeeChoreography(characterKey, cardKey, phase, ctx = {}) {
       cameraPunch: reduced ? 0 : (isUltraCard ? 0.048 : (isHeavy ? 0.032 : 0.015)),
       ironWallChains: isZangiefIronWallCard,
     };
+
+    // ============================================================
+    // GOLDEN AXE SPECIAL & ULTRA CHOREOGRAPHY (Weapons + Thematic Magic Ultras)
+    // ============================================================
+
+    // --- AX BATTLER (Two-Handed Broadsword + Earth/Volcano Magic) ---
+    if (cKey === 'ax_volcano_eruption') {
+      // ULTRA: Raises broadsword skyward as roaring molten volcanic geysers & lava boulders erupt across the arena
+      return {
+        ...attackBase,
+        poseKind: 'ax_volcano_eruption_cast',
+        durationSec: 0.92,
+        hopHeight: 16,
+        lungePx: 18,
+        pelvis: { dx: 6, dy: 6, rotRad: -0.06, scaleX: 1.12 },
+        waist: { dx: 12, dy: -4, rotRad: -0.16, scaleX: 1.16 },
+        head: { dx: 8, dy: -6, rotRad: -0.18, scaleX: 1.04 },
+        springPreset: { scaleX: 0.88, scaleY: 1.18, stiffness: 380, damping: 18 },
+        flashWhiteMs: reduced ? 0 : 85,
+        flashColorHex: '#f97316',
+        afterimage: { count: 4, spacingMs: 24, alpha: 0.40, color: '#f97316' },
+        vfx: {
+          type: 'ga_volcano_eruption',
+          color: '#f97316',
+          accent: '#fde047',
+          isUltra: true,
+          isExceeded,
+          reachPx: smearReach,
+          durationSec: 0.96,
+        },
+        hitstopSec: hitstop,
+        shake: reduced ? 'none' : 'ultra',
+      };
+    }
+
+    if (cKey === 'ax_earthshaker') {
+      // ULTRA: Overhead two-handed broadsword ground-slam splitting the courtyard into glowing tectonic basalt spires
+      return {
+        ...attackBase,
+        poseKind: 'ax_earthshaker_slam',
+        durationSec: 0.96,
+        hopHeight: 34,
+        airWindow: [0.06, 0.56],
+        lungePx: 30,
+        pelvis: { dx: 14, dy: 12, rotRad: 0.14, scaleX: 1.20 },
+        waist: { dx: 26 + ikReach * 0.4, dy: 10, rotRad: 0.28, scaleX: 1.24 },
+        head: { dx: 24, dy: 10, rotRad: 0.20, scaleX: 1.04 },
+        springPreset: { scaleX: 1.26, scaleY: 0.76, stiffness: 360, damping: 16 },
+        flashWhiteMs: reduced ? 0 : 90,
+        flashColorHex: '#fbbf24',
+        afterimage: { count: 5, spacingMs: 22, alpha: 0.44, color: '#f97316' },
+        vfx: {
+          type: 'ga_earthshaker',
+          color: '#ea580c',
+          accent: '#fde047',
+          isUltra: true,
+          isExceeded,
+          reachPx: smearReach,
+          durationSec: 0.98,
+        },
+        hitstopSec: hitstop,
+        shake: reduced ? 'none' : 'ultra',
+      };
+    }
+
+    if (cKey === 'ax_broadsword_slash' || cKey === 'ax_barbarian_parry') {
+      const isParry = cKey === 'ax_barbarian_parry';
+      return {
+        ...attackBase,
+        poseKind: isParry ? 'ax_barbarian_parry_riposte' : 'ax_broadsword_cleave',
+        durationSec: 0.42,
+        lungePx: isParry ? 24 : 32,
+        pelvis: { dx: 12, dy: 6, rotRad: 0.10, scaleX: 1.12 },
+        waist: { dx: 24 + ikReach * 0.5, dy: 4, rotRad: 0.22, scaleX: 1.16 },
+        head: { dx: 20, dy: 4, rotRad: 0.14, scaleX: 1.02 },
+        springPreset: { scaleX: 1.18, scaleY: 0.85, stiffness: 390, damping: 20 },
+        flashWhiteMs: isParry && !reduced ? 65 : 0,
+        flashColorHex: '#fde047',
+        afterimage: { count: 3, spacingMs: 22, alpha: 0.34, color: isExceeded ? '#f97316' : '#e2e8f0' },
+        vfx: {
+          type: 'ga_weapon_slash',
+          color: isExceeded ? '#f97316' : '#cbd5e1',
+          accent: isExceeded ? '#fde047' : '#ffffff',
+          style: isParry ? 'broadsword_riposte' : 'broadsword_cleave',
+          isExceeded,
+          reachPx: smearReach,
+        },
+        hitstopSec: hitstop,
+        shake,
+      };
+    }
+
+    if (cKey === 'ax_flying_tackle' || cKey === 'ax_chicken_leg_bizarrian') {
+      const isBizarrian = cKey === 'ax_chicken_leg_bizarrian';
+      return {
+        ...attackBase,
+        poseKind: isBizarrian ? 'ax_bizarrian_tail_whip' : 'ax_flying_tackle_impact',
+        durationSec: 0.40,
+        hopHeight: isBizarrian ? 22 : 12,
+        lungePx: 32,
+        pelvis: { dx: 14, dy: 6, rotRad: 0.14, scaleX: 1.16 },
+        waist: { dx: 24 + ikReach * 0.45, dy: 6, rotRad: 0.24, scaleX: 1.20 },
+        head: { dx: 24, dy: 6, rotRad: 0.18, scaleX: 1.04 },
+        springPreset: { scaleX: 1.22, scaleY: 0.82, stiffness: 380, damping: 18 },
+        afterimage: { count: 4, spacingMs: 20, alpha: 0.36, color: isBizarrian ? '#fbbf24' : '#f97316' },
+        vfx: isBizarrian
+          ? { type: 'ga_weapon_slash', color: '#f59e0b', accent: '#fde047', style: 'broadsword_cleave', isExceeded, reachPx: smearReach }
+          : { type: 'ground_crater', color: '#f97316', accent: '#fde047', reachPx: smearReach },
+        hitstopSec: hitstop,
+        shake,
+      };
+    }
+
+    if (cKey === 'ax_earth_tremor') {
+      return {
+        ...attackBase,
+        poseKind: 'ax_earth_tremor_slam',
+        durationSec: 0.48,
+        hopHeight: 16,
+        lungePx: 22,
+        pelvis: { dx: 10, dy: 12, rotRad: 0.12, scaleX: 1.16 },
+        waist: { dx: 20, dy: 10, rotRad: 0.24, scaleX: 1.20 },
+        head: { dx: 18, dy: 10, rotRad: 0.18, scaleX: 1.02 },
+        springPreset: { scaleX: 1.22, scaleY: 0.80, stiffness: 360, damping: 18 },
+        vfx: {
+          type: 'ga_earth_tremor',
+          color: '#f97316',
+          accent: '#fde047',
+          isExceeded,
+          reachPx: smearReach,
+          durationSec: 0.62,
+        },
+        hitstopSec: hitstop,
+        shake: reduced ? 'none' : 'heavy',
+      };
+    }
+
+    // --- TYRIS FLARE (Medieval Longsword + 9-Potion Fire Dragon Magic) ---
+    if (cKey === 'tyris_fire_pillars') {
+      // ULTRA: Summons three towering crimson-gold spiraling Pillars of Fire across the arena
+      return {
+        ...attackBase,
+        poseKind: 'tyris_fire_pillars_cast',
+        durationSec: 0.90,
+        hopHeight: 20,
+        lungePx: 14,
+        pelvis: { dx: 6, dy: 2, rotRad: -0.06, scaleX: 1.04 },
+        waist: { dx: 12, dy: -4, rotRad: -0.14, scaleX: 1.08 },
+        head: { dx: 8, dy: -6, rotRad: -0.16, scaleX: 1.02 },
+        springPreset: { scaleX: 0.88, scaleY: 1.18, stiffness: 400, damping: 18 },
+        flashWhiteMs: reduced ? 0 : 85,
+        flashColorHex: '#ff4d2e',
+        afterimage: { count: 4, spacingMs: 22, alpha: 0.42, color: '#ff4d2e' },
+        vfx: {
+          type: 'ga_fire_pillars',
+          color: '#ff4d2e',
+          accent: '#fde047',
+          isUltra: true,
+          isExceeded,
+          reachPx: smearReach,
+          durationSec: 0.96,
+        },
+        hitstopSec: hitstop,
+        shake: reduced ? 'none' : 'ultra',
+      };
+    }
+
+    if (cKey === 'tyris_dragons_breath') {
+      // ULTRA: Iconic 1989 9-Potion Fire Dragon descending across the arena & unleashing a full-stage inferno
+      return {
+        ...attackBase,
+        poseKind: 'tyris_dragons_breath_summon',
+        durationSec: 1.02,
+        hopHeight: 28,
+        airWindow: [0.06, 0.78],
+        lungePx: 16,
+        pelvis: { dx: 4, dy: -2, rotRad: -0.08, scaleX: 1.06 },
+        waist: { dx: 10, dy: -8, rotRad: -0.18, scaleX: 1.10 },
+        head: { dx: 6, dy: -10, rotRad: -0.22, scaleX: 1.04 },
+        springPreset: { scaleX: 0.84, scaleY: 1.24, stiffness: 400, damping: 17 },
+        flashWhiteMs: reduced ? 0 : 100,
+        flashColorHex: '#fde047',
+        afterimage: { count: 5, spacingMs: 20, alpha: 0.46, color: '#ff4d2e' },
+        vfx: {
+          type: 'ga_dragons_breath',
+          color: '#ff3b1f',
+          accent: '#fde047',
+          isUltra: true,
+          isExceeded,
+          reachPx: smearReach,
+          durationSec: 1.05,
+        },
+        hitstopSec: hitstop,
+        shake: reduced ? 'none' : 'ultra',
+      };
+    }
+
+    if (cKey === 'tyris_ember_bolt') {
+      // Ranged Fire Spell Projectile launched off her silver longsword tip
+      return {
+        ...attackBase,
+        poseKind: 'tyris_ember_bolt_cast',
+        durationSec: 0.52,
+        lungePx: 16,
+        pelvis: { dx: 8, dy: 4, rotRad: 0.08, scaleX: 1.06 },
+        waist: { dx: 18, dy: 2, rotRad: 0.16, scaleX: 1.10 },
+        head: { dx: 16, dy: 2, rotRad: 0.10, scaleX: 1 },
+        springPreset: { scaleX: 1.14, scaleY: 0.88, stiffness: 390, damping: 20 },
+        vfx: {
+          type: 'ga_weapon_slash',
+          color: '#ff4d2e',
+          accent: '#fde047',
+          style: 'longsword_cast',
+          isExceeded: true,
+          reachPx: 90,
+        },
+        projectile: {
+          style: 'ga_ember_bolt',
+          loreVariant: 'tyris_ember_bolt',
+          radius: (isExceeded || criticalPaid || isEX) ? 24 : 19,
+          trailColor: '#ff4d2e',
+          secondaryColor: '#fb923c',
+          accentColor: '#fde047',
+          coreColor: '#fffbeb',
+          releaseAtSec: 0.07,
+          travelDuration: 0.36,
+          isExceeded,
+          criticalPaid,
+          whiff: false,
+        },
+        hitstopSec: hitstop,
+        shake,
+      };
+    }
+
+    if (cKey === 'tyris_amazon_saber' || cKey === 'tyris_red_dragon_mount') {
+      const isMount = cKey === 'tyris_red_dragon_mount';
+      return {
+        ...attackBase,
+        poseKind: isMount ? 'tyris_dragon_mount_cleave' : 'tyris_amazon_saber_slash',
+        durationSec: 0.38,
+        hopHeight: isMount ? 24 : 12,
+        lungePx: 30,
+        pelvis: { dx: 12, dy: 4, rotRad: 0.12, scaleX: 1.08 },
+        waist: { dx: 24 + ikReach * 0.5, dy: 2, rotRad: 0.22, scaleX: 1.12 },
+        head: { dx: 20, dy: 2, rotRad: 0.14, scaleX: 1 },
+        springPreset: { scaleX: 1.16, scaleY: 0.86, stiffness: 410, damping: 20 },
+        afterimage: { count: 4, spacingMs: 18, alpha: 0.38, color: isMount || isExceeded ? '#ff4d2e' : '#f8fafc' },
+        vfx: {
+          type: 'ga_weapon_slash',
+          color: isMount || isExceeded ? '#ff4d2e' : '#e2e8f0',
+          accent: isMount || isExceeded ? '#fde047' : '#ffffff',
+          style: 'longsword_lunge',
+          isExceeded: isMount || isExceeded,
+          reachPx: smearReach,
+        },
+        hitstopSec: hitstop,
+        shake,
+      };
+    }
+
+    if (cKey === 'tyris_flame_ward' || cKey === 'tyris_magic_potion') {
+      const isPotion = cKey === 'tyris_magic_potion';
+      return {
+        ...attackBase,
+        poseKind: isPotion ? 'tyris_magic_potion_surge' : 'tyris_flame_ward_ring',
+        durationSec: 0.46,
+        hopHeight: isPotion ? 14 : 6,
+        lungePx: 18,
+        pelvis: { dx: 6, dy: 4, rotRad: 0.04, scaleX: 1.06 },
+        waist: { dx: 12, dy: 0, rotRad: -0.06, scaleX: 1.10 },
+        head: { dx: 10, dy: -2, rotRad: -0.08, scaleX: 1.02 },
+        springPreset: { scaleX: 0.90, scaleY: 1.14, stiffness: 390, damping: 20 },
+        flashWhiteMs: reduced ? 0 : 60,
+        flashColorHex: isPotion ? '#38bdf8' : '#ff4d2e',
+        vfx: {
+          type: isPotion ? 'ga_magic_potion' : 'ga_flame_ward',
+          color: isPotion ? '#38bdf8' : '#ff4d2e',
+          accent: '#fde047',
+          isExceeded,
+          reachPx: smearReach,
+          durationSec: 0.64,
+        },
+        hitstopSec: hitstop,
+        shake,
+      };
+    }
+
+    // --- GILIUS THUNDERHEAD (Double-Headed Battle-Axe + Armored Counter + Thunder Magic) ---
+    if (cKey === 'gilius_thunder_bolt') {
+      // ULTRA: Raises battle-axe skyward calling down a blinding forked cyan-white thunderbolt straight onto the target
+      return {
+        ...attackBase,
+        poseKind: 'gilius_thunder_bolt_call',
+        durationSec: 0.88,
+        hopHeight: 12,
+        lungePx: 16,
+        pelvis: { dx: 6, dy: 6, rotRad: -0.05, scaleX: 1.14 },
+        waist: { dx: 12, dy: -2, rotRad: -0.14, scaleX: 1.18 },
+        head: { dx: 8, dy: -4, rotRad: -0.16, scaleX: 1.04 },
+        springPreset: { scaleX: 1.16, scaleY: 0.88, stiffness: 380, damping: 18 },
+        flashWhiteMs: reduced ? 0 : 90,
+        flashColorHex: '#38bdf8',
+        afterimage: { count: 4, spacingMs: 22, alpha: 0.42, color: '#38bdf8' },
+        vfx: {
+          type: 'ga_thunder_bolt',
+          color: '#38bdf8',
+          accent: '#ffffff',
+          isUltra: true,
+          isExceeded,
+          reachPx: smearReach,
+          durationSec: 0.92,
+        },
+        hitstopSec: hitstop,
+        shake: reduced ? 'none' : 'ultra',
+      };
+    }
+
+    if (cKey === 'gilius_thunderheads_wrath') {
+      // ULTRA: Raging dwarven thunderstorm barrage + electrified double-axe whirlwind smash
+      return {
+        ...attackBase,
+        poseKind: 'gilius_thunderheads_wrath_storm',
+        durationSec: 0.98,
+        hopHeight: 28,
+        airWindow: [0.08, 0.72],
+        lungePx: 28,
+        wholeSpinRad: reduced ? 0 : Math.PI * 2,
+        spinPlane: 'horizontal_flare',
+        spinWindow: [0.10, 0.64],
+        pelvis: { dx: 12, dy: 6, rotRad: 0.10, scaleX: 1.20 },
+        waist: { dx: 24 + ikReach * 0.4, dy: 4, rotRad: 0.22, scaleX: 1.26 },
+        head: { dx: 20, dy: 4, rotRad: 0.16, scaleX: 1.06 },
+        springPreset: { scaleX: 1.24, scaleY: 0.78, stiffness: 370, damping: 16 },
+        flashWhiteMs: reduced ? 0 : 95,
+        flashColorHex: '#e0f2fe',
+        afterimage: { count: 5, spacingMs: 20, alpha: 0.46, color: '#38bdf8' },
+        vfx: {
+          type: 'ga_thunderheads_wrath',
+          color: '#38bdf8',
+          accent: '#e0f2fe',
+          isUltra: true,
+          isExceeded,
+          reachPx: smearReach,
+          durationSec: 1.02,
+        },
+        hitstopSec: hitstop,
+        shake: reduced ? 'none' : 'ultra',
+      };
+    }
+
+    if (cKey === 'gilius_battle_axe_cleave' || cKey === 'gilius_iron_beard_overhead') {
+      const isOverhead = cKey === 'gilius_iron_beard_overhead';
+      return {
+        ...attackBase,
+        poseKind: isOverhead ? 'gilius_overhead_axe_smash' : 'gilius_battle_axe_cleave',
+        durationSec: 0.44,
+        hopHeight: isOverhead ? 22 : 6,
+        lungePx: 26,
+        pelvis: { dx: 10, dy: 10, rotRad: 0.10, scaleX: 1.18 },
+        waist: { dx: 24 + ikReach * 0.45, dy: 8, rotRad: 0.24, scaleX: 1.22 },
+        head: { dx: 20, dy: 8, rotRad: 0.16, scaleX: 1.06 },
+        springPreset: { scaleX: 1.22, scaleY: 0.80, stiffness: 360, damping: 18 },
+        afterimage: { count: 3, spacingMs: 22, alpha: 0.36, color: isExceeded ? '#38bdf8' : '#cbd5e1' },
+        vfx: {
+          type: 'ga_weapon_slash',
+          color: isExceeded ? '#38bdf8' : '#cbd5e1',
+          accent: isExceeded ? '#e0f2fe' : '#ffffff',
+          style: isOverhead ? 'axe_overhead' : 'axe_cleave',
+          isExceeded,
+          reachPx: smearReach,
+        },
+        hitstopSec: hitstop,
+        shake: reduced ? 'none' : 'heavy',
+      };
+    }
+
+    if (cKey === 'gilius_dwarven_headbutt' || cKey === 'gilius_dwarven_tackle') {
+      const isHeadbutt = cKey === 'gilius_dwarven_headbutt';
+      return {
+        ...attackBase,
+        poseKind: isHeadbutt ? 'gilius_horned_headbutt' : 'gilius_shoulder_ram',
+        durationSec: 0.40,
+        hopHeight: isHeadbutt ? 14 : 6,
+        lungePx: 30,
+        pelvis: { dx: 12, dy: 8, rotRad: 0.12, scaleX: 1.18 },
+        waist: { dx: 22 + ikReach * 0.45, dy: 8, rotRad: 0.24, scaleX: 1.22 },
+        head: { dx: 28, dy: 10, rotRad: isHeadbutt ? 0.32 : 0.20, scaleX: 1.08 },
+        springPreset: { scaleX: 1.24, scaleY: 0.80, stiffness: 370, damping: 18 },
+        vfx: { type: 'ground_crater', color: isExceeded ? '#38bdf8' : '#f59e0b', accent: '#ffffff', reachPx: smearReach },
+        hitstopSec: hitstop,
+        shake: reduced ? 'none' : 'heavy',
+      };
+    }
+
+    if (cKey === 'gilius_storm_brace') {
+      return {
+        ...attackBase,
+        poseKind: 'gilius_storm_brace_counter',
+        durationSec: 0.44,
+        lungePx: 22,
+        pelvis: { dx: 8, dy: 10, rotRad: 0.06, scaleX: 1.18 },
+        waist: { dx: 18 + ikReach * 0.4, dy: 8, rotRad: 0.16, scaleX: 1.24 },
+        head: { dx: 14, dy: 6, rotRad: 0.10, scaleX: 1.06 },
+        springPreset: { scaleX: 1.22, scaleY: 0.82, stiffness: 380, damping: 20 },
+        flashWhiteMs: reduced ? 0 : 75,
+        flashColorHex: '#38bdf8',
+        vfx: {
+          type: 'ga_weapon_slash',
+          color: '#38bdf8',
+          accent: '#fde047',
+          style: 'axe_cleave',
+          isExceeded: true,
+          reachPx: smearReach,
+        },
+        hitstopSec: hitstop,
+        shake: reduced ? 'none' : 'heavy',
+      };
+    }
+
+    // --- DEATH ADDER (Towering Boss + The Stolen Golden Axe + Dark Chaos Magic) ---
+    if (cKey === 'deathadder_crushing_judgment') {
+      // ULTRA: Leaping Golden Axe execution overhead cleave shattering the floor into a dark-gold crater
+      return {
+        ...attackBase,
+        poseKind: 'deathadder_crushing_judgment_cleave',
+        durationSec: 0.94,
+        hopHeight: 38,
+        airWindow: [0.06, 0.56],
+        lungePx: 34,
+        pelvis: { dx: 16, dy: 12, rotRad: 0.14, scaleX: 1.22 },
+        waist: { dx: 28 + ikReach * 0.45, dy: 10, rotRad: 0.28, scaleX: 1.28 },
+        head: { dx: 24, dy: 10, rotRad: 0.20, scaleX: 1.08 },
+        springPreset: { scaleX: 1.28, scaleY: 0.74, stiffness: 350, damping: 16 },
+        flashWhiteMs: reduced ? 0 : 95,
+        flashColorHex: '#fde047',
+        afterimage: { count: 5, spacingMs: 20, alpha: 0.46, color: '#dc2626' },
+        vfx: {
+          type: 'ga_crushing_judgment',
+          color: '#dc2626',
+          accent: '#fde047',
+          isUltra: true,
+          isExceeded,
+          reachPx: smearReach,
+          durationSec: 0.96,
+        },
+        hitstopSec: hitstop,
+        shake: reduced ? 'none' : 'ultra',
+      };
+    }
+
+    if (cKey === 'deathadder_wrath_of_the_golden_axe') {
+      // ULTRA: Final Boss Cataclysm — giant phantom Golden Axe energy cleave + crimson-gold chaos lightning storm
+      return {
+        ...attackBase,
+        poseKind: 'deathadder_wrath_cataclysm',
+        durationSec: 1.06,
+        hopHeight: 26,
+        airWindow: [0.08, 0.62],
+        lungePx: 30,
+        pelvis: { dx: 14, dy: 10, rotRad: 0.12, scaleX: 1.24 },
+        waist: { dx: 28 + ikReach * 0.4, dy: 8, rotRad: 0.26, scaleX: 1.30 },
+        head: { dx: 22, dy: 8, rotRad: 0.18, scaleX: 1.08 },
+        springPreset: { scaleX: 1.30, scaleY: 0.72, stiffness: 340, damping: 15 },
+        flashWhiteMs: reduced ? 0 : 110,
+        flashColorHex: '#fde047',
+        afterimage: { count: 6, spacingMs: 18, alpha: 0.48, color: '#fde047' },
+        vfx: {
+          type: 'ga_wrath_of_the_golden_axe',
+          color: '#dc2626',
+          accent: '#fde047',
+          isUltra: true,
+          isExceeded,
+          reachPx: smearReach,
+          durationSec: 1.08,
+        },
+        hitstopSec: hitstop,
+        shake: reduced ? 'none' : 'ultra',
+      };
+    }
+
+    if (cKey === 'deathadder_golden_axe_shockwave') {
+      // Ranged Boss Projectile: slams the Golden Axe downward, unleashing a ground-skimming crimson-gold crescent wave
+      return {
+        ...attackBase,
+        poseKind: 'deathadder_golden_axe_shockwave_cast',
+        durationSec: 0.56,
+        lungePx: 22,
+        pelvis: { dx: 10, dy: 10, rotRad: 0.12, scaleX: 1.16 },
+        waist: { dx: 22, dy: 8, rotRad: 0.24, scaleX: 1.22 },
+        head: { dx: 20, dy: 8, rotRad: 0.16, scaleX: 1.06 },
+        springPreset: { scaleX: 1.22, scaleY: 0.80, stiffness: 360, damping: 18 },
+        vfx: {
+          type: 'ga_weapon_slash',
+          color: '#dc2626',
+          accent: '#fde047',
+          style: 'golden_axe_cleave',
+          isExceeded: true,
+          reachPx: 110,
+        },
+        projectile: {
+          style: 'ga_golden_shockwave',
+          loreVariant: 'deathadder_golden_axe_shockwave',
+          radius: (isExceeded || criticalPaid || isEX) ? 30 : 25,
+          trailColor: '#dc2626',
+          secondaryColor: '#f59e0b',
+          accentColor: '#fde047',
+          coreColor: '#fffbeb',
+          releaseAtSec: 0.09,
+          travelDuration: 0.38,
+          isExceeded,
+          criticalPaid,
+          whiff: false,
+        },
+        hitstopSec: hitstop,
+        shake: reduced ? 'none' : 'heavy',
+      };
+    }
+
+    if (cKey === 'deathadder_golden_axe_overhead' || cKey === 'deathadder_iron_march') {
+      const isOverhead = cKey === 'deathadder_golden_axe_overhead';
+      return {
+        ...attackBase,
+        poseKind: isOverhead ? 'deathadder_golden_axe_overhead_cleave' : 'deathadder_iron_march_cleave',
+        durationSec: 0.46,
+        hopHeight: isOverhead ? 24 : 6,
+        lungePx: 30,
+        pelvis: { dx: 12, dy: 10, rotRad: 0.12, scaleX: 1.20 },
+        waist: { dx: 26 + ikReach * 0.45, dy: 8, rotRad: 0.26, scaleX: 1.26 },
+        head: { dx: 22, dy: 8, rotRad: 0.18, scaleX: 1.06 },
+        springPreset: { scaleX: 1.24, scaleY: 0.78, stiffness: 350, damping: 18 },
+        afterimage: { count: 4, spacingMs: 22, alpha: 0.38, color: '#fde047' },
+        vfx: {
+          type: 'ga_weapon_slash',
+          color: '#f59e0b',
+          accent: '#fde047',
+          style: 'golden_axe_cleave',
+          isExceeded: true,
+          reachPx: smearReach,
+        },
+        hitstopSec: hitstop,
+        shake: reduced ? 'none' : 'heavy',
+      };
+    }
+
+    if (cKey === 'deathadder_tyrants_choke_slam' || cKey === 'deathadder_axe_shoulder_charge') {
+      const isChoke = cKey === 'deathadder_tyrants_choke_slam';
+      return {
+        ...attackBase,
+        poseKind: isChoke ? 'deathadder_choke_slam' : 'deathadder_shoulder_smash',
+        durationSec: 0.46,
+        hopHeight: isChoke ? 22 : 10,
+        lungePx: 32,
+        pelvis: { dx: 14, dy: 10, rotRad: 0.12, scaleX: 1.22 },
+        waist: { dx: 24 + ikReach * 0.45, dy: 8, rotRad: 0.24, scaleX: 1.28 },
+        head: { dx: 24, dy: 8, rotRad: 0.18, scaleX: 1.08 },
+        springPreset: { scaleX: 1.26, scaleY: 0.76, stiffness: 350, damping: 17 },
+        vfx: { type: 'ground_crater', color: '#dc2626', accent: '#fde047', reachPx: smearReach },
+        hitstopSec: hitstop,
+        shake: reduced ? 'none' : 'heavy',
+      };
+    }
 
     // ============================================================
     // CAMMY SPECIAL & ULTRA HIT CHOREOGRAPHY (Iconic Red Boots & Emerald Spirals)
@@ -2951,6 +3826,32 @@ function resolveStandeeChoreography(characterKey, cardKey, phase, ctx = {}) {
           shake,
         };
       }
+      if (isGoldenAxe) {
+        // Golden Axe Weapon Low Sweep: Low sweeping broadsword / longsword / battle-axe / Golden Axe arc
+        return {
+          ...attackBase,
+          poseKind: isAx
+            ? 'ax_low_broadsword_sweep'
+            : (isTyris ? 'tyris_low_longsword_sweep' : (isGilius ? 'gilius_low_axe_sweep' : 'deathadder_low_golden_axe_sweep')),
+          durationSec: 0.42,
+          lungePx: 30,
+          pelvis: { dx: 12 + ikReach * 0.55, dy: 14, rotRad: 0.08, scaleX: 1.14 },
+          waist: { dx: 20 + ikReach * 0.45, dy: 12, rotRad: 0.16, scaleX: 1.18 },
+          head: { dx: 16, dy: 10, rotRad: 0.10, scaleX: 1 },
+          springPreset: { scaleX: 1.20, scaleY: 0.82, stiffness: 360, damping: 19 },
+          afterimage: { count: 3, spacingMs: 24, alpha: 0.30, color: isExceeded ? primaryTrailColor : '#cbd5e1' },
+          vfx: {
+            type: 'ga_weapon_slash',
+            color: isDeathAdder ? '#f59e0b' : (isExceeded ? primaryTrailColor : '#cbd5e1'),
+            accent: gaWeaponAccent,
+            style: 'low_weapon_sweep',
+            isExceeded,
+            reachPx: smearReach,
+          },
+          hitstopSec: hitstop,
+          shake,
+        };
+      }
       if (isKen) {
         const rangeExtraSec = Math.min(2, Math.max(0, rangeSpaces - 1)) * 0.08;
         return {
@@ -3102,6 +4003,32 @@ function resolveStandeeChoreography(characterKey, cardKey, phase, ctx = {}) {
           shake: reduced ? 'none' : 'medium',
         };
       }
+      if (isGoldenAxe) {
+        // Golden Axe Weapon Cross Slash: Crisp horizontal blade/axe cut before disengaging
+        return {
+          ...attackBase,
+          poseKind: isAx
+            ? 'ax_cross_broadsword_cut'
+            : (isTyris ? 'tyris_cross_saber_cut' : (isGilius ? 'gilius_cross_axe_hack' : 'deathadder_cross_golden_axe_slash')),
+          durationSec: 0.38,
+          lungePx: 26,
+          pelvis: { dx: 10 + ikReach * 0.35, dy: 4, rotRad: 0.08, scaleX: 1.10 },
+          waist: { dx: 22 + ikReach * 0.55, dy: 3, rotRad: 0.18, scaleX: 1.14 },
+          head: { dx: 18, dy: 2, rotRad: 0.10, scaleX: 1 },
+          springPreset: { scaleX: 1.16, scaleY: 0.88, stiffness: 400, damping: 22 },
+          afterimage: { count: 3, spacingMs: 22, alpha: 0.30, color: isExceeded ? primaryTrailColor : '#cbd5e1' },
+          vfx: {
+            type: 'ga_weapon_slash',
+            color: isDeathAdder ? '#f59e0b' : (isExceeded ? primaryTrailColor : '#cbd5e1'),
+            accent: gaWeaponAccent,
+            style: isTyris ? 'longsword_lunge' : (isAx ? 'broadsword_cleave' : 'axe_cleave'),
+            isExceeded,
+            reachPx: smearReach,
+          },
+          hitstopSec: hitstop,
+          shake: reduced ? 'none' : 'light',
+        };
+      }
       return {
         ...attackBase,
         poseKind: isKen ? 'ken_backfist_tag' : 'ryu_cr_mk_poke',
@@ -3182,6 +4109,24 @@ function resolveStandeeChoreography(characterKey, cardKey, phase, ctx = {}) {
           shake: reduced ? 'none' : 'heavy',
         };
       }
+      if (isGoldenAxe) {
+        return {
+          ...attackBase,
+          poseKind: isAx
+            ? 'ax_hilt_check_toss'
+            : (isTyris ? 'tyris_pommel_trip_throw' : (isGilius ? 'gilius_horned_tussle_throw' : 'deathadder_tyrant_collar_toss')),
+          durationSec: 0.40,
+          hopHeight: isDeathAdder ? 12 : 6,
+          lungePx: 28,
+          pelvis: { dx: 12, dy: 8, rotRad: 0.10, scaleX: isDeathAdder || isGilius ? 1.14 : 1.08 },
+          waist: { dx: 20 + ikReach * 0.45, dy: 6, rotRad: 0.18, scaleX: isDeathAdder || isGilius ? 1.18 : 1.12 },
+          head: { dx: 18, dy: 6, rotRad: 0.14, scaleX: 1.04 },
+          springPreset: { scaleX: 1.18, scaleY: 0.84, stiffness: 380, damping: 20 },
+          vfx: { type: 'ground_crater', color: primaryTrailColor, accent: gaWeaponAccent, reachPx: smearReach },
+          hitstopSec: hitstop,
+          shake: reduced ? 'none' : (isDeathAdder || isGilius ? 'heavy' : 'medium'),
+        };
+      }
       return {
         ...attackBase,
         poseKind: isKen ? 'ken_knee_throw' : 'ryu_seoi_nage',
@@ -3231,6 +4176,31 @@ function resolveStandeeChoreography(characterKey, cardKey, phase, ctx = {}) {
           vfx: { type: 'ground_crater', color: '#ef4444', accent: '#fde047', reachPx: smearReach },
           hitstopSec: hitstop,
           shake: reduced ? 'none' : 'heavy',
+        };
+      }
+      if (isGoldenAxe) {
+        return {
+          ...attackBase,
+          poseKind: isAx
+            ? 'ax_assault_overhead_cleave'
+            : (isTyris ? 'tyris_assault_saber_lunge' : (isGilius ? 'gilius_assault_axe_chop' : 'deathadder_assault_golden_cleave')),
+          durationSec: 0.38,
+          hopHeight: isTyris ? 16 : 10,
+          lungePx: 30,
+          pelvis: { dx: 12, dy: 8, rotRad: 0.10, scaleX: 1.14 },
+          waist: { dx: 22 + ikReach * 0.45, dy: 6, rotRad: 0.22, scaleX: 1.18 },
+          head: { dx: 20, dy: 6, rotRad: 0.16, scaleX: 1.02 },
+          springPreset: { scaleX: 1.18, scaleY: 0.84, stiffness: 380, damping: 20 },
+          vfx: {
+            type: 'ga_weapon_slash',
+            color: isDeathAdder ? '#f59e0b' : (isExceeded ? primaryTrailColor : '#cbd5e1'),
+            accent: gaWeaponAccent,
+            style: isTyris ? 'longsword_lunge' : (isAx ? 'broadsword_cleave' : 'axe_overhead'),
+            isExceeded,
+            reachPx: smearReach,
+          },
+          hitstopSec: hitstop,
+          shake,
         };
       }
       return {
@@ -3283,6 +4253,31 @@ function resolveStandeeChoreography(characterKey, cardKey, phase, ctx = {}) {
           vfx: { type: 'ground_crater', color: '#ef4444', accent: '#fde047', reachPx: smearReach },
           hitstopSec: reduced ? 0 : 0.22,
           shake: reduced ? 'none' : 'heavy',
+        };
+      }
+      if (isGoldenAxe) {
+        return {
+          ...attackBase,
+          poseKind: isAx
+            ? 'ax_leaping_broadsword_drop'
+            : (isTyris ? 'tyris_leaping_longsword_dive' : (isGilius ? 'gilius_leaping_axe_drop' : 'deathadder_leaping_golden_cleave')),
+          durationSec: 0.38,
+          hopHeight: isTyris ? 34 : 24,
+          lungePx: 30,
+          pelvis: { dx: 12 + ikReach * 0.4, dy: 6, rotRad: 0.14, scaleX: 1.14 },
+          waist: { dx: 20 + ikReach * 0.4, dy: 6, rotRad: 0.22, scaleX: 1.18 },
+          head: { dx: 18, dy: 6, rotRad: 0.14, scaleX: 1.02 },
+          springPreset: { scaleX: 1.20, scaleY: 0.82, stiffness: 370, damping: 19 },
+          vfx: {
+            type: 'ga_weapon_slash',
+            color: isDeathAdder ? '#f59e0b' : (isExceeded ? primaryTrailColor : '#cbd5e1'),
+            accent: gaWeaponAccent,
+            style: 'axe_overhead',
+            isExceeded,
+            reachPx: smearReach,
+          },
+          hitstopSec: hitstop,
+          shake,
         };
       }
       return {
@@ -3339,6 +4334,30 @@ function resolveStandeeChoreography(characterKey, cardKey, phase, ctx = {}) {
           shake: reduced ? 'none' : 'heavy',
         };
       }
+      if (isGoldenAxe) {
+        return {
+          ...attackBase,
+          poseKind: isAx
+            ? 'ax_broadsword_pierce'
+            : (isTyris ? 'tyris_longsword_thrust' : (isGilius ? 'gilius_axe_hook_spike' : 'deathadder_golden_axe_pierce')),
+          durationSec: 0.38,
+          lungePx: 28,
+          pelvis: { dx: 10 + ikReach * 0.5, dy: 6, rotRad: 0.10, scaleX: 1.14 },
+          waist: { dx: 24 + ikReach * 0.55, dy: 4, rotRad: 0.20, scaleX: 1.18 },
+          head: { dx: 18, dy: 4, rotRad: 0.12, scaleX: 1.02 },
+          springPreset: { scaleX: 1.20, scaleY: 0.84, stiffness: 380, damping: 20 },
+          vfx: {
+            type: 'ga_weapon_slash',
+            color: isDeathAdder ? '#f59e0b' : (isExceeded ? primaryTrailColor : '#cbd5e1'),
+            accent: gaWeaponAccent,
+            style: isTyris || isAx ? 'longsword_lunge' : 'axe_cleave',
+            isExceeded,
+            reachPx: smearReach,
+          },
+          hitstopSec: hitstop,
+          shake,
+        };
+      }
       return {
         ...attackBase,
         poseKind: isKen ? 'ken_roundhouse' : 'ryu_side_kick',
@@ -3388,6 +4407,32 @@ function resolveStandeeChoreography(characterKey, cardKey, phase, ctx = {}) {
           vfx: { type: 'iron_wall_chains', color: '#ef4444', accent: '#fde047', reachPx: smearReach },
           hitstopSec: hitstop,
           shake: reduced ? 'none' : 'heavy',
+        };
+      }
+      if (isGoldenAxe) {
+        return {
+          ...attackBase,
+          poseKind: isAx
+            ? 'ax_broadsword_focus_counter'
+            : (isTyris ? 'tyris_longsword_focus_riposte' : (isGilius ? 'gilius_iron_axe_counter' : 'deathadder_tyrant_focus_cleave')),
+          durationSec: 0.42,
+          lungePx: 28,
+          pelvis: { dx: 10, dy: 8, rotRad: 0.08, scaleX: isDeathAdder || isGilius ? 1.16 : 1.10 },
+          waist: { dx: 22 + ikReach * 0.45, dy: 6, rotRad: 0.18, scaleX: isDeathAdder || isGilius ? 1.22 : 1.14 },
+          head: { dx: 18, dy: 4, rotRad: 0.12, scaleX: 1.04 },
+          springPreset: { scaleX: 1.20, scaleY: 0.84, stiffness: 370, damping: 19 },
+          flashWhiteMs: reduced ? 0 : 65,
+          flashColorHex: isDeathAdder ? '#fde047' : primaryTrailColor,
+          vfx: {
+            type: 'ga_weapon_slash',
+            color: isDeathAdder ? '#f59e0b' : (isExceeded ? primaryTrailColor : '#e2e8f0'),
+            accent: gaWeaponAccent,
+            style: isAx ? 'broadsword_riposte' : (isTyris ? 'longsword_lunge' : 'axe_cleave'),
+            isExceeded,
+            reachPx: smearReach,
+          },
+          hitstopSec: hitstop,
+          shake,
         };
       }
       return {
@@ -3464,6 +4509,20 @@ function resolveStandeeChoreography(characterKey, cardKey, phase, ctx = {}) {
           head: { dx: -2, dy: 4, rotRad: -0.02, scaleX: 1.06 },
           springPreset: { scaleX: 1.18, scaleY: 0.86, stiffness: 420, damping: 26 },
           vfx: { type: 'iron_wall_chains', color: '#ef4444', accent: '#94a3b8' },
+        };
+      }
+      if (isGoldenAxe) {
+        return {
+          ...base,
+          poseKind: isAx
+            ? 'ax_broadsword_guard'
+            : (isTyris ? 'tyris_longsword_parry' : (isGilius ? 'gilius_axe_iron_guard' : 'deathadder_golden_axe_guard')),
+          durationSec: 0.34,
+          pelvis: { dx: -2, dy: 7, rotRad: -0.04, scaleX: isDeathAdder || isGilius ? 1.12 : 1.06 },
+          waist: { dx: -4, dy: 6, rotRad: -0.07, scaleX: isDeathAdder || isGilius ? 1.16 : 1.08 },
+          head: { dx: -3, dy: 5, rotRad: -0.05, scaleX: 1.02 },
+          springPreset: { scaleX: 1.16, scaleY: 0.86, stiffness: 400, damping: 24 },
+          vfx: { type: 'armor_gold_clang', color: isDeathAdder ? '#fde047' : primaryTrailColor, accent: '#ffffff' },
         };
       }
       return {
@@ -3638,17 +4697,17 @@ function resolveStandeeChoreography(characterKey, cardKey, phase, ctx = {}) {
     };
   }
 
-  // Idle breathing specification (character-distinct Ryu vs Ken vs Cammy vs Zangief, with lower/tenser Exceeded stance)
+  // Idle breathing specification (character-distinct Ryu, Ken, Cammy, Zangief & Golden Axe heroes/boss)
   const isExceededIdle = !!ctx.exceeded;
   const idleFreqHz = isExceededIdle
-    ? (isCammy ? 2.35 : (isKen ? 2.15 : (isRyu ? 1.55 : (isZangief ? 1.35 : 1.75))))
-    : (isCammy ? 1.85 : (isKen ? 1.65 : (isRyu ? 1.05 : (isZangief ? 0.92 : 1.25))));
+    ? (isCammy || isTyris ? 2.30 : (isKen || isAx ? 2.05 : (isRyu ? 1.55 : (isZangief || isDeathAdder ? 1.32 : (isGilius ? 1.50 : 1.75)))))
+    : (isCammy || isTyris ? 1.80 : (isKen || isAx ? 1.55 : (isRyu ? 1.05 : (isZangief || isDeathAdder ? 0.90 : (isGilius ? 1.12 : 1.25)))));
   const idleAmpScale = isExceededIdle
-    ? (isZangief ? 0.036 : (isKen || isCammy ? 0.032 : 0.022))
-    : (isZangief ? 0.026 : (isKen || isCammy ? 0.024 : 0.014));
+    ? (isZangief || isDeathAdder ? 0.036 : (isKen || isCammy || isTyris ? 0.032 : (isAx || isGilius ? 0.028 : 0.022)))
+    : (isZangief || isDeathAdder ? 0.026 : (isKen || isCammy || isTyris ? 0.024 : (isAx || isGilius ? 0.020 : 0.014)));
   const idleLeanPx = isExceededIdle
-    ? (isCammy ? 4.8 : (isKen ? 4.2 : 2.8))
-    : (isCammy ? 3.0 : (isKen ? 2.5 : 1.2));
+    ? (isCammy || isTyris ? 4.6 : (isKen || isAx ? 4.0 : 2.8))
+    : (isCammy || isTyris ? 2.8 : (isKen || isAx ? 2.2 : 1.2));
 
   return {
     ...base,
