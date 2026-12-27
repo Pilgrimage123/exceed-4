@@ -215,6 +215,15 @@ const StrikePlaybackController = (() => {
           const p2CardKey = String((activeStrikeInfo && activeStrikeInfo.sides && activeStrikeInfo.sides.p2 && activeStrikeInfo.sides.p2.cardKey) || '').replace(/^gg_/, '');
           const isMetsuStep = stepCardKey === 'metsu_hadoken';
           const isHadokenStep = stepCardKey === 'hadoken_ryu' || stepCardKey === 'hadoken_ken';
+          const isGaProjectileStep = stepCardKey === 'tyris_ember_bolt' || stepCardKey === 'deathadder_golden_axe_shockwave';
+          const isGaUltraStep = stepCardKey === 'ax_volcano_eruption'
+            || stepCardKey === 'ax_earthshaker'
+            || stepCardKey === 'tyris_fire_pillars'
+            || stepCardKey === 'tyris_dragons_breath'
+            || stepCardKey === 'gilius_thunder_bolt'
+            || stepCardKey === 'gilius_thunderheads_wrath'
+            || stepCardKey === 'deathadder_crushing_judgment'
+            || stepCardKey === 'deathadder_wrath_of_the_golden_axe';
           if (step.phase === 'reveal') {
             delay = (p1CardKey === 'metsu_hadoken' || p2CardKey === 'metsu_hadoken') ? 580 : 440;
           } else if (step.phase === 'before') {
@@ -223,11 +232,12 @@ const StrikePlaybackController = (() => {
             delay = moved ? 740 : 180;
           } else if (step.phase === 'range') {
             delay = step.hitLanded === false
-              ? ((isMetsuStep || isHadokenStep) ? 840 : 720)
+              ? ((isMetsuStep || isHadokenStep || isGaProjectileStep) ? 840 : 720)
               : 120;
           } else if (step.phase === 'hit') {
             if (isMetsuStep) delay = 1360;
-            else if (isHadokenStep) delay = 980;
+            else if (isGaUltraStep) delay = 1150;
+            else if (isHadokenStep || isGaProjectileStep) delay = 980;
             else delay = (step.damageDealt || 0) >= 5 ? (stepDist >= 3 ? 960 : 840) : 660;
           } else if (step.phase === 'stunned') {
             delay = 480;
@@ -372,6 +382,20 @@ const HitParticleEngine = (() => {
       accent: '#e0e7ff',
       glow: 'rgba(99, 102, 241, 0.96)',
     },
+    tyris_ember_bolt: {
+      core: '#fffbeb',
+      primary: '#f97316',
+      secondary: '#fb7185',
+      accent: '#fde047',
+      glow: 'rgba(249, 115, 22, 0.94)',
+    },
+    deathadder_golden_axe_shockwave: {
+      core: '#fffbeb',
+      primary: '#eab308',
+      secondary: '#dc2626',
+      accent: '#fef08a',
+      glow: 'rgba(234, 179, 8, 0.95)',
+    },
   };
 
   let canvas = null;
@@ -481,7 +505,13 @@ const HitParticleEngine = (() => {
       ? PALETTES.metsu_hadoken
       : (normCardKey === 'hadoken_ken'
         ? PALETTES.ken_hadoken
-        : (normCardKey === 'hadoken_ryu' ? PALETTES.ryu_hadoken : null));
+        : (normCardKey === 'hadoken_ryu'
+          ? PALETTES.ryu_hadoken
+          : (normCardKey === 'tyris_ember_bolt'
+            ? PALETTES.tyris_ember_bolt
+            : (normCardKey === 'deathadder_golden_axe_shockwave'
+              ? PALETTES.deathadder_golden_axe_shockwave
+              : null))));
     const isProjectileHit = !!lorePalette;
 
     if (confirmedLethal || cardType === 'ultra' || dmg >= 7) {

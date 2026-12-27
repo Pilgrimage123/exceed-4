@@ -2171,7 +2171,6 @@ class GameController {
     this.engine.payForceFromHandOrGauge(player, chosen, 'your Move');
     if (moveDir === 'advance') this.engine.advanceSelfPaid(player, opp, moveSpaces);
     else this.engine.retreatSelfPaid(player, opp, moveSpaces);
-    if (player.turnState) player.turnState.movedActionThisTurn = true;
     this.log(`You ${moveDir} ${this.engine.spaceWord(moveSpaces)}, spending ${moveForce} Force.`, 'move', this.humanId, { amount: moveSpaces });
     const char = CHARACTERS[player.characterKey];
     if (moveDir === 'advance' && player._lastPaidMoveCrossed && !this.engine.gameOver && char && char.mayStrikeOnMovePassThrough && char.mayStrikeOnMovePassThrough(player)) {
@@ -2406,8 +2405,9 @@ class GameController {
     // `extra` the same way namedCardKey/namedRange/targetBoostUid above are).
     if (choiceKind === 'push_pull') {
       const amt = (card.boost.choice && card.boost.choice.amount) || 2;
+      const pullAmt = (card.boost.choice && card.boost.choice.pullAmount) || amt;
       this.mode = 'push_pull_choice';
-      this.sel = { ...this.sel, promptText: `Push or Pull ${amt} (${card.name})?` };
+      this.sel = { ...this.sel, pushAmount: amt, pullAmount: pullAmt, promptText: `Push ${amt} or Pull ${pullAmt} (${card.name})?` };
       return render();
     }
     // Zato-1's Invite Hell boost: "Place Eddie in any space." — same up-front-choice

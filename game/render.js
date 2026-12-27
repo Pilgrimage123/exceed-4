@@ -1206,8 +1206,8 @@ function lifeBar(g, who) {
       ${(CHARACTERS[player.characterKey] && CHARACTERS[player.characterKey].greenHealthBank)
         ? `<span class="hud-green-health-badge" title="${esc(_t('hud.green_health', { count: player.greenHealth || 0 }, `Banked Green Health: ${player.greenHealth || 0}/4`))}">💚 ${_t('badge.green_health', {}, 'Green')} ${player.greenHealth || 0}/4</span>`
         : ''}
-      ${(CHARACTERS[player.characterKey] && CHARACTERS[player.characterKey].usesAirborne && ((player.airborneTurns || 0) > 0 || player.exceeded))
-        ? `<span class="hud-airborne-badge" title="${esc(_t('hud.airborne', {}, 'Airborne: unboosted Range-1-only Normals whiff'))}">🛫 ${_t('badge.airborne', {}, 'Airborne')}</span>`
+      ${(player.turnState && (player.turnState.nextAttackPowBonus || 0) > 0)
+        ? `<span class="hud-next-pow-badge" title="${esc(_t('hud.next_attack_pow', { count: player.turnState.nextAttackPowBonus }, `Next attack +${player.turnState.nextAttackPowBonus} POW`))}">+${player.turnState.nextAttackPowBonus} POW</span>`
         : ''}
       ${player.overdrive && player.overdrive.length
         ? `<span title="${esc(_termHelp('Overdrive'))}">${esc(_t('badge.overdrive_short', {}, 'OD'))} ${player.overdrive.length}</span>`
@@ -1428,7 +1428,7 @@ function infoModalHTML(g) {
         <button class="modal-close" onclick="G.closeInfo()">\u2715</button>
       </div>
       <div class="modal-body">
-        <div class="modal-silhouette-wrap">${fighterSilhouette(player.characterKey, who === 'human' ? 'accent-you' : 'accent-cpu')}</div>
+        <div class="modal-silhouette-wrap">${fighterSilhouette(player.characterKey, who === 'human' ? 'accent-you' : 'accent-cpu', { loading: 'lazy' })}</div>
         <div class="info-row"><b>Life:</b> ${player.life}/${player.maxLife}</div>
         <div class="info-row"><b>Position:</b> space ${player.pos + 1} of ${BOARD_SIZE}</div>
         <div class="info-row"><b>Hand:</b> ${player.hand.length} card(s) &nbsp; <b>Deck:</b> ${player.deck.length} &nbsp; <b>Reshuffle used:</b> ${player.reshuffleUsed ? 'Yes' : 'No'}</div>
@@ -2821,11 +2821,13 @@ function stagePromptBarHTML(g) {
       </div>
     </div>`;
   } else if (g.mode === 'push_pull_choice') {
+    const pushAmt = g.sel && g.sel.pushAmount != null ? g.sel.pushAmount : null;
+    const pullAmt = g.sel && g.sel.pullAmount != null ? g.sel.pullAmount : pushAmt;
     content = `<div class="stage-prompt-inline">
       <span class="stage-prompt-title">${esc(g.sel.promptText || 'Push or Pull?')}</span>
       <div class="btn-row">
-        <button type="button" class="big-btn" onclick="G.pickPushPullDirection('pull')">Pull</button>
-        <button type="button" class="big-btn" onclick="G.pickPushPullDirection('push')">Push</button>
+        <button type="button" class="big-btn" onclick="G.pickPushPullDirection('pull')">Pull${pullAmt != null ? ` ${pullAmt}` : ''}</button>
+        <button type="button" class="big-btn" onclick="G.pickPushPullDirection('push')">Push${pushAmt != null ? ` ${pushAmt}` : ''}</button>
       </div>
     </div>`;
   } else if (g.mode === 'move_direction_choice') {
@@ -3892,7 +3894,7 @@ function paint() {
     if (engine.winReason === 'fatality') {
       const winCard = engine.winCardName || 'Fatality';
       const winCharName = (winnerPlayer && CHARACTERS[winnerPlayer.characterKey] && CHARACTERS[winnerPlayer.characterKey].name) || (winnerPlayer && winnerPlayer.name) || '';
-      const portraitHTML = winnerPlayer ? `<div style="margin:8px auto 6px;">${fighterSilhouette(winnerPlayer.characterKey, engine.winner === G.humanId ? 'accent-you' : 'accent-cpu')}</div>` : '';
+      const portraitHTML = winnerPlayer ? `<div style="margin:8px auto 6px;">${fighterSilhouette(winnerPlayer.characterKey, engine.winner === G.humanId ? 'accent-you' : 'accent-cpu', { loading: 'lazy' })}</div>` : '';
       const FATALITY_ICONS = {
         raiden: '⚡',
         subzero: '❄️',

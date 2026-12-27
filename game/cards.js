@@ -5568,7 +5568,7 @@ const MAI = [
     text: 'Before: Close up to 1.\nHit: Gain Advantage.',
     boostText: 'Move up to 2, then Strike.',
     hooks: {
-      beforeInteractiveMove: { kind: 'self_advance', min: 0, max: 1 },
+      beforeInteractiveMove: { kind: 'self_close', min: 0, max: 1 },
       hit(ctx) { ctx.engine.grantAdvantage(ctx.attacker, 'Suzuran'); },
     },
     boost: {
@@ -7946,10 +7946,9 @@ const ASH = [
   {
     key: 'ash_forbidden_rush', name: 'Forbidden Rush', type: 'ultra', owner: 'ash', gaugeCost: 3,
     range: [1, 1], pow: 6, spd: 5, arm: 0, grd: 2,
-    text: 'Before: Close 1. Ignore Guard.',
+    text: 'Before: Close 1.',
     boostText: '[+] Lose 1 Life. +4 POW.',
     hooks: {
-      ignoreGuard: true,
       before(ctx) { ctx.engine.closeSelf(ctx.attacker, ctx.defender, 1); },
     },
     boost: {
@@ -7972,23 +7971,23 @@ const MRX = [
     key: 'mrx_donovan_squad', name: 'Donovan Squad', type: 'special', owner: 'mrx',
     range: [2, 4], pow: 3, spd: 4, arm: 0, grd: 2,
     text: 'After: Place 1 Syndicate Mook adjacent to the opponent.',
-    boostText: '[+] If opponent initiates with Assault or Dive, +2 GRD. Sustain: If you were not Stunned.',
+    boostText: '[+] If opponent moved during this Strike, +2 GRD. Sustain: If you were not Stunned.',
     hooks: {
       after(ctx) {
         if (!ctx.engine || typeof ctx.engine.placeMook !== 'function') return;
         const opp = ctx.defender;
         const atk = ctx.attacker;
         const dir = atk.pos < opp.pos ? -1 : 1;
-        const preferred = ctx.engine.clampPos(opp.pos + dir);
-        const fallback = ctx.engine.clampPos(opp.pos - dir);
-        const sp = !atk.mooks.includes(preferred) ? preferred : fallback;
-        ctx.engine.placeMook(atk, sp, 'Donovan Squad');
+        const candidates = [opp.pos + dir, opp.pos - dir]
+          .filter(s => s >= 0 && s < 9 && s !== opp.pos && !(Array.isArray(atk.mooks) && atk.mooks.includes(s)));
+        if (candidates.length === 0) return;
+        ctx.engine.placeMook(atk, candidates[0], 'Donovan Squad');
       },
     },
     boost: {
       force: 1, continuous: true, sustainIfNotStunned: true,
       liveStatModsVsOpponentAttack(info) {
-        if (info && info.oppInitiated && (info.oppCardKey === 'assault' || info.oppCardKey === 'dive')) {
+        if (info && info.oppMovedThisStrike) {
           return { grd: 2 };
         }
         return {};
@@ -7999,7 +7998,7 @@ const MRX = [
     key: 'mrx_signal_slide', name: 'Signal Slide', type: 'special', owner: 'mrx',
     range: [1, 3], pow: 4, spd: 4, arm: 0, grd: 2,
     text: 'Before: Advance 2.\nHit: Push 1.',
-    boostText: '[+] Hit: Push 1 (even if opponent wins Speed). Sustain: If you were not Stunned.',
+    boostText: '[+] Hit: Push 1. Sustain: If you were not Stunned.',
     hooks: {
       before(ctx) { ctx.engine.advanceSelf(ctx.attacker, ctx.defender, 2, true); },
       hit(ctx) { ctx.engine.pushAway(ctx.defender, ctx.attacker, 1); },
@@ -8181,7 +8180,7 @@ const ELECTRA = [
       },
     },
     boost: {
-      force: 0, continuous: false, choice: { kind: 'push_pull', amount: 2 },
+      force: 0, continuous: false, choice: { kind: 'push_pull', amount: 2, pullAmount: 1 },
       resolve(ctx) {
         if (ctx.pushPullDirection === 'pull') ctx.engine.pullTowardWithoutPassing(ctx.opponent, ctx.player, 1);
         else ctx.engine.pushAway(ctx.opponent, ctx.player, 2);
@@ -13568,7 +13567,8 @@ const CHARACTERS = {
     },
     *attackHitHook(ctx) {
       if (!ctx.attacker.exceeded || ctx.defender.life <= 0 || ctx.engine.gameOver) return;
-      if (ctx.engine.range(ctx.attacker, ctx.defender) < 3) return;
+      const hitDist = ctx.hitRange != null ? ctx.hitRange : ctx.engine.range(ctx.attacker, ctx.defender);
+      if (hitDist < 3) return;
       const atBackWall = (ctx.attacker.pos === 0 && ctx.defender.pos > 0) || (ctx.attacker.pos === 8 && ctx.defender.pos < 8);
       if (atBackWall || ctx.engine.cappedSelfMove(ctx.attacker, 1, false) <= 0) return;
       const wantsRetreat = yield {
@@ -13728,6 +13728,7 @@ const CHARACTERS = {
     persona: { style: 'footsies', preferredRanges: [2, 3], aggression: 0.56, defensiveHabit: 0.52, signatureKeys: ['ax_broadsword_slash', 'ax_chicken_leg_bizarrian', 'ax_earth_tremor', 'ax_earthshaker'] },
     preferredExceedReserveGauge: 2,
     pushDrawCards: 1,
+    attackStatModsDynamicRange: true,
     attackStatMods(player, card, info = {}) {
       if (!player || !player.exceeded || !card || card.alwaysMiss) return {};
       if (card.type !== 'special' && card.type !== 'ultra') return {};
@@ -13867,18 +13868,34 @@ const CHARACTERS = {
 
   cody: {
     key: 'cody', name: 'Cody Travers', exceedCost: 3, isStreetFighter: false, isMortalKombat: false, isGoldenAxe: false, isFinalFight: true, isCustom: true, normals: NORMALS,
-    innateText: 'Innate — If you took a Move action this turn, your Special and Ultra Attacks have +1 POW.',
-    exceedText: 'Exceeded — When you Exceed, you may Move up to 1 space and draw 1 card. If you took a Move action this turn, your Special and Ultra Attacks have +2 POW and +1 SPD.',
-    blurb: 'Streetwise brawler who turns simple footwork into knockout momentum. Any paid Move action supercharges his Specials and Ultras, turning Criminal Uppers and Ruffian Kicks into heavy finishers.',
+    innateText: 'Innate — Action (1 Force): Move 1 (may move past), then Strike. Special and Ultra Attacks made during that Strike have +1 POW.',
+    exceedText: 'Exceeded — When you Exceed, you may Move up to 1 space and draw 1 card. Action (1 Force): Move up to 2 (may move past), then Strike. Special and Ultra Attacks made during that Strike have +2 POW.',
+    blurb: 'Streetwise brawler who turns simple footwork into knockout momentum. Pays 1 Force to step in or back directly into a supercharged Criminal Upper or Ruffian Kick.',
     specials: CODY,
     silhouettePose: 'balanced_shoto',
     persona: { style: 'footsies', preferredRanges: [1, 3], aggression: 0.62, defensiveHabit: 0.50, signatureKeys: ['cody_criminal_upper', 'cody_ruffian_kick', 'cody_combat_knife', 'cody_final_destruction'] },
     preferredExceedReserveGauge: 2,
+    actionForceCost: 1,
+    action: {
+      label: (player) => (player && player.exceeded ? 'Move 2, then Strike (+2 POW)' : 'Move 1, then Strike (+1 POW)'),
+      needsDirection: true,
+      directionPrompt: 'Street Footwork — Move, then Strike:',
+      directionLabels: { advance: 'Advance', retreat: 'Retreat' },
+      allowPassThrough: true,
+      planning: { base: 0.45, exceededBonus: 0.25, triggersStrike: true },
+      resolve(engine, player, opponent, direction) {
+        const amt = (player && player.exceeded) ? 2 : 1;
+        if (direction === 'retreat') engine.retreatSelf(player, opponent, amt);
+        else engine.advanceSelf(player, opponent, amt, true);
+        engine.logMsg(`${player.name} steps ${direction === 'retreat' ? 'back' : 'forward'} (${amt}, Street Footwork).`, 'move', player.id);
+        return { triggersStrike: true };
+      },
+    },
     attackStatMods(player, card) {
       if (!player || !card || (card.type !== 'special' && card.type !== 'ultra') || card.alwaysMiss) return {};
-      const moved = Boolean(player.turnState && player.turnState.movedActionThisTurn);
-      if (!moved) return {};
-      return player.exceeded ? { pow: 2, spd: 1 } : { pow: 1 };
+      const fromAction = Boolean(player.turnState && player.turnState.actionStrikeThisTurn);
+      if (!fromAction) return {};
+      return player.exceeded ? { pow: 2 } : { pow: 1 };
     },
     onExceed(engine, player, opponent, opts = {}) {
       engine.draw(player, 1);
@@ -13897,13 +13914,14 @@ const CHARACTERS = {
 
   guy: {
     key: 'guy', name: 'Guy', exceedCost: 3, isStreetFighter: false, isMortalKombat: false, isGoldenAxe: false, isFinalFight: true, isCustom: true, normals: GUY_NORMALS,
-    innateText: 'Innate — Once per Strike, when you move past the opponent, draw 1 card.\nAction: Advance 1 (you may move past).',
-    exceedText: 'Exceeded — When you Exceed, Advance 2 (you may move past) and draw 1 card. Once per Strike, when you move past the opponent, draw 1 card and this attack gains +1 POW.\nAction: Advance 2 (you may move past).',
+    innateText: 'Innate — Once per Turn, when you move past the opponent, draw 1 card.\nAction (1 Force): Advance 1 (you may move past).',
+    exceedText: 'Exceeded — When you Exceed, Advance 2 (you may move past) and draw 1 card. Once per Turn, when you move past the opponent, draw 1 card; during a Strike, this attack also gains +1 POW.\nAction (1 Force): Advance 2 (you may move past).',
     blurb: 'Bushin-ryu ninja master of high-speed cross-ups. Darts straight through foes via his Action: Advance to set up pass-through Strikes that refill his hand and overwhelm slower guards.',
     specials: GUY,
     silhouettePose: 'rushdown_tilt',
     persona: { style: 'rushdown', preferredRanges: [1, 2], aggression: 0.78, defensiveHabit: 0.36, signatureKeys: ['guy_bushin_flip', 'guy_bushin_izuna_otoshi', 'guy_tornado_sweep', 'guy_bushin_hasoken'] },
     preferredExceedReserveGauge: 2,
+    actionForceCost: 1,
     action: {
       label: (player) => (player && player.exceeded ? 'Advance 2' : 'Advance 1'),
       needsDirection: false,
@@ -13917,13 +13935,13 @@ const CHARACTERS = {
       planning: { base: 0.35, exceededBonus: 0.25 },
     },
     onPassThroughOpponent(engine, mover) {
-      if (mover && mover._inStrike && mover.strikeState && !mover.strikeState.guyPassThroughTriggered) {
-        mover.strikeState.guyPassThroughTriggered = true;
+      if (mover && mover.turnState && !mover.turnState.guyPassThroughTriggered) {
+        mover.turnState.guyPassThroughTriggered = true;
         engine.draw(mover, 1);
         engine.logMsg(`${mover.name} draws 1 card (Bushin Ninjutsu pass-through)!`, 'draw', mover.id);
-        if (mover.exceeded) {
-          mover.strikeState.guyExceedPassThroughPow = 1;
-        }
+      }
+      if (mover && mover.exceeded && mover._inStrike && mover.strikeState) {
+        mover.strikeState.guyExceedPassThroughPow = 1;
       }
     },
     onExceed(engine, player, opponent) {
@@ -14200,8 +14218,8 @@ const CHARACTERS = {
   blaze: {
     key: 'blaze', name: 'Blaze Fielding', exceedCost: 3, isStreetFighter: false, isMortalKombat: false, isGoldenAxe: false, isFinalFight: false, isStreetsOfRage: true, isCustom: true, normals: NORMALS,
     normalPushPullImmune: true,
-    innateText: 'Innate — At set time when defending, you may spend {1} Force for +1 SPD and +1 GRD. Opponents\' Normal Attacks cannot Push or Pull you.',
-    exceedText: 'Exceeded — When you Exceed, draw 1 card and Move up to 1 space. At set time when defending, you may spend {1} Force for +1 SPD and +2 GRD. After your Special or Ultra hits, you may Push 1 or Pull 1 (not past you).',
+    innateText: 'Innate — At set time when defending, you may spend {1} Force for +1 SPD and +1 GRD. Opponents\' Range 1 Attacks cannot Push or Pull you.',
+    exceedText: 'Exceeded — When you Exceed, draw 1 card and Move up to 1 space. At set time when defending, you may spend {1} Force for +1 SPD and +2 GRD. Opponents\' Range 1 Attacks cannot Push or Pull you. After your Special or Ultra hits, you may Push 1 or Pull 1 (not past you).',
     blurb: 'Agile judo specialist built for neutral control and throw-breaks. Shrugs off Normal knockback, buys defensive Speed and Guard at set time, and repositions foes after every clean hit.',
     specials: BLAZE,
     silhouettePose: 'balanced_shoto',
@@ -14259,7 +14277,7 @@ const CHARACTERS = {
     key: 'adam', name: 'Adam Hunter', exceedCost: 3, isStreetFighter: false, isMortalKombat: false, isGoldenAxe: false, isFinalFight: false, isStreetsOfRage: true, isCustom: true, normals: ADAM_NORMALS,
     attackStatModsTracksOppMove: true,
     innateText: 'Innate — When you defend in a Strike, your Special and Ultra Attacks have +1 GRD. During a Strike, if the opponent moved earlier in that Strike, your Special and Ultra Attacks have +2 POW.',
-    exceedText: 'Exceeded — When you Exceed, draw 1 card and Push 1. When you defend in a Strike, your Special and Ultra Attacks have +1 ARM and +1 GRD. During a Strike, if the opponent moved earlier in that Strike, your Special and Ultra Attacks have +2 POW and +1 SPD.',
+    exceedText: 'Exceeded — When you Exceed, draw 1 card and Push 1. When you defend in a Strike, your Special and Ultra Attacks have +1 ARM and +1 GRD. During a Strike, if the opponent moved earlier in that Strike, your Special and Ultra Attacks have +2 POW and +2 GRD.',
     blurb: 'Disciplined veteran detective and textbook boxing counter-puncher. Absorbs lunging approaches behind heavy Guard and punishes any Before-movement with crushing +2 POW counters.',
     specials: ADAM,
     silhouettePose: 'grounded_guard',
@@ -14274,7 +14292,7 @@ const CHARACTERS = {
       }
       if (info && info.oppMovedThisStrike) {
         out.pow = 2;
-        if (player && player.exceeded) out.spd = 1;
+        if (player && player.exceeded) out.grd = (out.grd || 0) + 2;
       }
       return out;
     },
@@ -14290,7 +14308,7 @@ const CHARACTERS = {
     greenHealthBank: true,
     attackStatModsDynamicRange: true,
     innateText: 'Innate — Whenever you pay Life for your card or Boost effects, bank that amount as Green Health (max 4). When your Special or Ultra Attack hits at Range 1, heal all banked Green Health and you may Advance 1 past the opponent or Push 1. Whenever you are Stunned, lose all banked Green Health.',
-    exceedText: 'Exceeded — When you Exceed, Close 2 and draw 1 card. Your Special and Ultra Attacks while at Range 1 have +1 POW and +1 ARM. Whenever you take damage without being Stunned, immediately Advance 1 and your next attack has +2 POW.',
+    exceedText: 'Exceeded — When you Exceed, Close 2 and draw 1 card. Your Special and Ultra Attacks while at Range 1 have +1 POW and +1 ARM. Green Health remains active. After a Strike in which you took damage without being Stunned, Advance 1 and your next attack has +2 POW.',
     blurb: 'Powerhouse pro wrestler built around Green-Health momentum. Gambles his own Life bar to bull straight into Range 1, recovers it via vault-over slams, and snowballs trades in Iron Curtain.',
     specials: MAXTHUNDER,
     silhouettePose: 'heavy_armor',
@@ -14345,13 +14363,14 @@ const CHARACTERS = {
   skate: {
     key: 'skate', name: 'Eddie "Skate" Hunter', exceedCost: 3, isStreetFighter: false, isMortalKombat: false, isGoldenAxe: false, isFinalFight: false, isStreetsOfRage: true, isCustom: true, normals: SKATE_NORMALS,
     attackStatModsTracksOppMove: true,
-    innateText: 'Innate — Action: Move up to 2 spaces (may move past). Whenever you move past the opponent during a Strike, your attack has +1 POW and +1 SPD.',
-    exceedText: 'Exceeded — When you Exceed, Advance 2 (may move past) and draw 1 card. Action: Move up to 2 spaces (may move past) and draw 1 card. Whenever you move past the opponent during a Strike, your attack has +2 POW and +1 SPD.',
+    innateText: 'Innate — Action (1 Force): Move up to 2 spaces (may move past). Whenever you move past the opponent during a Strike, your attack has +1 POW and +1 SPD.',
+    exceedText: 'Exceeded — When you Exceed, Advance 2 (may move past) and draw 1 card. Action (1 Force): Move up to 2 spaces (may move past) and draw 1 card. Whenever you move past the opponent during a Strike, your attack has +2 POW and +1 SPD.',
     blurb: 'Blazing rollerblade trickster with unmatched 2-space directional mobility. Skates clean through defenders mid-Strike for +POW/+SPD cross-ups, though paper-thin Guard punishes misreads.',
     specials: SKATE,
     silhouettePose: 'rushdown_tilt',
     persona: { style: 'mixup', preferredRanges: [1, 2], aggression: 0.84, defensiveHabit: 0.26, signatureKeys: ['skate_inline_rush', 'skate_corkscrew_kick', 'skate_headbutt_mount', 'skate_ground_shaker'] },
     preferredExceedReserveGauge: 2,
+    actionForceCost: 1,
     action: {
       label: (player) => (player && player.exceeded ? 'Move up to 2 & Draw 1' : 'Move up to 2'),
       needsDirection: true,
@@ -14430,8 +14449,8 @@ const CHARACTERS = {
   ash: {
     key: 'ash', name: 'Ash', exceedCost: 3, isStreetFighter: false, isMortalKombat: false, isGoldenAxe: false, isFinalFight: false, isStreetsOfRage: true, isCustom: true, normals: ASH_NORMALS,
     attackStatModsDynamicRange: true,
-    innateText: 'Innate — Your Special and Ultra Attacks while at Range 1 have +2 POW, +1 SPD, and -1 GRD (min 0).',
-    exceedText: 'Exceeded — When you Exceed, Close 2 and draw 1 card. Your Special and Ultra Attacks while at Range 1 have +2 POW, +2 SPD, Ignore Armor, and -1 GRD (min 0). After any Strike in which you missed or were Stunned, lose 1 Life.',
+    innateText: 'Innate — Your Special and Ultra Attacks while at Range 1 have +1 POW, +1 SPD, and -1 GRD (min 0).',
+    exceedText: 'Exceeded — When you Exceed, Close 2 and draw 1 card. Your Special and Ultra Attacks while at Range 1 have +2 POW, +1 SPD, and -1 GRD (min 0). After any Strike in which you missed or were Stunned, lose 1 Life.',
     blurb: 'Extreme point-blank glass cannon straight out of Bare Knuckle III. Nearly his entire kit fights at Range 1 with ferocious damage and Speed, risking self-burn and brittle Guard on every exchange.',
     specials: ASH,
     silhouettePose: 'rushdown_tilt',
@@ -14442,9 +14461,9 @@ const CHARACTERS = {
       if (!info || info.dist !== 1) return {};
       const grdPen = (card.grd || 0) > 0 ? -1 : 0;
       if (player && player.exceeded) {
-        return { pow: 2, spd: 2, grd: grdPen, ignoreArmor: true };
+        return { pow: 2, spd: 1, grd: grdPen };
       }
-      return { pow: 2, spd: 1, grd: grdPen };
+      return { pow: 1, spd: 1, grd: grdPen };
     },
     *onAfterStrike(engine, player, _opponent, info) {
       if (player.exceeded && info && (!info.didHit || info.wasStunned) && player.life > 0 && !engine.gameOver) {
@@ -14463,7 +14482,7 @@ const CHARACTERS = {
     usesMooks: true,
     attackStatModsDynamicRange: true,
     innateText: 'Innate — Action: Place 1 Syndicate Mook token on an Arena Space within Range 2 of you (max 2 on board). When the opponent enters or is Pushed/Pulled onto a Mook, remove it and they discard 1 card (or lose 1 Life if empty).',
-    exceedText: 'Exceeded — When you Exceed, discard all active Continuous Boosts in play and all Mooks; for each removed (up to 3), gain +1 POW and +1 SPD this turn, Close 2, and draw 1 card. While Exceeded, your Special and Ultra Attacks at Range 1-4 gain +1 POW and +1 SPD.',
+    exceedText: 'Exceeded — When you Exceed, discard all active Continuous Boosts in play and all Mooks; for each removed (up to 3), Close 2, draw 1 card, and you may Strike with +1 POW and +1 SPD per card removed. While Exceeded, your Special and Ultra Attacks at Range 1-4 gain +1 POW and +1 SPD.',
     blurb: 'Two-phase Syndicate boss: stalls behind Continuous Boost walls and disposable Mook traps early, then steps off the throne on Exceed to sacrifice his board for a lethal Tommy-gun burst turn.',
     specials: MRX,
     silhouettePose: 'tall_cape',
@@ -14512,7 +14531,7 @@ const CHARACTERS = {
       }
       engine.closeSelf(player, opponent, 2);
       engine.draw(player, 1);
-      return {};
+      return { mayStrike: true };
     },
   },
 
@@ -14578,18 +14597,24 @@ const CHARACTERS = {
 
   jet: {
     key: 'jet', name: 'Jet', exceedCost: 3, isStreetFighter: false, isMortalKombat: false, isGoldenAxe: false, isFinalFight: false, isStreetsOfRage: true, isCustom: true, normals: JET_NORMALS,
-    usesAirborne: true,
-    innateText: 'Innate — Whenever you Retreat during a Strike or Boost, you become Airborne until the end of the opponent\'s next turn. While Airborne, opponents\' unboosted, unmoved Range-1-only Normal Attacks whiff against you, and your Special and Ultra Attacks gain +1 SPD.',
-    exceedText: 'Exceeded — When you Exceed, Retreat 2 and draw 1 card. You are permanently Airborne, and whenever you would Retreat while cornered (Space 1 or 9), you may Advance past the opponent up to 3 spaces instead.',
-    blurb: 'Jetpack-armored airborne pendulum zoner from SoR 2. Loops swooping dive-ins with Retreat escapes that hover above Range-1 Normals and vault straight out of either corner in Exceed.',
+    exceedCornerVault: true,
+    attackStatModsTracksOppMove: true,
+    innateText: 'Innate — Whenever you Retreat during a Strike, gain +1 ARM and +1 GRD for that Strike.',
+    exceedText: 'Exceeded — When you Exceed, Retreat 2 and draw 1 card. Your Special and Ultra Attacks have +1 SPD. Whenever you Retreat during a Strike, gain +1 ARM and +1 GRD for that Strike, and whenever you would Retreat while cornered (Space 1 or 9), Advance past the opponent 3 spaces instead.',
+    blurb: 'Jetpack-armored pendulum zoner from SoR 2. Loops swooping dive-ins with Retreat escapes that harden his Armor and Guard mid-Strike and automatically vault out of either corner in Exceed.',
     specials: JET,
     silhouettePose: 'rushdown_tilt',
     persona: { style: 'zoner', preferredRanges: [3, 6], aggression: 0.56, defensiveHabit: 0.54, signatureKeys: ['jet_jet_swoop', 'jet_hover_tackle', 'jet_mach_divebomb', 'jet_supersonic_blitz'] },
     preferredExceedReserveGauge: 2,
-    attackStatMods(player, card) {
-      if (!player || !card || (card.type !== 'special' && card.type !== 'ultra') || card.alwaysMiss) return {};
-      if ((player.airborneTurns || 0) > 0 || player.exceeded) return { spd: 1 };
-      return {};
+    attackStatMods(player, card, info = {}) {
+      if (!card || card.alwaysMiss) return {};
+      const out = {};
+      if (player && player.exceeded && (card.type === 'special' || card.type === 'ultra')) out.spd = 1;
+      if ((player && player.strikeState && player.strikeState.retreatedThisStrike) || (info && info.retreatedThisStrike)) {
+        out.arm = (out.arm || 0) + 1;
+        out.grd = (out.grd || 0) + 1;
+      }
+      return out;
     },
     onExceed(engine, player, opponent) {
       engine.retreatSelf(player, opponent, 2);

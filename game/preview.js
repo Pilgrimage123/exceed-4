@@ -143,13 +143,12 @@ const SimulateStrikePreview = (() => {
       canceledThisTurn: isActor ? !!pub.canceledThisTurn : false,
       actionStrikeThisTurn: isActor ? !!pub.actionStrikeThisTurn : false,
       hadAdvantageThisTurn: isActor ? !!pub.hadAdvantageThisTurn : false,
-      movedActionThisTurn: isActor ? !!pub.movedActionThisTurn : false,
       turnState: {
         canceledThisTurn: isActor ? !!pub.canceledThisTurn : false,
         actionStrikeThisTurn: isActor ? !!pub.actionStrikeThisTurn : false,
         hadAdvantageThisTurn: isActor ? !!pub.hadAdvantageThisTurn : false,
-        movedActionThisTurn: isActor ? !!pub.movedActionThisTurn : false,
         forceEdgeInnateBonusThisTurn: isActor ? !!pub.forceEdgeInnateBonusThisTurn : false,
+        guyPassThroughTriggered: isActor ? !!pub.guyPassThroughTriggered : false,
         firstCancelThisTurn: isActor && pub.firstCancelThisTurn !== undefined ? !!pub.firstCancelThisTurn : true,
         fangRetreatUsedThisTurn: isActor ? !!pub.fangRetreatUsedThisTurn : false,
         scorpionPullDrawUsedThisTurn: isActor ? !!pub.scorpionPullDrawUsedThisTurn : false,
@@ -159,7 +158,6 @@ const SimulateStrikePreview = (() => {
       },
       mooks: Array.isArray(pub.mooks) ? pub.mooks.slice() : [],
       greenHealth: pub.greenHealth || 0,
-      airborneTurns: pub.airborneTurns || 0,
       strikeState: {
         focusActive: false,
         rangeImmune: [],
@@ -1668,12 +1666,8 @@ const SimulateStrikePreview = (() => {
       b && b.card && b.card.boost && ((b.card.boost.rangeMaxBonus || 0) > 0 || (b.card.boost.rangeMinBonus || 0) < 0)
     );
     const excludedByRangeGap = !!(Array.isArray(card.rangeExclude) && card.rangeExclude.includes(postBeforeDist) && !attHasRangeBoost && !(simMe.strikeState && simMe.strikeState.setOptionRangeBonus > 0));
-    const oppCharDef = typeof CHARACTERS !== 'undefined' ? CHARACTERS[simOpp.characterKey] : null;
-    const blockedByAirborne = !!(oppCharDef && oppCharDef.usesAirborne && ((simOpp.airborneTurns || 0) > 0 || simOpp.exceeded) &&
-      card.type === 'normal' && stats.minRange === 1 && stats.maxRange === 1 &&
-      !(simMe.strikeState && simMe.strikeState.movedThisStrike) && !attHasRangeBoost);
-    const inPrintedOrBonusBand = !excludedByRangeGap && !blockedByAirborne && !!(stats.minRange != null && stats.maxRange != null && postBeforeDist >= stats.minRange && postBeforeDist <= stats.maxRange);
-    const hitBySideSwap = !excludedByRangeGap && !blockedByAirborne && !inPrintedOrBonusBand && passiveRangeInclude;
+    const inPrintedOrBonusBand = !excludedByRangeGap && !!(stats.minRange != null && stats.maxRange != null && postBeforeDist >= stats.minRange && postBeforeDist <= stats.maxRange);
+    const hitBySideSwap = !excludedByRangeGap && !inPrintedOrBonusBand && passiveRangeInclude;
     if (hitBySideSwap && !hitboxSpaces.includes(simOpp.pos)) {
       hitboxSpaces.push(simOpp.pos);
     }
@@ -1701,9 +1695,6 @@ const SimulateStrikePreview = (() => {
     } else if (rangeImmune) {
       missReason = 'range_immune';
       missReasonLabel = `CPU Range Immune at Rng ${postBeforeDist}`;
-    } else if (blockedByAirborne) {
-      missReason = 'airborne_evade';
-      missReasonLabel = `Whiffs beneath Airborne ${oppCharDef.name || 'opponent'}`;
     } else if (excludedByRangeGap) {
       missReason = 'out_of_range';
       missReasonLabel = `Range gap skips Rng ${postBeforeDist}`;

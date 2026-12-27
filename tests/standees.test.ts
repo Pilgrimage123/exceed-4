@@ -83,17 +83,17 @@ test('FIGHTER_STANDEES registers Ryu, Ken, C. Viper, Cammy, and Zangief and supp
   })()`, ctx);
 
   assert.equal(res.hasRyu, true);
-  assert.equal(res.ryuSrc, '/assets/aistudio/ryu_standee.webp');
+  assert.equal(res.ryuSrc, '/assets/standees/ryu_standee.webp');
   assert.deepEqual(Array.from(res.ryuFacings), ['left', 'right']);
   assert.equal(res.hasKen, true);
-  assert.equal(res.kenSrc, '/assets/aistudio/ken_standee.webp');
+  assert.equal(res.kenSrc, '/assets/standees/ken_standee.webp');
   assert.deepEqual(Array.from(res.kenFacings), ['left', 'right']);
   assert.equal(res.hasCviper, true);
   assert.equal(res.hasCammy, true);
-  assert.equal(res.cammySrc, '/assets/aistudio/cammy_standee.webp');
+  assert.equal(res.cammySrc, '/assets/standees/cammy_standee.webp');
   assert.deepEqual(Array.from(res.cammyFacings), ['left', 'right']);
   assert.equal(res.hasZangief, true);
-  assert.equal(res.zangiefSrc, '/assets/aistudio/zangief_standee.webp');
+  assert.equal(res.zangiefSrc, '/assets/standees/zangief_standee.webp');
   assert.deepEqual(Array.from(res.zangiefFacings), ['left', 'right']);
   assert.ok(res.zangiefScale > 1.2, 'Zangief standee towers over standard fighters');
 
@@ -718,9 +718,9 @@ test('Universal procedural_exceed_only VFX policy and Multi-Frame Paradigm 2 Ryu
   // Multi-frame registry for Ryu and Ken
   assert.deepEqual(Array.from(res.ryuFrames), ['idle', 'sweep_windup', 'sweep_active', 'cross_windup', 'cross_strike', 'cross_retreat', 'hadoken_windup', 'hadoken_cast', 'metsu_charge']);
   assert.deepEqual(Array.from(res.kenFrames), ['idle', 'sweep_windup', 'sweep_active', 'sweep_flare', 'cross_windup', 'cross_strike', 'cross_retreat', 'hadoken_windup', 'hadoken_cast']);
-  assert.equal(res.ryuSweepActiveSpec.src, '/assets/aistudio/ryu_sweep.webp');
+  assert.equal(res.ryuSweepActiveSpec.src, '/assets/standees/ryu_sweep.webp');
   assert.ok(res.ryuSweepActiveSpec.uvSockets.leadFoot.normX > 0.80, 'Ryu sweep_active leadFoot UV tracks extended sweeping foot');
-  assert.equal(res.kenCrossStrikeSpec.src, '/assets/aistudio/ken_cross.webp');
+  assert.equal(res.kenCrossStrikeSpec.src, '/assets/standees/ken_cross.webp');
   assert.ok(res.kenCrossStrikeSpec.uvSockets.leadHand.normX > 0.85, 'Ken cross_strike leadHand UV tracks extended counter-punch fist');
 
   // Sweep reveal coils in sweep_windup frame
@@ -1038,11 +1038,11 @@ test('Ryu & Ken Hadoken and Metsu Hadoken use lore-differentiated poses, palm so
   })()`, ctx);
 
   // Dedicated art assets & calibrated palm sockets (Ken hip coil normX < 0.35 vs cast > 0.80)
-  assert.equal(res.ryuWindupSpec.src, '/assets/aistudio/ryu_hadoken_windup.webp');
-  assert.equal(res.ryuCastSpec.src, '/assets/aistudio/ryu_hadoken_cast.webp');
-  assert.equal(res.ryuMetsuSpec.src, '/assets/aistudio/ryu_metsu_charge.webp');
-  assert.equal(res.kenWindupSpec.src, '/assets/aistudio/ken_hadoken_windup.webp');
-  assert.equal(res.kenCastSpec.src, '/assets/aistudio/ken_hadoken_cast.webp');
+  assert.equal(res.ryuWindupSpec.src, '/assets/standees/ryu_hadoken_windup.webp');
+  assert.equal(res.ryuCastSpec.src, '/assets/standees/ryu_hadoken_cast.webp');
+  assert.equal(res.ryuMetsuSpec.src, '/assets/standees/ryu_metsu_charge.webp');
+  assert.equal(res.kenWindupSpec.src, '/assets/standees/ken_hadoken_windup.webp');
+  assert.equal(res.kenCastSpec.src, '/assets/standees/ken_hadoken_cast.webp');
   assert.ok(res.kenWindupSpec.uvSockets.leadHand.normX < 0.38, 'Ken hip-coiled windup anchors flame orb back at his hip');
   assert.ok(res.kenCastSpec.uvSockets.leadHand.normX > 0.80, 'Ken cast snaps both palms forward');
   assert.ok(res.ryuCastSpec.uvSockets.leadHand.normX > 0.80, 'Ryu cast thrusts both palms forward');
@@ -1157,7 +1157,7 @@ test('Golden Axe Quartet standees enforce Zero Baked-In VFX policy, calibrated w
     assert.ok(entry.spec, `${entry.key} standee spec registered`);
     assert.equal(entry.spec.nativeFacing, 'right');
     assert.equal(entry.spec.vfxPolicy, 'procedural_exceed_only');
-    assert.equal(entry.spec.src, `/assets/aistudio/${entry.key}_standee.webp`);
+    assert.equal(entry.spec.src, `/assets/standees/${entry.key}_standee.webp`);
     assert.ok(entry.idleFrame && entry.idleFrame.uvSockets && entry.idleFrame.uvSockets.weaponTip, `${entry.key} has calibrated weaponTip UV socket`);
     assert.ok(entry.idleFrame.uvSockets.weaponTip.normX >= 0.80, `${entry.key} weaponTip extends forward`);
   }
@@ -1208,4 +1208,174 @@ test('Golden Axe Quartet standees enforce Zero Baked-In VFX policy, calibrated w
     assert.equal(u.shake, 'ultra', `${k} triggers ultra screen shake`);
     assert.ok(u.hitstopSec >= 0.22, `${k} triggers full Ultra hitstop`);
   }
+});
+
+
+test('Visual profiles, Death Adder boss scale, VFX Escalation Law, phase fills, Metsu socket, VFX exhaustiveness, and Playback regressions', () => {
+  const ctx = loadGameSandbox();
+  const res = vm.runInContext(`(() => {
+    const allKeys = Object.keys(FIGHTER_STANDEES);
+    const profiles = {};
+    for (const k of allKeys) {
+      profiles[k] = getStandeeVisualProfile(k);
+    }
+    const defaultProfile = getStandeeVisualProfile('__nonexistent__');
+    const daScale = FIGHTER_STANDEES.deathadder.heightScale;
+    const zangiefScale = FIGHTER_STANDEES.zangief.heightScale;
+    const axScale = FIGHTER_STANDEES.axbattler.heightScale;
+    const metsuLeadNormX = FIGHTER_STANDEES.ryu.frames.metsu_charge.uvSockets.leadHand.normX;
+    const metsuRearNormX = FIGHTER_STANDEES.ryu.frames.metsu_charge.uvSockets.rearHand.normX;
+
+    // VFX Escalation Law: Innate Golden Axe elemental specials report isExceeded: false + innateElemental: true
+    const tyrisBoltInnate = resolveStandeeChoreography('tyris', 'tyris_ember_bolt', 'hit_attack', { exceeded: false });
+    const tyrisBoltExceeded = resolveStandeeChoreography('tyris', 'tyris_ember_bolt', 'hit_attack', { exceeded: true });
+    const giliusBraceInnate = resolveStandeeChoreography('gilius', 'gilius_storm_brace', 'hit_attack', { exceeded: false });
+    const daOverheadInnate = resolveStandeeChoreography('deathadder', 'deathadder_golden_axe_overhead', 'hit_attack', { exceeded: false });
+    const daWaveInnate = resolveStandeeChoreography('deathadder', 'deathadder_golden_axe_shockwave', 'hit_attack', { exceeded: false });
+
+    // Phase-gap coverage
+    const daMoveAdv = resolveStandeeChoreography('deathadder', null, 'move', { moveKind: 'advance', spacesMoved: 2 });
+    const daMoveRet = resolveStandeeChoreography('deathadder', null, 'move', { moveKind: 'retreat', spacesMoved: 2 });
+    const daAssaultBefore = resolveStandeeChoreography('deathadder', 'assault', 'before', {});
+    const daDiveBefore = resolveStandeeChoreography('deathadder', 'dive', 'before', { sideSwapped: true });
+    const axDiveBefore = resolveStandeeChoreography('axbattler', 'dive', 'before', {});
+    const tyrisAssaultBefore = resolveStandeeChoreography('tyris', 'assault', 'before', {});
+    const giliusBlockDefend = resolveStandeeChoreography('gilius', 'block', 'hit_defend', { damage: 0 });
+    const daBlockDefend = resolveStandeeChoreography('deathadder', 'block', 'hit_defend', { damage: 0 });
+    const ryuShoryuBefore = resolveStandeeChoreography('ryu', 'shoryuken_ryu', 'before', { criticalPaid: true });
+    const kenKneeBefore = resolveStandeeChoreography('ken', 'knee_bash', 'before', { criticalPaid: true });
+    const ryuMetsuAfter = resolveStandeeChoreography('ryu', 'metsu_hadoken', 'after', {});
+
+    // Exhaustive VFX type sweep across Ryu, Ken, and Golden Axe (all cards, phases, innate + exceeded)
+    const cardLists = {
+      ryu: ['grasp','cross','assault','dive','spike','sweep','focus','block','hadoken_ryu','shoryuken_ryu','tatsumaki_ryu','donkey_kick','one_inch_punch','metsu_hadoken','metsu_shoryuken'],
+      ken: ['grasp','cross','assault','dive','spike','sweep','focus','block','hadoken_ken','shoryuken_ken','tatsumaki_ken','axe_kick','knee_bash','guren_senpukyaku','shinryuken'],
+      axbattler: ['grasp','cross','assault','dive','spike','sweep','focus','block','ax_broadsword_slash','ax_flying_tackle','ax_chicken_leg_bizarrian','ax_earth_tremor','ax_barbarian_parry','ax_volcano_eruption','ax_earthshaker'],
+      tyris: ['grasp','cross','assault','dive','spike','sweep','focus','block','tyris_amazon_saber','tyris_red_dragon_mount','tyris_ember_bolt','tyris_flame_ward','tyris_magic_potion','tyris_fire_pillars','tyris_dragons_breath'],
+      gilius: ['grasp','cross','assault','dive','spike','sweep','focus','block','gilius_battle_axe_cleave','gilius_dwarven_headbutt','gilius_iron_beard_overhead','gilius_dwarven_tackle','gilius_storm_brace','gilius_thunder_bolt','gilius_thunderheads_wrath'],
+      deathadder: ['grasp','cross','assault','dive','spike','sweep','focus','block','deathadder_golden_axe_overhead','deathadder_tyrants_choke_slam','deathadder_axe_shoulder_charge','deathadder_golden_axe_shockwave','deathadder_iron_march','deathadder_crushing_judgment','deathadder_wrath_of_the_golden_axe'],
+    };
+    const vfxTypes = new Set();
+    for (const [charKey, cards] of Object.entries(cardLists)) {
+      for (const exc of [false, true]) {
+        for (const c of cards) {
+          for (const ph of ['reveal', 'before', 'range', 'hit_attack', 'hit_defend', 'after']) {
+            const ch = resolveStandeeChoreography(charKey, c, ph, {
+              exceeded: exc,
+              hitLanded: ph !== 'range',
+              damage: ph === 'hit_defend' ? 3 : 4,
+              fromWildSwing: ph === 'reveal' && c === 'grasp',
+              sideSwapped: c === 'dive',
+              criticalPaid: exc,
+            });
+            if (ch && ch.vfx && ch.vfx.type) vfxTypes.add(ch.vfx.type);
+          }
+        }
+        const m = resolveStandeeChoreography(charKey, null, 'move', { moveKind: 'advance', exceeded: exc, spacesMoved: 2 });
+        if (m && m.vfx && m.vfx.type) vfxTypes.add(m.vfx.type);
+      }
+    }
+
+    // Playback projectile classification
+    const tyrisTier = HitParticleEngine.classifyHitTier({ cardKey: 'tyris_ember_bolt', cardType: 'special', damage: 3 });
+    const daWaveTier = HitParticleEngine.classifyHitTier({ cardKey: 'deathadder_golden_axe_shockwave', cardType: 'special', damage: 4 });
+
+    return {
+      allKeys,
+      profiles,
+      defaultProfile,
+      daScale,
+      zangiefScale,
+      axScale,
+      metsuLeadNormX,
+      metsuRearNormX,
+      tyrisBoltInnate,
+      tyrisBoltExceeded,
+      giliusBraceInnate,
+      daOverheadInnate,
+      daWaveInnate,
+      daMoveAdv,
+      daMoveRet,
+      daAssaultBefore,
+      daDiveBefore,
+      axDiveBefore,
+      tyrisAssaultBefore,
+      giliusBlockDefend,
+      daBlockDefend,
+      ryuShoryuBefore,
+      kenKneeBefore,
+      ryuMetsuAfter,
+      vfxTypes: Array.from(vfxTypes),
+      tyrisTier,
+      daWaveTier,
+    };
+  })()`, ctx);
+
+  // Death Adder towering boss scale
+  assert.ok(res.daScale >= 1.32, `Death Adder heightScale ${res.daScale} >= 1.32`);
+  assert.ok(res.daScale > res.zangiefScale, 'Death Adder towers over Zangief');
+  assert.ok(res.daScale > res.axScale, 'Death Adder towers over Ax Battler');
+
+  // Declarative visual profiles & safe neutral fallback (not Ryu cyan)
+  for (const k of res.allKeys) {
+    assert.ok(res.profiles[k] && res.profiles[k].primary, `${k} has visualProfile.primary`);
+    assert.ok(res.profiles[k].trailColor && res.profiles[k].crossupColor && res.profiles[k].boostRingColor, `${k} has trail/crossup/boost colors`);
+  }
+  assert.notEqual(res.defaultProfile.primary, '#38bdf8', 'unknown fighter fallback is neutral, not Ryu cyan');
+  assert.notEqual(res.profiles.axbattler.primary, '#38bdf8');
+  assert.notEqual(res.profiles.tyris.primary, '#38bdf8');
+  assert.notEqual(res.profiles.deathadder.primary, '#38bdf8');
+
+  // Metsu charge sockets sit on cupped palms
+  assert.ok(res.metsuLeadNormX >= 0.80, `metsu_charge leadHand normX=${res.metsuLeadNormX} >= 0.80`);
+  assert.ok(res.metsuRearNormX >= 0.78, `metsu_charge rearHand normX=${res.metsuRearNormX} >= 0.78`);
+
+  // VFX Escalation Law
+  assert.equal(res.tyrisBoltInnate.vfx.isExceeded, false);
+  assert.equal(res.tyrisBoltInnate.vfx.innateElemental, true);
+  assert.ok(res.tyrisBoltInnate.vfx.visualIntensity < 1.0);
+  assert.equal(res.tyrisBoltExceeded.vfx.isExceeded, true);
+  assert.equal(res.tyrisBoltExceeded.vfx.visualIntensity, 1.0);
+  assert.equal(res.giliusBraceInnate.vfx.isExceeded, false);
+  assert.equal(res.giliusBraceInnate.vfx.innateElemental, true);
+  assert.equal(res.daOverheadInnate.vfx.isExceeded, false);
+  assert.equal(res.daOverheadInnate.vfx.innateElemental, true);
+  assert.equal(res.daWaveInnate.vfx.isExceeded, false);
+  assert.equal(res.daWaveInnate.vfx.innateElemental, true);
+
+  // Phase gaps closed
+  assert.equal(res.daMoveAdv.poseKind, 'deathadder_boss_stomp');
+  assert.equal(res.daMoveRet.poseKind, 'deathadder_boss_retreat');
+  assert.equal(res.daAssaultBefore.poseKind, 'deathadder_menacing_march');
+  assert.equal(res.daDiveBefore.poseKind, 'deathadder_crashing_slam_hop');
+  assert.equal(res.axDiveBefore.poseKind, 'ax_broadsword_lunge');
+  assert.equal(res.tyrisAssaultBefore.poseKind, 'tyris_saber_dash');
+  assert.equal(res.giliusBlockDefend.poseKind, 'gilius_axe_iron_guard');
+  assert.equal(res.daBlockDefend.poseKind, 'deathadder_golden_axe_guard');
+  assert.equal(res.ryuShoryuBefore.poseKind, 'dragon_step_approach');
+  assert.equal(res.kenKneeBefore.poseKind, 'knee_rush_approach');
+  assert.equal(res.ryuMetsuAfter.poseKind, 'metsu_followup_step');
+
+  // Exhaustive VFX type handling check against standee-stage.js source
+  const stageSrc = fs.readFileSync(path.join(ROOT, 'game', 'standee-stage.js'), 'utf8');
+  for (const vt of res.vfxTypes) {
+    assert.ok(
+      stageSrc.includes(`'${vt}'`) || stageSrc.includes(`"${vt}"`),
+      `standee-stage.js handles emitted VFX type '${vt}'`
+    );
+  }
+  assert.ok(stageSrc.includes("v.type === 'wild_swing_hazard'"), 'wild_swing_hazard has explicit render handler');
+  assert.ok(!stageSrc.includes('a_uv1'), 'unused WebGL2 attribute a_uv1 removed');
+  assert.ok(stageSrc.includes('spawnStageVfx(actorId, choreo.vfx'), 'OnStrikePhase range whiff dispatches spawnStageVfx');
+  assert.ok(stageSrc.includes("socketKind === 'head'"), 'getFighterHitPoint handles head socket');
+
+  // Playback classification & timing checks
+  assert.equal(res.tyrisTier.isProjectile, true, 'tyris_ember_bolt classified as projectile hit');
+  assert.equal(res.daWaveTier.isProjectile, true, 'deathadder_golden_axe_shockwave classified as projectile hit');
+  assert.notEqual(res.tyrisTier.palette.primary, '#38bdf8', 'tyris_ember_bolt palette is not Ryu cyan');
+  assert.notEqual(res.daWaveTier.palette.primary, '#38bdf8', 'deathadder_golden_axe_shockwave palette is not Ryu cyan');
+
+  const playbackSrc = fs.readFileSync(path.join(ROOT, 'game', 'playback.js'), 'utf8');
+  assert.ok(playbackSrc.includes('isGaUltraStep'), 'playback.js handles Golden Axe Ultra hit delays');
+  assert.ok(playbackSrc.includes('isGaProjectileStep'), 'playback.js handles Golden Axe projectile hit delays');
 });

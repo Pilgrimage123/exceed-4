@@ -72,6 +72,14 @@ _Avoid_: Playtest feel, rating guess
 A calibrated set of official archetype-representative fighters verified to be mutually balanced via round-robin self-play, used as the fixed opponent pool when evaluating individual fighter balance.
 _Avoid_: Test roster, benchmark pool, stratified gauntlet
 
+**Gauntlet Archetype Skew**:
+Systematic over- or under-performance of the **Balance Gauntlet** as a conglomerate against one or more **Fighter Archetypes**, caused by pool composition imbalance, **Modern Planner** blind spots, or intrinsic matchup asymmetry.
+_Avoid_: Pool bias, archetype drift
+
+**Matchup Polarization**:
+The spread between a fighter's strongest and weakest **Fighter Archetype** win rates against the **Balance Gauntlet**, tracked diagnostically alongside overall win rate to surface missing counterplay or AI blind spots.
+_Avoid_: RPS spread, blowout ratio
+
 **Trainer**:
 The human-perspective advisory engine that evaluates positions at full-strength GTO strictly from the player's Information Set.
 _Avoid_: Hint engine, advisor
@@ -193,12 +201,28 @@ The single active human decision state currently awaiting input from the player,
 _Avoid_: UI mode, modal flag
 
 **Source Art**:
-The raw, uncropped uploaded or generated fighter image archived before backdrop removal, cropping, or encoding.
+The raw, uncropped uploaded or generated fighter image kept off-repo during creation or ingest, while the checked-in **Full Portrait** serves as the repo's delivery baseline.
 _Avoid_: Raw upload, input photo
 
 **Fighter Portrait**:
 The processed visual identity pair for a fighter, consisting of a **Full Portrait** and a `4:5` **Headshot** derived from **Source Art**.
 _Avoid_: Player portrait, avatar, thumbnail
+
+**Standee**:
+Full-body arena fighter artwork with directional facing and animation frames, distinct from **Fighter Portrait**.
+_Avoid_: Sprite, cutout, token art
+
+**Action Frame**:
+A dedicated pose asset for a **Standee** swapped in for a specific Strike phase (such as windup, active impact, or retreat) using crisp cuts rather than opacity cross-fades.
+_Avoid_: Keyframe sprite, anim cell, morph frame
+
+**Standee Socket**:
+A named anatomical or weapon anchor point on a **Standee** frame where procedural combat effects attach so they move with the fighter.
+_Avoid_: Hardpoint, emitter offset, muzzle box
+
+**VFX Escalation Law**:
+The visual rule that **Standee** artwork remains free of baked-in energy effects, physical Normals stay grounded until **Exceeded**, and inherently magical or elemental Specials and Ultras render subdued while Innate and intensify when **Exceeded**, **Critical**, or **EX**.
+_Avoid_: Exceed-only VFX hack, baked aura
 
 **Full Portrait**:
 The waist-up or full-figure processed fighter image used on Fighter Select cards and info panels.
@@ -207,6 +231,10 @@ _Avoid_: Full photo, card image
 **Headshot**:
 The `4:5` face-centered processed fighter image used across HUD squares, Arena tokens, and zoomed Fighter Select views.
 _Avoid_: Face crop, bust, icon
+
+**Pop-out**:
+The layered transparent fighter cutout displayed in the Fighter Preview panel so a fighter's head, limbs, or effects break out beyond the card frame.
+_Avoid_: Cutout, sticker, overlay
 
 **Portrait Manifest**:
 The checked-in per-fighter recipe and approval-lock record governing how **Source Art** is transformed into **Fighter Portraits**.

@@ -19,7 +19,7 @@ import {
   selectBestOverdriveOption,
   selectCanonicalForce,
 } from '../src/ai/layer3/index.ts';
-import { canCardReachAtDist } from '../src/ai/calibration/features.ts';
+import { canCardReachAtDist, computeDiminishingBoostSum, scoreContinuousBoostCard } from '../src/ai/calibration/features.ts';
 import { createModernWorkerHandler } from '../src/ai/worker/index.ts';
 import type { EngineGlobals, InformationSetSnapshot, WorkerResponse } from '../src/ai/worker/protocol.ts';
 
@@ -571,5 +571,65 @@ test('Match-replay AI refinements: relative follow-up Strike EV, no blind out-of
     globals.CHARACTERS,
   );
   assert.equal(pickedOd, odPair.uid, 'Hakumen Overdrive must prefer EX-pair / in-range Zantetsu over out-of-range Grasp');
+});
+
+test('Neutral boost-stacking discipline: diminishing returns aggregate and in-range passive pruning', () => {
+  const globals = loadHeadlessGlobals();
+  const e = makeEngine(globals, 'may', 'ryu', 955);
+  e.P('p1').pos = 3;
+  e.P('p2').pos = 4; // Range 1 (curFit > 0)
+  setExactHandKeys(e, 'p1', ['may_totsugeki', 'may_overhead_kiss', 'gg_grasp']);
+  const totsugekiCard = e.P('p1').hand.find((c: any) => c.key === 'may_totsugeki')!;
+  const kissCard = e.P('p1').hand.find((c: any) => c.key === 'may_overhead_kiss')!;
+
+  const s1 = scoreContinuousBoostCard(totsugekiCard, 1);
+  const s2 = scoreContinuousBoostCard(kissCard, 1);
+  const top1 = Math.max(s1, s2);
+  const top2 = Math.min(s1, s2);
+
+  assert.equal(
+    computeDiminishingBoostSum([{ card: totsugekiCard }], 1, false),
+    s1,
+    'Single continuous boost keeps full weight',
+  );
+  const nonArmory2 = computeDiminishingBoostSum([{ card: totsugekiCard }, { card: kissCard }], 1, false);
+  const armory2 = computeDiminishingBoostSum([{ card: totsugekiCard }, { card: kissCard }], 1, true);
+  assert.ok(Math.abs(nonArmory2 - (top1 + 0.35 * top2)) < 1e-9, 'Non-armory 2nd boost uses 0.35x marginal weight');
+  assert.ok(Math.abs(armory2 - (top1 + 0.65 * top2)) < 1e-9, 'Armory 2nd boost uses 0.65x marginal weight');
+
+  // In-range redundant passive continuous boost is pruned when boostsInPlay >= 1 while Strike remains
+  e.P('p1').boostsInPlay.push({ card: totsugekiCard, sustained: false });
+  const macros = enumerateCanonicalNeutralMacros(e, 'p1', globals, { includeCancelVariants: true });
+  assert.equal(
+    macros.some((m) => m.actionId === 'boost:may_totsugeki'),
+    false,
+    'In-range redundant passive continuous boost must be pruned when already holding a boost in play',
+  );
+  assert.equal(
+    macros.some((m) => m.payload.type === 'strike'),
+    true,
+    'Strike must remain available when redundant passive continuous boost is pruned',
+  );
+
+  // Cancel variant remains available on cancelable continuous boosts when gauge >= 1
+  const eAxlCancel = makeEngine(globals, 'axl', 'ryu', 956);
+  eAxlCancel.P('p1').pos = 3;
+  eAxlCancel.P('p2').pos = 4; // Range 1
+  setExactHandKeys(eAxlCancel, 'p1', ['axl_bomber', 'gg_block']);
+  const bomberCard = eAxlCancel.P('p1').hand.find((c: any) => c.key === 'axl_bomber')!;
+  eAxlCancel.P('p1').boostsInPlay.push({ card: bomberCard, sustained: false });
+  eAxlCancel.P('p1').gauge = [eAxlCancel.P('p1').deck.pop()!];
+  eAxlCancel.P('p1').exceeded = true;
+  const cancelMacros = enumerateCanonicalNeutralMacros(eAxlCancel, 'p1', globals, { includeCancelVariants: true });
+  assert.equal(
+    cancelMacros.some((m) => m.cardKey === 'axl_bomber' && !m.cancelPlan?.cancel),
+    false,
+    'In-range redundant passive continuous boost must be pruned when already holding a boost in play',
+  );
+  assert.equal(
+    cancelMacros.some((m) => m.cardKey === 'axl_bomber' && m.cancelPlan?.cancel),
+    true,
+    'Cancel variant must remain available for cancelable continuous boost when gauge >= 1',
+  );
 });
 

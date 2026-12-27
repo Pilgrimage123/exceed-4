@@ -155,6 +155,61 @@ Turning static full-body standee illustrations (`ryu_standee.jpg`, `ken_standee.
   - Add an opt-in **`slideReach`** kinematics profile for Ryu & Ken `Sweep` (`karate_heel_slide` for Ryu, `breakdance_flare_slide` for Ken) that computes uncapped ankle-contact lunge distance (`distanceToTargetPx - fighterWidth * clearanceRatio`) and aligns `peakU` directly with `hitstopTriggerU` (`0.18` Ryu / `0.17` Ken), while holding Ken at the contact zone (`holdEndU: 0.68`) so his `360°` `sweep_flare` spins right under the opponent's ankles before whipping back home.
   - Use **Dual-Anchor Floor Skid VFX (`originX` + live `followPid` + `maxSlideX`)**: draw continuous heel-skid dust streaks (Normal) or Denjin lightning / scorching fire ribbons (Exceeded) from `originX → maxSlideX` across all traversed spaces while centering the contact sweep crescent / breakdance fire vortex on the live sliding fighter `v.x`.
 
+### Pitfall 15: AI-Generated Action Frame Anatomy Defects (3-Arm Frames), Pose Collisions & Hand Socket Drift
+- **What Happened**:
+  1. Two checked-in Action Frames had subtle **Source-Damaged** anatomy defects that slipped past low-res checks: `ryu_cross.webp` (punching right arm + raised left guard fist + a **third arm** bent behind his waist) and `ken_cross_windup.webp` (extended right arm + raised left guard fist + a **third arm** hanging behind his back).
+  2. `ryu_hadoken_windup.webp` already had hands extended forward at chest height (nearly identical to `ryu_hadoken_cast.webp`), removing the hip-coiled anticipation contrast that makes `ken_hadoken_windup.webp` snap; `ken_hadoken_cast.webp` retained baked black motion-blur ink lines on the gi hem and belt; `ken_sweep_flare.webp` closely resembled `ken_sweep_windup.webp`; and both `sweep` kicks sat waist/head high (`h = 0.56 / 0.74`).
+  3. `ryu.frames.metsu_charge.uvSockets` placed `leadHand` / `rearHand` at `normX: 0.63 / 0.58` (forearm/belly) while Ryu's cupped palms sit out at `normX: 0.84 / 0.80`.
+- **What We Learned to Do**:
+  - Visually inspect every generated **Action Frame** at high resolution with an explicit **2-arm / 2-leg anatomy check**, **zero baked ink/motion lines check**, and **windup-vs-active silhouette contrast check** before pre-matting.
+  - Measure and verify **Standee Sockets** (`uvSockets`) directly against the final `478×640` `.webp` asset after pre-matting, and log deferred Source-Damaged replacements in `.scratch/` (e.g., `.scratch/standee-ryu-ken-art-regeneration.md`) so defects never vanish from tracking.
+- **What to Avoid Next Time**:
+  - Never batch-approve generated Action Frames at thumbnail size or reuse hand socket coordinates from a similar pose without inspecting the exact frame.
+
+### Pitfall 16: Hardcoded `if (isFighter)` Color Branches Causing Silent Ryu-Cyan Leaks
+- **What Happened**:
+  - Scattered `if (isKen) ... else '#38bdf8'` / `'#4de6d1'` branches across `game/standee-stage.js` caused the **Golden Axe** quartet (`axbattler`, `tyris`, `gilius`, `deathadder`) to inherit Ryu's cyan in **cross-up midpoint afterimages**, **Exceeded movement trails**, **Boost/Overdrive orbiting rings**, and **projectile particle emitters** (`ga_ember_bolt` and `ga_golden_shockwave` sprayed blue `#0ea5e9` / `#7dd3fc` ki instead of dragon fire and crimson-gold shockwaves).
+- **What We Learned to Do**:
+  - Declare a **`visualProfile`** block (`primary`, `secondary`, `trailColor`, `crossupColor`, `boostRingColor`, `dustColor`, `rimColor`, `rimSecondary`) on **every** `FIGHTER_STANDEES` entry (`ADR-0023`), accessed via `getStandeeVisualProfile(charKey)` with a neutral (non-Ryu) default fallback.
+  - Add explicit particle branches for every new projectile `style` across `emitHadokenMuzzleBurst`, `emitHadokenFlightParticles`, and `emitHadokenImpactParticles`.
+- **What to Avoid Next Time**:
+  - Never default an `else` branch in stage rendering, trails, or particle emitters to a specific character's signature hue (`#38bdf8` cyan).
+
+### Pitfall 17: Unhandled VFX Types, Dropped Whiff VFX & `isExceeded: true` Policy Hacks
+- **What Happened**:
+  1. `wild_swing_hazard` was emitted in `standees.js`, queued into `stageVfx`, and ticked to expiry with **no handler** in `renderVfxLayer`.
+  2. `OnStrikePhase` (`phase === 'range' && step.hitLanded === false`) in `game/standee-stage.js` never called `spawnStageVfx()` and omitted `criticalPaid`/`isEX`, silently dropping **every whiff VFX** across all fighters.
+  3. Several Innate Golden Axe Specials (`tyris_ember_bolt`, `tyris_red_dragon_mount`, `gilius_storm_brace`, `deathadder_golden_axe_overhead`/`iron_march`/`shockwave`) hardcoded `isExceeded: true` to force magical/golden weapon glint, contradicting `vfxPolicy: 'procedural_exceed_only'`.
+- **What We Learned to Do**:
+  - Formalize the **VFX Escalation Law** (`GLOSSARY.md`, `ADR-0023`): Standee artwork stays VFX-free; physical Normals stay grounded Innate and escalate on Exceed; inherently magical/elemental Specials & Ultras render subdued Innate via **`innateElemental: true` + `visualIntensity`** (`0.45–0.55` Innate → `1.0` Exceeded) and **never** fake `isExceeded: true`.
+  - Dispatch `if (choreo.vfx) spawnStageVfx(actorId, choreo.vfx, defId)` on `range` whiffs with `criticalPaid`/`isEX` passed through, and render an explicit amber/crimson hazard ring for `wild_swing_hazard`.
+  - Maintain an automated **VFX-type exhaustiveness test** in `tests/standees.test.ts` that sweeps all cards and phases across registered fighters and asserts every emitted `vfx.type` is explicitly handled in `standee-stage.js`.
+- **What to Avoid Next Time**:
+  - Never lie about `isExceeded` to get brighter Innate VFX, and never add a new `vfx.type` in `standees.js` without both a `renderVfxLayer` handler and an exhaustiveness test check.
+
+### Pitfall 18: Socket & Release-Lock Drift (`weaponTip`, `head`, Ground Waves) and Unsynced `playback.js` Timing
+- **What Happened**:
+  1. Death Adder's `ga_golden_shockwave` initialized at ground level (`groundY - 26`) but got **overwritten to chest height (`livePalm.y`)** when `elapsed >= releaseAtSec`.
+  2. `tyris_ember_bolt` and `ga_weapon_slash` ignored Tyris's calibrated `weaponTip` **Standee Socket** (`(0.91, 0.68)`), spawning from sternum midpoint or hardcoded pixel offsets.
+  3. `StandeeStage.getFighterHitPoint(pid, 'head')` only checked `socketKind === 'muzzle'`, falling through to mid-chest `impactRel` (`h: 0.54`) for overhead callouts.
+  4. `HitParticleEngine.classifyHitTier` and `StrikePlaybackController` (`game/playback.js`) didn't list `tyris_ember_bolt`, `deathadder_golden_axe_shockwave`, or the 8 Golden Axe Ultras—drawing melee slash beams over projectiles and cutting off `0.92s–1.08s` Ultras at `660ms` (with only `260ms` left after a `400ms` deferred projectile hit).
+  5. Death Adder's `heightScale` (`1.26`) barely cleared Zangief (`1.24`), understating his towering Golden Axe boss silhouette.
+- **What We Learned to Do**:
+  - Route anatomical/weapon lookups through `getFighterSocketPoint(f, socketName, ...)` (using `computeDeformedMeshVertex`), explicitly handle `socketKind === 'head'` via `uvSockets.head`/`headTopRatio`, preserve `isGroundWave` `startY = attLive.groundY - 26` on release, and anchor `ga_weapon_slash` to `weaponTip` scaled by `visualIntensity`.
+  - Keep `standees.js`, `standee-stage.js`, and `game/playback.js` in sync whenever adding a fighter: register projectile palettes (`isProjectile: true`), Ultra/projectile step delays (`980ms` projectiles / `1150ms` Golden Axe Ultras), and boss proportions (`deathadder.heightScale = 1.34`, `shadowWidthPct = 102`).
+- **What to Avoid Next Time**:
+  - Never update a projectile's `startY` on release without preserving ground-wave constraints, and never ship a new fighter's Specials/Ultras without wiring `playback.js` classification and delays.
+
+### Pitfall 19: Uncapped Offline Pre-Matting Height & Dead GPU/Metadata Plumbing
+- **What Happened**:
+  1. `scripts/prematte-standees.mjs` baked at full `img.naturalWidth × img.naturalHeight` instead of capping at `MAX_CANVAS_HEIGHT = 640` like runtime `StandeeAssets`, risking oversized future assets.
+  2. After switching to crisp cuts (`blendDuration = 0`), WebGL2 vertex attribute `a_uv1` stayed in the shader and vertex buffer—wasting 25% of vertex bandwidth (`8` floats instead of `6`)—alongside unused `calibration.slashRel` (31 embedded JSON blobs) and `vfx.fallbackType` (6 entries).
+- **What We Learned to Do**:
+  - Mirror `MAX_CANVAS_HEIGHT = 640` aspect-preserving downscaling inside `scripts/prematte-standees.mjs` before matting and calibration so every baked asset matches the `478×640` grid.
+  - Prune dead vertex attributes (`a_uv1`, stride `8 → 6` floats) and unused calibration/VFX metadata (`slashRel`, `fallbackType`) promptly whenever the animation pipeline simplifies.
+- **What to Avoid Next Time**:
+  - Never let offline baking scripts drift from runtime resolution limits, and don't leave obsolete vertex attributes or metadata fields serialized across every Standee entry.
+
 ---
 
 ## 3. Quick Reference Checklist for Future Standee Additions
@@ -169,4 +224,9 @@ Turning static full-body standee illustrations (`ryu_standee.jpg`, `ken_standee.
 | **Evaluate all VFX sockets through `computeDeformedMeshVertex`** so flames, lightning, and weapon trails move with the 4-Knot Spine and spring. | Drawing VFX at rigid `(f.x + dx, f.groundY - dy)` coordinates that detach when the character crouches, lunges, or flips. |
 | **Compute `anchorXRatio` from the `35%..65%` pelvis/torso band** on every frame and keep the `feet` knot (`h = 0`) strictly pinned on grounded poses. | Centering on the full image bounding box `(minX + maxX) / 2` or letting the feet knot slide off `.standee-ground-ring`. |
 | **Decouple pure math kernels (`StandeeRigMath`, `matteStandeeRgba`, `resolveStandeeChoreography`)** and unit-test them via `node:test` (`tests/standees.test.ts`). | Embedding animation math inside DOM/WebGL closures where regressions can only be caught manually in a browser. |
+| **Audit every generated Action Frame at high resolution** (2 arms/2 legs, zero baked ink motion lines, distinct windup vs. active silhouette) and re-verify `uvSockets` against the baked `478×640` file. | Approving Action Frames at thumbnail size or shipping three-arm/socket-drifted frames. |
+| **Declare a `visualProfile` on every `FIGHTER_STANDEES` entry** (neutral default fallback) and add explicit particle branches for every projectile style. | Using `if (isFighter) ... else '#38bdf8'` chains that leak Ryu's cyan onto new fighters. |
+| **Follow the VFX Escalation Law** (`innateElemental: true` + `visualIntensity: 0.45..0.55` Innate → `1.0` Exceeded), dispatch `spawnStageVfx` on `range` whiffs, and keep the VFX-type exhaustiveness test green. | Faking `isExceeded: true` on Innate Specials or emitting unhandled `vfx.type` strings. |
+| **Sync `standees.js`, `standee-stage.js`, and `game/playback.js` together**: route sockets via `getFighterSocketPoint` (`weaponTip`, `head`), preserve ground-wave `startY` on release, and register projectile palettes & Ultra/projectile step delays. | Leaving `playback.js` to draw melee beams over projectiles or cut off `0.9s–1.1s` Ultras at `660ms`. |
+| **Keep `scripts/prematte-standees.mjs` capped at `MAX_CANVAS_HEIGHT = 640`** and prune unused WebGL attributes (`a_uv1`) and metadata (`slashRel`, `fallbackType`). | Allowing offline bake scripts to drift from runtime resolution limits or leaving dead vertex stride/fields behind. |
 

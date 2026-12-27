@@ -158,7 +158,7 @@ var PortraitTester = (() => {
             <div class="pt-card-stage ${mCls}">
               <div class="fighter-card pt-preview-card${state.hoverScrim ? " pt-force-hover" : ""}" onclick="PortraitTester.inspectInZoom('braids')" title="Click to inspect in 200% Cutout Zoom">
                 <div class="fighter-card-bg">
-                  <img class="fighter-photo" src="${cardSrc}" alt="${escHtml(subj.name)} Fighter Select card" referrerpolicy="no-referrer"/>
+                  <img class="fighter-photo" src="${cardSrc}" alt="${escHtml(subj.name)} Fighter Select card" loading="lazy" decoding="async" referrerpolicy="no-referrer"/>
                 </div>
                 <div class="fighter-card-scrim"></div>
                 <div class="fighter-card-text">
@@ -175,7 +175,7 @@ var PortraitTester = (() => {
               <span class="pt-surface-spec">4:5 · 480×600</span>
             </div>
             <button type="button" class="pt-hs-stage ${mCls}" onclick="PortraitTester.inspectInZoom('braids')" aria-label="Inspect ${escHtml(subj.name)} Headshot at 200% zoom">
-              <img class="pt-hs-img" src="${hsSrc}" alt="${escHtml(subj.name)} 4:5 Headshot" referrerpolicy="no-referrer"/>
+              <img class="pt-hs-img" src="${hsSrc}" alt="${escHtml(subj.name)} 4:5 Headshot" loading="lazy" decoding="async" referrerpolicy="no-referrer"/>
               <span class="pt-hs-cta">200% Zoom</span>
             </button>
           </div>
@@ -189,14 +189,14 @@ var PortraitTester = (() => {
             </div>
             <div class="pt-hud-stage">
               <div class="pt-hud-strip you-strip">
-                <img class="pt-hud-avatar sz-36" src="${hudSrc}" alt="${escHtml(subj.name)} 36px HUD avatar" referrerpolicy="no-referrer"/>
+                <img class="pt-hud-avatar sz-36" src="${hudSrc}" alt="${escHtml(subj.name)} 36px HUD avatar" loading="lazy" decoding="async" referrerpolicy="no-referrer"/>
                 <div class="pt-hud-info">
                   <div class="pt-hud-line"><span class="pt-hud-tag">You · 36px</span><span class="pt-hud-hp">30 HP</span></div>
                   <div class="pt-hud-bar"><i style="width:86%"></i></div>
                 </div>
               </div>
               <div class="pt-hud-strip cpu-strip">
-                <img class="pt-hud-avatar sz-24" src="${hudSrc}" alt="${escHtml(subj.name)} 24px compact HUD avatar" referrerpolicy="no-referrer"/>
+                <img class="pt-hud-avatar sz-24" src="${hudSrc}" alt="${escHtml(subj.name)} 24px compact HUD avatar" loading="lazy" decoding="async" referrerpolicy="no-referrer"/>
                 <div class="pt-hud-info">
                   <div class="pt-hud-line"><span class="pt-hud-tag">Compact · 24px</span><span class="pt-hud-hp">24 HP</span></div>
                   <div class="pt-hud-bar cpu"><i style="width:72%"></i></div>
@@ -214,13 +214,13 @@ var PortraitTester = (() => {
               <div class="pt-plaque-pair">
                 <div class="pt-plaque-token you-plaque${state.mirrored ? " is-mirrored" : ""}">
                   <div class="pt-plaque-inner">
-                    <img src="${plaqueSrc}" alt="${escHtml(subj.name)} Arena plaque" referrerpolicy="no-referrer"/>
+                    <img src="${plaqueSrc}" alt="${escHtml(subj.name)} Arena plaque" loading="lazy" decoding="async" referrerpolicy="no-referrer"/>
                   </div>
                   <span class="pt-plaque-dir">${state.mirrored ? "← P2 Flip" : "P1 →"}</span>
                 </div>
                 <div class="pt-plaque-token cpu-plaque${!state.mirrored ? " is-mirrored" : ""}">
                   <div class="pt-plaque-inner">
-                    <img src="${plaqueSrc}" alt="${escHtml(subj.name)} Mirrored Arena plaque" referrerpolicy="no-referrer"/>
+                    <img src="${plaqueSrc}" alt="${escHtml(subj.name)} Mirrored Arena plaque" loading="lazy" decoding="async" referrerpolicy="no-referrer"/>
                   </div>
                   <span class="pt-plaque-dir">${!state.mirrored ? "← Mirror" : "Normal →"}</span>
                 </div>

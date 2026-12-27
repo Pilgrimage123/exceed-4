@@ -161,7 +161,7 @@
       'hud.mines': 'Aktivní miny: {count}/2 (max. 2, neblokují pohyb)',
       'hud.mooks': 'Aktivní poskoci Syndikátu: {count}/2 (max. 2, neblokují pohyb)',
       'hud.green_health': 'Uložené Zelené zdraví: {count}/4',
-      'hud.airborne': 'Ve vzduchu: neposílené útoky s Dosahem 1 pouze míjejí',
+      'hud.next_attack_pow': 'Příští útok +{count} Síla',
       'hud.fatality_in_hand': 'DOKONČI HO! {name}',
       'hud.fatality_removed': '{name} (Odstraněno)',
       'hud.fatality_set_aside': '{name} (≤{threshold} ŽIV)',

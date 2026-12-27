@@ -116,6 +116,124 @@ const BALANCE_GAUNTLET = [
   'hakumen',   // counter (BB)
 ];
 
+export function classifyFighterSeason(charDef) {
+  if (!charDef) return 'unknown';
+  if (charDef.isStreetFighter) return 'SF';
+  if (charDef.overdrive) return 'BB';
+  if (charDef.isMortalKombat) return 'MK';
+  if (charDef.isGoldenAxe) return 'GA';
+  return 'GGST';
+}
+
+let cachedCharacterDefs = null;
+export function loadFighterMetadata(fighterKeys) {
+  if (!cachedCharacterDefs) {
+    const ctx = createSandbox(false);
+    cachedCharacterDefs = ctx.CHARACTERS || {};
+  }
+  const meta = {};
+  for (const k of fighterKeys) {
+    const charDef = cachedCharacterDefs[k];
+    meta[k] = {
+      archetype: charDef?.persona?.style || 'unknown',
+      season: classifyFighterSeason(charDef),
+      isCustom: !!charDef?.isCustom,
+    };
+  }
+  return meta;
+}
+
+export function computeBalanceArchetypeDiagnostics(byOpponent, metadataByFighter) {
+  const buckets = {};
+  const diagnosticWarnings = [];
+
+  for (const [opp, m] of Object.entries(byOpponent || {})) {
+    const arch = metadataByFighter?.[opp]?.archetype || 'unknown';
+    if (!buckets[arch]) {
+      buckets[arch] = { archetype: arch, opponents: [], wins: 0, losses: 0, draws: 0, total: 0, winRate: 0 };
+    }
+    buckets[arch].opponents.push(opp);
+    buckets[arch].wins += m.wins || 0;
+    buckets[arch].losses += m.losses || 0;
+    buckets[arch].draws += m.draws || 0;
+    buckets[arch].total += m.total || 0;
+
+    if ((m.wins || 0) + (m.losses || 0) > 0 && ((m.wins || 0) === 0 || (m.losses || 0) === 0)) {
+      diagnosticWarnings.push(`sweep:${opp} (${m.wins || 0}-${m.losses || 0}${m.draws ? `-${m.draws}` : ''})`);
+    }
+  }
+
+  const byArchetype = {};
+  const activeRates = [];
+  for (const arch of Object.keys(buckets).sort()) {
+    const b = buckets[arch];
+    b.winRate = b.total > 0 ? (b.wins + 0.5 * b.draws) / b.total : 0;
+    byArchetype[arch] = b;
+    if (b.total > 0) {
+      activeRates.push(b.winRate);
+      if (b.winRate < 0.2 || b.winRate > 0.8) {
+        diagnosticWarnings.push(
+          `archetype:${arch} (${(b.winRate * 100).toFixed(1)}%, ${b.wins}-${b.losses}${b.draws ? `-${b.draws}` : ''})`,
+        );
+      }
+    }
+  }
+
+  const polarizationSpread = activeRates.length >= 2
+    ? Math.max(...activeRates) - Math.min(...activeRates)
+    : 0;
+
+  return { byArchetype, polarizationSpread, diagnosticWarnings };
+}
+
+export function computeGauntletArchetypeGate(fighters, summaries, metadataByFighter) {
+  const groups = {};
+  for (const f of fighters) {
+    const arch = metadataByFighter?.[f]?.archetype || 'unknown';
+    const season = metadataByFighter?.[f]?.season || 'unknown';
+    if (!groups[arch]) {
+      groups[arch] = { archetype: arch, fighters: [], seasonsSet: new Set(), wins: 0, losses: 0, draws: 0, totalGames: 0, rateSum: 0 };
+    }
+    const g = groups[arch];
+    const s = summaries[f] || { wins: 0, losses: 0, draws: 0, totalGames: 0, winRate: 0 };
+    g.fighters.push(f);
+    g.seasonsSet.add(season);
+    g.wins += s.wins || 0;
+    g.losses += s.losses || 0;
+    g.draws += s.draws || 0;
+    g.totalGames += s.totalGames || 0;
+    g.rateSum += s.winRate || 0;
+  }
+
+  const byArchetype = {};
+  const archetypeMeanOutOfBand = [];
+  const sameSeasonArchetypes = [];
+  for (const arch of Object.keys(groups).sort()) {
+    const g = groups[arch];
+    const seasons = [...g.seasonsSet].sort();
+    const meanWinRate = g.fighters.length ? g.rateSum / g.fighters.length : 0;
+    byArchetype[arch] = {
+      archetype: arch,
+      fighters: g.fighters,
+      seasons,
+      distinctSeasons: seasons.length,
+      wins: g.wins,
+      losses: g.losses,
+      draws: g.draws,
+      totalGames: g.totalGames,
+      meanWinRate,
+    };
+    if (meanWinRate < 0.45 || meanWinRate > 0.55) {
+      archetypeMeanOutOfBand.push(arch);
+    }
+    if (g.fighters.length >= 2 && seasons.length < 2) {
+      sameSeasonArchetypes.push(arch);
+    }
+  }
+
+  return { byArchetype, archetypeMeanOutOfBand, sameSeasonArchetypes };
+}
+
 function wilsonInterval(k, n, z = 1.95996) {
   if (n === 0) return [0, 0];
   const p = k / n;
@@ -1193,6 +1311,7 @@ export async function runBalanceBenchmarkParallel(opts = {}) {
     }
   };
 
+  const metadataByFighter = loadFighterMetadata([...new Set([...fighters, ...opponents])]);
   const summaries = {};
   for (const f of fighters) {
     const fg = results.filter((r) => !r.isH2H && r.targetFighter === f);
@@ -1235,8 +1354,10 @@ export async function runBalanceBenchmarkParallel(opts = {}) {
     const decisive = wins + losses;
     const points = wins + 0.5 * draws;
     const [ciLow, ciHigh] = wilsonInterval(points, total);
+    const diag = computeBalanceArchetypeDiagnostics(byOpp, metadataByFighter);
     summaries[f] = {
       fighter: f,
+      archetype: metadataByFighter[f]?.archetype || 'unknown',
       totalGames: total,
       wins,
       losses,
@@ -1251,6 +1372,9 @@ export async function runBalanceBenchmarkParallel(opts = {}) {
       reasons,
       illegalFallbacks,
       byOpponent: byOpp,
+      byArchetype: diag.byArchetype,
+      polarizationSpread: diag.polarizationSpread,
+      diagnosticWarnings: diag.diagnosticWarnings,
       telemetry: aggTel,
     };
   }
@@ -1405,6 +1529,7 @@ export async function runGauntletRoundRobinParallel(opts = {}) {
     }
   }
 
+  const metadataByFighter = loadFighterMetadata(fighters);
   const summaries = {};
   let totalP1Wins = 0;
   let totalP2Wins = 0;
@@ -1441,6 +1566,8 @@ export async function runGauntletRoundRobinParallel(opts = {}) {
     }
     summaries[f] = {
       fighter: f,
+      archetype: metadataByFighter[f]?.archetype || 'unknown',
+      season: metadataByFighter[f]?.season || 'unknown',
       totalGames: total,
       wins: s.wins,
       losses: s.losses,
@@ -1480,6 +1607,7 @@ export async function runGauntletRoundRobinParallel(opts = {}) {
       }
     }
   }
+  const archGate = computeGauntletArchetypeGate(fighters, summaries, metadataByFighter);
   const totalIllegalFallbacks = results.reduce((a, r) => a + (r.illegalFallbacks || 0), 0);
   const totalDraws = results.filter((r) => r.winner !== 'p1' && r.winner !== 'p2').length;
   const drawRate = results.length ? totalDraws / results.length : 0;
@@ -1487,7 +1615,9 @@ export async function runGauntletRoundRobinParallel(opts = {}) {
     outOfBand.length === 0 &&
     ciOutside35_65.length === 0 &&
     totalIllegalFallbacks === 0 &&
-    drawRate <= 0.05;
+    drawRate <= 0.05 &&
+    archGate.archetypeMeanOutOfBand.length === 0 &&
+    archGate.sameSeasonArchetypes.length === 0;
 
   return {
     totalGames: results.length,
@@ -1498,9 +1628,12 @@ export async function runGauntletRoundRobinParallel(opts = {}) {
     rollouts,
     seatBalance,
     summaries,
+    archetypeSummaries: archGate.byArchetype,
     gate: {
       outOfBand,
       ciOutside35_65,
+      archetypeMeanOutOfBand: archGate.archetypeMeanOutOfBand,
+      sameSeasonArchetypes: archGate.sameSeasonArchetypes,
       blowouts,
       totalIllegalFallbacks,
       totalDraws,
@@ -1581,6 +1714,17 @@ if (isMainThread && process.argv[1] && path.resolve(process.argv[1]) === path.re
           .map(([opp, m]) => `${opp}:${m.wins}-${m.losses}${m.draws ? `-${m.draws}` : ''}`)
           .join(', ')}`,
       );
+      if (s.byArchetype) {
+        console.log(
+          `  By Archetype: ${Object.values(s.byArchetype)
+            .map((a) => `${a.archetype}:${a.wins}-${a.losses}${a.draws ? `-${a.draws}` : ''} (${(a.winRate * 100).toFixed(1)}%)`)
+            .join(', ')}`,
+        );
+        console.log(`  Polarization Spread: ${((s.polarizationSpread || 0) * 100).toFixed(1)}%`);
+        if (s.diagnosticWarnings?.length) {
+          console.log(`  Diagnostic Warnings: ${s.diagnosticWarnings.join(', ')}`);
+        }
+      }
     }
     if (rep.h2hGames.length > 0) {
       const byPair = new Map();
@@ -1628,6 +1772,23 @@ if (isMainThread && process.argv[1] && path.resolve(process.argv[1]) === path.re
         `  ${String(idx + 1).padStart(2, ' ')}. ${s.fighter.padEnd(11, ' ')} ${`${s.wins}W-${s.losses}L-${s.draws}D`.padEnd(11, ' ')} ${(s.winRate * 100).toFixed(1).padStart(5, ' ')}%  CI [${(s.wilsonCi95[0] * 100).toFixed(1)}%, ${(s.wilsonCi95[1] * 100).toFixed(1)}%]  P1 ${(s.p1WinRate * 100).toFixed(1)}% / P2 ${(s.p2WinRate * 100).toFixed(1)}%  diff=${s.avgLifeDiff >= 0 ? '+' : ''}${s.avgLifeDiff}  turns=${s.meanTurns}  illegal=${s.illegalFallbacks}${flag}`,
       );
     }
+    if (rep.archetypeSummaries) {
+      console.log('- By Archetype:');
+      for (const a of Object.values(rep.archetypeSummaries)) {
+        const flags = [];
+        if (a.meanWinRate < 0.45 || a.meanWinRate > 0.55) flags.push('[OUT-OF-BAND]');
+        if (a.fighters.length >= 2 && a.distinctSeasons < 2) flags.push('[SAME-SEASON]');
+        console.log(
+          `  ${a.archetype.padEnd(10, ' ')} ${(a.meanWinRate * 100).toFixed(1).padStart(5, ' ')}%  [${a.fighters.join(', ')}]  seasons=${a.seasons.join('/')}${flags.length ? ` ${flags.join(' ')}` : ''}`,
+        );
+      }
+    }
+    console.log(
+      `- Archetype Mean Out-of-Band (<45% or >55%): ${rep.gate.archetypeMeanOutOfBand?.length ? rep.gate.archetypeMeanOutOfBand.join(', ') : 'none'}`,
+    );
+    console.log(
+      `- Same-Season Archetype Pairs: ${rep.gate.sameSeasonArchetypes?.length ? rep.gate.sameSeasonArchetypes.join(', ') : 'none'}`,
+    );
     console.log(
       `- Blowout Pairs (0%/100%): ${rep.gate.blowouts.length ? rep.gate.blowouts.map((b) => `${b.fA} vs ${b.fB} (${b.fAWins}-${b.fBWins})`).join(', ') : 'none'}`,
     );

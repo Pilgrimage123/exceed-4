@@ -2017,8 +2017,7 @@ export function enumerateCanonicalNeutralMacros(
           ((((card.boost.statMods && card.boost.statMods.pow) || card.boost.pow || 0) > 0) && hasPowSpdEngineBoostInPlay))
       );
       const isLifeForDrawBoost = !!(card.boost.choice && card.boost.choice.kind === 'life_for_draw' && player.life >= 12);
-      const isPurePassiveOutOfRangeCont = !!(
-        curFit === 0 &&
+      const isRedundantPassiveCont = !!(
         card.boost.continuous &&
         player.boostsInPlay.length >= 1 &&
         !isComplementaryPowSpdBoost &&
@@ -2030,6 +2029,9 @@ export function enumerateCanonicalNeutralMacros(
         !card.boost.bonusAction &&
         !card.boost.expireToGaugeAfterTurns &&
         !card.boost.expireToGaugeAtStartOfNextTurn &&
+        !card.boost.sustainedForever &&
+        !(charDef && charDef.gaugeIsBoostArmory && player.boostsInPlay.length < 3) &&
+        !(charDef && charDef.usesMines && ((player as unknown as Record<string, any>).mines?.length || 0) < 2) &&
         bSum.close === 0 &&
         bSum.advance === 0 &&
         bSum.pull === 0 &&
@@ -2037,7 +2039,7 @@ export function enumerateCanonicalNeutralMacros(
         bSum.gainGauge === 0 &&
         !hasBoostGatedCharPassive(charDef)
       );
-      if (!isPurePassiveOutOfRangeCont) {
+      if (!isRedundantPassiveCont) {
         for (const mv of modalVariants) {
           const retreatOpts = supportsRetreatAfterBoost ? [false, true] : [false];
           const move1Opts: readonly ('stay' | 'advance' | 'retreat')[] = supportsMove1AfterContBoost

@@ -582,15 +582,35 @@ test('Single-source WebP asset suite keeps public/assets compact with zero redun
     totalBytes += fs.statSync(p).size;
   }
 
-  const aiDir = path.join(ROOT, 'public', 'assets', 'aistudio');
-  for (const file of fs.readdirSync(aiDir)) {
-    if (!file.endsWith('.md')) {
-      assert.ok(file.endsWith('.webp'), `Expected compact WebP asset in public/assets/aistudio (got ${file})`);
-      totalBytes += fs.statSync(path.join(aiDir, file)).size;
-    }
+  const uiDir = path.join(ROOT, 'public', 'assets', 'ui');
+  assert.ok(fs.existsSync(uiDir), 'Missing public/assets/ui directory');
+  for (const file of fs.readdirSync(uiDir)) {
+    assert.ok(file.endsWith('.webp'), `Expected compact WebP asset in public/assets/ui (got ${file})`);
+    totalBytes += fs.statSync(path.join(uiDir, file)).size;
   }
 
+  const standeesDir = path.join(ROOT, 'public', 'assets', 'standees');
+  assert.ok(fs.existsSync(standeesDir), 'Missing public/assets/standees directory');
+  for (const file of fs.readdirSync(standeesDir)) {
+    assert.ok(file.endsWith('.webp'), `Expected compact WebP asset in public/assets/standees (got ${file})`);
+    const fp = path.join(standeesDir, file);
+    const buf = fs.readFileSync(fp);
+    assert.equal(buf.subarray(12, 16).toString('ascii'), 'VP8X', `Expected VP8X container for pre-matted standee ${file}`);
+    assert.ok((buf[20] & 0x10) !== 0, `Expected alpha flag set on pre-matted standee ${file}`);
+    totalBytes += buf.length;
+  }
+
+  const checkNoMd = (dir: string) => {
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, ent.name);
+      if (ent.isDirectory()) checkNoMd(full);
+      else assert.equal(ent.name.endsWith('.md'), false, `Internal markdown doc must not live under public/assets: ${full}`);
+    }
+  };
+  checkNoMd(path.join(ROOT, 'public', 'assets'));
+
   assert.ok(totalBytes < 30 * 1024 * 1024, `Expected total image assets < 30 MB (got ${(totalBytes / 1024 / 1024).toFixed(2)} MB)`);
+  assert.equal(fs.existsSync(path.join(ROOT, 'public', 'assets', 'aistudio')), false, 'Legacy aistudio/ directory must not exist');
   assert.equal(fs.existsSync(path.join(ROOT, 'public', 'assets', 'portraits', 'fast')), false, 'Duplicate fast/ directory must not exist');
   assert.equal(fs.existsSync(path.join(ROOT, 'assets', 'portraits', 'archive')), false, 'Bloated archive/ directory must not exist');
   assert.equal(fs.existsSync(path.join(ROOT, 'assets', 'portraits', 'raw')), false, 'Duplicate raw/ directory must not exist');

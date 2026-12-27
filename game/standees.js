@@ -9,7 +9,8 @@
 
 const FIGHTER_STANDEES = {
   ryu: {
-    src: '/assets/aistudio/ryu_standee.webp',
+    src: '/assets/standees/ryu_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.4929,"footBottomRatio":0.9781,"headTopRatio":0.0219,"muzzleRel":{"dx":0.2271,"h":0.56},"impactRel":{"dx":0.0271,"h":0.54}},
     nativeFacing: 'right',
     supportedFacings: ['left', 'right'],
     heightScale: 1.02,
@@ -17,11 +18,13 @@ const FIGHTER_STANDEES = {
     footOffsetPct: 2.3,
     footCenterPct: 50,
     shadowWidthPct: 76,
-    matteMode: 'auto',
+    matteMode: 'none',
     vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#38bdf8', secondary: '#e0f2fe', trailColor: '#38bdf8', crossupColor: '#4de6d1', boostRingColor: '#38bdf8', dustColor: '#94a3b8', rimColor: '#38bdf8', rimSecondary: '#e0f2fe' },
     frames: {
       idle: {
-        src: '/assets/aistudio/ryu_standee.webp',
+        src: '/assets/standees/ryu_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.4929,"footBottomRatio":0.9781,"headTopRatio":0.0219,"muzzleRel":{"dx":0.2271,"h":0.56},"impactRel":{"dx":0.0271,"h":0.54}},
         uvSockets: {
           leadHand: { normX: 0.86, h: 0.79 },
           rearHand: { normX: 0.54, h: 0.78 },
@@ -32,7 +35,8 @@ const FIGHTER_STANDEES = {
         },
       },
       sweep_windup: {
-        src: '/assets/aistudio/ryu_sweep_windup.webp',
+        src: '/assets/standees/ryu_sweep_windup.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.523,"footBottomRatio":0.8641,"headTopRatio":0.1297,"muzzleRel":{"dx":0.197,"h":0.56},"impactRel":{"dx":-0.003,"h":0.54}},
         uvSockets: {
           leadHand: { normX: 0.60, h: 0.25 },
           rearHand: { normX: 0.38, h: 0.66 },
@@ -43,7 +47,8 @@ const FIGHTER_STANDEES = {
         },
       },
       sweep_active: {
-        src: '/assets/aistudio/ryu_sweep.webp',
+        src: '/assets/standees/ryu_sweep.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.4259,"footBottomRatio":0.7531,"headTopRatio":0.1969,"muzzleRel":{"dx":0.2941,"h":0.56},"impactRel":{"dx":0.0941,"h":0.54}},
         uvSockets: {
           leadHand: { normX: 0.49, h: 0.60 },
           rearHand: { normX: 0.12, h: 0.30 },
@@ -54,7 +59,8 @@ const FIGHTER_STANDEES = {
         },
       },
       cross_windup: {
-        src: '/assets/aistudio/ryu_cross_windup.webp',
+        src: '/assets/standees/ryu_cross_windup.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.5546,"footBottomRatio":0.9844,"headTopRatio":0.0328,"muzzleRel":{"dx":0.1654,"h":0.56},"impactRel":{"dx":-0.0346,"h":0.54}},
         uvSockets: {
           leadHand: { normX: 0.90, h: 0.58 },
           rearHand: { normX: 0.42, h: 0.60 },
@@ -65,7 +71,8 @@ const FIGHTER_STANDEES = {
         },
       },
       cross_strike: {
-        src: '/assets/aistudio/ryu_cross.webp',
+        src: '/assets/standees/ryu_cross.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.4883,"footBottomRatio":0.9844,"headTopRatio":0.025,"muzzleRel":{"dx":0.2317,"h":0.56},"impactRel":{"dx":0.0317,"h":0.54}},
         uvSockets: {
           leadHand: { normX: 0.90, h: 0.79 },
           rearHand: { normX: 0.61, h: 0.83 },
@@ -76,7 +83,8 @@ const FIGHTER_STANDEES = {
         },
       },
       cross_retreat: {
-        src: '/assets/aistudio/ryu_backdash.webp',
+        src: '/assets/standees/ryu_backdash.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.5554,"footBottomRatio":0.9844,"headTopRatio":0.0219,"muzzleRel":{"dx":0.1646,"h":0.56},"impactRel":{"dx":-0.0354,"h":0.54}},
         uvSockets: {
           leadHand: { normX: 0.69, h: 0.78 },
           rearHand: { normX: 0.52, h: 0.78 },
@@ -87,7 +95,8 @@ const FIGHTER_STANDEES = {
         },
       },
       hadoken_windup: {
-        src: '/assets/aistudio/ryu_hadoken_windup.webp',
+        src: '/assets/standees/ryu_hadoken_windup.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.5197,"footBottomRatio":0.9781,"headTopRatio":0.0219,"muzzleRel":{"dx":0.2003,"h":0.56},"impactRel":{"dx":0.0003,"h":0.54}},
         uvSockets: {
           leadHand: { normX: 0.85, h: 0.76 },
           rearHand: { normX: 0.82, h: 0.65 },
@@ -98,7 +107,8 @@ const FIGHTER_STANDEES = {
         },
       },
       hadoken_cast: {
-        src: '/assets/aistudio/ryu_hadoken_cast.webp',
+        src: '/assets/standees/ryu_hadoken_cast.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.5025,"footBottomRatio":0.9781,"headTopRatio":0.0219,"muzzleRel":{"dx":0.2175,"h":0.56},"impactRel":{"dx":0.0175,"h":0.54}},
         uvSockets: {
           leadHand: { normX: 0.94, h: 0.70 },
           rearHand: { normX: 0.91, h: 0.63 },
@@ -109,10 +119,11 @@ const FIGHTER_STANDEES = {
         },
       },
       metsu_charge: {
-        src: '/assets/aistudio/ryu_metsu_charge.webp',
+        src: '/assets/standees/ryu_metsu_charge.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.5357,"footBottomRatio":0.9781,"headTopRatio":0.0219,"muzzleRel":{"dx":0.1843,"h":0.56},"impactRel":{"dx":-0.0157,"h":0.54}},
         uvSockets: {
-          leadHand: { normX: 0.63, h: 0.58 },
-          rearHand: { normX: 0.58, h: 0.51 },
+          leadHand: { normX: 0.84, h: 0.58 },
+          rearHand: { normX: 0.80, h: 0.51 },
           leadFoot: { normX: 0.74, h: 0.07 },
           rearFoot: { normX: 0.14, h: 0.06 },
           chest: { normX: 0.48, h: 0.70 },
@@ -122,7 +133,8 @@ const FIGHTER_STANDEES = {
     },
   },
   ken: {
-    src: '/assets/aistudio/ken_standee.webp',
+    src: '/assets/standees/ken_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.4828,"footBottomRatio":0.9875,"headTopRatio":0.0219,"muzzleRel":{"dx":0.2372,"h":0.56},"impactRel":{"dx":0.0372,"h":0.54}},
     nativeFacing: 'right',
     supportedFacings: ['left', 'right'],
     heightScale: 1.02,
@@ -130,11 +142,13 @@ const FIGHTER_STANDEES = {
     footOffsetPct: 2.2,
     footCenterPct: 50,
     shadowWidthPct: 76,
-    matteMode: 'auto',
+    matteMode: 'none',
     vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#f97316', secondary: '#fbbf24', trailColor: '#ff5f38', crossupColor: '#f97316', boostRingColor: '#ff5f38', dustColor: '#d6b899', rimColor: '#ff4d2e', rimSecondary: '#fbbf24' },
     frames: {
       idle: {
-        src: '/assets/aistudio/ken_standee.webp',
+        src: '/assets/standees/ken_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.4828,"footBottomRatio":0.9875,"headTopRatio":0.0219,"muzzleRel":{"dx":0.2372,"h":0.56},"impactRel":{"dx":0.0372,"h":0.54}},
         uvSockets: {
           leadHand: { normX: 0.82, h: 0.81 },
           rearHand: { normX: 0.31, h: 0.59 },
@@ -145,7 +159,8 @@ const FIGHTER_STANDEES = {
         },
       },
       sweep_windup: {
-        src: '/assets/aistudio/ken_sweep_windup.webp',
+        src: '/assets/standees/ken_sweep_windup.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.512,"footBottomRatio":0.8844,"headTopRatio":0.1563,"muzzleRel":{"dx":0.208,"h":0.56},"impactRel":{"dx":0.008,"h":0.54}},
         uvSockets: {
           leadHand: { normX: 0.66, h: 0.19 },
           rearHand: { normX: 0.23, h: 0.66 },
@@ -156,7 +171,8 @@ const FIGHTER_STANDEES = {
         },
       },
       sweep_active: {
-        src: '/assets/aistudio/ken_sweep.webp',
+        src: '/assets/standees/ken_sweep.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.3745,"footBottomRatio":0.7937,"headTopRatio":0.1984,"muzzleRel":{"dx":0.3455,"h":0.56},"impactRel":{"dx":0.1455,"h":0.54}},
         uvSockets: {
           leadHand: { normX: 0.35, h: 0.73 },
           rearHand: { normX: 0.10, h: 0.27 },
@@ -167,7 +183,8 @@ const FIGHTER_STANDEES = {
         },
       },
       sweep_flare: {
-        src: '/assets/aistudio/ken_sweep_flare.webp',
+        src: '/assets/standees/ken_sweep_flare.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.5963,"footBottomRatio":0.9203,"headTopRatio":0.1531,"muzzleRel":{"dx":0.1237,"h":0.56},"impactRel":{"dx":-0.0763,"h":0.54}},
         uvSockets: {
           leadHand: { normX: 0.58, h: 0.16 },
           rearHand: { normX: 0.58, h: 0.81 },
@@ -178,7 +195,8 @@ const FIGHTER_STANDEES = {
         },
       },
       cross_windup: {
-        src: '/assets/aistudio/ken_cross_windup.webp',
+        src: '/assets/standees/ken_cross_windup.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.5071,"footBottomRatio":0.9781,"headTopRatio":0.0203,"muzzleRel":{"dx":0.2129,"h":0.56},"impactRel":{"dx":0.0129,"h":0.54}},
         uvSockets: {
           leadHand: { normX: 0.83, h: 0.54 },
           rearHand: { normX: 0.20, h: 0.52 },
@@ -189,7 +207,8 @@ const FIGHTER_STANDEES = {
         },
       },
       cross_strike: {
-        src: '/assets/aistudio/ken_cross.webp',
+        src: '/assets/standees/ken_cross.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.5045,"footBottomRatio":0.9781,"headTopRatio":0.0203,"muzzleRel":{"dx":0.2155,"h":0.56},"impactRel":{"dx":0.0155,"h":0.54}},
         uvSockets: {
           leadHand: { normX: 0.90, h: 0.79 },
           rearHand: { normX: 0.59, h: 0.82 },
@@ -200,7 +219,8 @@ const FIGHTER_STANDEES = {
         },
       },
       cross_retreat: {
-        src: '/assets/aistudio/ken_backflip.webp',
+        src: '/assets/standees/ken_backflip.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.5093,"footBottomRatio":0.8203,"headTopRatio":0.2078,"muzzleRel":{"dx":0.2107,"h":0.56},"impactRel":{"dx":0.0107,"h":0.54}},
         uvSockets: {
           leadHand: { normX: 0.53, h: 0.61 },
           rearHand: { normX: 0.41, h: 0.35 },
@@ -211,7 +231,8 @@ const FIGHTER_STANDEES = {
         },
       },
       hadoken_windup: {
-        src: '/assets/aistudio/ken_hadoken_windup.webp',
+        src: '/assets/standees/ken_hadoken_windup.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.4797,"footBottomRatio":0.9875,"headTopRatio":0.0219,"muzzleRel":{"dx":0.2403,"h":0.56},"impactRel":{"dx":0.0403,"h":0.54}},
         uvSockets: {
           leadHand: { normX: 0.30, h: 0.55 },
           rearHand: { normX: 0.24, h: 0.61 },
@@ -222,7 +243,8 @@ const FIGHTER_STANDEES = {
         },
       },
       hadoken_cast: {
-        src: '/assets/aistudio/ken_hadoken_cast.webp',
+        src: '/assets/standees/ken_hadoken_cast.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.5159,"footBottomRatio":0.9875,"headTopRatio":0.0219,"muzzleRel":{"dx":0.2041,"h":0.56},"impactRel":{"dx":0.0041,"h":0.54}},
         uvSockets: {
           leadHand: { normX: 0.93, h: 0.72 },
           rearHand: { normX: 0.90, h: 0.64 },
@@ -235,7 +257,8 @@ const FIGHTER_STANDEES = {
     },
   },
   cammy: {
-    src: '/assets/aistudio/cammy_standee.webp',
+    src: '/assets/standees/cammy_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.5249,"footBottomRatio":0.9859,"headTopRatio":0.025,"muzzleRel":{"dx":0.1951,"h":0.56},"impactRel":{"dx":-0.0049,"h":0.54}},
     nativeFacing: 'right',
     supportedFacings: ['left', 'right'],
     heightScale: 1.00,
@@ -243,11 +266,13 @@ const FIGHTER_STANDEES = {
     footOffsetPct: 2.4,
     footCenterPct: 50,
     shadowWidthPct: 74,
-    matteMode: 'auto',
+    matteMode: 'none',
     vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#10b981', secondary: '#ff2a4b', trailColor: '#10b981', crossupColor: '#10b981', boostRingColor: '#10b981', dustColor: '#34d399', rimColor: '#10b981', rimSecondary: '#6ee7b7' },
   },
   zangief: {
-    src: '/assets/aistudio/zangief_standee.webp',
+    src: '/assets/standees/zangief_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.5012,"footBottomRatio":0.9875,"headTopRatio":0.0172,"muzzleRel":{"dx":0.2188,"h":0.56},"impactRel":{"dx":0.0188,"h":0.54}},
     nativeFacing: 'right',
     supportedFacings: ['left', 'right'],
     heightScale: 1.24,
@@ -255,11 +280,13 @@ const FIGHTER_STANDEES = {
     footOffsetPct: 2.1,
     footCenterPct: 50,
     shadowWidthPct: 92,
-    matteMode: 'auto',
+    matteMode: 'none',
     vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#ef4444', secondary: '#fde047', trailColor: '#ef4444', crossupColor: '#ef4444', boostRingColor: '#ef4444', dustColor: '#a8a29e', rimColor: '#ef4444', rimSecondary: '#fde047' },
   },
   axbattler: {
-    src: '/assets/aistudio/axbattler_standee.webp',
+    src: '/assets/standees/axbattler_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.5233,"footBottomRatio":0.9844,"headTopRatio":0.0297,"muzzleRel":{"dx":0.1967,"h":0.56},"impactRel":{"dx":-0.0033,"h":0.54}},
     nativeFacing: 'right',
     supportedFacings: ['left', 'right'],
     heightScale: 1.04,
@@ -267,11 +294,13 @@ const FIGHTER_STANDEES = {
     footOffsetPct: 1.7,
     footCenterPct: 50,
     shadowWidthPct: 82,
-    matteMode: 'auto',
+    matteMode: 'none',
     vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#f59e0b', secondary: '#fcd34d', trailColor: '#f59e0b', crossupColor: '#f59e0b', boostRingColor: '#f59e0b', dustColor: '#c29b6e', rimColor: '#f59e0b', rimSecondary: '#fcd34d' },
     frames: {
       idle: {
-        src: '/assets/aistudio/axbattler_standee.webp',
+        src: '/assets/standees/axbattler_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.5233,"footBottomRatio":0.9844,"headTopRatio":0.0297,"muzzleRel":{"dx":0.1967,"h":0.56},"impactRel":{"dx":-0.0033,"h":0.54}},
         uvSockets: {
           leadHand: { normX: 0.67, h: 0.56 },
           rearHand: { normX: 0.63, h: 0.51 },
@@ -285,7 +314,8 @@ const FIGHTER_STANDEES = {
     },
   },
   tyris: {
-    src: '/assets/aistudio/tyris_standee.webp',
+    src: '/assets/standees/tyris_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.5069,"footBottomRatio":0.9906,"headTopRatio":0.0344,"muzzleRel":{"dx":0.2131,"h":0.56},"impactRel":{"dx":0.0131,"h":0.54}},
     nativeFacing: 'right',
     supportedFacings: ['left', 'right'],
     heightScale: 0.99,
@@ -293,11 +323,13 @@ const FIGHTER_STANDEES = {
     footOffsetPct: 1.1,
     footCenterPct: 50,
     shadowWidthPct: 76,
-    matteMode: 'auto',
+    matteMode: 'none',
     vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#f97316', secondary: '#fb7185', trailColor: '#f97316', crossupColor: '#fb7185', boostRingColor: '#f97316', dustColor: '#d49a6a', rimColor: '#f97316', rimSecondary: '#fb7185' },
     frames: {
       idle: {
-        src: '/assets/aistudio/tyris_standee.webp',
+        src: '/assets/standees/tyris_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.5069,"footBottomRatio":0.9906,"headTopRatio":0.0344,"muzzleRel":{"dx":0.2131,"h":0.56},"impactRel":{"dx":0.0131,"h":0.54}},
         uvSockets: {
           leadHand: { normX: 0.81, h: 0.54 },
           rearHand: { normX: 0.30, h: 0.54 },
@@ -311,7 +343,8 @@ const FIGHTER_STANDEES = {
     },
   },
   gilius: {
-    src: '/assets/aistudio/gilius_standee.webp',
+    src: '/assets/standees/gilius_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.4792,"footBottomRatio":0.9812,"headTopRatio":0.0234,"muzzleRel":{"dx":0.2408,"h":0.56},"impactRel":{"dx":0.0408,"h":0.54}},
     nativeFacing: 'right',
     supportedFacings: ['left', 'right'],
     heightScale: 0.90,
@@ -319,11 +352,13 @@ const FIGHTER_STANDEES = {
     footOffsetPct: 1.8,
     footCenterPct: 50,
     shadowWidthPct: 86,
-    matteMode: 'auto',
+    matteMode: 'none',
     vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#38bdf8', secondary: '#fef08a', trailColor: '#fef08a', crossupColor: '#38bdf8', boostRingColor: '#fef08a', dustColor: '#a8a29e', rimColor: '#38bdf8', rimSecondary: '#fef08a' },
     frames: {
       idle: {
-        src: '/assets/aistudio/gilius_standee.webp',
+        src: '/assets/standees/gilius_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.4792,"footBottomRatio":0.9812,"headTopRatio":0.0234,"muzzleRel":{"dx":0.2408,"h":0.56},"impactRel":{"dx":0.0408,"h":0.54}},
         uvSockets: {
           leadHand: { normX: 0.66, h: 0.60 },
           rearHand: { normX: 0.35, h: 0.45 },
@@ -337,19 +372,22 @@ const FIGHTER_STANDEES = {
     },
   },
   deathadder: {
-    src: '/assets/aistudio/deathadder_standee.webp',
+    src: '/assets/standees/deathadder_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.4777,"footBottomRatio":0.9875,"headTopRatio":0.0094,"muzzleRel":{"dx":0.2423,"h":0.56},"impactRel":{"dx":0.0423,"h":0.54}},
     nativeFacing: 'right',
     supportedFacings: ['left', 'right'],
-    heightScale: 1.26,
+    heightScale: 1.34,
     aspectRatio: 896 / 1200,
     footOffsetPct: 1.4,
     footCenterPct: 50,
-    shadowWidthPct: 96,
-    matteMode: 'auto',
+    shadowWidthPct: 102,
+    matteMode: 'none',
     vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#dc2626', secondary: '#eab308', trailColor: '#dc2626', crossupColor: '#eab308', boostRingColor: '#eab308', dustColor: '#78716c', rimColor: '#dc2626', rimSecondary: '#eab308' },
     frames: {
       idle: {
-        src: '/assets/aistudio/deathadder_standee.webp',
+        src: '/assets/standees/deathadder_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.4777,"footBottomRatio":0.9875,"headTopRatio":0.0094,"muzzleRel":{"dx":0.2423,"h":0.56},"impactRel":{"dx":0.0423,"h":0.54}},
         uvSockets: {
           leadHand: { normX: 0.72, h: 0.61 },
           rearHand: { normX: 0.31, h: 0.45 },
@@ -363,7 +401,8 @@ const FIGHTER_STANDEES = {
     },
   },
   cviper: {
-    src: '/assets/aistudio/cviper_standee.webp',
+    src: '/assets/standees/cviper_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.4709,"footBottomRatio":0.9969,"headTopRatio":0.0031,"muzzleRel":{"dx":0.2491,"h":0.56},"impactRel":{"dx":0.0491,"h":0.54}},
     nativeFacing: 'right',
     supportedFacings: ['left', 'right'],
     heightScale: 1.04,
@@ -371,13 +410,21 @@ const FIGHTER_STANDEES = {
     footOffsetPct: 2.7,
     footCenterPct: 51,
     shadowWidthPct: 72,
-    matteMode: 'auto',
+    matteMode: 'none',
     vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#f59e0b', secondary: '#38bdf8', trailColor: '#f59e0b', crossupColor: '#f59e0b', boostRingColor: '#f59e0b', dustColor: '#94a3b8', rimColor: '#f59e0b', rimSecondary: '#38bdf8' },
   },
 };
 
 function normalizeFacingDirection(facing) {
   return (facing === 'left' || facing === 'facing-left') ? 'left' : 'right';
+}
+
+const DEFAULT_STANDEE_VISUAL_PROFILE = { primary: '#e2e8f0', secondary: '#94a3b8', trailColor: '#cbd5e1', crossupColor: '#e2e8f0', boostRingColor: '#f8fafc', dustColor: '#94a3b8', rimColor: '#e2e8f0', rimSecondary: '#94a3b8' };
+
+function getStandeeVisualProfile(characterKey) {
+  const spec = getStandeeSpec(characterKey);
+  return (spec && spec.visualProfile) ? spec.visualProfile : DEFAULT_STANDEE_VISUAL_PROFILE;
 }
 
 function getStandeeSpec(characterKey) {
@@ -672,7 +719,6 @@ function calibrateStandeeRgba(data, width, height, opts = {}) {
       headTopRatio: 0.05,
       muzzleRel: { dx: 0.18, h: 0.56 },
       impactRel: { dx: 0.02, h: 0.54 },
-      slashRel: { dx: 0.24, h: 0.58 },
     };
   }
 
@@ -736,7 +782,6 @@ function calibrateStandeeRgba(data, width, height, opts = {}) {
     headTopRatio,
     muzzleRel: { dx: 0.22 - deltaAnchorRatio, h: 0.56 },
     impactRel: { dx: 0.02 - deltaAnchorRatio, h: 0.54 },
-    slashRel: { dx: 0.26 - deltaAnchorRatio, h: 0.58 },
   };
 }
 
@@ -816,6 +861,19 @@ const StandeeAssets = (() => {
     }
   }
 
+  function _withStandeeRev(url) {
+    if (
+      typeof STATIC_ASSET_REV === 'string' &&
+      STATIC_ASSET_REV &&
+      typeof url === 'string' &&
+      url.startsWith('/assets/standees/') &&
+      !url.includes('?')
+    ) {
+      return `${url}?v=${STATIC_ASSET_REV}`;
+    }
+    return url;
+  }
+
   function ensureFrameLoaded(characterKey, frameKey = 'idle') {
     if (!frameKey || frameKey === 'idle') {
       return ensureLoaded(characterKey);
@@ -827,8 +885,27 @@ const StandeeAssets = (() => {
     if (frameReadyUrls[compositeKey]) return frameReadyUrls[compositeKey];
     if (failed[compositeKey]) return null;
     if (spec.matteMode === 'none') {
-      finishFrameKey(characterKey, frameKey, frameSpec.src, null, null);
-      return frameSpec.src;
+      const versionedSrc = _withStandeeRev(frameSpec.src);
+      const cal = frameSpec.calibration || null;
+      if (!canProcessInBrowser()) {
+        finishFrameKey(characterKey, frameKey, versionedSrc, null, cal);
+        return versionedSrc;
+      }
+      if (inflight[compositeKey]) return null;
+      inflight[compositeKey] = true;
+      const img = new Image();
+      img.decoding = 'async';
+      img.crossOrigin = 'anonymous';
+      img.referrerPolicy = 'no-referrer';
+      img.onload = () => {
+        finishFrameKey(characterKey, frameKey, versionedSrc, img, cal);
+      };
+      img.onerror = () => {
+        failed[compositeKey] = true;
+        delete inflight[compositeKey];
+      };
+      img.src = versionedSrc;
+      return versionedSrc;
     }
     if (!canProcessInBrowser()) {
       return frameSpec.src;
@@ -886,8 +963,27 @@ const StandeeAssets = (() => {
     if (readyUrls[characterKey]) return readyUrls[characterKey];
     if (failed[characterKey]) return null;
     if (spec.matteMode === 'none') {
-      finishKey(characterKey, spec.src, spec.src, spec.nativeFacing, null, null);
-      return spec.src;
+      const versionedSrc = _withStandeeRev(spec.src);
+      const cal = spec.calibration || null;
+      if (!canProcessInBrowser()) {
+        finishKey(characterKey, versionedSrc, versionedSrc, spec.nativeFacing, null, cal);
+        return versionedSrc;
+      }
+      if (inflight[characterKey]) return null;
+      inflight[characterKey] = true;
+      const img = new Image();
+      img.decoding = 'async';
+      img.crossOrigin = 'anonymous';
+      img.referrerPolicy = 'no-referrer';
+      img.onload = () => {
+        finishKey(characterKey, versionedSrc, versionedSrc, spec.nativeFacing, img, cal);
+      };
+      img.onerror = () => {
+        failed[characterKey] = true;
+        delete inflight[characterKey];
+      };
+      img.src = versionedSrc;
+      return versionedSrc;
     }
     if (!canProcessInBrowser()) {
       return spec.src;
@@ -962,7 +1058,7 @@ const StandeeAssets = (() => {
     const spec = getStandeeSpec(characterKey);
     if (!spec) return null;
     if (readyUrls[characterKey]) return readyUrls[characterKey];
-    if (spec.matteMode === 'none') return spec.src;
+    if (spec.matteMode === 'none') return _withStandeeRev(spec.src);
     return null;
   }
 
@@ -1663,6 +1759,21 @@ function resolveStandeeChoreography(characterKey, cardKey, phase, ctx = {}) {
       };
     }
     if (kind === 'retreat') {
+      if (isGoldenAxe) {
+        const gaProfile = getStandeeVisualProfile(charKey);
+        return {
+          ...base,
+          track: 0,
+          poseKind: isAx ? 'ax_barbarian_retreat' : (isTyris ? 'tyris_amazon_retreat' : (isGilius ? 'gilius_iron_retreat' : 'deathadder_boss_retreat')),
+          durationSec: isDeathAdder ? 0.38 : (isTyris ? 0.28 : 0.34),
+          hopHeight: isDeathAdder ? 2 : (isGilius ? 5 : (isTyris ? 14 : 8)),
+          pelvis: { dx: -5, dy: isDeathAdder ? 4 : 2, rotRad: 0.03, scaleX: isDeathAdder || isGilius ? 1.04 : 1 },
+          waist: { dx: isTyris ? 8 : 5, dy: 1, rotRad: 0.05, scaleX: 1 },
+          head: { dx: 7, dy: 0, rotRad: 0.03, scaleX: 1 },
+          afterimage: { count: isTyris ? 3 : 2, spacingMs: 26, alpha: 0.28, color: gaProfile.trailColor },
+          vfx: { type: 'dust', color: gaProfile.dustColor },
+        };
+      }
       return {
         ...base,
         track: 0,
@@ -1682,6 +1793,28 @@ function resolveStandeeChoreography(characterKey, cardKey, phase, ctx = {}) {
       };
     }
     // Voluntary Advance / Close with character-specific sprint kinematics
+    if (isGoldenAxe) {
+      const gaProfile = getStandeeVisualProfile(charKey);
+      return {
+        ...base,
+        track: 0,
+        poseKind: isAx ? 'ax_barbarian_stride' : (isTyris ? 'tyris_amazon_sprint' : (isGilius ? 'gilius_iron_march' : 'deathadder_boss_stomp')),
+        durationSec: isDeathAdder ? 0.40 : (isTyris ? 0.27 : (isGilius ? 0.36 : 0.32)),
+        hopHeight: isDeathAdder ? 4 : (isGilius ? 6 : (isTyris ? Math.min(18, 6 + dist * 3) : Math.min(14, 5 + dist * 2.5))),
+        pelvis: { dx: isTyris ? 8 : 5, dy: isDeathAdder ? 7 : (isGilius ? 5 : 3), rotRad: isTyris ? 0.08 : 0.05, scaleX: isDeathAdder ? 1.09 : (isGilius ? 1.06 : 1.02) },
+        waist: { dx: isTyris ? 16 : 12, dy: isDeathAdder ? 5 : 2, rotRad: isTyris ? 0.14 : 0.09, scaleX: isDeathAdder ? 1.10 : 1.04 },
+        head: { dx: isTyris ? 18 : 14, dy: isDeathAdder ? 4 : 2, rotRad: isTyris ? 0.12 : 0.08, scaleX: 1 },
+        springPreset: isDeathAdder
+          ? { scaleX: 1.12, scaleY: 0.89, stiffness: 330, damping: 18, landingScaleX: 1.22, landingScaleY: 0.80 }
+          : (isGilius
+            ? { scaleX: 1.08, scaleY: 0.92, stiffness: 360, damping: 22, landingScaleX: 1.16, landingScaleY: 0.86 }
+            : { scaleX: 0.93, scaleY: 1.08, stiffness: 380, damping: 23 }),
+        afterimage: { count: isTyris ? 4 : (isDeathAdder ? 2 : 3), spacingMs: isTyris ? 20 : 28, alpha: isDeathAdder ? 0.26 : 0.32, color: gaProfile.trailColor },
+        vfx: isDeathAdder
+          ? { type: 'ground_crater', color: gaProfile.primary, accent: gaProfile.secondary }
+          : { type: 'dust', color: gaProfile.dustColor },
+      };
+    }
     return {
       ...base,
       track: 0,
@@ -2255,6 +2388,28 @@ function resolveStandeeChoreography(characterKey, cardKey, phase, ctx = {}) {
           vfx: sideSwapped ? { type: 'evasion_shimmer', color: '#ef4444' } : null,
         };
       }
+      if (isGoldenAxe) {
+        const gaProfile = getStandeeVisualProfile(charKey);
+        return {
+          ...base,
+          track: 0,
+          poseKind: isAx ? 'ax_broadsword_lunge' : (isTyris ? 'tyris_acrobatic_vault' : (isGilius ? 'gilius_axe_hop' : 'deathadder_crashing_slam_hop')),
+          durationSec: isDeathAdder ? 0.42 : (isTyris ? 0.32 : (isGilius ? 0.36 : 0.35)),
+          hopHeight: isDeathAdder ? 30 : (isTyris ? 50 : (isGilius ? 26 : 36)),
+          airWindow: [0.08, 0.90],
+          flipDurationSec: isDeathAdder ? 0.22 : 0.17,
+          pelvis: { dx: isDeathAdder ? 14 : 10, dy: isDeathAdder ? 4 : -4, rotRad: isDeathAdder ? 0.18 : 0.12, scaleX: isDeathAdder ? 1.18 : 1.02 },
+          waist: { dx: isDeathAdder ? 22 : 16, dy: isDeathAdder ? 6 : -3, rotRad: isDeathAdder ? 0.24 : 0.18, scaleX: isDeathAdder ? 1.24 : 1.0 },
+          head: { dx: isDeathAdder ? 24 : 18, dy: isDeathAdder ? 6 : -2, rotRad: isDeathAdder ? 0.18 : 0.14, scaleX: 1.02 },
+          springPreset: isDeathAdder
+            ? { scaleX: 1.26, scaleY: 0.78, stiffness: 330, damping: 16 }
+            : (isTyris ? { scaleX: 0.88, scaleY: 1.16, stiffness: 390, damping: 20 } : { scaleX: 0.94, scaleY: 1.10, stiffness: 360, damping: 22 }),
+          afterimage: { count: 3, spacingMs: 24, alpha: 0.34, color: gaProfile.crossupColor },
+          vfx: isDeathAdder
+            ? { type: 'ground_crater', color: gaProfile.primary, accent: gaProfile.secondary }
+            : (sideSwapped ? { type: 'evasion_shimmer', color: gaProfile.crossupColor } : null),
+        };
+      }
       return {
         ...base,
         track: 0,
@@ -2332,6 +2487,27 @@ function resolveStandeeChoreography(characterKey, cardKey, phase, ctx = {}) {
           vfx: { type: 'ground_crater', color: '#ef4444', accent: '#fde047' },
         };
       }
+      if (isGoldenAxe) {
+        const gaProfile = getStandeeVisualProfile(charKey);
+        return {
+          ...base,
+          track: 0,
+          poseKind: isAx ? 'ax_broadsword_charge' : (isTyris ? 'tyris_saber_dash' : (isGilius ? 'gilius_shoulder_rush' : 'deathadder_menacing_march')),
+          durationSec: isDeathAdder ? 0.38 : (isTyris ? 0.30 : 0.34),
+          hopHeight: isDeathAdder ? 4 : (isGilius ? 8 : (isTyris ? 16 : 12)),
+          airWindow: [0.10, 0.90],
+          pelvis: { dx: isDeathAdder ? 12 : 9, dy: isDeathAdder ? 7 : 3, rotRad: isDeathAdder ? 0.12 : 0.08, scaleX: isDeathAdder || isGilius ? 1.14 : 1.04 },
+          waist: { dx: isDeathAdder ? 22 : 16, dy: isDeathAdder ? 5 : 2, rotRad: isDeathAdder ? 0.18 : 0.14, scaleX: isDeathAdder || isGilius ? 1.20 : 1.06 },
+          head: { dx: isDeathAdder ? 24 : 18, dy: isDeathAdder ? 4 : 1, rotRad: 0.14, scaleX: 1.02 },
+          springPreset: isDeathAdder || isGilius
+            ? { scaleX: 1.20, scaleY: 0.84, stiffness: 350, damping: 19 }
+            : { scaleX: 0.94, scaleY: 1.10, stiffness: 380, damping: 22 },
+          afterimage: { count: 3, spacingMs: 24, alpha: 0.30, color: gaProfile.trailColor },
+          vfx: (isDeathAdder || isGilius)
+            ? { type: 'ground_crater', color: gaProfile.primary, accent: gaProfile.secondary }
+            : { type: 'dust', color: gaProfile.dustColor },
+        };
+      }
       return {
         ...base,
         track: 0,
@@ -2347,6 +2523,21 @@ function resolveStandeeChoreography(characterKey, cardKey, phase, ctx = {}) {
       };
     }
 
+    if (cKey === 'shoryuken_ryu' || cKey === 'shoryuken_ken' || cKey === 'knee_bash') {
+      const isKnee = cKey === 'knee_bash';
+      return {
+        ...base,
+        track: 0,
+        poseKind: isKnee ? 'knee_rush_approach' : 'dragon_step_approach',
+        durationSec: 0.28,
+        hopHeight: isKnee ? 12 : 8,
+        pelvis: { dx: 10, dy: 6, rotRad: 0.10, scaleX: 1.08 },
+        waist: { dx: 16, dy: 5, rotRad: 0.16, scaleX: 1.06 },
+        head: { dx: 18, dy: 4, rotRad: 0.12, scaleX: 1 },
+        springPreset: { scaleX: 1.14, scaleY: 0.88, stiffness: 400, damping: 22 },
+        afterimage: { count: 3, spacingMs: 22, alpha: 0.32, color: isKen ? '#ff7b54' : '#38bdf8' },
+      };
+    }
     if (cKey === 'axe_kick') {
       return {
         ...base,
@@ -2799,7 +2990,9 @@ function resolveStandeeChoreography(characterKey, cardKey, phase, ctx = {}) {
           color: '#ff4d2e',
           accent: '#fde047',
           style: 'longsword_cast',
-          isExceeded: true,
+          isExceeded,
+          innateElemental: true,
+          visualIntensity: isExceeded ? 1.0 : 0.45,
           reachPx: 90,
         },
         projectile: {
@@ -2839,7 +3032,9 @@ function resolveStandeeChoreography(characterKey, cardKey, phase, ctx = {}) {
           color: isMount || isExceeded ? '#ff4d2e' : '#e2e8f0',
           accent: isMount || isExceeded ? '#fde047' : '#ffffff',
           style: 'longsword_lunge',
-          isExceeded: isMount || isExceeded,
+          isExceeded,
+          innateElemental: isMount,
+          visualIntensity: isExceeded ? 1.0 : (isMount ? 0.55 : 0.45),
           reachPx: smearReach,
         },
         hitstopSec: hitstop,
@@ -2998,7 +3193,9 @@ function resolveStandeeChoreography(characterKey, cardKey, phase, ctx = {}) {
           color: '#38bdf8',
           accent: '#fde047',
           style: 'axe_cleave',
-          isExceeded: true,
+          isExceeded,
+          innateElemental: true,
+          visualIntensity: isExceeded ? 1.0 : 0.45,
           reachPx: smearReach,
         },
         hitstopSec: hitstop,
@@ -3083,7 +3280,9 @@ function resolveStandeeChoreography(characterKey, cardKey, phase, ctx = {}) {
           color: '#dc2626',
           accent: '#fde047',
           style: 'golden_axe_cleave',
-          isExceeded: true,
+          isExceeded,
+          innateElemental: true,
+          visualIntensity: isExceeded ? 1.0 : 0.45,
           reachPx: 110,
         },
         projectile: {
@@ -3123,7 +3322,9 @@ function resolveStandeeChoreography(characterKey, cardKey, phase, ctx = {}) {
           color: '#f59e0b',
           accent: '#fde047',
           style: 'golden_axe_cleave',
-          isExceeded: true,
+          isExceeded,
+          innateElemental: true,
+          visualIntensity: isExceeded ? 1.0 : 0.45,
           reachPx: smearReach,
         },
         hitstopSec: hitstop,
@@ -3891,7 +4092,6 @@ function resolveStandeeChoreography(characterKey, cardKey, phase, ctx = {}) {
           vfx: isExceeded
             ? {
               type: 'ken_flare_fire_sweep',
-              fallbackType: 'sweep_arc',
               color: '#ff5f38',
               accent: '#fde047',
               reachPx: smearReach,
@@ -3901,7 +4101,6 @@ function resolveStandeeChoreography(characterKey, cardKey, phase, ctx = {}) {
             }
             : {
               type: 'physical_sweep_dust',
-              fallbackType: 'sweep_arc',
               color: '#d6c7b2',
               accent: '#f8fafc',
               reachPx: smearReach,
@@ -3947,7 +4146,6 @@ function resolveStandeeChoreography(characterKey, cardKey, phase, ctx = {}) {
         vfx: isExceeded
           ? {
             type: 'ryu_ashi_barai_ki_sweep',
-            fallbackType: 'sweep_arc',
             color: '#38bdf8',
             accent: '#ffffff',
             reachPx: smearReach,
@@ -3957,7 +4155,6 @@ function resolveStandeeChoreography(characterKey, cardKey, phase, ctx = {}) {
           }
           : {
             type: 'physical_sweep_dust',
-            fallbackType: 'sweep_arc',
             color: '#cbd5e1',
             accent: '#ffffff',
             reachPx: smearReach,
@@ -4051,7 +4248,6 @@ function resolveStandeeChoreography(characterKey, cardKey, phase, ctx = {}) {
         vfx: isExceeded
           ? {
             type: isKen ? 'ken_crimson_cross_whip' : 'ryu_denjin_cross_lance',
-            fallbackType: 'strike_slash',
             color: isKen ? '#ff5f38' : '#38bdf8',
             accent: isKen ? '#fde047' : '#ffffff',
             reachPx: smearReach,
@@ -4059,7 +4255,6 @@ function resolveStandeeChoreography(characterKey, cardKey, phase, ctx = {}) {
           }
           : {
             type: 'physical_cross_snap',
-            fallbackType: 'strike_slash',
             color: '#e2e8f0',
             accent: '#ffffff',
             reachPx: smearReach,
@@ -4565,7 +4760,11 @@ function resolveStandeeChoreography(characterKey, cardKey, phase, ctx = {}) {
         track: 2,
         poseKind: isCammy && cKey === 'block'
           ? 'cammy_tactical_guard'
-          : (isZangief && cKey === 'block' ? 'zangief_iron_curtain_block' : 'guard_brace'),
+          : (isZangief && cKey === 'block'
+            ? 'zangief_iron_curtain_block'
+            : (isGoldenAxe && cKey === 'block'
+              ? (isAx ? 'ax_broadsword_guard' : (isTyris ? 'tyris_longsword_parry' : (isGilius ? 'gilius_axe_iron_guard' : 'deathadder_golden_axe_guard')))
+              : 'guard_brace')),
         durationSec: 0.32,
         lungePx: 0,
         ironWallChains: isZangiefIronWallCard,
@@ -4654,6 +4853,19 @@ function resolveStandeeChoreography(characterKey, cardKey, phase, ctx = {}) {
         afterimage: { count: 3, spacingMs: 22, alpha: 0.38, color: '#ff2a2a' },
         vfx: { type: 'ground_crater', color: '#ff2a2a', accent: '#fde047' },
         cameraPunch: reduced ? 0 : 0.03,
+      };
+    }
+    if (cKey === 'metsu_hadoken') {
+      return {
+        ...base,
+        track: 0,
+        poseKind: 'metsu_followup_step',
+        durationSec: 0.30,
+        hopHeight: 6,
+        pelvis: { dx: 6, dy: 2, rotRad: 0.04, scaleX: 1.02 },
+        waist: { dx: 10, dy: 1, rotRad: 0.06, scaleX: 1.02 },
+        head: { dx: 10, dy: 0, rotRad: 0.04, scaleX: 1 },
+        afterimage: { count: 2, spacingMs: 26, alpha: 0.28, color: '#38bdf8' },
       };
     }
     if (cKey === 'banishing_flat') {

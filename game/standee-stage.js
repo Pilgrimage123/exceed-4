@@ -12,7 +12,7 @@ const StandeeStage = (() => {
   const VERTEX_COLS = GRID_COLS + 1; // 5
   const VERTEX_ROWS = GRID_ROWS + 1; // 7
   const VERTEX_COUNT = VERTEX_COLS * VERTEX_ROWS; // 35
-  const FLOATS_PER_VERTEX = 8; // [x, y, u0, v0, u1, v1, h, alpha]
+  const FLOATS_PER_VERTEX = 6; // [x, y, u0, v0, h, alpha]
   const INDEX_COUNT = GRID_COLS * GRID_ROWS * 6; // 144
 
   let mounted = false;
@@ -226,9 +226,8 @@ const StandeeStage = (() => {
       uniform vec2 u_resolution;
       layout(location = 0) in vec2 a_pos;
       layout(location = 1) in vec2 a_uv0;
-      layout(location = 2) in vec2 a_uv1;
-      layout(location = 3) in float a_h;
-      layout(location = 4) in float a_alpha;
+      layout(location = 2) in float a_h;
+      layout(location = 3) in float a_alpha;
       out vec2 v_uv0;
       out float v_h;
       out float v_alpha;
@@ -338,11 +337,9 @@ const StandeeStage = (() => {
     gl.enableVertexAttribArray(1);
     gl.vertexAttribPointer(1, 2, gl.FLOAT, false, stride, 8);
     gl.enableVertexAttribArray(2);
-    gl.vertexAttribPointer(2, 2, gl.FLOAT, false, stride, 16);
+    gl.vertexAttribPointer(2, 1, gl.FLOAT, false, stride, 16);
     gl.enableVertexAttribArray(3);
-    gl.vertexAttribPointer(3, 1, gl.FLOAT, false, stride, 24);
-    gl.enableVertexAttribArray(4);
-    gl.vertexAttribPointer(4, 1, gl.FLOAT, false, stride, 28);
+    gl.vertexAttribPointer(3, 1, gl.FLOAT, false, stride, 20);
 
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indexBuf, gl.STATIC_DRAW);
@@ -643,6 +640,46 @@ const StandeeStage = (() => {
     }
   }
 
+  function getFighterSocketPoint(f, socketName, preferredFrameKey = null, fallbackFn = null) {
+    if (!f || !f.active) return { x: 0, y: 0 };
+    const frameKey = preferredFrameKey || getFighterActiveFrameKey(f);
+    const frameSpec = (typeof getStandeeFrameSpec === 'function')
+      ? getStandeeFrameSpec(f.charKey, frameKey)
+      : null;
+    const uvSockets = frameSpec && frameSpec.uvSockets ? frameSpec.uvSockets : null;
+    const sock = (uvSockets && uvSockets[socketName]) ? uvSockets[socketName] : (uvSockets && socketName === 'weaponTip' && uvSockets.leadHand ? uvSockets.leadHand : null);
+    if (sock) {
+      const lungeOffsetX = computeFighterLungeOffsetX(f);
+      const hopY = computeCurrentHopY(f);
+      if (typeof StandeeRigMath !== 'undefined' && StandeeRigMath.computeDeformedMeshVertex && StandeeRigMath.evalFourKnotSpine) {
+        const cal = (typeof StandeeAssets !== 'undefined')
+          ? (StandeeAssets.getFrameCalibration
+            ? StandeeAssets.getFrameCalibration(f.charKey, frameKey)
+            : (StandeeAssets.getCalibration ? StandeeAssets.getCalibration(f.charKey) : null))
+          : null;
+        _meshParams.anchorXRatio = cal ? cal.anchorXRatio : 0.5;
+        _meshParams.footBottomRatio = cal ? cal.footBottomRatio : 0.98;
+        _meshParams.width = f.width;
+        _meshParams.height = f.height;
+        _meshParams.anchorX = f.x + lungeOffsetX;
+        _meshParams.groundY = f.groundY;
+        _meshParams.facingScale = f.facingSign;
+        _meshParams.spring = f.spring;
+        _meshParams.hopOffsetY = hopY;
+        _meshParams.wholeRotRad = 0;
+        _meshParams.shearPx = 0;
+        StandeeRigMath.evalFourKnotSpine(f.spineKnots, sock.h, _spineOut);
+        StandeeRigMath.computeDeformedMeshVertex(sock.normX, sock.h, _meshParams, _vertOut);
+        return { x: _vertOut.x, y: _vertOut.y };
+      }
+      return {
+        x: f.x + lungeOffsetX + f.facingSign * (sock.normX - 0.5) * f.width,
+        y: f.groundY + hopY - sock.h * f.height,
+      };
+    }
+    return fallbackFn ? fallbackFn() : getFighterPalmPoint(f, preferredFrameKey, 0);
+  }
+
   function getFighterPalmPoint(f, preferredFrameKey = null, forwardBoostRatio = 0) {
     if (!f || !f.active) return { x: 0, y: 0 };
     const frameKey = preferredFrameKey || getFighterActiveFrameKey(f);
@@ -676,8 +713,11 @@ const StandeeStage = (() => {
     if (!att || !att.active) return;
     const spec = choreo.projectile || {};
     const castFrameKey = (att.charKey === 'ryu' || att.charKey === 'ken') ? 'hadoken_cast' : null;
-    const palm = getFighterPalmPoint(att, castFrameKey, spec.style === 'metsu_denjin' ? 0.03 : 0.02);
     const isGroundWave = spec.style === 'ga_golden_shockwave';
+    const isWeaponTipProj = spec.style === 'ga_ember_bolt' || spec.sourceSocket === 'weaponTip';
+    const palm = isWeaponTipProj
+      ? getFighterSocketPoint(att, 'weaponTip', castFrameKey, () => getFighterPalmPoint(att, castFrameKey, 0.02))
+      : getFighterPalmPoint(att, castFrameKey, spec.style === 'metsu_denjin' ? 0.03 : 0.02);
     const startX = palm.x + (isGroundWave ? att.facingSign * 18 : 0);
     const startY = isGroundWave ? (att.groundY - 26) : palm.y;
     const defImpactX = (def && def.active) ? (def.x - att.facingSign * def.width * 0.08) : (startX + att.facingSign * 280);
@@ -780,13 +820,14 @@ const StandeeStage = (() => {
     }
     stageVfx.push({
       type: vfxSpec.type,
-      fallbackType: vfxSpec.fallbackType || null,
       charKey: f.charKey,
       color: vfxSpec.color || '#38bdf8',
       accent: vfxSpec.accent || '#ffffff',
       style: vfxSpec.style || null,
       isUltra: !!vfxSpec.isUltra,
       isExceeded: !!vfxSpec.isExceeded,
+      innateElemental: !!vfxSpec.innateElemental,
+      visualIntensity: vfxSpec.visualIntensity != null ? vfxSpec.visualIntensity : (vfxSpec.isExceeded ? 1.0 : 0.45),
       criticalPaid: !!vfxSpec.criticalPaid,
       denjinCharged: !!vfxSpec.denjinCharged,
       blazeCharged: !!vfxSpec.blazeCharged,
@@ -806,7 +847,9 @@ const StandeeStage = (() => {
         vfxSpec.type === 'ken_backflip_fire_wheel' ||
         vfxSpec.type === 'ryu_backdash_ki_wake' ||
         vfxSpec.type === 'ga_flame_ward' ||
-        vfxSpec.type === 'ga_magic_potion'
+        vfxSpec.type === 'ga_magic_potion' ||
+        vfxSpec.type === 'wild_swing_hazard' ||
+        vfxSpec.type === 'ga_weapon_slash'
       ) ? pid : null,
       originX: f.x,
       maxSlideX: f.x,
@@ -896,6 +939,44 @@ const StandeeStage = (() => {
           color: g % 2 === 0 ? '#bae6fd' : '#a5b4fc',
           alpha: 0.75,
           life: 0.28 + Math.random() * 0.22,
+        });
+      }
+    } else if (p.style === 'ga_ember_bolt') {
+      const cnt = p.isExceeded ? 20 : 14;
+      for (let i = 0; i < cnt; i++) {
+        const spread = (Math.random() - 0.5) * 1.25;
+        const spd = 100 + Math.random() * 230;
+        spawnStageParticle({
+          kind: i % 3 === 0 ? 'flame_wisp' : 'ember',
+          x: x + (Math.random() - 0.5) * 10,
+          y: y + (Math.random() - 0.5) * 16,
+          vx: dir * Math.cos(spread) * spd,
+          vy: Math.sin(spread) * spd - 24,
+          ay: -130,
+          drag: 0.92,
+          size: i % 3 === 0 ? (7 + Math.random() * 6) : (2.6 + Math.random() * 2.8),
+          color: i % 3 === 0 ? '#fde047' : (i % 2 === 0 ? '#f97316' : '#fb7185'),
+          coreColor: '#fffbeb',
+          life: 0.22 + Math.random() * 0.26,
+        });
+      }
+    } else if (p.style === 'ga_golden_shockwave') {
+      const cnt = p.isExceeded ? 22 : 16;
+      for (let i = 0; i < cnt; i++) {
+        const spread = (Math.random() - 0.5) * 1.15;
+        const spd = 120 + Math.random() * 250;
+        spawnStageParticle({
+          kind: 'ki_streak',
+          x: x + (Math.random() - 0.5) * 14,
+          y: y + (Math.random() - 0.5) * 12,
+          vx: dir * Math.cos(spread) * spd,
+          vy: -Math.abs(Math.sin(spread)) * spd * 0.55,
+          ay: 180,
+          drag: 0.92,
+          size: 3.4 + Math.random() * 3.4,
+          color: i % 3 === 0 ? '#fef08a' : (i % 2 === 0 ? '#eab308' : '#dc2626'),
+          life: 0.22 + Math.random() * 0.22,
+          stretch: 3.6,
         });
       }
     } else if (p.style === 'fire_hadoken') {
@@ -997,6 +1078,40 @@ const StandeeStage = (() => {
             stretch: 3.0,
           });
         }
+      }
+    } else if (p.style === 'ga_ember_bolt') {
+      const count = Math.max(3, Math.round((p.isExceeded ? 6.2 : 4.2) * rateScale));
+      for (let i = 0; i < count; i++) {
+        spawnStageParticle({
+          kind: i % 3 === 0 ? 'flame_wisp' : 'ember',
+          x: p.x - dir * (Math.random() * 44),
+          y: p.y + (Math.random() - 0.5) * r * 1.4,
+          vx: -dir * (70 + Math.random() * 145),
+          vy: (Math.random() - 0.5) * 90 - 30,
+          ay: -140,
+          drag: 0.94,
+          size: i % 3 === 0 ? (6.5 + Math.random() * 6.5) : (2.6 + Math.random() * 2.8),
+          color: i % 3 === 0 ? '#fde047' : (i % 2 === 0 ? '#f97316' : '#fb7185'),
+          coreColor: '#fffbeb',
+          life: 0.26 + Math.random() * 0.28,
+        });
+      }
+    } else if (p.style === 'ga_golden_shockwave') {
+      const count = Math.max(3, Math.round((p.isExceeded ? 6.5 : 4.5) * rateScale));
+      for (let i = 0; i < count; i++) {
+        spawnStageParticle({
+          kind: i % 3 === 0 ? 'ki_streak' : 'ember',
+          x: p.x - dir * (Math.random() * 52),
+          y: p.groundY - 6 - Math.random() * 24,
+          vx: -dir * (95 + Math.random() * 185),
+          vy: -(35 + Math.random() * 105),
+          ay: 240,
+          drag: 0.93,
+          size: 3.0 + Math.random() * 3.0,
+          color: i % 3 === 0 ? '#fef08a' : (i % 2 === 0 ? '#eab308' : '#dc2626'),
+          life: 0.24 + Math.random() * 0.22,
+          stretch: 3.4,
+        });
       }
     } else if (p.style === 'fire_hadoken') {
       const mult = p.blazeCharged ? 1.55 : 1.1;
@@ -1136,6 +1251,44 @@ const StandeeStage = (() => {
           coreColor: '#ffffff',
           life: 0.34 + Math.random() * 0.40,
           stretch: kind === 'ki_streak' ? 5.2 : 2.8,
+        });
+      }
+    } else if (p.style === 'ga_ember_bolt') {
+      const cnt = isWhiff ? 18 : (p.isExceeded ? 44 : 30);
+      for (let i = 0; i < cnt; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = (isWhiff ? 60 : 100) + Math.random() * (isWhiff ? 120 : 280);
+        spawnStageParticle({
+          kind: i % 3 === 0 ? 'flame_wisp' : 'ember',
+          x: x + (Math.random() - 0.5) * 18,
+          y: y + (Math.random() - 0.5) * 20,
+          vx: Math.cos(ang) * spd + dir * 35,
+          vy: Math.sin(ang) * spd - 35,
+          ay: -140,
+          drag: 0.92,
+          size: i % 3 === 0 ? (9 + Math.random() * 8) : (3.0 + Math.random() * 3.2),
+          color: i % 3 === 0 ? '#fde047' : (i % 2 === 0 ? '#f97316' : '#fb7185'),
+          coreColor: '#fffbeb',
+          life: 0.30 + Math.random() * 0.34,
+        });
+      }
+    } else if (p.style === 'ga_golden_shockwave') {
+      const cnt = isWhiff ? 20 : (p.isExceeded ? 48 : 34);
+      for (let i = 0; i < cnt; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = (isWhiff ? 75 : 120) + Math.random() * (isWhiff ? 140 : 300);
+        spawnStageParticle({
+          kind: i % 2 === 0 ? 'ki_streak' : 'ember',
+          x: x + (Math.random() - 0.5) * 22,
+          y: p.groundY - 10 - Math.random() * 20,
+          vx: Math.cos(ang) * spd + dir * 45,
+          vy: -Math.abs(Math.sin(ang)) * spd * 0.8,
+          ay: 260,
+          drag: 0.91,
+          size: 3.4 + Math.random() * 3.6,
+          color: i % 3 === 0 ? '#fef08a' : (i % 2 === 0 ? '#eab308' : '#dc2626'),
+          life: 0.28 + Math.random() * 0.30,
+          stretch: 4.0,
         });
       }
     } else if (p.style === 'fire_hadoken') {
@@ -1830,12 +1983,15 @@ const StandeeStage = (() => {
         att.zPriority = 4;
         const choreo = resolveStandeeChoreography(att.charKey, side && side.cardKey, 'range', {
           hitLanded: false,
+          criticalPaid: !!(side && side.criticalPaid),
+          isEX: !!(side && side.isEX),
           exceeded: att.exceeded,
           rangeSpaces: distSpaces,
           distanceToTargetPx: distPx,
           reducedHitStop: isReducedMotion(),
         });
         startChoreography(att, choreo, { distanceToTargetPx: distPx });
+        if (choreo.vfx) spawnStageVfx(actorId, choreo.vfx, defId);
         if (choreo.projectile) spawnProjectile(actorId, defId, side && side.cardKey, choreo);
       } else if (step.phase === 'after' && att && att.active) {
         const prevActorSpace = actorId === 'p1' ? prevP1 : prevP2;
@@ -2048,9 +2204,9 @@ const StandeeStage = (() => {
           const crossSign = curDiff <= 0 ? 1 : -1;
           setFighterFacing(f, crossSign, 24);
           setFighterFacing(opp, -crossSign, 18);
-          const crossTrailColor = f.charKey === 'cammy'
-            ? '#10b981'
-            : (f.charKey === 'zangief' ? '#ef4444' : (f.charKey === 'ken' ? '#ffb703' : '#4de6d1'));
+          const crossTrailColor = (typeof getStandeeVisualProfile === 'function')
+            ? getStandeeVisualProfile(f.charKey).crossupColor
+            : (f.charKey === 'ken' ? '#ffb703' : '#4de6d1');
           spawnAfterimage(f, 0.40, crossTrailColor);
           if (f.charKey === 'cammy' && !isReducedMotion()) {
             // Cammy's Cross-Up Aura: sharp green flash triggers on her red heels signaling +1 Power & Advantage!
@@ -2154,9 +2310,9 @@ const StandeeStage = (() => {
     if (f.exceeded && f.moving && !isReducedMotion()) {
       f.exceedTrailTimer -= dt;
       if (f.exceedTrailTimer <= 0) {
-        const trailColor = f.charKey === 'ken'
-          ? '#ff5f38'
-          : (f.charKey === 'cammy' ? '#10b981' : (f.charKey === 'zangief' ? '#ef4444' : '#38bdf8'));
+        const trailColor = (typeof getStandeeVisualProfile === 'function')
+          ? getStandeeVisualProfile(f.charKey).trailColor
+          : '#cbd5e1';
         spawnAfterimage(f, 0.28, trailColor);
         f.exceedTrailTimer = 0.038;
       }
@@ -2337,8 +2493,6 @@ const StandeeStage = (() => {
         vertexBuf[ptr++] = wy;
         vertexBuf[ptr++] = uCoord;
         vertexBuf[ptr++] = vCoord;
-        vertexBuf[ptr++] = uCoord;
-        vertexBuf[ptr++] = vCoord;
         vertexBuf[ptr++] = h;
         vertexBuf[ptr++] = baseAlpha;
       }
@@ -2375,8 +2529,6 @@ const StandeeStage = (() => {
         StandeeRigMath.computeDeformedMeshVertex(uCoord, h, _meshParams, _vertOut);
         vertexBuf[ptr++] = _vertOut.x;
         vertexBuf[ptr++] = _vertOut.y;
-        vertexBuf[ptr++] = uCoord;
-        vertexBuf[ptr++] = vCoord;
         vertexBuf[ptr++] = uCoord;
         vertexBuf[ptr++] = vCoord;
         vertexBuf[ptr++] = h;
@@ -3517,7 +3669,9 @@ const StandeeStage = (() => {
       // BOOST / OVERDRIVE SYNERGY — Orbiting Sparks & Stacked Energy Rings on Fighter
       // ============================================================
       if (boostCount > 0) {
-        const ringColor = isCammy ? '#10b981' : (isZangief ? '#ef4444' : (isKen ? '#fbbf24' : '#38bdf8'));
+        const ringColor = (typeof getStandeeVisualProfile === 'function')
+          ? getStandeeVisualProfile(f.charKey).boostRingColor
+          : '#f8fafc';
         const sparkColor = '#fde047';
         const ringCount = Math.min(3, boostCount);
         for (let r = 0; r < ringCount; r++) {
@@ -3612,9 +3766,13 @@ const StandeeStage = (() => {
         const attLive = fighters[p.attPid];
         if (attLive && attLive.active) {
           const castFrame = (attLive.charKey === 'ryu' || attLive.charKey === 'ken') ? 'hadoken_cast' : null;
-          const livePalm = getFighterPalmPoint(attLive, castFrame, p.style === 'metsu_denjin' ? 0.03 : 0.02);
-          p.startX = livePalm.x;
-          p.startY = livePalm.y;
+          const isGroundWave = p.style === 'ga_golden_shockwave';
+          const isWeaponTipProj = p.style === 'ga_ember_bolt';
+          const liveOrigin = isWeaponTipProj
+            ? getFighterSocketPoint(attLive, 'weaponTip', castFrame, () => getFighterPalmPoint(attLive, castFrame, 0.02))
+            : getFighterPalmPoint(attLive, castFrame, p.style === 'metsu_denjin' ? 0.03 : 0.02);
+          p.startX = liveOrigin.x + (isGroundWave ? attLive.facingSign * 18 : 0);
+          p.startY = isGroundWave ? (attLive.groundY - 26) : liveOrigin.y;
           p.groundY = attLive.groundY;
         }
         if (!isReducedMotion()) {
@@ -5039,14 +5197,17 @@ const StandeeStage = (() => {
         // GOLDEN AXE WEAPON SLASH: Crisp Metallic Broadsword / Longsword / Battle-Axe / Golden Axe Arc
         // ============================================================
         const fade = Math.max(0, 1 - t * 0.92);
+        const intensity = v.visualIntensity != null ? v.visualIntensity : (v.isExceeded ? 1.0 : 0.65);
         const reachRadius = Math.max(v.width * 0.72, Math.min(280, (v.reachPx || 120) * 0.88));
         const isLow = v.style === 'low_weapon_sweep';
         const isOverhead = v.style === 'axe_overhead' || v.style === 'golden_axe_cleave';
         const isLunge = v.style === 'longsword_lunge' || v.style === 'longsword_cast';
-        const cx = v.x + v.facingSign * (isLunge ? 34 : 20);
+        const ff = v.followPid ? fighters[v.followPid] : null;
+        const tipPt = (ff && ff.active) ? getFighterSocketPoint(ff, 'weaponTip', null, null) : null;
+        const cx = tipPt ? (tipPt.x - v.facingSign * 14) : (v.x + v.facingSign * (isLunge ? 34 : 20));
         const cy = isLow
           ? (v.groundY - 22)
-          : (isOverhead ? (v.groundY - v.height * 0.62) : (v.groundY - v.height * 0.52));
+          : (tipPt ? tipPt.y : (isOverhead ? (v.groundY - v.height * 0.62) : (v.groundY - v.height * 0.52)));
         const rx = reachRadius * (0.76 + 0.30 * Math.min(1, t * 3.5));
         const ry = isLow ? 26 : (isOverhead ? v.height * 0.52 : (isLunge ? v.height * 0.24 : v.height * 0.42));
         const a0 = v.facingSign > 0
@@ -5058,9 +5219,9 @@ const StandeeStage = (() => {
 
         // Outer metallic / elemental crescent sweep
         c.strokeStyle = v.color || '#cbd5e1';
-        c.lineWidth = (isOverhead ? 14 : 10) * fade;
+        c.lineWidth = (isOverhead ? 14 : 10) * fade * (0.72 + 0.36 * intensity);
         c.lineCap = 'round';
-        c.globalAlpha = fade * 0.90;
+        c.globalAlpha = fade * Math.min(1, 0.55 + 0.42 * intensity);
         c.beginPath();
         c.ellipse(cx, cy, rx, ry, 0, a0, a1);
         c.stroke();
@@ -5857,6 +6018,23 @@ const StandeeStage = (() => {
         c.arc(v.x, v.groundY - v.height * 0.48, r, 0, Math.PI * 2);
         c.fillStyle = 'rgba(0,0,0,0)';
         c.stroke();
+      } else if (v.type === 'wild_swing_hazard') {
+        const fade = Math.max(0, 1 - t);
+        const cy = v.groundY - v.height * 0.54;
+        const r = 24 + t * 56;
+        c.strokeStyle = t < 0.5 ? '#f59e0b' : '#ef4444';
+        c.lineWidth = Math.max(1.5, 4.2 * fade);
+        c.globalAlpha = fade * 0.90;
+        c.beginPath();
+        c.arc(v.x, cy, r, 0, Math.PI * 2);
+        c.stroke();
+        for (let tick = 0; tick < 8; tick++) {
+          const ang = (tick / 8) * Math.PI * 2 + t * 1.4;
+          c.beginPath();
+          c.moveTo(v.x + Math.cos(ang) * (r + 3), cy + Math.sin(ang) * (r + 3));
+          c.lineTo(v.x + Math.cos(ang) * (r + 12 * fade), cy + Math.sin(ang) * (r + 12 * fade));
+          c.stroke();
+        }
       } else if (v.type === 'dust' || v.type === 'skid_sparks' || v.type === 'whiff_dust') {
         c.fillStyle = v.color;
         for (let k = -2; k <= 2; k++) {
@@ -5934,11 +6112,24 @@ const StandeeStage = (() => {
         ? StandeeAssets.getFrameCalibration(f.charKey, activeFrameKey)
         : (StandeeAssets.getCalibration ? StandeeAssets.getCalibration(f.charKey) : null))
       : null;
+    const hopY = computeCurrentHopY(f);
+    const lungeOffsetX = computeFighterLungeOffsetX(f);
+    if (socketKind === 'head') {
+      const frameSpec = (typeof getStandeeFrameSpec === 'function') ? getStandeeFrameSpec(f.charKey, activeFrameKey) : null;
+      const headSock = frameSpec && frameSpec.uvSockets && frameSpec.uvSockets.head ? frameSpec.uvSockets.head : null;
+      const headH = headSock ? headSock.h : (cal && cal.headTopRatio != null ? Math.max(0.75, 1 - cal.headTopRatio - 0.06) : 0.88);
+      const headDx = headSock ? (headSock.normX - 0.5) : 0;
+      return {
+        x: f.x + lungeOffsetX + f.facingSign * f.width * headDx,
+        y: f.groundY + hopY - f.height * headH,
+        groundY: f.groundY,
+        facingSign: f.facingSign,
+        space: (inStrikePlayback && strikeSpaces[pid] != null) ? strikeSpaces[pid] : f.space,
+      };
+    }
     const rel = socketKind === 'muzzle'
       ? (cal && cal.muzzleRel ? cal.muzzleRel : { dx: 0.16, h: 0.56 })
       : (cal && cal.impactRel ? cal.impactRel : { dx: 0.04, h: 0.54 });
-    const hopY = computeCurrentHopY(f);
-    const lungeOffsetX = computeFighterLungeOffsetX(f);
     return {
       x: f.x + lungeOffsetX + f.facingSign * f.width * (rel.dx || 0),
       y: f.groundY + hopY - f.height * (rel.h || 0.54),

@@ -1002,3 +1002,55 @@ test('94-fighter differential, semantic, ADR-0020 #1/#2, and Information Set hyg
 });
 
 
+
+test('ADR-0021 P0-P2 custom fighter mechanic coherence regressions', () => {
+  const { Engine, CHARACTERS } = loadGameContext();
+
+  // Mr. X: onExceed grants immediate mayStrike, Donovan Squad is season-agnostic, Signal Slide text cleaned
+  const eMrx = new Engine('mrx', 'ryu', { silent: true, seed: 901 });
+  const mrx = eMrx.P('p1'), opp = eMrx.P('p2');
+  mrx.pos = 2; opp.pos = 5;
+  eMrx.placeMook(mrx, 3, 'Test');
+  mrx.exceeded = true;
+  const exRes = CHARACTERS.mrx.onExceed(eMrx, mrx, opp);
+  assert.equal(exRes.mayStrike, true, 'Mr. X onExceed must allow immediate Strike');
+  const donovan = CHARACTERS.mrx.specials.find((c: any) => c.key === 'mrx_donovan_squad');
+  assert.deepEqual(JSON.parse(JSON.stringify(donovan.boost.liveStatModsVsOpponentAttack({ oppMovedThisStrike: true, oppCardKey: 'gg_dive' }))), { grd: 2 });
+  assert.deepEqual(JSON.parse(JSON.stringify(donovan.boost.liveStatModsVsOpponentAttack({ oppMovedThisStrike: false, oppCardKey: 'assault' }))), {});
+  const signal = CHARACTERS.mrx.specials.find((c: any) => c.key === 'mrx_signal_slide');
+  assert.ok(!signal.boostText.includes('even if opponent wins Speed'), 'Signal Slide boostText must drop nonsensical parenthetical');
+
+  // Skate & Guy: 1 Force action cost; Guy draws once per Turn on pass-through (even outside Strike)
+  assert.equal(CHARACTERS.skate.actionForceCost, 1, 'Skate action must cost 1 Force');
+  assert.equal(CHARACTERS.guy.actionForceCost, 1, 'Guy action must cost 1 Force');
+  const eGuy = new Engine('guy', 'ryu', { silent: true, seed: 902 });
+  const guy = eGuy.P('p1'), gOpp = eGuy.P('p2');
+  guy.pos = 3; gOpp.pos = 4;
+  const handBefore = guy.hand.length;
+  CHARACTERS.guy.action.resolve(eGuy, guy, gOpp);
+  assert.equal(guy.hand.length, handBefore + 1, 'Guy Action pass-through must draw 1 card');
+  // Second pass-through in the same turn does not draw again
+  guy.pos = 3; gOpp.pos = 4;
+  CHARACTERS.guy.action.resolve(eGuy, guy, gOpp);
+  assert.equal(guy.hand.length, handBefore + 1, 'Guy pass-through draw is capped at once per Turn');
+
+  // Ax Battler: dynamic Range 2-4
+  assert.equal(CHARACTERS.axbattler.attackStatModsDynamicRange, true, 'Ax Battler must use Live Range for "at Range 2-4"');
+
+  // Kitana: Exceed Hit (Range 3+) checks ctx.hitRange rather than post-Hit distance
+  const eKit = new Engine('kitana', 'ryu', { silent: true, seed: 903 });
+  const kit = eKit.P('p1'), kOpp = eKit.P('p2');
+  kit.exceeded = true; kit.pos = 2; kOpp.pos = 6; // post-Hit range 4, but hitRange 2
+  const kCard = Engine.createCardInstance('kitana', 'kitana_fan_toss', () => eKit.nextUid());
+  const kGen = CHARACTERS.kitana.attackHitHook({ engine: eKit, attacker: kit, defender: kOpp, attackerCard: kCard, hitRange: 2 });
+  assert.equal(kGen.next().done, true, 'Kitana Exceed Hit (Range 3+) must not trigger when hitRange is 2');
+
+  // Electra Whip Snare: pullAmount matches printed Pull 1
+  const whip = CHARACTERS.electra.specials.find((c: any) => c.key === 'electra_whip_snare');
+  assert.equal(whip.boost.choice.amount, 2);
+  assert.equal(whip.boost.choice.pullAmount, 1);
+
+  // Mai Suzuran: non-passing self_close
+  const suzuran = CHARACTERS.mai.specials.find((c: any) => c.key === 'mai_suzuran');
+  assert.equal(suzuran.hooks.beforeInteractiveMove.kind, 'self_close');
+});

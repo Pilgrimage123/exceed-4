@@ -151,16 +151,18 @@ app.get(['/', '/index.html', '/exceed_poc.html'], (req: Request, res: Response) 
   sendHtml(req, res);
 });
 
-// Single-source WebP asset delivery for portraits, references, popouts, standees, arena, and logo
-// Seamlessly resolves both canonical .webp paths and legacy .jpg/.png URLs to their .webp files
-app.get(/^\/assets\/(portraits\/(?:photos|headshots|popouts|reference)\/|aistudio\/)([^/]+)$/, (req: Request, res: Response, next: NextFunction) => {
+// Single-source WebP asset delivery for portraits, references, popouts, standees, and UI assets.
+// Legacy .jpg/.png -> .webp fallback is kept only for /assets/portraits/.
+app.get(/^\/assets\/(portraits\/(?:photos|headshots|popouts|reference)\/|standees\/|ui\/)([^/]+)$/, (req: Request, res: Response, next: NextFunction) => {
   const subDir = req.params[0];
   const fileName = req.params[1];
-  const webpName = fileName.replace(/\.(jpe?g|png)$/i, '.webp');
-  const candidate = resolveSafePath(path.join(PUBLIC_DIR, 'assets'), `${subDir}${webpName}`);
+  const targetName = subDir.startsWith('portraits/')
+    ? fileName.replace(/\.(jpe?g|png)$/i, '.webp')
+    : fileName;
+  const candidate = resolveSafePath(path.join(PUBLIC_DIR, 'assets'), `${subDir}${targetName}`);
   if (candidate && fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
     res.setHeader('Cache-Control', assetCacheControl(req));
-    if (webpName.endsWith('.webp')) {
+    if (targetName.endsWith('.webp')) {
       res.type('image/webp');
     }
     res.sendFile(candidate);

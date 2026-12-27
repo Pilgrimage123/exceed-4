@@ -68,10 +68,11 @@
       "status": "approved",
       "locked": true,
       "backdrop": {
-        "mode": "auto",
+        "mode": "black-matte",
         "removeInteriorPockets": true,
         "edgeDecontam": true,
-        "protectRects": []
+        "protectRects": [],
+        "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
@@ -147,8 +148,8 @@
             }
           ]
         },
-        "baseHash": "4c22b2472829dd2752eebc39027ae135735ba985af96cb05df52c7278f033fd9",
-        "overhangHash": "7f81f4cb9feef1357717e0e0065937a61e13cabc5a1be7bbccc72da58765d83c"
+        "baseHash": "eea9a6a08148e513cd7bf258d4a0261d515cbf9a8af1b9902ddae65d42383b8d",
+        "overhangHash": "3c6cf329c9aabbd09fac4372b621348c6c9aa9a16b897714952e4f0f2dde200b"
       },
       "fullHash": "8bc7508368c88807abe8ae255ca2c9b56828882a13fdaa1053b97f9095f2dfb5",
       "headshotHash": "35e40d6b38232092ec56581947a9324af578100f9b9009f45be5ce439ae142b2",
@@ -159,7 +160,7 @@
       "status": "approved",
       "locked": true,
       "backdrop": {
-        "mode": "auto",
+        "mode": "black-matte",
         "removeInteriorPockets": true,
         "edgeDecontam": true,
         "protectRects": [],
@@ -182,26 +183,7 @@
             0.24
           ]
         ],
-        "unmultGlowRegions": [
-          {
-            "x": 0,
-            "y": 0.02,
-            "w": 0.38,
-            "h": 0.86,
-            "hue": "cool",
-            "maxOpaque": 120,
-            "power": 1.12
-          },
-          {
-            "x": 0.66,
-            "y": 0.28,
-            "w": 0.34,
-            "h": 0.56,
-            "hue": "cool",
-            "maxOpaque": 120,
-            "power": 1.12
-          }
-        ]
+        "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
@@ -226,8 +208,8 @@
             "topPx": 0
           }
         },
-        "baseHash": "5c5f7a359b84831bb2bc3c7b3a5d2180155a393fbbe2a8be6a014a0e55a5d787",
-        "overhangHash": "e1339c8bfcce68eccde32d75596072be99fce4b60d19e6827d4e201d7b3dfa34"
+        "baseHash": "bc359c69ad837241fc5e502e1620e87bd15df3100c7dcd66209968269dc115ec",
+        "overhangHash": "01997d70b6902a0c82fc0cb76e4f2dfbc44cd292f9db502f31dc72cbc1ed858a"
       }
     },
     "ken": {
@@ -235,7 +217,7 @@
       "status": "approved",
       "locked": true,
       "backdrop": {
-        "mode": "auto",
+        "mode": "black-matte",
         "removeInteriorPockets": true,
         "edgeDecontam": true,
         "protectRects": [],
@@ -249,17 +231,7 @@
             0.72
           ]
         ],
-        "unmultGlowRegions": [
-          {
-            "x": 0.64,
-            "y": 0.6,
-            "w": 0.14,
-            "h": 0.2,
-            "hue": "warm",
-            "maxOpaque": 90,
-            "power": 1.1
-          }
-        ]
+        "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
@@ -281,8 +253,8 @@
             "topPx": 0
           }
         },
-        "baseHash": "3e36cc39acbccc66c04945bba68cf1efae1fab36d4b9ac593d40a4ed4860ce06",
-        "overhangHash": "2c289f2e1c6246927c5f81a1723bb641ab6cec9a8948cd256b9fb5e69e45fd72"
+        "baseHash": "849927b70d012d7bbbfaaf38c1f04d9932ac572667b374a0446c904f838ae4dc",
+        "overhangHash": "75a4cf0968bf5af8f530e9980c026b0b0886f119198eca0f6c8ffa5424fcfe0b"
       },
       "fullHash": "12abe247016add271af65078106c6d8f30cc83eb81acfd21237965a3a0d70f74",
       "headshotHash": "a4ac71f59d023307f9ecf387ea4a48d45bf998121bbe4323dc1ef371ec05fdef",
@@ -293,7 +265,7 @@
       "status": "approved",
       "locked": true,
       "backdrop": {
-        "mode": "auto",
+        "mode": "black-matte",
         "removeInteriorPockets": true,
         "edgeDecontam": true,
         "protectRects": [],
@@ -343,26 +315,7 @@
             0.323
           ]
         ],
-        "unmultGlowRegions": [
-          {
-            "x": 0.02,
-            "y": 0.14,
-            "w": 0.38,
-            "h": 0.68,
-            "hue": "any",
-            "maxOpaque": 115,
-            "power": 1.12
-          },
-          {
-            "x": 0.68,
-            "y": 0.24,
-            "w": 0.3,
-            "h": 0.6,
-            "hue": "any",
-            "maxOpaque": 110,
-            "power": 1.12
-          }
-        ]
+        "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
@@ -384,8 +337,8 @@
             "topPx": 0
           }
         },
-        "baseHash": "104644a373c36ee928008d84b6186c9bf8c7b2a345d757d2e84562039847610f",
-        "overhangHash": "c9a7893c91a89dea8e4575cef54161779b939cadfdfbab3222cbf78fc3d9223c"
+        "baseHash": "894d7ab1a96aea8bb3fb4eec3dba486c62ca79040edc600f9da2e40eb48a50b0",
+        "overhangHash": "f5f13d538576508e76be06ce7477d9f3bbe752460b62be2679370b55d5b8e181"
       },
       "fullHash": "de109c22748ac5b45edb9cd09fa0cc0f297c6b6818b447889bad52a2ca41be48",
       "headshotHash": "81af84cccc96993477c861101a828fa85b43e1d29ddfa077d9f0398be9575be2",
@@ -396,7 +349,7 @@
       "status": "approved",
       "locked": true,
       "backdrop": {
-        "mode": "auto",
+        "mode": "black-matte",
         "removeInteriorPockets": true,
         "edgeDecontam": true,
         "protectRects": [
@@ -421,26 +374,7 @@
             0.465
           ]
         ],
-        "unmultGlowRegions": [
-          {
-            "x": 0,
-            "y": 0.42,
-            "w": 0.38,
-            "h": 0.48,
-            "hue": "green",
-            "maxOpaque": 125,
-            "power": 1.12
-          },
-          {
-            "x": 0.54,
-            "y": 0.02,
-            "w": 0.46,
-            "h": 0.56,
-            "hue": "green",
-            "maxOpaque": 115,
-            "power": 1.12
-          }
-        ]
+        "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
@@ -462,8 +396,8 @@
             "topPx": 0
           }
         },
-        "baseHash": "925acaa001d762eadafef5131ff7f4e1e72cc3476eff8efa88887601098f2a0c",
-        "overhangHash": "e6d53b3cfa5f74ebdd5ff4c234bc834d02cd37c9773a8d46dc6f5507ac089b30"
+        "baseHash": "3e4534874cfed8ed4d5353214e1c2cc60e57b85993468b7691fc9ace27cd2887",
+        "overhangHash": "b8bc501e1498dc3f9490363d1da1318632e3e44670085cb4e2d31578bc3f1b78"
       },
       "fullHash": "4c45e5ab895d4bcc6f56ae8b04d4eff7c73c63a062250332b75f09860b2b9f1f",
       "headshotHash": "e3a663bf87e0404da41876c5631d2a8f9e4c4395872a742ed26ade6fa7739ea0",
@@ -474,7 +408,7 @@
       "status": "approved",
       "locked": true,
       "backdrop": {
-        "mode": "auto",
+        "mode": "black-matte",
         "removeInteriorPockets": true,
         "edgeDecontam": true,
         "protectRects": [],
@@ -496,35 +430,7 @@
             0.65
           ]
         ],
-        "unmultGlowRegions": [
-          {
-            "x": 0,
-            "y": 0,
-            "w": 0.42,
-            "h": 0.58,
-            "hue": "cool",
-            "maxOpaque": 120,
-            "power": 1.12
-          },
-          {
-            "x": 0,
-            "y": 0.54,
-            "w": 0.32,
-            "h": 0.42,
-            "hue": "warm",
-            "maxOpaque": 115,
-            "power": 1.12
-          },
-          {
-            "x": 0.68,
-            "y": 0.26,
-            "w": 0.32,
-            "h": 0.56,
-            "hue": "warm",
-            "maxOpaque": 115,
-            "power": 1.12
-          }
-        ]
+        "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
@@ -549,8 +455,8 @@
             "topPx": 0
           }
         },
-        "baseHash": "520ab019254f54cb95b4e9be30d7300bb54f06a82d95007ba5dd3994e60b2fad",
-        "overhangHash": "5690123f7033d0c2221f3fb5ef1bd68be7a152f17b710884e86c96f705cb5fb9"
+        "baseHash": "31574f56e1a89a90c95bb08cbd7696f15a1ed7f48a51bc6570c49d6201810f56",
+        "overhangHash": "7d443b5c0d9de08f275e3beaf5b1587658f16d603bb53d72aa0f4b5e596a881c"
       }
     },
     "cammy": {
@@ -623,7 +529,7 @@
       "status": "approved",
       "locked": true,
       "backdrop": {
-        "mode": "auto",
+        "mode": "black-matte",
         "removeInteriorPockets": true,
         "edgeDecontam": true,
         "protectRects": [],
@@ -641,26 +547,7 @@
             0.65
           ]
         ],
-        "unmultGlowRegions": [
-          {
-            "x": 0,
-            "y": 0.24,
-            "w": 0.34,
-            "h": 0.58,
-            "hue": "warm",
-            "maxOpaque": 115,
-            "power": 1.12
-          },
-          {
-            "x": 0.7,
-            "y": 0.22,
-            "w": 0.3,
-            "h": 0.66,
-            "hue": "warm",
-            "maxOpaque": 115,
-            "power": 1.12
-          }
-        ]
+        "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
@@ -685,8 +572,8 @@
             "topPx": 0
           }
         },
-        "baseHash": "9213cbc530c22d7baa523bfed8e9ae8153f71c453704ddcfb3f6960c08f000e6",
-        "overhangHash": "6277e8b3e12705626744b576e3bbaec4f6eccb2aa14878a4ea53b29787800429"
+        "baseHash": "3391d4333eb7e8caa20afed3d53bc460c61674fc5946d8b6cf92cac39243c6b8",
+        "overhangHash": "5e833a256133fc7512dadacc3931b99981fbbbc7df0c0b65008c6d3728ac18a7"
       }
     },
     "akuma": {
@@ -723,7 +610,8 @@
             0.88,
             0.88
           ]
-        ]
+        ],
+        "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
@@ -773,8 +661,8 @@
             }
           ]
         },
-        "baseHash": "0c95e94bf7458f5a1fe32aeceda8d3355f83bced877de396c7e7e908d5ca5cac",
-        "overhangHash": "14d0e3d9c246822011b4755e3c2fdc8878ddae903ddbf78676d239b1374d3f9c"
+        "baseHash": "a8bca1e54e3a4bc7a49e4a1a36716d9cb5bd03d6dd38046a2ea6e5f66134ae20",
+        "overhangHash": "7c2ff9e216d6e42a5bd7bf8407f71ac459e9f5c9d1971a7de9ef03cf088e5b89"
       },
       "fullHash": "b10a6bcda085d0950a5375ff461e001ef8b71f4afe8e70d8747722f78cd7f07e",
       "headshotHash": "e10437533510e0162eb30751072062fce6f51bde3256753ff4c851735b1a49ba",
@@ -791,56 +679,33 @@
         "protectRects": [],
         "seedBgPoints": [
           [
-            0.817,
-            0.542
+            0.04,
+            0.04
           ],
           [
-            0.675,
-            0.201
+            0.96,
+            0.04
           ],
           [
-            0.351,
-            0.758
+            0.04,
+            0.96
           ],
           [
-            0.418,
-            0.664
-          ],
-          [
-            0.822,
-            0.774
-          ],
-          [
-            0.319,
-            0.61
-          ],
-          [
-            0.736,
-            0.344
-          ],
-          [
-            0.244,
-            0.218
-          ],
-          [
-            0.375,
-            0.514
-          ],
-          [
-            0.586,
-            0.111
+            0.96,
+            0.96
           ]
-        ]
+        ],
+        "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
-        "x": 332,
-        "y": 36,
-        "w": 416,
-        "h": 520
+        "x": 300,
+        "y": 0,
+        "w": 394,
+        "h": 492
       },
-      "fullHash": "1eed447ef37602aa0216a89250ecf2d1900b5c2190c1756ec6180e34a4e01f4a",
-      "headshotHash": "0baa6224f973ca451337532632472553a7f6dd49be6908c738d1b23dfc2949d1",
+      "fullHash": "88d9f88e96319ae92f594a6447c8a4cab4aabf8011bbfa81c0e8153c6d2ce445",
+      "headshotHash": "080f8562c52bf21c0b1bb5833aff663bcba3d8b6d04aae80a934c280c6b17f55",
       "notes": "Wave 3 painterly redraw: dry-brush GG Strive Blood Scythe mid-swing reaper lunge with wicked smirk & wool/leather grain",
       "popout": {
         "enabled": true,
@@ -854,10 +719,11 @@
             "leftPx": 10,
             "rightPx": 10,
             "topPx": 0
-          }
+          },
+          "excludePolys": []
         },
-        "baseHash": "6d48a40e7ab9eb2092b716348d02726313ce3a001def4e13b8c44f172f775130",
-        "overhangHash": "079369edb0e321057fe5f11336dc980cfd4e42f49def8cbde914fd937be6ced8"
+        "baseHash": "d4d208d7bc19c5dc919118dd0509b1d7ad75e9b4b9351606b2e16fd53c94b713",
+        "overhangHash": "b9c48f5a86d1b4d97dcff35f42bf8c9aa7ba1321504ddee776843545215ce219"
       }
     },
     "guile": {
@@ -865,7 +731,7 @@
       "status": "approved",
       "locked": true,
       "backdrop": {
-        "mode": "auto",
+        "mode": "black-matte",
         "removeInteriorPockets": true,
         "edgeDecontam": true,
         "naturalEdgeCrop": {
@@ -893,26 +759,7 @@
             0.3
           ]
         ],
-        "unmultGlowRegions": [
-          {
-            "x": 0,
-            "y": 0,
-            "w": 0.3,
-            "h": 0.86,
-            "hue": "warm",
-            "maxOpaque": 120,
-            "power": 1.12
-          },
-          {
-            "x": 0.72,
-            "y": 0.14,
-            "w": 0.28,
-            "h": 0.74,
-            "hue": "warm",
-            "maxOpaque": 120,
-            "power": 1.12
-          }
-        ]
+        "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
@@ -937,8 +784,8 @@
             "topPx": 0
           }
         },
-        "baseHash": "3fee6115aaf1decc2043200949c745729a30483aa2344340cfc3ceebf610a239",
-        "overhangHash": "ddc10d4149b024904cc03ad4306fb93878e506ce8b4194b45dee6ff08554226c"
+        "baseHash": "139062e82e9e2e00fa50405c2aa637bba6099d460e70d224a82768c16d8b707b",
+        "overhangHash": "15eadb0b60ffad425b8eaa013b16fdbfab2dd47a9e8c1ccad0fb88f527c35456"
       }
     },
     "may": {
@@ -974,8 +821,13 @@
           [
             0.2,
             0.4
+          ],
+          [
+            0.9,
+            0.12
           ]
-        ]
+        ],
+        "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
@@ -999,8 +851,8 @@
             "topPx": 0
           }
         },
-        "baseHash": "c08cca81cdc2a526fa0bf0ed3aa64ea26869c8bc2c080e13c157f3960da1c220",
-        "overhangHash": "2f1da18c1513e126b28b476352e4fb7ff310365abafc915e19eebd961427939b"
+        "baseHash": "32c21b87fca8f08d7c3838dfdb07a94ace28d597f17b7e5a1f49b887ee3a8d54",
+        "overhangHash": "bb8d78573f718c49703f90e61e440d1e1cc49f168e8396730a46708d9da89d7b"
       },
       "fullHash": "305813f2007ce042413b7a2d3e3e79253dfa34c5b094a4c6ebcd422b0b2f3f92",
       "headshotHash": "db3d068333bcfe2a661c926042a6182291cf32989df0ef27915eeec6ad47fab7"
@@ -1010,7 +862,7 @@
       "status": "approved",
       "locked": true,
       "backdrop": {
-        "mode": "auto",
+        "mode": "black-matte",
         "removeInteriorPockets": true,
         "edgeDecontam": true,
         "protectRects": [],
@@ -1024,17 +876,7 @@
             0.66
           ]
         ],
-        "unmultGlowRegions": [
-          {
-            "x": 0.66,
-            "y": 0.1,
-            "w": 0.34,
-            "h": 0.54,
-            "hue": "any",
-            "maxOpaque": 120,
-            "power": 1.12
-          }
-        ]
+        "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
@@ -1113,8 +955,8 @@
             }
           ]
         },
-        "baseHash": "d82c18eb6e245cacbf65685dbb1f96e1974858220053282d260d2124f44d3ae6",
-        "overhangHash": "22d727a8864de7df72e2677863b5a8cf59381947ac128afb56d9e2cbdd1b2f79"
+        "baseHash": "c663168d292d88b08f640aa4b10e27ebefac3bfb1572fda752c57a9525909e05",
+        "overhangHash": "4f4854a55da778fa370a254d06b2d1a81424937385ee709f5e7d56aab62ea740"
       }
     },
     "ky": {
@@ -1122,7 +964,7 @@
       "status": "approved",
       "locked": true,
       "backdrop": {
-        "mode": "auto",
+        "mode": "black-matte",
         "removeInteriorPockets": true,
         "edgeDecontam": true,
         "protectRects": [],
@@ -1136,35 +978,7 @@
             0.46
           ]
         ],
-        "unmultGlowRegions": [
-          {
-            "x": 0,
-            "y": 0.04,
-            "w": 0.34,
-            "h": 0.56,
-            "hue": "cool",
-            "maxOpaque": 120,
-            "power": 1.12
-          },
-          {
-            "x": 0.68,
-            "y": 0.04,
-            "w": 0.32,
-            "h": 0.54,
-            "hue": "cool",
-            "maxOpaque": 120,
-            "power": 1.12
-          },
-          {
-            "x": 0.72,
-            "y": 0.46,
-            "w": 0.28,
-            "h": 0.42,
-            "hue": "warm",
-            "maxOpaque": 115,
-            "power": 1.12
-          }
-        ]
+        "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
@@ -1189,8 +1003,8 @@
             "topPx": 0
           }
         },
-        "baseHash": "a0903f264699a90fbf1076746894a38f4e9d051ecc84cd6006c1bff350c7e02a",
-        "overhangHash": "8d230afab22f39c8d600c1b1421e4eef99ccdfba288565a9610a9e62793337b4"
+        "baseHash": "db211c365ee96713e232bd3171ac17e46d6b0fe68611f2ae91d51a07fc512783",
+        "overhangHash": "c86741c47112d685b8643b2189ac6d7a10bfe1afd466af699eea7512c444a297"
       }
     },
     "sagat": {
@@ -1198,7 +1012,7 @@
       "status": "approved",
       "locked": true,
       "backdrop": {
-        "mode": "auto",
+        "mode": "black-matte",
         "removeInteriorPockets": true,
         "edgeDecontam": true,
         "protectRects": [],
@@ -1212,26 +1026,7 @@
             0.46
           ]
         ],
-        "unmultGlowRegions": [
-          {
-            "x": 0,
-            "y": 0.16,
-            "w": 0.3,
-            "h": 0.7,
-            "hue": "warm",
-            "maxOpaque": 120,
-            "power": 1.12
-          },
-          {
-            "x": 0.72,
-            "y": 0.1,
-            "w": 0.28,
-            "h": 0.56,
-            "hue": "warm",
-            "maxOpaque": 120,
-            "power": 1.12
-          }
-        ]
+        "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
@@ -1256,8 +1051,8 @@
             "topPx": 0
           }
         },
-        "baseHash": "3f945483e36c88cf875fc3cefcd979919b65342103742ac9ae40681474e546a2",
-        "overhangHash": "666ff1063d342e6e1b6112d811f8657bb4c8a04d90ce2ff9200ca47e1a0799ab"
+        "baseHash": "fd4e0d60f35be742938f92c3ddb8318fa35a9424da1c4e188ddd9e96ad2f252a",
+        "overhangHash": "a7df629fe7fd96919f4a40fc971b93e970cc2a2980990ba5eb36d1cebeb773bb"
       }
     },
     "millia": {
@@ -1265,7 +1060,7 @@
       "status": "approved",
       "locked": true,
       "backdrop": {
-        "mode": "auto",
+        "mode": "black-matte",
         "removeInteriorPockets": true,
         "edgeDecontam": true,
         "protectRects": [],
@@ -1287,26 +1082,7 @@
             0.64
           ]
         ],
-        "unmultGlowRegions": [
-          {
-            "x": 0,
-            "y": 0.16,
-            "w": 0.32,
-            "h": 0.7,
-            "hue": "cool",
-            "maxOpaque": 120,
-            "power": 1.12
-          },
-          {
-            "x": 0.7,
-            "y": 0.44,
-            "w": 0.3,
-            "h": 0.46,
-            "hue": "cool",
-            "maxOpaque": 120,
-            "power": 1.12
-          }
-        ]
+        "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
@@ -1331,8 +1107,8 @@
             "topPx": 0
           }
         },
-        "baseHash": "dfaca767564521f0ea62aad3e90659484ab92441bd06685286c27c7605a746fa",
-        "overhangHash": "7cb200e96342bdaa5f64af6f33f43034bb31b3e8bfcba51564727b45143b0273"
+        "baseHash": "22b970685e0bf105c146782a74dec92f195491507d17b53a01189caef0d9663b",
+        "overhangHash": "c077b642965afdabed1d119fca01902c2917d2b49ce06e54ded4998390ce43cd"
       }
     },
     "sol": {
@@ -1340,7 +1116,7 @@
       "status": "approved",
       "locked": true,
       "backdrop": {
-        "mode": "auto",
+        "mode": "black-matte",
         "removeInteriorPockets": true,
         "edgeDecontam": true,
         "protectRects": [],
@@ -1358,26 +1134,7 @@
             0.68
           ]
         ],
-        "unmultGlowRegions": [
-          {
-            "x": 0,
-            "y": 0.2,
-            "w": 0.32,
-            "h": 0.7,
-            "hue": "warm",
-            "maxOpaque": 120,
-            "power": 1.12
-          },
-          {
-            "x": 0.7,
-            "y": 0.12,
-            "w": 0.3,
-            "h": 0.54,
-            "hue": "warm",
-            "maxOpaque": 120,
-            "power": 1.12
-          }
-        ]
+        "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
@@ -1402,8 +1159,8 @@
             "topPx": 0
           }
         },
-        "baseHash": "379847fe0e5d106f036419118428a5a83c2d40861e2a177f8bd1976e5e3fda5d",
-        "overhangHash": "7a60f0d8030ecad5b372d0abc361f0ca57ebfddb2ca0a25c29d31932cf770402"
+        "baseHash": "b8263b41e6d22d809b9eee31fe6e7954988fbefac32549a6cc72c351f0544d67",
+        "overhangHash": "23d82fef8d6bd4f3c65588e4edd36d9c28988e0fc860d95899e5e116cecc8344"
       }
     },
     "dan": {
@@ -1411,7 +1168,7 @@
       "status": "approved",
       "locked": true,
       "backdrop": {
-        "mode": "auto",
+        "mode": "black-matte",
         "removeInteriorPockets": true,
         "edgeDecontam": true,
         "protectRects": [],
@@ -1425,26 +1182,7 @@
             0.32
           ]
         ],
-        "unmultGlowRegions": [
-          {
-            "x": 0,
-            "y": 0.25,
-            "w": 0.42,
-            "h": 0.62,
-            "hue": "any",
-            "maxOpaque": 120,
-            "power": 1.12
-          },
-          {
-            "x": 0.68,
-            "y": 0.35,
-            "w": 0.32,
-            "h": 0.46,
-            "hue": "any",
-            "maxOpaque": 115,
-            "power": 1.12
-          }
-        ]
+        "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
@@ -1469,8 +1207,8 @@
             "topPx": 0
           }
         },
-        "baseHash": "e403b033064576e8c2c9b728bad90d8d2732b5ff872f69d7705a058519127e85",
-        "overhangHash": "f8ff165019aaa262a93e9cda5032f2498b2d3a86f7c75bd0abc08c8823606e3d"
+        "baseHash": "96e2561d003d4f5b97aaa9101586a514c36b80539a3009c244a3e7d51d5881d2",
+        "overhangHash": "6f907e38072a80645e9dbbcd7169eeefaa3cda4eaafc77d7c9deb750237c4a13"
       }
     },
     "potemkin": {
@@ -1478,55 +1216,36 @@
       "status": "approved",
       "locked": true,
       "backdrop": {
-        "mode": "auto",
+        "mode": "black-matte",
         "removeInteriorPockets": true,
         "edgeDecontam": true,
         "protectRects": [],
         "seedBgPoints": [
           [
-            0.133,
-            0.782
+            0.04,
+            0.04
           ],
           [
-            0.8,
-            0.25
+            0.96,
+            0.04
           ],
           [
-            0.11,
-            0.35
+            0.04,
+            0.96
           ],
           [
-            0.77,
-            0.34
+            0.96,
+            0.96
           ]
         ],
-        "unmultGlowRegions": [
-          {
-            "x": 0,
-            "y": 0,
-            "w": 0.36,
-            "h": 0.88,
-            "hue": "warm",
-            "maxOpaque": 120,
-            "power": 1.12
-          },
-          {
-            "x": 0.62,
-            "y": 0,
-            "w": 0.38,
-            "h": 0.78,
-            "hue": "warm",
-            "maxOpaque": 120,
-            "power": 1.12
-          }
-        ]
+        "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
-        "x": 382,
-        "y": 60,
-        "w": 328,
-        "h": 410
+        "x": 330,
+        "y": 0,
+        "w": 394,
+        "h": 492
       },
       "popout": {
         "enabled": true,
@@ -1535,17 +1254,19 @@
         "overhangMask": {
           "maxY": 0.87,
           "featherPx": 18,
+          "organicFade": true,
           "edgeFeather": {
-            "leftPx": 8,
-            "rightPx": 6,
+            "leftPx": 10,
+            "rightPx": 10,
             "topPx": 0
-          }
+          },
+          "excludePolys": []
         },
-        "baseHash": "de460c518dac3d5a8149c4963243fb53deb28d882d569a981f2837becd2634d4",
-        "overhangHash": "63b420498550a655ae8c88bd94d13a81bcdc3a9e6b61811312a69441ff960939"
+        "baseHash": "011076fcfa2ebe32693c08a314225f55bb94dfeefbbe28676cbff7bf1309a90b",
+        "overhangHash": "2be2d17f359ecdcbc8344790d85c249a0458530aade6699c51435f56a46bb407"
       },
-      "fullHash": "db4524559b81f120416fbb8328a93d4392bf7d3cbb9bc2322b4d2c4e406f42cd",
-      "headshotHash": "925cfc37dee8426f1d17f87b5cb6df46893ea4abafda313210005d317aa96a8b",
+      "fullHash": "5160db3c62d3b6331ef4935bccfb797ecfb174dca75a7dd625989bbd35b2217e",
+      "headshotHash": "c40c1a1bba41d9750f747f2da16ebb81faff2b15a8d1333cc1251935ad645255",
       "notes": ""
     },
     "ragna": {
@@ -1574,7 +1295,8 @@
             0.12,
             0.72
           ]
-        ]
+        ],
+        "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
@@ -1598,8 +1320,8 @@
             "topPx": 0
           }
         },
-        "baseHash": "9b6d05c4a278858cbe584946138ae83b637f4e5d8a3eda9dc24661c0f32a31b9",
-        "overhangHash": "a6e0b926fd6e16c47ee172f82fb9cfde42541d6bc4e2a48000342a6d2823b041"
+        "baseHash": "c55e03e89fa27ee38e3cdd97bfdf8c05da05c6a6a0489c3111a2593bb9a164af",
+        "overhangHash": "537d23f463a76f6a6f34a55a0c31810539f588c2921ab16fd9940209e126737b"
       },
       "fullHash": "04e807c641d6aa9f4bca8d5c1c6bc5044abd345fd81dddbb28f87eca692c3f57",
       "headshotHash": "735aa25796f77a924b6777a518700546ec6e9b01f234ddcd60618acf63143907"
@@ -1615,37 +1337,33 @@
         "protectRects": [],
         "seedBgPoints": [
           [
-            0.32,
-            0.12
+            0.04,
+            0.04
           ],
           [
-            0.2,
-            0.49
+            0.96,
+            0.04
           ],
           [
-            0.25,
-            0.57
+            0.04,
+            0.96
           ],
           [
-            0.77,
-            0.65
-          ],
-          [
-            0.92,
-            0.49
+            0.96,
+            0.96
           ]
         ],
         "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
-        "x": 296,
-        "y": 14,
-        "w": 416,
-        "h": 520
+        "x": 300,
+        "y": 0,
+        "w": 394,
+        "h": 492
       },
-      "fullHash": "b83cfe979ce494f54d5f9282965ece7f8a903d3ab75a370e6241c6cfb6d3903d",
-      "headshotHash": "ff2c06ef960f70e8e94c11a42b93decfd8cef0a1764b7eb6f1b6fccc76bacc31",
+      "fullHash": "4ae66745ca32121be127ecb6b26a7bc10134599bb4f26bb50c94ac238b435960",
+      "headshotHash": "100813e9eb2f0ac1744aceb368620e4b39b509279a69eb1e0fb54dd58b4313fe",
       "notes": "",
       "popout": {
         "enabled": true,
@@ -1656,13 +1374,14 @@
           "featherPx": 18,
           "organicFade": true,
           "edgeFeather": {
-            "leftPx": 8,
-            "rightPx": 8,
+            "leftPx": 10,
+            "rightPx": 10,
             "topPx": 0
-          }
+          },
+          "excludePolys": []
         },
-        "baseHash": "babe792edb20a3f36a5661510af2f56c24be957c4029956d95b93498e592b9f8",
-        "overhangHash": "b2d76c5d2f7ae0c26c1f8b714997ba8377cb25ee238b0116c5831dcd6608d097"
+        "baseHash": "19b3a79c6f20f0ecfa8874d70f3b7f9531704c530710619b01c50d11a0c6a0b7",
+        "overhangHash": "0a59a3c6791b7e1aea4946dfdcf031501bb172a7891bd0f18b849a59199b7fdd"
       }
     },
     "noel": {
@@ -1708,17 +1427,7 @@
             0.344
           ]
         ],
-        "unmultGlowRegions": [
-          {
-            "x": 0,
-            "y": 0.22,
-            "w": 0.16,
-            "h": 0.3,
-            "hue": "cool",
-            "maxOpaque": 115,
-            "power": 1.15
-          }
-        ],
+        "unmultGlowRegions": [],
         "edgeFadeRegions": [
           {
             "x": 0,
@@ -1754,8 +1463,8 @@
             "topPx": 0
           }
         },
-        "baseHash": "deff08d99bc602244c664d579d42328017111ec986cddf927a427a85fc2eaafc",
-        "overhangHash": "9adad68b11a01590e32880b912ffb22332ba2a23ea2e4a0b55d8a19852544fe4"
+        "baseHash": "19ac1c1f71f401faee792a7fa8f7cd645aac36801e98613963895e3818891501",
+        "overhangHash": "b87c6d0b838dc88dd450d934ee8a522930349ff044e1103c0939e96d48f95127"
       }
     },
     "taokaka": {
@@ -1763,7 +1472,7 @@
       "status": "approved",
       "locked": true,
       "backdrop": {
-        "mode": "auto",
+        "mode": "black-matte",
         "removeInteriorPockets": true,
         "edgeDecontam": true,
         "protectRects": [],
@@ -1785,26 +1494,7 @@
             0.44
           ]
         ],
-        "unmultGlowRegions": [
-          {
-            "x": 0,
-            "y": 0.04,
-            "w": 0.3,
-            "h": 0.82,
-            "hue": "warm",
-            "maxOpaque": 115,
-            "power": 1.12
-          },
-          {
-            "x": 0.72,
-            "y": 0.14,
-            "w": 0.28,
-            "h": 0.76,
-            "hue": "warm",
-            "maxOpaque": 115,
-            "power": 1.12
-          }
-        ]
+        "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
@@ -1829,8 +1519,8 @@
             "topPx": 0
           }
         },
-        "baseHash": "5ba05142da8ddd13d1de78f03265555a65ac4c7d3bb9a998121d53cc56521322",
-        "overhangHash": "c544eebfd5a1207bcf93b87892d26a8c94fcfd97683661d5e0f5bcb841f2870c"
+        "baseHash": "1975441a8019b9d353dc4d939a2025b58d54a69f9e587796aadbac455b9c1fbe",
+        "overhangHash": "893a5d1b80feb0fe5cec0e9a551318a87d9c90614ddfa735eecabf39e25ffbe0"
       }
     },
     "tager": {
@@ -1838,7 +1528,7 @@
       "status": "approved",
       "locked": true,
       "backdrop": {
-        "mode": "auto",
+        "mode": "black-matte",
         "removeInteriorPockets": true,
         "edgeDecontam": true,
         "protectRects": [],
@@ -1860,26 +1550,7 @@
             0.24
           ]
         ],
-        "unmultGlowRegions": [
-          {
-            "x": 0,
-            "y": 0.1,
-            "w": 0.34,
-            "h": 0.78,
-            "hue": "cool",
-            "maxOpaque": 125,
-            "power": 1.12
-          },
-          {
-            "x": 0.68,
-            "y": 0.1,
-            "w": 0.32,
-            "h": 0.78,
-            "hue": "cool",
-            "maxOpaque": 125,
-            "power": 1.12
-          }
-        ]
+        "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
@@ -1904,8 +1575,8 @@
             "topPx": 0
           }
         },
-        "baseHash": "1c72594b07865f0944f6581a69e95595b2705dfee0900ca3345a251de64e3ece",
-        "overhangHash": "d1e0d7fa821fc63a638130c6bd9da402fd8ef2cede9b0d53e768b8463ec0ae8b"
+        "baseHash": "6a5daf2d41be8a0608a8cbae968039d6310c38953078f0af6fa5357345dc69d3",
+        "overhangHash": "19f2d6f252adef2099853ec9567b8ec1babfbd8064636870dff77aa6799b2b67"
       }
     },
     "nu13": {
@@ -1982,8 +1653,8 @@
             "topPx": 0
           }
         },
-        "baseHash": "5aa1364ef92f5a7f9ebc3f7f92b56f58d949325559a1bdb023fa1b7253f0e8c6",
-        "overhangHash": "5e55eb44a2572e775401839a4b635f687a8bf4c0ec13a250e86c39ddfc1af72d"
+        "baseHash": "0ba83516f3b14d7d0ceb55fd90dd468380e95a39e6a08a9f12e1d42bced0632a",
+        "overhangHash": "206b003c0de56f6b1606e604d8509ecc7e2e90db26872f98b0a024b6c2904edc"
       }
     },
     "bang": {
@@ -1991,7 +1662,7 @@
       "status": "approved",
       "locked": true,
       "backdrop": {
-        "mode": "auto",
+        "mode": "black-matte",
         "removeInteriorPockets": true,
         "edgeDecontam": true,
         "protectRects": [],
@@ -2014,26 +1685,7 @@
             0.35
           ]
         ],
-        "unmultGlowRegions": [
-          {
-            "x": 0,
-            "y": 0.45,
-            "w": 0.25,
-            "h": 0.5,
-            "hue": "warm",
-            "maxOpaque": 115,
-            "power": 1.12
-          },
-          {
-            "x": 0.72,
-            "y": 0.22,
-            "w": 0.28,
-            "h": 0.62,
-            "hue": "warm",
-            "maxOpaque": 115,
-            "power": 1.12
-          }
-        ]
+        "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
@@ -2058,8 +1710,8 @@
             "topPx": 0
           }
         },
-        "baseHash": "4d11530fa7441859bd719186e42c4377be62ad0a0fdd98557dd2a410351bb80a",
-        "overhangHash": "a4b5de8fdac99c7690bc02c3f6c1fedf88dfd196e357027da0d07d131b187bea"
+        "baseHash": "66e770673ea40405a231ba882f818e5ddecf75243e9a51b270a27ea786cb70e4",
+        "overhangHash": "d4e0efef49145191fb19c4fac77d8aa4d675264d41a781ad4d11da09659bbdd4"
       }
     },
     "hakumen": {
@@ -2266,7 +1918,7 @@
       "status": "approved",
       "locked": true,
       "backdrop": {
-        "mode": "auto",
+        "mode": "black-matte",
         "removeInteriorPockets": true,
         "edgeDecontam": true,
         "protectRects": [],
@@ -2280,26 +1932,7 @@
             0.48
           ]
         ],
-        "unmultGlowRegions": [
-          {
-            "x": 0,
-            "y": 0.14,
-            "w": 0.28,
-            "h": 0.68,
-            "hue": "warm",
-            "maxOpaque": 115,
-            "power": 1.12
-          },
-          {
-            "x": 0.72,
-            "y": 0.36,
-            "w": 0.28,
-            "h": 0.44,
-            "hue": "warm",
-            "maxOpaque": 115,
-            "power": 1.12
-          }
-        ]
+        "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
@@ -2324,8 +1957,8 @@
             "topPx": 0
           }
         },
-        "baseHash": "eacf7fdbacf784eee96a894837d2882346047392f3f3797bdcd91a012d712873",
-        "overhangHash": "0ff1b5ab93e05230880f5d4d2563614b69e751f768c19d417c20a1ada0ef99b2"
+        "baseHash": "bf1128367fb94e7379042776ffe96333cea522b3621da409b815d212ee897352",
+        "overhangHash": "9e805b5635a68e23fd9ff78f96904607897041f14cbb723309872b1fa9c0143f"
       }
     },
     "chipp": {
@@ -2333,7 +1966,7 @@
       "status": "approved",
       "locked": true,
       "backdrop": {
-        "mode": "auto",
+        "mode": "black-matte",
         "removeInteriorPockets": true,
         "edgeDecontam": true,
         "protectRects": [],
@@ -2351,26 +1984,7 @@
             0.5
           ]
         ],
-        "unmultGlowRegions": [
-          {
-            "x": 0,
-            "y": 0.16,
-            "w": 0.32,
-            "h": 0.72,
-            "hue": "any",
-            "maxOpaque": 115,
-            "power": 1.12
-          },
-          {
-            "x": 0.66,
-            "y": 0.42,
-            "w": 0.34,
-            "h": 0.48,
-            "hue": "any",
-            "maxOpaque": 115,
-            "power": 1.12
-          }
-        ]
+        "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
@@ -2395,8 +2009,8 @@
             "topPx": 0
           }
         },
-        "baseHash": "7c8fec61f388f1c467f9bc26096b7cbb99f1ab33d672d0a68cb438841d97a7d9",
-        "overhangHash": "1ec2c97ec8e165aa31e335219093f8453400d1f43b176b75cc91ba55daa92989"
+        "baseHash": "582423f03499ed097bec52bf0807d7e126a3cfa856c724c746bcafcc664a879a",
+        "overhangHash": "d29924e19551e085f7c16ac69506a5f96da12bd7a0dca81e803d9ac46a6af3f5"
       }
     },
     "anji": {
@@ -2481,7 +2095,8 @@
             0.691,
             0.6
           ]
-        ]
+        ],
+        "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
@@ -2505,8 +2120,8 @@
             "topPx": 0
           }
         },
-        "baseHash": "6e3a2c92d280f0a6e8de05d87dcd4b50b834bf2e05a0b5c519ba4742833af543",
-        "overhangHash": "216d50f80709ab032a3da97d4ee0215dc828018dce535c91104f12fcc382bfa8"
+        "baseHash": "ba59fcdd495c22e624a1cced15656d40063d36416d1aedb22bb2dbd0e85669a0",
+        "overhangHash": "4e1469c91971a899cc071ee58196e8e3f8915c2e080dbd27b856588dd1180952"
       },
       "fullHash": "447e0a94fe8926127bba83ee5cb5378f6437ab55ca38b9f36e71b06e92c1186c",
       "headshotHash": "fceb22b1af5629866b9d007e6670a80d0a056fc81607d30aad835fc1bc6fc895"
@@ -2640,8 +2255,8 @@
             "topPx": 0
           }
         },
-        "baseHash": "ed429b51807fcb8249c2d1e2b751a9ba8f44d5d054a19640612934728289a15d",
-        "overhangHash": "ae2f86ef846e6f1124b16f9454358c4939ca73b8e1195f3af679cd9084cb77d8"
+        "baseHash": "572222c4c554fb79ae72f3ed5ed77411eb911f13045b18afec936ca834585412",
+        "overhangHash": "1c42f19278ad78eca17b281909403e702805fffc8366fdac247bfe1864058685"
       }
     },
     "baiken": {
@@ -2649,7 +2264,7 @@
       "status": "approved",
       "locked": true,
       "backdrop": {
-        "mode": "auto",
+        "mode": "black-matte",
         "removeInteriorPockets": true,
         "edgeDecontam": true,
         "protectRects": [],
@@ -2675,26 +2290,7 @@
             0.073
           ]
         ],
-        "unmultGlowRegions": [
-          {
-            "x": 0.65,
-            "y": 0.05,
-            "w": 0.35,
-            "h": 0.82,
-            "hue": "warm",
-            "maxOpaque": 115,
-            "power": 1.12
-          },
-          {
-            "x": 0,
-            "y": 0.15,
-            "w": 0.25,
-            "h": 0.42,
-            "hue": "warm",
-            "maxOpaque": 115,
-            "power": 1.12
-          }
-        ]
+        "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
@@ -2716,8 +2312,8 @@
             "topPx": 0
           }
         },
-        "baseHash": "9562795eb854c09b9c318e783381983552cdc2b702d5fbace9060ae302777740",
-        "overhangHash": "97d02803a0c41a5366b7568db5a1aa5d0249ff2159d855b9d0e7716ea5dba0de"
+        "baseHash": "270da21fbdd4ccc73449b4bdf9adb8fa19fcc1807ddde4d22c4a9a804998ab07",
+        "overhangHash": "454e8bea435ad604728a793cdcab1152eb7468485f94a0b694be7606fb0c85e9"
       },
       "fullHash": "3c029d0a1acfc4b1385c7a6b38d76e1c81eea9e82acfd7dabcf441e923f84c54",
       "headshotHash": "c1257f118073932e590beb19091fd9a5d36b4ce15b464d8db84939f4b9b1c7e7",
@@ -2728,7 +2324,7 @@
       "status": "approved",
       "locked": true,
       "backdrop": {
-        "mode": "auto",
+        "mode": "black-matte",
         "removeInteriorPockets": true,
         "edgeDecontam": true,
         "protectRects": [],
@@ -2742,17 +2338,7 @@
             0.62
           ]
         ],
-        "unmultGlowRegions": [
-          {
-            "x": 0.64,
-            "y": 0.24,
-            "w": 0.36,
-            "h": 0.56,
-            "hue": "green",
-            "maxOpaque": 125,
-            "power": 1.12
-          }
-        ]
+        "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
@@ -2831,8 +2417,8 @@
             }
           ]
         },
-        "baseHash": "66b3daaaa2ce5f14027464fc06b7d21d0b3c8c8351b6b14c55a53f81aaec8839",
-        "overhangHash": "fe0876954af7fff884e1195bbd856af4c8f5d921af444b93f8c579af74bd68b7"
+        "baseHash": "5a8e91b17f5bf060597d298ad2661c247063cf8d9625d78b77ada0c67ef1a8e3",
+        "overhangHash": "fbb2e09c5dd7f3b4da1ef25fbb1c03ebc2cf17898d8679303e264bcca66ad4bf"
       }
     },
     "ino": {
@@ -2840,7 +2426,7 @@
       "status": "approved",
       "locked": true,
       "backdrop": {
-        "mode": "auto",
+        "mode": "black-matte",
         "removeInteriorPockets": true,
         "edgeDecontam": true,
         "protectRects": [],
@@ -2859,26 +2445,7 @@
             0.68
           ]
         ],
-        "unmultGlowRegions": [
-          {
-            "x": 0,
-            "y": 0.3,
-            "w": 0.32,
-            "h": 0.42,
-            "hue": "any",
-            "maxOpaque": 115,
-            "power": 1.12
-          },
-          {
-            "x": 0.68,
-            "y": 0.38,
-            "w": 0.32,
-            "h": 0.48,
-            "hue": "any",
-            "maxOpaque": 115,
-            "power": 1.12
-          }
-        ]
+        "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
@@ -2903,8 +2470,8 @@
             "topPx": 0
           }
         },
-        "baseHash": "542750cc04441a53acc679d3e1a98f8b2b16fb6d5cae805610d0411215191d8c",
-        "overhangHash": "68cee87196701aaad8a1d345b40f6ec6107d484a946c94de5dc244ca790609ea"
+        "baseHash": "89330cccb8ba30a9ebc6bd5dd7347f711ebbb61f8430ae1e73fa4ad395a8b4b4",
+        "overhangHash": "1963a2110ba55cf519b68d5911e13f7fa2038abdafb9795721b13d52262f258f"
       }
     },
     "jacko": {
@@ -2993,7 +2560,7 @@
       "status": "approved",
       "locked": true,
       "backdrop": {
-        "mode": "auto",
+        "mode": "black-matte",
         "removeInteriorPockets": true,
         "edgeDecontam": true,
         "protectRects": [],
@@ -3011,26 +2578,7 @@
             0.34
           ]
         ],
-        "unmultGlowRegions": [
-          {
-            "x": 0,
-            "y": 0.1,
-            "w": 0.36,
-            "h": 0.54,
-            "hue": "cool",
-            "maxOpaque": 120,
-            "power": 1.12
-          },
-          {
-            "x": 0.68,
-            "y": 0.12,
-            "w": 0.32,
-            "h": 0.54,
-            "hue": "warm",
-            "maxOpaque": 115,
-            "power": 1.12
-          }
-        ]
+        "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
@@ -3109,8 +2657,8 @@
             }
           ]
         },
-        "baseHash": "0b318fd9a616e624843023ae8874c2900b31b71734d7add3035b10ccac498ec8",
-        "overhangHash": "7bbaea02f081a218f3e105c6cc6e0f30c6fddd62ffabcc1dd021dddb4c6680d3"
+        "baseHash": "a9ca39899ac6e8042695daf4302d88902db73efa5fce60b2786a7d271317f286",
+        "overhangHash": "da2d08544f533af76c413ccb06c0ad0f413606082b40b708f7423652230dd339"
       }
     },
     "zato1": {
@@ -3118,7 +2666,7 @@
       "status": "approved",
       "locked": true,
       "backdrop": {
-        "mode": "auto",
+        "mode": "black-matte",
         "removeInteriorPockets": true,
         "edgeDecontam": true,
         "protectRects": [],
@@ -3136,26 +2684,7 @@
             0.72
           ]
         ],
-        "unmultGlowRegions": [
-          {
-            "x": 0,
-            "y": 0.18,
-            "w": 0.3,
-            "h": 0.7,
-            "hue": "any",
-            "maxOpaque": 110,
-            "power": 1.12
-          },
-          {
-            "x": 0.72,
-            "y": 0.28,
-            "w": 0.28,
-            "h": 0.6,
-            "hue": "any",
-            "maxOpaque": 110,
-            "power": 1.12
-          }
-        ]
+        "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
@@ -3180,8 +2709,8 @@
             "topPx": 0
           }
         },
-        "baseHash": "652f2b2432aa04a6a1a85ee7a087299c00ae5a17712c75dc17acf1d8a1eecd3e",
-        "overhangHash": "4b76ea194f5a287dbafd7dd9758b0b6d5a8fdcb9e03e9d5756f8c2f2f873d5a7"
+        "baseHash": "074d120c1810d2985263b226e21206420a6be3d71a7748ae5fa69c3a31778781",
+        "overhangHash": "026c67d36cac9821d47e4bfe2350409be9af8b6d24bfb96193aaeb9117bda3b7"
       }
     },
     "goldlewis": {
@@ -3189,7 +2718,7 @@
       "status": "approved",
       "locked": true,
       "backdrop": {
-        "mode": "auto",
+        "mode": "black-matte",
         "removeInteriorPockets": true,
         "edgeDecontam": true,
         "protectRects": [],
@@ -3207,26 +2736,7 @@
             0.36
           ]
         ],
-        "unmultGlowRegions": [
-          {
-            "x": 0,
-            "y": 0,
-            "w": 0.64,
-            "h": 0.7,
-            "hue": "cool",
-            "maxOpaque": 120,
-            "power": 1.12
-          },
-          {
-            "x": 0,
-            "y": 0,
-            "w": 0.45,
-            "h": 0.72,
-            "hue": "green",
-            "maxOpaque": 120,
-            "power": 1.12
-          }
-        ]
+        "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
@@ -3251,8 +2761,8 @@
             "topPx": 0
           }
         },
-        "baseHash": "b7b48521eb238409f4406a3d68086c0a074f9708f1e96b8821492b08913b6167",
-        "overhangHash": "9d36d3c03ac1a684f6edb5d76b4a647ad99b0d203d2165ae712f778c277ef365"
+        "baseHash": "bab2175bc77bd37b16db1407114b69155ee46f742fd173031a16de8b691225e1",
+        "overhangHash": "09bf31ef3b406485e50bc23b87d8e7d0c2a6c2cd3636aced4d1d3d3dc7a7220d"
       }
     },
     "blanka": {
@@ -3294,17 +2804,7 @@
             0.928
           ]
         ],
-        "unmultGlowRegions": [
-          {
-            "x": 0,
-            "y": 0.36,
-            "w": 0.22,
-            "h": 0.54,
-            "hue": "cool",
-            "maxOpaque": 125,
-            "power": 1.15
-          }
-        ],
+        "unmultGlowRegions": [],
         "edgeFadeRegions": [
           {
             "x": 0,
@@ -3337,8 +2837,8 @@
             "topPx": 0
           }
         },
-        "baseHash": "e39813bb8946771716a060bac36828b13ae6b1689e35db9b60158c45b44cdd40",
-        "overhangHash": "93d9b67ee1f86eb39f991b614b2ee972ef64e2e1a45dee2400232f51fb632bc0"
+        "baseHash": "3817bb518f541ef637dfce87438fa0e9b74651760499ab7df272d9f36a331040",
+        "overhangHash": "16ee46a71ee18c1b40287d1ef835a73c5d5ef1447721edd8856bea29675dcc17"
       },
       "fullHash": "6d77700e89788b46ecba49f9f11a21093e1b4bcb897355bdcb9c4eb547417a23",
       "headshotHash": "ea18e68a8f8796249a3645c9708e6ee1b321d9ba519d0a2df855f982914a436f",
@@ -3359,17 +2859,7 @@
             0.5
           ]
         ],
-        "unmultGlowRegions": [
-          {
-            "x": 0.56,
-            "y": 0,
-            "w": 0.44,
-            "h": 0.36,
-            "hue": "warm",
-            "maxOpaque": 115,
-            "power": 1.15
-          }
-        ],
+        "unmultGlowRegions": [],
         "edgeFadeRegions": [
           {
             "x": 0.84,
@@ -3402,8 +2892,8 @@
             "topPx": 0
           }
         },
-        "baseHash": "aff34e40031d71a68587189ad1726468746030b651e9cd79ed5e5a253bafa107",
-        "overhangHash": "4af1d44d515591a01881151cda2f2deda92d69051e03361205359ba953c7f92d"
+        "baseHash": "1a11a1b3dc1bea36193599f27474196222bc3e76fb5520c9d8665c4f7fb52ce4",
+        "overhangHash": "ba559c67346247062404fe843ad02ebee860e007d530dfda225a0c36c9bbca92"
       },
       "fullHash": "c87c23b1a09dccc5f97b41d8f09136e06dbbe195c2337f9def80f5523c1aa779",
       "headshotHash": "7a0191fa2f468aac82b926cba8cc8e0cecbae4c467ff60a8886d59283bad92f1",
@@ -3424,17 +2914,7 @@
             0.515
           ]
         ],
-        "unmultGlowRegions": [
-          {
-            "x": 0,
-            "y": 0.3,
-            "w": 0.22,
-            "h": 0.58,
-            "hue": "warm",
-            "maxOpaque": 115,
-            "power": 1.15
-          }
-        ]
+        "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
@@ -3457,8 +2937,8 @@
             "topPx": 0
           }
         },
-        "baseHash": "256a2b4c622354d826f35f5c145b6c496938cdefb33f51b2625a8f6ac57732f7",
-        "overhangHash": "9bd0775c60ec6e35e5bf654410ea435e5d5cb58ec7b79014c210262db76a20ed"
+        "baseHash": "858ef34a6c66fedf0fb5537ba5781466575e8d6db07805ad5f1f39e763d228b0",
+        "overhangHash": "cee7243f9771cc28cfa9b57dd0cb47ba813f4f76770f2b2b7ae1823638233714"
       },
       "fullHash": "ffbf4ec48677ff8a174ce87b46d83a704ebe5b3f022e7d43c601c17a7d334480",
       "headshotHash": "cdfdd34008bd9c278406cbab180df427942555a499ccd720017ba5e253b83a33",
@@ -3491,35 +2971,7 @@
             0.82
           ]
         ],
-        "unmultGlowRegions": [
-          {
-            "x": 0,
-            "y": 0.16,
-            "w": 0.18,
-            "h": 0.6,
-            "hue": "any",
-            "maxOpaque": 115,
-            "power": 1.15
-          },
-          {
-            "x": 0.1,
-            "y": 0,
-            "w": 0.19,
-            "h": 0.13,
-            "hue": "any",
-            "maxOpaque": 115,
-            "power": 1.15
-          },
-          {
-            "x": 0.72,
-            "y": 0.08,
-            "w": 0.28,
-            "h": 0.46,
-            "hue": "any",
-            "maxOpaque": 115,
-            "power": 1.15
-          }
-        ]
+        "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
@@ -3569,8 +3021,8 @@
             }
           ]
         },
-        "baseHash": "6b6175caa9dc5378800f8de7fa88f1c3ed4749594535fc25508e3a2991b3b5cd",
-        "overhangHash": "dd0485ebebfd2c7de7c8ab42b44b94eff3e8fb5578411ac4db1ce2ee09165f13"
+        "baseHash": "b9043ec78023b4dd7d17d34c9f0e333fd773182511079979c94ec67e056c1c5e",
+        "overhangHash": "cc340fd66987173219bc0824bcf6615c32795940651f30ada273983573be4683"
       },
       "fullHash": "ea85dcdf65feebda24b31c575ad21f724fbae431ef4bf56357fdabf5675d1935",
       "headshotHash": "b2f8144bc6ce55ddbdfaab5bde0c8e86f636b7e94cbce6520c546ca4f83cc5d8",
@@ -3628,17 +3080,7 @@
             0.594
           ]
         ],
-        "unmultGlowRegions": [
-          {
-            "x": 0.68,
-            "y": 0.08,
-            "w": 0.32,
-            "h": 0.5,
-            "hue": "any",
-            "maxOpaque": 95,
-            "power": 1.15
-          }
-        ]
+        "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
@@ -3661,8 +3103,8 @@
             "topPx": 0
           }
         },
-        "baseHash": "af6ed55c3aed15b670de5bbc9d5c984b29f6fa60b0f8f2ad2a0aad8c16d44919",
-        "overhangHash": "56d59d9dd5938899425434e29e2d9b38a6c9098666b6e0efd9320df2a59c0f90"
+        "baseHash": "390d2d10ecb81dd78d409b10c5bb8f8e03ff84f6c2f7b3ebdefe8021e31ba570",
+        "overhangHash": "a17b36183ce68834ddcbfd792845265fab8a31d15a62e935c63af1fa497743d3"
       },
       "fullHash": "de3d5059a6487bd2d41fd369b042395da6f65f31facb61ca2e14e8cf875d90db",
       "headshotHash": "72d4b60c75961010d56fb9e8319c296e55be5f60c376ab00b685b6e2a9fc6ce2",
@@ -3727,26 +3169,7 @@
             0.77
           ]
         ],
-        "unmultGlowRegions": [
-          {
-            "x": 0,
-            "y": 0.06,
-            "w": 0.28,
-            "h": 0.84,
-            "hue": "cool",
-            "maxOpaque": 95,
-            "power": 1.15
-          },
-          {
-            "x": 0.76,
-            "y": 0.28,
-            "w": 0.24,
-            "h": 0.48,
-            "hue": "cool",
-            "maxOpaque": 95,
-            "power": 1.15
-          }
-        ]
+        "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
@@ -3769,8 +3192,8 @@
             "topPx": 0
           }
         },
-        "baseHash": "04da1ce09cc17cdf60479552fd8b825c36532910064f62c07a1e37e85e941c11",
-        "overhangHash": "fc54f447c8f944851531c6c508f5831428b30a5a81928a3db18d4503eaf37ee3"
+        "baseHash": "c2cd9b0799e126bef3d87e34a349abd01ad1c5325d2a54b9e82c0a40b6fbf984",
+        "overhangHash": "0a5cd0ea8b1f9aaf1d507b4c0541bdf8050451dc17eb7accd32bccf9f4b310c5"
       },
       "fullHash": "3d472d04e075133da64257f2e055014c3a57b2e2ed9fa263598ced8c7993b907",
       "headshotHash": "5a3d00035ed6b3f707f780fc8c712cf7127c2401ac5e953db5567534d9217c91",
@@ -3823,26 +3246,7 @@
             0.8
           ]
         ],
-        "unmultGlowRegions": [
-          {
-            "x": 0,
-            "y": 0.32,
-            "w": 0.22,
-            "h": 0.56,
-            "hue": "green",
-            "maxOpaque": 115,
-            "power": 1.15
-          },
-          {
-            "x": 0.72,
-            "y": 0.16,
-            "w": 0.28,
-            "h": 0.62,
-            "hue": "green",
-            "maxOpaque": 115,
-            "power": 1.15
-          }
-        ],
+        "unmultGlowRegions": [],
         "edgeFadeRegions": [
           {
             "x": 0,
@@ -3883,8 +3287,8 @@
             "topPx": 0
           }
         },
-        "baseHash": "bb57d501bdc955f2e7c0eb9e9fd2863630b5bc7ad1556c1f1fd497a2d4e8c3b0",
-        "overhangHash": "21fefaa1230c54cb9769566ce22410d0b5f3c77a9d288bca362a9272deb7ef71"
+        "baseHash": "85188e12017b002d10fb83d21c8e00f8b3bef73d0974f8644c98dac8aee3e4d5",
+        "overhangHash": "5b6a5993608d784fceb39f49e53619e7afff45d0ca8268c75f7643a63839baf8"
       },
       "fullHash": "edcbf26785a6bd8d2bd0661b40f963afa3885d30f02b36c8999c4fdcdd2f3822",
       "headshotHash": "e1c6bd1ed78f3e58dcff684909a67ee79b25981f039e0ed397e02a0b42f5f357",
@@ -3967,8 +3371,8 @@
             }
           ]
         },
-        "baseHash": "3cd68643f5169f3f54142e758386c5ddb3ff2513a9727be88fc611e7bc7be0e1",
-        "overhangHash": "220e9237ba55ea3133735d255ab17deed70d0b27b92608cc436d51e6473544df"
+        "baseHash": "af07a0d0e865d43feec21c9195c7fff1bf4446b8f9f3817a7fdc6666f4e87479",
+        "overhangHash": "b4037464206748fe6b6012b3d782109edbe918c3b473604fbc357778b77c5163"
       },
       "fullHash": "5fde996dd3b9f31ac4a340e737728187e4a18eb5065bdb51d6b0baf442d8081b",
       "headshotHash": "ab717de608d76fa6cf5f696dc3e431a28981dea7722a9345cfba63c4120dd4f5",
@@ -4024,26 +3428,7 @@
             0.254
           ]
         ],
-        "unmultGlowRegions": [
-          {
-            "x": 0,
-            "y": 0.22,
-            "w": 0.22,
-            "h": 0.54,
-            "hue": "any",
-            "maxOpaque": 105,
-            "power": 1.15
-          },
-          {
-            "x": 0.87,
-            "y": 0.38,
-            "w": 0.13,
-            "h": 0.16,
-            "hue": "any",
-            "maxOpaque": 110,
-            "power": 1.15
-          }
-        ],
+        "unmultGlowRegions": [],
         "edgeFadeRegions": [
           {
             "x": 0,
@@ -4077,8 +3462,8 @@
           },
           "excludePolys": []
         },
-        "baseHash": "d75875c3a228fe3890fda060b7226aabd0dde3d4f1397f5aae9f04c601c4eec8",
-        "overhangHash": "4746bf58025df88df84f153d3151c20632fe8367f654b37131ab9ca9f289feb4"
+        "baseHash": "061bae9e8a3d49bd62a84cb38ec5213deeb300ec486784757372185a9adb8e06",
+        "overhangHash": "ca4b8e94e2fe15f21c80eb918bc5ffddc574f094560a53681cac5959f02a2048"
       },
       "fullHash": "ba0ff3c0e39e8af598932181ceb0ddddaed63fa4a3241039a6d72fe6d2b3c9cc",
       "headshotHash": "74bd353dff963bdaa3f6f15038d1ebb8cef0809b96a80fbda6c05616d6e3cf07",
@@ -4090,7 +3475,7 @@
       "locked": true,
       "backdrop": {
         "mode": "black-matte",
-        "removeInteriorPockets": false,
+        "removeInteriorPockets": true,
         "edgeDecontam": true,
         "protectRects": [
           {
@@ -4159,7 +3544,8 @@
             0.71,
             0.56
           ]
-        ]
+        ],
+        "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
@@ -4183,8 +3569,8 @@
           },
           "excludePolys": []
         },
-        "baseHash": "ac060dea6320337843b30a57b21410183db553c6a5b9c3142b20e26216a9908e",
-        "overhangHash": "6ce66e60e41420cf5a07c9991fb4719097eb80b270884ac034cf18ada2fe3cbb"
+        "baseHash": "b87d6bd9bc291fe923ab0c277a0bd459949747e9d74724045e334b130cb79596",
+        "overhangHash": "63e683b5d1fc4f0a6e3cdbd819f628a03cef039ce2b5967c5abffae2a3934f93"
       },
       "fullHash": "302e649d1a788c4b2c5b6ce4e17c437b4e580c004c2fd38772f1e6714e0143d2",
       "headshotHash": "e4c95af0d54fa89fa4088b7d125b13b3dee8835b8f1812463e1ccffc0b9e677e",
@@ -4196,7 +3582,7 @@
       "locked": true,
       "backdrop": {
         "mode": "black-matte",
-        "removeInteriorPockets": false,
+        "removeInteriorPockets": true,
         "edgeDecontam": true,
         "protectRects": [
           {
@@ -4265,7 +3651,8 @@
             0.66,
             0.82
           ]
-        ]
+        ],
+        "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
@@ -4289,8 +3676,8 @@
           },
           "excludePolys": []
         },
-        "baseHash": "0396f588de68d63d3c8e4a8bf88e0768069d730e4dadb2debd8c04db9ee5eb82",
-        "overhangHash": "7895d55d3721ee69be13ac456304b8eb265a75cdc68e0a41bf50715650051909"
+        "baseHash": "52dea2da244abcf73ad61bf590bf976094e04e727754bc9ad9f07fc4b7fbaa5f",
+        "overhangHash": "814e44b7f4bc9f71dd45107788fb379cbddb32f86283f4a5f319482d3d9278fe"
       },
       "notes": "Mortal Kombat season custom fighter: Grandmaster Kuai Liang (Sub-Zero) in classic cobalt Lin Kuei ninja vest with Kori Blade and crystalline cryomancy spikes",
       "fullHash": "bc11eded401ef0ebce929680446278ef12190ca404a10b1eea1b8af2421d1f45",
@@ -4304,7 +3691,14 @@
         "mode": "black-matte",
         "removeInteriorPockets": true,
         "edgeDecontam": true,
-        "protectRects": [],
+        "protectRects": [
+          {
+            "x": 0.4,
+            "y": 0.15,
+            "w": 0.22,
+            "h": 0.1
+          }
+        ],
         "seedBgPoints": [
           [
             0.05,
@@ -4362,7 +3756,8 @@
             0.38,
             0.66
           ]
-        ]
+        ],
+        "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
@@ -4386,8 +3781,8 @@
           },
           "excludePolys": []
         },
-        "baseHash": "6506fcd591e030888c742d4899144e27d276c0b1a96c60f1f92613a1414098e6",
-        "overhangHash": "7f5fd00c111d5aff62f347cd5e3216e0a0102a99a7c496ac3afc7cc71c58fdf8"
+        "baseHash": "da400ac238f4fdf255073d0caf72ee4c9ceb1a66a48145984730632444a4a3e2",
+        "overhangHash": "6bec00e4020346f8a2bef062a26efb8f6cc7c3aa951f8e152500d6ace17e6e64"
       },
       "notes": "Mortal Kombat season custom fighter: Lord Raiden (God of Thunder) in iconic bamboo straw kasa hat, black cowl, glowing cyan eyes, white tunic and cobalt tabard with crackling lightning",
       "fullHash": "8aaf2a234f1c0d70d377cd0fb1e2a89930fb45dbb07553e69aec6071c2c04ec9",
@@ -4593,7 +3988,8 @@
             0.24,
             0.7
           ]
-        ]
+        ],
+        "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
@@ -4617,8 +4013,8 @@
           },
           "excludePolys": []
         },
-        "baseHash": "b57eb1627fb10ecaecf3392c0683df0263aa46b1d68a262e58c712dcd3f55364",
-        "overhangHash": "12b24ccef4734bd34de1ee1417adb41f47895ff01623bff25c7dabb74977b565"
+        "baseHash": "4506a8cec0fafde971f9935650f74498d6daf5a5d44cef676a8fda6ba38e6c3e",
+        "overhangHash": "0a2c0dca74f7932d0776e891be95e617b2d84ebc1a248c02630078b0d9e29593"
       },
       "notes": "Mortal Kombat season custom fighter: Sonya Blade with emerald headband, golden high ponytail, MK1 green-and-black Special Forces gear, and hot-magenta Energy Ring plasma arc",
       "fullHash": "884706ea5de45ddb137379c21a474648fce93b22fed2aae6bc1503722df21db6",
@@ -4816,7 +4212,8 @@
             0.14,
             0.88
           ]
-        ]
+        ],
+        "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
@@ -4840,8 +4237,8 @@
           },
           "excludePolys": []
         },
-        "baseHash": "5436fbaa87961dec72cdbba385dc6173fdbc6cdbc1531b48f50aec598f757217",
-        "overhangHash": "2f6d10cc34a4b190337590c2f7a0b61c4d021a0bcdc4647a04e54f8d234aa359"
+        "baseHash": "f01620b5859442528fe4bea674e0aea24691ca91ec6c4fc0fe3a2db3bb11c3fe",
+        "overhangHash": "9ad8a21479198398ce067badfef68b45369758dce871d234962d9cc8b7726920"
       },
       "notes": "Street Fighter season custom fighter: Rose, Italian Soul Power mystic with magenta-gold embroidered attire, glowing tarot card, and violet-gold electrified Soul Scarf",
       "fullHash": "3819230f67e01cb5bd4edb1cb191fcaf6784018d975ef3f9f6fac998edc8e733",
@@ -4853,7 +4250,7 @@
       "locked": true,
       "backdrop": {
         "mode": "black-matte",
-        "removeInteriorPockets": false,
+        "removeInteriorPockets": true,
         "edgeDecontam": true,
         "protectRects": [
           {
@@ -4926,7 +4323,8 @@
             0.1,
             0.88
           ]
-        ]
+        ],
+        "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
@@ -4950,8 +4348,8 @@
           },
           "excludePolys": []
         },
-        "baseHash": "5c135e98be09beb09b0a6c52ca1adc19eace6a77edd8f50d1c96961a6f256204",
-        "overhangHash": "f18dacd13597a920cf7b1ef031f936c59060f1188ec332f79a1db56a1b306c1e"
+        "baseHash": "6e93e51df06ef7f4b2a3558283451e8c089f6523c5caef4c6b308e1dbd66277a",
+        "overhangHash": "49d6666df0259e3ead713b69e8f38bed7032747b8c190e13b32d266843e0bab7"
       },
       "notes": "Guilty Gear Strive season custom fighter: Slayer, aristocratic vampire gentleman in tailored crimson-charcoal suit with monocle, swirling crimson cape, bats, and fiery Pilebunker fist",
       "fullHash": "d3ea723382cf14832f2a52a5a51ca759c1c26443fe3c40e1e56a33cd2272df3c",
@@ -4963,7 +4361,7 @@
       "locked": true,
       "backdrop": {
         "mode": "black-matte",
-        "removeInteriorPockets": false,
+        "removeInteriorPockets": true,
         "edgeDecontam": true,
         "protectRects": [],
         "seedBgPoints": [
@@ -5023,7 +4421,8 @@
             0.12,
             0.88
           ]
-        ]
+        ],
+        "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
@@ -5047,8 +4446,8 @@
           },
           "excludePolys": []
         },
-        "baseHash": "61d13858052424e351e184538d7d9d08a090920735062006d422ecaaffc15aac",
-        "overhangHash": "eef802801ae28f1ae5c61200ddcf40c0243b5ca14f1675fc0ba1bf5ea82b8dcb"
+        "baseHash": "a297b0f8eeeacc2f464dd8fcd8975f398ec8d2e707a2d02d9ad106e8636d9859",
+        "overhangHash": "2e1ba0dddcf81091f83f4d8a1fd117a2e1033143a27bdf81091e52d9401e3d09"
       },
       "notes": "BlazBlue season custom fighter: Makoto Nanaya, energetic beastkin squirrel brawler with fluffy auburn ears and tail, academy bolero, brass tonfas, and golden Impact Drive burst",
       "fullHash": "cfcbe0c9760464678f941d0edef2cccbacb58e15f0730e0f400234306bb9867c",
@@ -5060,81 +4459,35 @@
       "locked": true,
       "backdrop": {
         "mode": "black-matte",
-        "removeInteriorPockets": false,
+        "removeInteriorPockets": true,
         "edgeDecontam": true,
-        "protectRects": [
-          {
-            "x": 0.52,
-            "y": 0.3,
-            "w": 0.08,
-            "h": 0.08
-          },
-          {
-            "x": 0.48,
-            "y": 0.37,
-            "w": 0.08,
-            "h": 0.07
-          },
-          {
-            "x": 0.28,
-            "y": 0.44,
-            "w": 0.28,
-            "h": 0.24
-          },
-          {
-            "x": 0.28,
-            "y": 0.73,
-            "w": 0.22,
-            "h": 0.06
-          },
-          {
-            "x": 0.34,
-            "y": 0.78,
-            "w": 0.14,
-            "h": 0.06
-          }
-        ],
+        "protectRects": [],
         "seedBgPoints": [
           [
-            0.05,
-            0.05
+            0.04,
+            0.04
           ],
           [
-            0.95,
-            0.05
+            0.96,
+            0.04
           ],
           [
-            0.05,
-            0.95
+            0.04,
+            0.96
           ],
           [
-            0.95,
-            0.95
-          ],
-          [
-            0.22,
-            0.26
-          ],
-          [
-            0.16,
-            0.62
-          ],
-          [
-            0.84,
-            0.44
-          ],
-          [
-            0.78,
-            0.72
+            0.96,
+            0.96
           ]
-        ]
+        ],
+        "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
-        "x": 348,
-        "y": 100,
-        "w": 384,
-        "h": 480
+        "x": 316,
+        "y": 6,
+        "w": 394,
+        "h": 492
       },
       "popout": {
         "enabled": true,
@@ -5151,12 +4504,12 @@
           },
           "excludePolys": []
         },
-        "baseHash": "0d20bf09fdb4e7c609a071455c19d807ae57ac86f0cb2b9db19bc06e3d125b27",
-        "overhangHash": "60215500e2bc1b5d13a12d6010359b4e0e322ccdec291742e0610b8bbbd8f0ff"
+        "baseHash": "7e72a6d30f0b90c3ac301c08156fd9c43fb0c4bbd3647e35670d7d32c2431f12",
+        "overhangHash": "5c55a87e96dcd428acc10e9879f44d9da5c40cf5878ae063b3901fe4214846ba"
       },
       "notes": "Mortal Kombat season custom fighter: Baraka, ferocious Tarkatan mutant warrior with twin crossed steel forearm blades, spiked pauldrons, and blazing crimson-gold slash arcs",
-      "fullHash": "bdf2ec2b80db91b954869c56d8dea6e231d6cb30628adb93fde3a59cb811f88e",
-      "headshotHash": "44da3d747c578ed7bf77b1122f26ea75e95b96c036d16bf75ce0cfad86f16f25"
+      "fullHash": "327007cbde0e0c4482b77ac07003bc36488cb34291d68a55af005baebb645c10",
+      "headshotHash": "62c6d9ea29913f4f098a34247b2f990851fd33798e7fa1b7b3802b6df9513cef"
     },
     "laura": {
       "sourcePath": "public/assets/portraits/photos/laura.webp",
@@ -5164,7 +4517,7 @@
       "locked": true,
       "backdrop": {
         "mode": "black-matte",
-        "removeInteriorPockets": false,
+        "removeInteriorPockets": true,
         "edgeDecontam": true,
         "protectRects": [
           {
@@ -5255,7 +4608,8 @@
             0.12,
             0.78
           ]
-        ]
+        ],
+        "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
@@ -5279,8 +4633,8 @@
           },
           "excludePolys": []
         },
-        "baseHash": "c81893a31b3e7c9b5fac0c61f55f63c62d10faaaf643031ad3a55bd82486124c",
-        "overhangHash": "36ee9c68bc000a9f7efa88739cc753775ce319d392b9b9731ac42d4dde646781"
+        "baseHash": "034fc9b3d721642363e279e5713b02168ae7e0c7580e4425708d72bd9287274b",
+        "overhangHash": "1ed3d74cae44fa5b9b9e1456862fb8bcb9af0382597719c703ad7a08278e9074"
       },
       "notes": "Street Fighter season custom fighter: Laura Matsuda, athletic Brazilian Matsuda Jiu-Jitsu grappler with shaved undercut wavy brunette hair, green-and-yellow grappling attire, and crackling gold-teal Bolt Charge lightning",
       "fullHash": "f257f6e160c5932d9d88cbf1edd304b4928118ce3ccb99154d7e6dc1e33f52d5",
@@ -5461,8 +4815,8 @@
           },
           "excludePolys": []
         },
-        "baseHash": "a4d2121b413aa76f8cd8bbdb12bbdc7de6b2ff7affec2ecfd2a90f867634aa3d",
-        "overhangHash": "c84014418956353de092156b7bd1da996e62ddeb3684a958548bd2b0f8d0eeaa"
+        "baseHash": "77e388c941f5fb6560a6f1099689dc9179a733ceaabbf6d2eb72be07d53f82ef",
+        "overhangHash": "a41cf15d7a036840f169a0358bcc580119641ae97f00b671366b88c26f333088"
       },
       "notes": "Street Fighter season custom fighter: Gouken, grandmaster of the Fist of Nothingness with flowing white beard, oversized wooden prayer beads, and azure Denjin Hadoken palm-thrust lightning",
       "fullHash": "7abd96ced86a15e1f99f0bb333d2149542adf28111b108e70a599ad00cf96f84",
@@ -5476,7 +4830,14 @@
         "mode": "black-matte",
         "removeInteriorPockets": true,
         "edgeDecontam": true,
-        "protectRects": [],
+        "protectRects": [
+          {
+            "x": 0.4,
+            "y": 0.72,
+            "w": 0.22,
+            "h": 0.18
+          }
+        ],
         "seedBgPoints": [
           [
             0.05,
@@ -5519,8 +4880,8 @@
           },
           "excludePolys": []
         },
-        "baseHash": "9b893331fa98fb2d9648ce30365002d5aeafe9b8fd3f8d3c44a75ca38c81c927",
-        "overhangHash": "ace7a58b5b43ce735cc45d761562d8f3dd5915d8daad8520a85e706dffa39806"
+        "baseHash": "c0405de2e9e5fcad0e4d43ee298f29633da070f7b2625e6e4383bfa88d860cb0",
+        "overhangHash": "00eeb688ffbc130ea0506f8e3fc295a1f0257d76c6503884aaba0d66e25db1e9"
       },
       "notes": "Mortal Kombat season custom fighter: Kenshi, blindfolded telekinetic samurai swordsman with crimson blindfold tails, tactical black-and-crimson armor, and spectral cyan Sento katana waves",
       "fullHash": "7a29133754772f7f13018d4656e5dbbfb6f62143cb926027e82b0046f0fc3880",
@@ -5577,8 +4938,8 @@
           },
           "excludePolys": []
         },
-        "baseHash": "b5fdaac4a12458fd19001cdadb337b8b36c3f0585ff70ad73411323d7b99c20e",
-        "overhangHash": "bbe4999a79870bad7bc81e860eba5548fdfb9ac967aae8d3ec8bca262bb71f64"
+        "baseHash": "115f66684828a97d413e9e03850cadef3f0c0c9fdc7c0d8dbf06458b5d00e584",
+        "overhangHash": "53c0816d90e0b0ff81923f94a7cb88c500b71a4aea36d1d80582b6de0dedca3f"
       },
       "notes": "Mortal Kombat season custom fighter: Kitana, Edenian princess in royal cobalt-blue and silver armor wielding twin razor-edged steel war fans with swirling cyan-silver wind blades",
       "fullHash": "c0f222191b6abe5344afd1ba8d9b22587a9d62f97fc9692da84441ba20d41c86",
@@ -5635,8 +4996,8 @@
           },
           "excludePolys": []
         },
-        "baseHash": "a313830dd9af3bb230594762f86a38f2d979e7ae8741815aec15f111d2f82747",
-        "overhangHash": "63190847b1866fe3abdca16806dd7cdd32de62859a763271304f615bf8bf820a"
+        "baseHash": "52236d84d3df60e346d6328ecb9d785fe403dd409598b079fdd70e147671c082",
+        "overhangHash": "66a565a06e3932a6a74e23076a10263d522cf669178f8cad3ed3670231260ac1"
       },
       "notes": "BlazBlue season custom fighter: Mai Natsume, violet-haired lancer in white-and-cobalt hooded tunic lunging with Gallia Sphyra spear and crimson-gold Variable Arts energy streaks",
       "fullHash": "470d73bf5718fa6856957ec3dd3b8258cf16c0ce7ade7cfb2081c75045c3b3ef",
@@ -5693,8 +5054,8 @@
           },
           "excludePolys": []
         },
-        "baseHash": "a521a52cc0cb335e5f3ed595fbd2d6a51ac934345e6f1a488b780be35a307409",
-        "overhangHash": "9129fe716d0a7990b40fbed9df999387737a0d8fb98138c2b48741f51824c787"
+        "baseHash": "6cd59ee7284661bcb0a0afdfba5efe904d8600a1bb7261eabdac87282de21f47",
+        "overhangHash": "614d718dbd37b5833b1d133ff76f49fa341736a59d4031b1bbda86ceb649d7da"
       },
       "notes": "Street Fighter season custom fighter: Urien, towering bronze-skinned titan summoning a blazing translucent golden Aegis Reflector geometric barrier and golden lightning arcs",
       "fullHash": "735350bd3de151bb960d0940500847539940590aab2b22bbe905989a7bbd7c3f",
@@ -5711,30 +5072,30 @@
         "protectRects": [],
         "seedBgPoints": [
           [
-            0.05,
-            0.05
+            0.04,
+            0.04
           ],
           [
-            0.95,
-            0.05
+            0.96,
+            0.04
           ],
           [
-            0.05,
-            0.95
+            0.04,
+            0.96
           ],
           [
-            0.95,
-            0.95
+            0.96,
+            0.96
           ]
         ],
         "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
-        "x": 320,
-        "y": 168,
-        "w": 384,
-        "h": 480
+        "x": 329,
+        "y": 0,
+        "w": 394,
+        "h": 492
       },
       "popout": {
         "enabled": true,
@@ -5751,12 +5112,12 @@
           },
           "excludePolys": []
         },
-        "baseHash": "a97c4f010b97ed8b60d0dda8a01774c0fc9e67497a5a3079c483b11c183a0e59",
-        "overhangHash": "c980f1e25291e9797a691424aef2a4327269aa245d63ac3f2304cd5b32b2b9db"
+        "baseHash": "e3260359727b1ac5eee5a390f1a90207fc2c9f8e277b7542b5bc0b655074a0e9",
+        "overhangHash": "a3429899f2e033d155b79d842ceb16d370061df5ff96e556bf6ca64b380c4f3c"
       },
       "notes": "BlazBlue season custom fighter: Rachel Alucard, gothic blonde twin-tail vampire noblewoman wielding parasol Nago amidst Silpheed wind gusts and violet lightning arcs",
-      "fullHash": "0fa0dc940469fa3b1620f64b5cdd492c9841a47c6d53508080bd4f47c54ced51",
-      "headshotHash": "56ddd03aa31fda934f8c89016b55bb006ff13364e83a67e9fd0c4f899b616fa6"
+      "fullHash": "2ea6d849a7d05151091fbee4bc24c507ae6ba3954123403b6f5c8c737b982303",
+      "headshotHash": "0ef642f621e1c4f598aaac83dca5dd34bc522679e0d0ea186db0c6b93a56f258"
     },
     "axbattler": {
       "sourcePath": "public/assets/portraits/photos/axbattler.webp",
@@ -5953,8 +5314,8 @@
           },
           "excludePolys": []
         },
-        "baseHash": "3f6e3fb9d8affeb2f186db9944cb439dd0f93367ef1ef2cb5fcc74c520b958ae",
-        "overhangHash": "c6d9ece86bb6e8efbf75e8fa311d1f490bf6a40b84a6fd6ae5497c0c27e8b912"
+        "baseHash": "e56a6e2e42a312201d58f86cba49ba3b2258b361d518f44157540202ce071278",
+        "overhangHash": "0cc909c22a78d9fbdb35c2b244646da638771747ccb5a440774e2a4df17d3538"
       },
       "notes": "Golden Axe (1989) canonical Gilius Thunderhead: horned Viking helmet, whipping braided white beard, emerald tunic & foreshortened notched double battle-axe amid electric cyan thunderbolts",
       "fullHash": "233fa2a87decffec53d68b5881a7ae351ed0527c7714c4011e436c7fb8088828",
@@ -6015,8 +5376,8 @@
           },
           "excludePolys": []
         },
-        "baseHash": "4fc4ef8110569eb8844a542fc31e095a0a1befe9a80e7ee974d35fb9ffcedd87",
-        "overhangHash": "63d9cc2581b4e3eff862b6d54f78c3fa29da594725003b87149d7c46a9f53d06"
+        "baseHash": "7c038bcd10ef21e27985ef638f6d6a4dc7b98ee324254f64f7798942d4284c7e",
+        "overhangHash": "cd0b553383ce34df82cf929044caba32f63f44e9e86acb82da43ad23cad8d183"
       },
       "notes": "Golden Axe (1989) canonical Death Adder: bull-horned iron warlord helmet, spiked pauldrons & whipping crimson sash smashing forward with the blazing solid-gold Golden Axe",
       "fullHash": "7653bf150bbbd34fefe1fab4e2937e3ff4d352f9ba70816fd67004535aac8458",
@@ -6028,7 +5389,7 @@
       "locked": true,
       "backdrop": {
         "mode": "black-matte",
-        "removeInteriorPockets": false,
+        "removeInteriorPockets": true,
         "edgeDecontam": true,
         "protectRects": [],
         "seedBgPoints": [
@@ -6081,8 +5442,8 @@
           },
           "excludePolys": []
         },
-        "baseHash": "a6ac20921df6f66db3f35ade6b905033273d715504a5e2343054bc6f9c92deeb",
-        "overhangHash": "8bfc11db049d7b61988d9854ff5bc8c382d14d567cf7a8505be1c685fdb24479"
+        "baseHash": "5baf008472221f41984c3b63b642ae86111dc3d82f0845dc6137f7b432e36238",
+        "overhangHash": "ae0b1fb72df3da65d569fc4ef1ae0e6b013c584a1bf52c801bf11fe3578bdcbc"
       },
       "notes": "Final Fight fighter: Mike Haggar, musclebound pro-wrestler mayor mid Double Lariat with golden impact shockwaves",
       "fullHash": "a68066303af093ae4e92297a7d4eff75701445d2a4528868122b39c3af531e6d",
@@ -6230,75 +5591,35 @@
       "locked": true,
       "backdrop": {
         "mode": "black-matte",
-        "removeInteriorPockets": false,
+        "removeInteriorPockets": true,
         "edgeDecontam": true,
         "protectRects": [],
         "seedBgPoints": [
           [
-            0.05,
-            0.05
+            0.04,
+            0.04
           ],
           [
-            0.95,
-            0.05
+            0.96,
+            0.04
           ],
           [
-            0.05,
-            0.95
+            0.04,
+            0.96
           ],
           [
-            0.95,
-            0.95
-          ],
-          [
-            0.16,
-            0.46
-          ],
-          [
-            0.8,
-            0.34
-          ],
-          [
-            0.76,
-            0.52
-          ],
-          [
-            0.32,
-            0.44
-          ],
-          [
-            0.5,
-            0.93
-          ],
-          [
-            0.154,
-            0.508
-          ],
-          [
-            0.186,
-            0.508
-          ],
-          [
-            0.217,
-            0.508
-          ],
-          [
-            0.248,
-            0.508
-          ],
-          [
-            0.279,
-            0.508
+            0.96,
+            0.96
           ]
         ],
         "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
-        "x": 355,
-        "y": 65,
-        "w": 360,
-        "h": 450
+        "x": 160,
+        "y": 120,
+        "w": 420,
+        "h": 525
       },
       "popout": {
         "enabled": true,
@@ -6309,18 +5630,18 @@
           "featherPx": 18,
           "organicFade": true,
           "edgeFeather": {
-            "leftPx": 8,
-            "rightPx": 8,
+            "leftPx": 10,
+            "rightPx": 10,
             "topPx": 0
           },
           "excludePolys": []
         },
-        "baseHash": "1ae0600d2f586212bb8c5ca6882440a6334f4bad48ff3a49f8145196c18e369d",
-        "overhangHash": "30b315484e26af6f7919ddf6b54ec6a05212e679b32359696c365f30a7163626"
+        "baseHash": "fa5513aeadfd8bbfe13ba7c2c7edaf2775769593c196f7f19815de1c4341446d",
+        "overhangHash": "8fab94b0ff59dd66fae03699a9f66f4c159a5daffd44d73a241f2178a0c09b1d"
       },
       "notes": "Final Fight fighter: Maki Genryusai, Bushinryu kunoichi in crimson tunic crossing twin tonfas in fiery golden wind arcs",
-      "fullHash": "aed7fe81f20402879eeb8f920224b68d8b22f3314232dc9283f50a2556037c29",
-      "headshotHash": "eeef7d9c94fd3a3cc733e6ee519b8e6e5b975adc311378bb3c0cc1da17323537"
+      "fullHash": "f8274f87be48a877215ed08907892a92b9bdc6c31f8378f3339fa86d52355b5b",
+      "headshotHash": "b47b58ef0aff80e7302f429b1f6fb9cb43b75cc48298bcd7a7af3506a3dca7d7"
     },
     "poison": {
       "sourcePath": "public/assets/portraits/photos/poison.webp",
@@ -6477,7 +5798,7 @@
       "locked": true,
       "backdrop": {
         "mode": "black-matte",
-        "removeInteriorPockets": false,
+        "removeInteriorPockets": true,
         "edgeDecontam": true,
         "protectRects": [
           {
@@ -6571,8 +5892,8 @@
           },
           "excludePolys": []
         },
-        "baseHash": "d506f070ae4249e75676e32231f5053c7a0a4c2ecd6646e7a591e273cf354c3f",
-        "overhangHash": "a583c0d5c0dc6d2e4c81372a8a5f72b57debb7caa2af773163793d2870894e47"
+        "baseHash": "d600c4b5ababdbb59741501afc70674ab568929d277925fb261152255f6c1baa",
+        "overhangHash": "0a53a1f351fd3b82d7a4a1bca11ec3ec4356c308a41872710858115f19d916cb"
       },
       "notes": "Final Fight fighter: Abigail, towering spiky black hair and maple-leaf face paint, tire pauldrons, launching blazing V8 haymaker",
       "fullHash": "3a4cdc81df66d28ce74b8275ae7a4478afed8caa76fe710c50a02d604abdb6b3",
@@ -6744,56 +6065,35 @@
       "locked": true,
       "backdrop": {
         "mode": "black-matte",
-        "removeInteriorPockets": false,
+        "removeInteriorPockets": true,
         "edgeDecontam": true,
-        "protectRects": [
-          {
-            "x": 0.24,
-            "y": 0.75,
-            "w": 0.16,
-            "h": 0.2
-          },
-          {
-            "x": 0.58,
-            "y": 0.75,
-            "w": 0.18,
-            "h": 0.2
-          }
-        ],
+        "protectRects": [],
         "seedBgPoints": [
           [
-            0.05,
-            0.05
+            0.04,
+            0.04
           ],
           [
-            0.95,
-            0.05
+            0.96,
+            0.04
           ],
           [
-            0.05,
-            0.95
+            0.04,
+            0.96
           ],
           [
-            0.95,
-            0.95
-          ],
-          [
-            0.5,
-            0.94
-          ],
-          [
-            0.7,
-            0.65
+            0.96,
+            0.96
           ]
         ],
         "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
-        "x": 360,
-        "y": 40,
-        "w": 360,
-        "h": 450
+        "x": 465,
+        "y": 12,
+        "w": 420,
+        "h": 525
       },
       "popout": {
         "enabled": true,
@@ -6804,18 +6104,18 @@
           "featherPx": 18,
           "organicFade": true,
           "edgeFeather": {
-            "leftPx": 8,
-            "rightPx": 8,
+            "leftPx": 10,
+            "rightPx": 10,
             "topPx": 0
           },
           "excludePolys": []
         },
-        "baseHash": "45fbfac8e5f5a84e5d7b95fc450ce3552e4e7a0bc80445705aca4784f071d5cc",
-        "overhangHash": "f6acd0c9fb964c8375dd28be093c6f57af6856b5627f4c658a508867690322b2"
+        "baseHash": "376d80e4757055af1a06c4d17dbb2e9bd41bf2ce3f80af4ad3a60dd579ff5f53",
+        "overhangHash": "091ca2df31fd9ebb7d3c8edb6fa2867185babb220742ec95052a1d7ad2cb3693"
       },
       "notes": "Final Fight fighter: Rolento, Red Beret tactician gripping straight steel combat rod and tossing glowing proximity mines",
-      "fullHash": "226c0df8e7883ec06ffb5473e8c52c4f219dad9b77479999f137bb6500ffe7fe",
-      "headshotHash": "0a1b026a983a2d589cdeb30d602ab3b8b2cdb1c905c783e8a7dcaeb1ec0741e5"
+      "fullHash": "2416f405fa177e1d19a1dc48dfcd26cd86b84c3d41d1522d5a5c1e71bdf9bac1",
+      "headshotHash": "2be9b3f9fd62181f9eb1b332120ab2cd816f7cef4b850d6087de1662dcdad92f"
     },
     "axel": {
       "sourcePath": "public/assets/portraits/photos/axel.webp",
@@ -6823,7 +6123,7 @@
       "locked": true,
       "backdrop": {
         "mode": "black-matte",
-        "removeInteriorPockets": false,
+        "removeInteriorPockets": true,
         "edgeDecontam": true,
         "protectRects": [],
         "seedBgPoints": [
@@ -6868,8 +6168,8 @@
           },
           "excludePolys": []
         },
-        "baseHash": "dbd5d8f2cdf9e643285c529dadc212d5e1a534c70445ed04ca50b5469dbb4bbe",
-        "overhangHash": "1979082de6ddc926d7905d62b0e31161a030bd5fdbf79cecfc4b0188b8f7927b"
+        "baseHash": "495eecd2fcbec936b3f66e9ab06bd9fcf1d901f4b8c7027de7f2d5380a276d2d",
+        "overhangHash": "79cdbc45cfc3df68fc44425ed30ade3191b5057bb9c8b52cf89bab54eb596e0f"
       },
       "notes": "Streets of Rage fighter: Axel Stone Grand Upper fire-arc",
       "fullHash": "fc4faffc8d3651e388ad0239e28455a996b6fa644a5cefaa3c6695235ff3aba5",
@@ -6881,7 +6181,7 @@
       "locked": true,
       "backdrop": {
         "mode": "black-matte",
-        "removeInteriorPockets": false,
+        "removeInteriorPockets": true,
         "edgeDecontam": true,
         "protectRects": [],
         "seedBgPoints": [
@@ -6930,8 +6230,8 @@
           },
           "excludePolys": []
         },
-        "baseHash": "570426353c283b43cff54e1c96674e25a019b20056bab54212919a2b4b897a4e",
-        "overhangHash": "ab6c0a3cc42c0d972917b9e6ca8a656876f7a6308b2fb5d86af38a569c3e174f"
+        "baseHash": "2e91be37071ebaa7bfdb1483c68a60b2aa44eef7960f47cc17959c1acda975af",
+        "overhangHash": "505fd4aee659020354c554d0e526e691828a6ef5470d482706dc351b08fd1f4f"
       },
       "notes": "Streets of Rage fighter: Blaze Fielding Kikou crescent kick",
       "fullHash": "09bfabaa35005df95c4803d9694930b08181279e33915fb9bab8f8531127f074",
@@ -7008,7 +6308,7 @@
       "locked": true,
       "backdrop": {
         "mode": "black-matte",
-        "removeInteriorPockets": false,
+        "removeInteriorPockets": true,
         "edgeDecontam": true,
         "protectRects": [],
         "seedBgPoints": [
@@ -7061,8 +6361,8 @@
           },
           "excludePolys": []
         },
-        "baseHash": "452ec9f4e89fae6c711739f604e515d99ac1962f27049c7a062ad84d8b642e3b",
-        "overhangHash": "d8c1640718e4fef27135214e191d7f47ddb4a318724a5f9c8b39d03a03db1e23"
+        "baseHash": "1c411926d3b23265f0be9b6662694a5d58954bdf5e75b6a75c05ea6197bc1820",
+        "overhangHash": "220cf30ae6408ea724cf9a47cd001530373cfae6571b697320d68ab15e5c67e6"
       },
       "notes": "Streets of Rage fighter: Max Thunder electrified shoulder tackle",
       "fullHash": "bbb1dfca666148b25dec9219b4ef0a12642b5197b23508600a0ec22db6fbd73a",
@@ -7161,7 +6461,7 @@
       "locked": true,
       "backdrop": {
         "mode": "black-matte",
-        "removeInteriorPockets": false,
+        "removeInteriorPockets": true,
         "edgeDecontam": true,
         "protectRects": [],
         "seedBgPoints": [
@@ -7210,8 +6510,8 @@
           },
           "excludePolys": []
         },
-        "baseHash": "e8eedb6e27ff9099b33b05908e0136500fa75f5ad0ebd6758ee4e291d3b528a2",
-        "overhangHash": "64241026e0d8824b2af8798cc1c5b034cf8645464c9895c9ca58e09853957179"
+        "baseHash": "93c5a85799db04ad519db828fb291b8ac170c5dc95defd448d5d3eca1d90c390",
+        "overhangHash": "15bdee803c7ad7a45a33cc380ff87ff67c4ba08fff3a92883c9926efce6d89b9"
       },
       "notes": "Streets of Rage fighter: Roo boxing kangaroo dropkick",
       "fullHash": "6a283f79df8d3dc1034c4a7061a06f5e6490f7c6d9860a22bfefc82155779b1b",
@@ -7223,7 +6523,7 @@
       "locked": true,
       "backdrop": {
         "mode": "black-matte",
-        "removeInteriorPockets": false,
+        "removeInteriorPockets": true,
         "edgeDecontam": true,
         "protectRects": [
           {
@@ -7297,8 +6597,8 @@
           },
           "excludePolys": []
         },
-        "baseHash": "3570c900b430d57650535ce2c0dc240b1d6f0941d96d7f1a63f1dc13edb173ee",
-        "overhangHash": "c8d599a1c8c71397e291826e36aef7104e15fb572b55db43e2df8531ab615a67"
+        "baseHash": "f6a964bda1cea0aceea154d40fe42ed0ceee37332ed11bf4938fe27db252168d",
+        "overhangHash": "1a2feda00c02b070af54c6ec5f2cc48fd53a2c52d335ebcaa4a97ae9a3a87b03"
       },
       "notes": "Streets of Rage fighter: Ash leather biker overcharge",
       "fullHash": "50a07730aebf09c7adbde44b357456d4fc410d21aacb8ba0987b8df4662554a8",
@@ -7310,7 +6610,7 @@
       "locked": true,
       "backdrop": {
         "mode": "black-matte",
-        "removeInteriorPockets": false,
+        "removeInteriorPockets": true,
         "edgeDecontam": true,
         "protectRects": [
           {
@@ -7386,8 +6686,8 @@
           },
           "excludePolys": []
         },
-        "baseHash": "69c2c647e08f1fb03eaddcd8e959342e8e649d39d11fc0373d5693a4d8385fc9",
-        "overhangHash": "dff359a97e8246deb66a22e836409257c0e6a78db87ea9b7358f7b3f0c523f10"
+        "baseHash": "94653129e4bf745b03a4c6945e8543dd8c41f5bde7699499c2d158175fd0c2c3",
+        "overhangHash": "878fb421d307be18e743710de9e81ffc490313e1199ff1f64da8098a265cc505"
       },
       "notes": "Streets of Rage fighter: Mr. X Syndicate boss Tommy gun",
       "fullHash": "f9a7aaf89fb89180caadd9e545c9d3efe49edb82ec2a57c14249556ec22b676e",
@@ -7399,7 +6699,7 @@
       "locked": true,
       "backdrop": {
         "mode": "black-matte",
-        "removeInteriorPockets": false,
+        "removeInteriorPockets": true,
         "edgeDecontam": true,
         "protectRects": [
           {
@@ -7481,6 +6781,10 @@
           [
             0.81,
             0.38
+          ],
+          [
+            0.8,
+            0.36
           ]
         ],
         "unmultGlowRegions": []
@@ -7507,8 +6811,8 @@
           },
           "excludePolys": []
         },
-        "baseHash": "4c858cabd15f99708bc43f6a80f9f76fc3bd9f3310b6afda1920a872da772379",
-        "overhangHash": "ec45c9bf5161d98c995122656c61b24007d2684daf3d326dbcb0ac3a8759473e"
+        "baseHash": "7fdcde8c8e9b9093049a8359c616ddcace012c6dcf5789a3082579c9b7be96ba",
+        "overhangHash": "6a457ca72b8d3e1944bde64246529cc280d7d6adcd83cf62914c27027835f243"
       },
       "notes": "Streets of Rage fighter: Shiva Final Crash palm",
       "fullHash": "4dd30a8fff00c2ec2ecf737394ff72b25c5db9daa8ea1e8f415a939ddad7f515",
@@ -7520,7 +6824,7 @@
       "locked": true,
       "backdrop": {
         "mode": "black-matte",
-        "removeInteriorPockets": false,
+        "removeInteriorPockets": true,
         "edgeDecontam": true,
         "protectRects": [],
         "seedBgPoints": [
@@ -7577,8 +6881,8 @@
           },
           "excludePolys": []
         },
-        "baseHash": "0e46e963d22bb2caba1de15923ea76c64e48480d20a46b6dacdaa899fb3d660d",
-        "overhangHash": "ae976e43b5d8509ef6d9c6f49e1c1409a7cb8ff4716ee88f9a3a928ae9e7f48e"
+        "baseHash": "de073a9e7403f846e0568d107ccbb8904250a82d9fe2f42202ff8b8e8e5ba35b",
+        "overhangHash": "4e3ab75da12a5f2f0e0609605fea74e076920bb67edc6dc528d86495eea63bb0"
       },
       "notes": "Streets of Rage fighter: Electra high-voltage shock whip",
       "fullHash": "652ba4ce3984068b6e5428101903eda46420355fcb075fb4fd7a0349608ecf7e",
@@ -7590,7 +6894,7 @@
       "locked": true,
       "backdrop": {
         "mode": "black-matte",
-        "removeInteriorPockets": false,
+        "removeInteriorPockets": true,
         "edgeDecontam": true,
         "protectRects": [
           {
@@ -7648,8 +6952,8 @@
           },
           "excludePolys": []
         },
-        "baseHash": "a4ceb73fd64442df1676823efd0d2c92d266189532e2a109f25029f3e112db9b",
-        "overhangHash": "3deee44299e01ed2660c0e05103bf01ba0c7aa52c480e9e38963952b65959e0c"
+        "baseHash": "038966700f824a3eec4f2bb94b5debb130bc59ac1cc113dab4fb8fa84092d269",
+        "overhangHash": "9f3d2b04f020ff54fe085c73606d9133eb9dee49bd53f6e84c2ab8a942eb8149"
       },
       "notes": "Streets of Rage fighter: Jet jetpack divebomb",
       "fullHash": "b216df0ad2c7763842ce4cbc0783630594b9713a57c66d5dea9ed47c0ae24ff1",

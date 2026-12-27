@@ -295,7 +295,7 @@ test('Mike Haggar: R1 ARM (+2 POW & Ignore Armor at edge in Exceed), edge-ward b
   assert.ok(!eqLow.actions.some((a) => a.id === 'single:haggar_double_lariat+o'), 'Layer 2 omits Double Lariat +o when life <= 2');
 });
 
-test('Cody Travers: Move-action turn momentum bonus (Base & Exceed), excluded on Normals/without Move, Dead End Irony Boost', () => {
+test('Cody Travers: Action (1 Force) Move + Strike momentum bonus (Base & Exceed), excluded on Normals/without Action, Dead End Irony Boost', () => {
   const { evalExpr } = loadGameSandbox();
   const res = evalExpr(`(() => {
     const e = new Engine('cody', 'ryu', () => 0.5);
@@ -303,17 +303,17 @@ test('Cody Travers: Move-action turn momentum bonus (Base & Exceed), excluded on
     cody.pos = 2; ryu.pos = 5;
     const ruffian = Engine.createCardInstance('cody', 'cody_ruffian_kick', () => e.nextUid());
     const sweep = Engine.createCardInstance('cody', 'sweep', () => e.nextUid());
-    const beforeMoveSpecial = SimulateStrikePreview.run(e.getInformationSet('p1'), ruffian, { isInitiator: true });
-    // Take Move action (Advance 1 paying 1 Force)
-    const moveForceCard = Engine.createCardInstance('cody', 'cross', () => e.nextUid());
-    cody.hand.push(moveForceCard);
-    e.applyNeutralStep('p1', { type: 'move', direction: 'advance', steps: 1, forceUids: [moveForceCard.uid] });
-    const afterMoveBaseSpecial = SimulateStrikePreview.run(e.getInformationSet('p1'), ruffian, { isInitiator: true });
-    const afterMoveNormal = SimulateStrikePreview.run(e.getInformationSet('p1'), sweep, { isInitiator: true });
+    const beforeActSpecial = SimulateStrikePreview.run(e.getInformationSet('p1'), ruffian, { isInitiator: true });
+    // Take Cody's Character Action (1 Force: Move 1, then Strike)
+    const forceCard = Engine.createCardInstance('cody', 'cross', () => e.nextUid());
+    cody.hand.push(forceCard);
+    const actRes = e.applyNeutralStep('p1', { type: 'action', direction: 'advance', forceUids: [forceCard.uid], followUpStrike: true });
+    const afterActBaseSpecial = SimulateStrikePreview.run(e.getInformationSet('p1'), ruffian, { isInitiator: true });
+    const afterActNormal = SimulateStrikePreview.run(e.getInformationSet('p1'), sweep, { isInitiator: true });
     cody.exceeded = true;
-    const afterMoveExSpecial = SimulateStrikePreview.run(e.getInformationSet('p1'), ruffian, { isInitiator: true });
+    const afterActExSpecial = SimulateStrikePreview.run(e.getInformationSet('p1'), ruffian, { isInitiator: true });
 
-    // Starting Cody's next turn resets movedActionThisTurn
+    // Starting Cody's next turn resets actionStrikeThisTurn
     e.beginTurn('p1');
     const afterEndTurn = SimulateStrikePreview.run(e.getInformationSet('p1'), ruffian, { isInitiator: true });
 
@@ -323,25 +323,30 @@ test('Cody Travers: Move-action turn momentum bonus (Base & Exceed), excluded on
     const bRes = e.playBoost(cody, ryu, dei.uid, [], { moveDirection: 'advance' });
 
     return {
-      beforePow: beforeMoveSpecial.effectiveStats.pow,
-      afterBasePow: afterMoveBaseSpecial.effectiveStats.pow,
-      afterBaseSpd: afterMoveBaseSpecial.effectiveStats.spd,
-      normalPow: afterMoveNormal.effectiveStats.pow,
-      afterExPow: afterMoveExSpecial.effectiveStats.pow,
-      afterExSpd: afterMoveExSpecial.effectiveStats.spd,
+      actOk: !!actRes.ok,
+      actNeedsStrike: !!actRes.needsStrike,
+      actionCost: CHARACTERS.cody.actionForceCost,
+      beforePow: beforeActSpecial.effectiveStats.pow,
+      afterBasePow: afterActBaseSpecial.effectiveStats.pow,
+      afterBaseSpd: afterActBaseSpecial.effectiveStats.spd,
+      normalPow: afterActNormal.effectiveStats.pow,
+      afterExPow: afterActExSpecial.effectiveStats.pow,
+      afterExSpd: afterActExSpecial.effectiveStats.spd,
       afterResetPow: afterEndTurn.effectiveStats.pow,
       deiTriggersStrike: !!(bRes && bRes.triggersStrike),
-      posAfterDei: cody.pos,
     };
   })()`);
 
+  assert.equal(res.actOk, true);
+  assert.equal(res.actNeedsStrike, true);
+  assert.equal(res.actionCost, 1);
   assert.equal(res.beforePow, 5);
-  assert.equal(res.afterBasePow, 6, 'Cody Base gains +1 POW after taking a Move action this turn');
+  assert.equal(res.afterBasePow, 6, 'Cody Base gains +1 POW on his Action Strike');
   assert.equal(res.afterBaseSpd, 3);
-  assert.equal(res.normalPow, 6, 'Normals do not gain Cody Move-action bonus');
-  assert.equal(res.afterExPow, 7, 'Cody Exceed gains +2 POW after taking a Move action this turn');
-  assert.equal(res.afterExSpd, 4, 'Cody Exceed gains +1 SPD after taking a Move action this turn');
-  assert.equal(res.afterResetPow, 5, 'Turn end resets movedActionThisTurn');
+  assert.equal(res.normalPow, 6, 'Normals do not gain Cody Action-Strike bonus');
+  assert.equal(res.afterExPow, 7, 'Cody Exceed gains +2 POW on his Action Strike');
+  assert.equal(res.afterExSpd, 3);
+  assert.equal(res.afterResetPow, 5, 'Turn end resets actionStrikeThisTurn');
   assert.equal(res.deiTriggersStrike, true);
 });
 

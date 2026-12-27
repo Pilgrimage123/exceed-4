@@ -10,7 +10,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, '..');
 const PORTRAITS_DIR = path.join(ROOT, 'public', 'assets', 'portraits');
-const AISTUDIO_DIR = path.join(ROOT, 'public', 'assets', 'aistudio');
+const UI_DIR = path.join(ROOT, 'public', 'assets', 'ui');
+const STANDEES_DIR = path.join(ROOT, 'public', 'assets', 'standees');
 
 const JOBS = [
   {
@@ -42,17 +43,30 @@ const JOBS = [
     args: (src, dst) => [src, '-strip', '-quality', '76', '-define', 'webp:method=5', dst],
   },
   {
-    name: 'aistudio',
-    dir: AISTUDIO_DIR,
+    name: 'ui',
+    dir: UI_DIR,
     args: (src, dst, file) => {
-      if (file === 'image_8e2d2a86.webp') {
+      if (file === 'logo.webp') {
         return [src, '-strip', '-resize', '1024x576>', '-quality', '80', '-define', 'webp:method=5', dst];
       }
-      if (file === 'image_bd17a63b.webp') {
+      if (file === 'arena-bg.webp') {
         return [src, '-strip', '-resize', '1280x720>', '-quality', '74', '-define', 'webp:method=5', dst];
       }
-      return [src, '-strip', '-resize', '480x640>', '-quality', '76', '-define', 'webp:method=5', dst];
+      return [src, '-strip', '-quality', '78', '-define', 'webp:method=5', dst];
     },
+  },
+  {
+    name: 'standees',
+    dir: STANDEES_DIR,
+    args: (src, dst) => [
+      src, '-strip', '-resize', '480x640>', '-quality', '76',
+      '-define', 'webp:lossless=false',
+      '-define', 'webp:alpha-compression=1',
+      '-define', 'webp:alpha-filtering=1',
+      '-define', 'webp:alpha-quality=65',
+      '-define', 'webp:method=5',
+      dst,
+    ],
   },
 ];
 

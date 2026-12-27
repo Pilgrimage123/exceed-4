@@ -17318,7 +17318,7 @@
           "boostText": "Move up to 2, then Strike.",
           "hooks": {
             "beforeInteractiveMove": {
-              "kind": "self_advance",
+              "kind": "self_close",
               "min": 0,
               "max": 1
             }
@@ -18270,6 +18270,7 @@
       },
       "preferredExceedReserveGauge": 2,
       "pushDrawCards": 1,
+      "attackStatModsDynamicRange": true,
       "normalsPool": "standard"
     },
     "tyris": {
@@ -18282,7 +18283,7 @@
       "isCustom": true,
       "innateText": "Innate — At Cleanup, if you still have at least 1 Continuous Boost in play and were not Stunned this Strike, add the top card of your deck to your Gauge.",
       "exceedText": "Exceeded — When you Exceed, draw 1 card and Retreat 1. While you have at least 1 Continuous Boost in play, your Special and Ultra Attacks have +1 POW and +1 SPD. At Cleanup, if you still have at least 1 Continuous Boost in play and were not Stunned, add the top card of your deck to your Gauge.",
-      "blurb": "Crimson-armored Amazon flame warrior holding supreme nine-potion fire magic. Sustains wards and Magic Potions through Cleanup to brew Gauge toward Dragon's Breath.",
+      "blurb": "Amazon swordswoman and flame mage holding supreme nine-potion fire magic. Sustains wards and Magic Potions through Cleanup to brew Gauge toward Dragon's Breath.",
       "specials": [
         {
           "key": "tyris_amazon_saber",
@@ -19209,9 +19210,9 @@
       "isGoldenAxe": false,
       "isFinalFight": true,
       "isCustom": true,
-      "innateText": "Innate — If you took a Move action this turn, your Special and Ultra Attacks have +1 POW.",
-      "exceedText": "Exceeded — When you Exceed, you may Move up to 1 space and draw 1 card. If you took a Move action this turn, your Special and Ultra Attacks have +2 POW and +1 SPD.",
-      "blurb": "Streetwise brawler who turns simple footwork into knockout momentum. Any paid Move action supercharges his Specials and Ultras, turning Criminal Uppers and Ruffian Kicks into heavy finishers.",
+      "innateText": "Innate — Action (1 Force): Move 1 (may move past), then Strike. Special and Ultra Attacks made during that Strike have +1 POW.",
+      "exceedText": "Exceeded — When you Exceed, you may Move up to 1 space and draw 1 card. Action (1 Force): Move up to 2 (may move past), then Strike. Special and Ultra Attacks made during that Strike have +2 POW.",
+      "blurb": "Streetwise brawler who turns simple footwork into knockout momentum. Pays 1 Force to step in or back directly into a supercharged Criminal Upper or Ruffian Kick.",
       "specials": [
         {
           "key": "cody_rock_toss",
@@ -19429,6 +19430,21 @@
         ]
       },
       "preferredExceedReserveGauge": 2,
+      "actionForceCost": 1,
+      "action": {
+        "needsDirection": true,
+        "directionPrompt": "Street Footwork — Move, then Strike:",
+        "directionLabels": {
+          "advance": "Advance",
+          "retreat": "Retreat"
+        },
+        "allowPassThrough": true,
+        "planning": {
+          "base": 0.45,
+          "exceededBonus": 0.25,
+          "triggersStrike": true
+        }
+      },
       "normalsPool": "standard"
     },
     "guy": {
@@ -19440,8 +19456,8 @@
       "isGoldenAxe": false,
       "isFinalFight": true,
       "isCustom": true,
-      "innateText": "Innate — Once per Strike, when you move past the opponent, draw 1 card.\nAction: Advance 1 (you may move past).",
-      "exceedText": "Exceeded — When you Exceed, Advance 2 (you may move past) and draw 1 card. Once per Strike, when you move past the opponent, draw 1 card and this attack gains +1 POW.\nAction: Advance 2 (you may move past).",
+      "innateText": "Innate — Once per Turn, when you move past the opponent, draw 1 card.\nAction (1 Force): Advance 1 (you may move past).",
+      "exceedText": "Exceeded — When you Exceed, Advance 2 (you may move past) and draw 1 card. Once per Turn, when you move past the opponent, draw 1 card; during a Strike, this attack also gains +1 POW.\nAction (1 Force): Advance 2 (you may move past).",
       "blurb": "Bushin-ryu ninja master of high-speed cross-ups. Darts straight through foes via his Action: Advance to set up pass-through Strikes that refill his hand and overwhelm slower guards.",
       "specials": [
         {
@@ -19665,6 +19681,7 @@
         ]
       },
       "preferredExceedReserveGauge": 2,
+      "actionForceCost": 1,
       "action": {
         "needsDirection": false,
         "allowPassThrough": true,
@@ -21529,8 +21546,8 @@
       "isStreetsOfRage": true,
       "isCustom": true,
       "normalPushPullImmune": true,
-      "innateText": "Innate — At set time when defending, you may spend {1} Force for +1 SPD and +1 GRD. Opponents' Normal Attacks cannot Push or Pull you.",
-      "exceedText": "Exceeded — When you Exceed, draw 1 card and Move up to 1 space. At set time when defending, you may spend {1} Force for +1 SPD and +2 GRD. After your Special or Ultra hits, you may Push 1 or Pull 1 (not past you).",
+      "innateText": "Innate — At set time when defending, you may spend {1} Force for +1 SPD and +1 GRD. Opponents' Range 1 Attacks cannot Push or Pull you.",
+      "exceedText": "Exceeded — When you Exceed, draw 1 card and Move up to 1 space. At set time when defending, you may spend {1} Force for +1 SPD and +2 GRD. Opponents' Range 1 Attacks cannot Push or Pull you. After your Special or Ultra hits, you may Push 1 or Pull 1 (not past you).",
       "blurb": "Agile judo specialist built for neutral control and throw-breaks. Shrugs off Normal knockback, buys defensive Speed and Guard at set time, and repositions foes after every clean hit.",
       "specials": [
         {
@@ -21781,7 +21798,7 @@
       "isCustom": true,
       "attackStatModsTracksOppMove": true,
       "innateText": "Innate — When you defend in a Strike, your Special and Ultra Attacks have +1 GRD. During a Strike, if the opponent moved earlier in that Strike, your Special and Ultra Attacks have +2 POW.",
-      "exceedText": "Exceeded — When you Exceed, draw 1 card and Push 1. When you defend in a Strike, your Special and Ultra Attacks have +1 ARM and +1 GRD. During a Strike, if the opponent moved earlier in that Strike, your Special and Ultra Attacks have +2 POW and +1 SPD.",
+      "exceedText": "Exceeded — When you Exceed, draw 1 card and Push 1. When you defend in a Strike, your Special and Ultra Attacks have +1 ARM and +1 GRD. During a Strike, if the opponent moved earlier in that Strike, your Special and Ultra Attacks have +2 POW and +2 GRD.",
       "blurb": "Disciplined veteran detective and textbook boxing counter-puncher. Absorbs lunging approaches behind heavy Guard and punishes any Before-movement with crushing +2 POW counters.",
       "specials": [
         {
@@ -22010,7 +22027,7 @@
       "greenHealthBank": true,
       "attackStatModsDynamicRange": true,
       "innateText": "Innate — Whenever you pay Life for your card or Boost effects, bank that amount as Green Health (max 4). When your Special or Ultra Attack hits at Range 1, heal all banked Green Health and you may Advance 1 past the opponent or Push 1. Whenever you are Stunned, lose all banked Green Health.",
-      "exceedText": "Exceeded — When you Exceed, Close 2 and draw 1 card. Your Special and Ultra Attacks while at Range 1 have +1 POW and +1 ARM. Whenever you take damage without being Stunned, immediately Advance 1 and your next attack has +2 POW.",
+      "exceedText": "Exceeded — When you Exceed, Close 2 and draw 1 card. Your Special and Ultra Attacks while at Range 1 have +1 POW and +1 ARM. Green Health remains active. After a Strike in which you took damage without being Stunned, Advance 1 and your next attack has +2 POW.",
       "blurb": "Powerhouse pro wrestler built around Green-Health momentum. Gambles his own Life bar to bull straight into Range 1, recovers it via vault-over slams, and snowballs trades in Iron Curtain.",
       "specials": [
         {
@@ -22251,8 +22268,8 @@
       "isStreetsOfRage": true,
       "isCustom": true,
       "attackStatModsTracksOppMove": true,
-      "innateText": "Innate — Action: Move up to 2 spaces (may move past). Whenever you move past the opponent during a Strike, your attack has +1 POW and +1 SPD.",
-      "exceedText": "Exceeded — When you Exceed, Advance 2 (may move past) and draw 1 card. Action: Move up to 2 spaces (may move past) and draw 1 card. Whenever you move past the opponent during a Strike, your attack has +2 POW and +1 SPD.",
+      "innateText": "Innate — Action (1 Force): Move up to 2 spaces (may move past). Whenever you move past the opponent during a Strike, your attack has +1 POW and +1 SPD.",
+      "exceedText": "Exceeded — When you Exceed, Advance 2 (may move past) and draw 1 card. Action (1 Force): Move up to 2 spaces (may move past) and draw 1 card. Whenever you move past the opponent during a Strike, your attack has +2 POW and +1 SPD.",
       "blurb": "Blazing rollerblade trickster with unmatched 2-space directional mobility. Skates clean through defenders mid-Strike for +POW/+SPD cross-ups, though paper-thin Guard punishes misreads.",
       "specials": [
         {
@@ -22481,6 +22498,7 @@
         ]
       },
       "preferredExceedReserveGauge": 2,
+      "actionForceCost": 1,
       "action": {
         "needsDirection": true,
         "directionPrompt": "Rollerblade Blitz — Move up to 2:",
@@ -22762,8 +22780,8 @@
       "isStreetsOfRage": true,
       "isCustom": true,
       "attackStatModsDynamicRange": true,
-      "innateText": "Innate — Your Special and Ultra Attacks while at Range 1 have +2 POW, +1 SPD, and -1 GRD (min 0).",
-      "exceedText": "Exceeded — When you Exceed, Close 2 and draw 1 card. Your Special and Ultra Attacks while at Range 1 have +2 POW, +2 SPD, Ignore Armor, and -1 GRD (min 0). After any Strike in which you missed or were Stunned, lose 1 Life.",
+      "innateText": "Innate — Your Special and Ultra Attacks while at Range 1 have +1 POW, +1 SPD, and -1 GRD (min 0).",
+      "exceedText": "Exceeded — When you Exceed, Close 2 and draw 1 card. Your Special and Ultra Attacks while at Range 1 have +2 POW, +1 SPD, and -1 GRD (min 0). After any Strike in which you missed or were Stunned, lose 1 Life.",
       "blurb": "Extreme point-blank glass cannon straight out of Bare Knuckle III. Nearly his entire kit fights at Range 1 with ferocious damage and Speed, risking self-burn and brittle Guard on every exchange.",
       "specials": [
         {
@@ -22950,11 +22968,9 @@
           "spd": 5,
           "arm": 0,
           "grd": 2,
-          "text": "Before: Close 1. Ignore Guard.",
+          "text": "Before: Close 1.",
           "boostText": "[+] Lose 1 Life. +4 POW.",
-          "hooks": {
-            "ignoreGuard": true
-          },
+          "hooks": {},
           "boost": {
             "force": 1,
             "continuous": true,
@@ -23001,7 +23017,7 @@
       "usesMooks": true,
       "attackStatModsDynamicRange": true,
       "innateText": "Innate — Action: Place 1 Syndicate Mook token on an Arena Space within Range 2 of you (max 2 on board). When the opponent enters or is Pushed/Pulled onto a Mook, remove it and they discard 1 card (or lose 1 Life if empty).",
-      "exceedText": "Exceeded — When you Exceed, discard all active Continuous Boosts in play and all Mooks; for each removed (up to 3), gain +1 POW and +1 SPD this turn, Close 2, and draw 1 card. While Exceeded, your Special and Ultra Attacks at Range 1-4 gain +1 POW and +1 SPD.",
+      "exceedText": "Exceeded — When you Exceed, discard all active Continuous Boosts in play and all Mooks; for each removed (up to 3), Close 2, draw 1 card, and you may Strike with +1 POW and +1 SPD per card removed. While Exceeded, your Special and Ultra Attacks at Range 1-4 gain +1 POW and +1 SPD.",
       "blurb": "Two-phase Syndicate boss: stalls behind Continuous Boost walls and disposable Mook traps early, then steps off the throne on Exceed to sacrifice his board for a lethal Tommy-gun burst turn.",
       "specials": [
         {
@@ -23044,7 +23060,7 @@
           "arm": 0,
           "grd": 2,
           "text": "After: Place 1 Syndicate Mook adjacent to the opponent.",
-          "boostText": "[+] If opponent initiates with Assault or Dive, +2 GRD. Sustain: If you were not Stunned.",
+          "boostText": "[+] If opponent moved during this Strike, +2 GRD. Sustain: If you were not Stunned.",
           "hooks": {},
           "boost": {
             "force": 1,
@@ -23067,7 +23083,7 @@
           "arm": 0,
           "grd": 2,
           "text": "Before: Advance 2.\nHit: Push 1.",
-          "boostText": "[+] Hit: Push 1 (even if opponent wins Speed). Sustain: If you were not Stunned.",
+          "boostText": "[+] Hit: Push 1. Sustain: If you were not Stunned.",
           "hooks": {},
           "boost": {
             "force": 1,
@@ -23521,7 +23537,8 @@
             "continuous": false,
             "choice": {
               "kind": "push_pull",
-              "amount": 2
+              "amount": 2,
+              "pullAmount": 1
             }
           },
           "beforeMove": null
@@ -23692,10 +23709,11 @@
       "isFinalFight": false,
       "isStreetsOfRage": true,
       "isCustom": true,
-      "usesAirborne": true,
-      "innateText": "Innate — Whenever you Retreat during a Strike or Boost, you become Airborne until the end of the opponent's next turn. While Airborne, opponents' unboosted, unmoved Range-1-only Normal Attacks whiff against you, and your Special and Ultra Attacks gain +1 SPD.",
-      "exceedText": "Exceeded — When you Exceed, Retreat 2 and draw 1 card. You are permanently Airborne, and whenever you would Retreat while cornered (Space 1 or 9), you may Advance past the opponent up to 3 spaces instead.",
-      "blurb": "Jetpack-armored airborne pendulum zoner from SoR 2. Loops swooping dive-ins with Retreat escapes that hover above Range-1 Normals and vault straight out of either corner in Exceed.",
+      "exceedCornerVault": true,
+      "attackStatModsTracksOppMove": true,
+      "innateText": "Innate — Whenever you Retreat during a Strike, gain +1 ARM and +1 GRD for that Strike.",
+      "exceedText": "Exceeded — When you Exceed, Retreat 2 and draw 1 card. Your Special and Ultra Attacks have +1 SPD. Whenever you Retreat during a Strike, gain +1 ARM and +1 GRD for that Strike, and whenever you would Retreat while cornered (Space 1 or 9), Advance past the opponent 3 spaces instead.",
+      "blurb": "Jetpack-armored pendulum zoner from SoR 2. Loops swooping dive-ins with Retreat escapes that harden his Armor and Guard mid-Strike and automatically vault out of either corner in Exceed.",
       "specials": [
         {
           "key": "jet_jet_swoop",

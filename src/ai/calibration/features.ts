@@ -142,6 +142,35 @@ export function scoreContinuousBoostCard(card: Layer2CardInstance, dist?: number
 }
 
 /**
+ * Zero-allocation diminishing-returns aggregate for active continuous boosts.
+ * Keeps full credit for the strongest boost while discounting extra stacked boosts
+ * so neutral leaf evaluation does not reward passive boost-farming over striking.
+ */
+export function computeDiminishingBoostSum(
+  boostsInPlay: readonly { card: Layer2CardInstance }[],
+  dist: number,
+  isArmory: boolean,
+): number {
+  let top1 = 0;
+  let top2 = 0;
+  let rest = 0;
+  for (let i = 0; i < boostsInPlay.length; i++) {
+    const s = scoreContinuousBoostCard(boostsInPlay[i].card, dist);
+    if (s > top1) {
+      rest += top2;
+      top2 = top1;
+      top1 = s;
+    } else if (s > top2) {
+      rest += top2;
+      top2 = s;
+    } else {
+      rest += s;
+    }
+  }
+  return isArmory ? top1 + 0.65 * top2 + 0.35 * rest : top1 + 0.35 * top2 + 0.15 * rest;
+}
+
+/**
  * Returns the true runtime Gauge cost of a card, honoring character cost overrides
  * (e.g., Exceeded Hakumen `gaugeCostsFree`, Bang `ultraCostAdjust`).
  */
@@ -2025,10 +2054,11 @@ export function extractNeutralLeafSideFeatures(
   const hasEscape = HAND_SCRATCH[2] !== 0;
   const oppBand = estimateOppOptimalMax(oppCharDef);
 
-  let boostSum = 0;
-  for (let i = 0; i < player.boostsInPlay.length; i++) {
-    boostSum += scoreContinuousBoostCard(player.boostsInPlay[i].card, dist);
-  }
+  const boostSum = computeDiminishingBoostSum(
+    player.boostsInPlay,
+    dist,
+    !!(charDef && charDef.gaugeIsBoostArmory),
+  );
 
   const prefersEdge = !!(charDef && charDef.specialsUltrasStatModsIfAtEdge);
   const atEdge = player.pos === 0 || player.pos === 8;
@@ -2073,7 +2103,7 @@ export function extractNeutralLeafSideFeatures(
   out[offset + 8] = rangeFit;
   out[offset + 9] = isActive;
   out[offset + 10] = (player.advantage ? 0.5 : 0) + Math.min(2, player.extraActionsRemaining || 0) * 0.6;
-  out[offset + 11] = Math.min(3.5, boostSum) / 2.5;
+  out[offset + 11] = Math.min(2.5, boostSum) / 2.5;
   out[offset + 12] = Math.min(8, gauge) / 6;
   out[offset + 13] = exceedReady;
   out[offset + 14] = exceededOd;

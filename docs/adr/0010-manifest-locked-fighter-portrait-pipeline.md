@@ -1,21 +1,28 @@
 # Manifest-Locked Fighter Portrait Pipeline
 
 ## Status
-accepted (amended 2026-12-19)
+accepted (amended 2026-12-27)
 
-Fighter portraits are served as externalized files from `/assets/portraits/` (`photos/`, `headshots/`, `popouts/`, plus Retina **`fast/` WebPs** served by `server.ts` when `Accept: image/webp` is present) rather than Base64 data URIs inside `game/portraits.js`. Every fighter is backed by immutable **Source Art** in `assets/portraits/raw/<key>.<ext>` and a checked-in **Portrait Manifest** at `assets/portraits/manifest.json` that enforces per-fighter approval locks (`locked: true` + SHA-256 `fullHash`/`headshotHash`/`baseHash`/`overhangHash`) and explicit per-fighter `backdrop` controls.
+Image assets are served as single-source externalized WebP files from a **delivery-only** Git layout under `public/assets/` rather than Base64 data URIs or duplicated raw/optimized trees:
+- `public/assets/portraits/` (`photos/`, `headshots/`, `popouts/`, `reference/`) for **Fighter Portraits**, locked by `assets/portraits/manifest.json` (`locked: true` + SHA-256 hashes).
+- `public/assets/standees/` for pre-matted transparent alpha-WebP (`VP8X`) **Standees** with offline-computed calibration metadata embedded in `game/standees.js`.
+- `public/assets/ui/` for shared semantic UI artwork (`arena-bg.webp`, `logo.webp`).
+
+Raw **Source Art** is held off-repo during creation/ingest rather than committed in `assets/portraits/raw/`. Internal AI Studio design notes live under `docs/aistudio-notes/`, never under `public/`.
 
 ## Considered Options
 
-- **Keep single-file Base64 embedding in `game/portraits.js`**: Preserves a single-file `exceed_poc.html` artifact, but bloats bundle size massively across 54+ fighters with full `720×720` pop-outs and prevents transparent WebP negotiation.
-- **Load Fighter Portraits from external `/assets/portraits/` URLs with Retina `fast/` WebPs (chosen)**: Keeps `game/portraits.js` tiny (~14 KB), enables cache-busted (`?v=<rev>`) delivery and `Accept: image/webp` negotiation, and pairs cleanly with manifest SHA-256 locks.
-- **Check in a Portrait Manifest with immutable Source Art, fail-closed hash locks, and a unified CLI**: Isolates each fighter's processing recipe and prevents unapproved overwrite drift.
+- **Keep single-file Base64 embedding in `game/portraits.js`**: Preserves a single-file `exceed_poc.html` artifact, but bloats bundle size massively across 94 fighters and defeats browser caching.
+- **Check in `raw/`, `fast/`, and `archive/` alongside canonical portraits**: Duplicates asset trees inside Git and inflated repo checkout size; later removed in favor of single-source WebP delivery.
+- **Delivery-only single-source WebP layout with manifest SHA-256 locks and pre-matted standees (chosen)**: Keeps `public/assets/` well under the 30 MB budget, eliminates runtime `<canvas>` alpha-matting CPU work for standees, and serves every asset directory with build-time `?v=<rev>` immutable caching.
 
 ## Consequences
 
-- Canonical **Source Art** files live at `assets/portraits/raw/<key>.<ext>`, cleanly separated from runtime UI assets in `public/assets/aistudio/`.
-- `public/assets/portraits/` stores canonical `720×720` `photos/`, `480×600` `headshots/` (cropped directly from native `1024×1024` raw sources), and `720×720` alpha-WebP `popouts/` (`_base` + `_overhang`).
-- `public/assets/portraits/fast/` stores **Retina WebP delivery variants at `720×720` (`photos`), `480×600` (`headshots`), and `720×720` (`popouts`)**, keeping total suite size `> 55%` smaller than canonical assets.
-- **Unified CLI (`scripts/import-portraits.mjs`)** handles `--stage-candidate`, `--ingest`, `--rollback`, `--unlock`, `--lock`, `--audit`, `--optimize-fast`, and `--list`: it refuses to overwrite `locked: true` fighters, archives previous assets under `assets/portraits/archive/` before ingesting, emits contact and `2×` QA zoom sheets, and **bans `backdrop.unmultGlowRegions` for new/unlocked fighters** (pure `black-matte` + `seedBgPoints` only; locked pre-existing entries remain grandfathered).
+- `public/assets/portraits/` stores canonical `720×720` `photos/`, `480×600` `headshots/`, `720×720` alpha-WebP `popouts/` (`_base` + `_overhang`), and `reference/` portraits.
+- `assets/portraits/raw/`, `assets/portraits/archive/`, `public/assets/portraits/fast/`, `public/assets/aistudio/`, and `src/assets/` must not exist in Git; `tests/portraits.test.ts` enforces this along with the `< 30 MB` total image budget and zero `.md` files under `public/assets/`.
+- `scripts/prematte-standees.mjs` converts standee frames offline into `VP8X` alpha-WebPs (`matteMode: 'none'` in `game/standees.js`) and emits exact foot/VFX calibration objects.
+- `scripts/build-game.mjs` injects both `PORTRAIT_ASSET_REV` (hash of `manifest.json`) and `STATIC_ASSET_REV` (hash of `public/assets/ui/` and `public/assets/standees/`) and substitutes `__EXCEED_ASSET_REV__` in `game/shell.html`.
+- `server.ts` serves `/assets/portraits/*`, `/assets/standees/*`, and `/assets/ui/*` with `Cache-Control: public, max-age=31536000, immutable` when `?v=` is present (`max-age=3600` otherwise). Legacy `.jpg`/`.png` -> `.webp` fallback is kept only for `/assets/portraits/`.
+- `scripts/optimize-portraits.mjs` optimizes `photos/`, `headshots/`, `popouts/`, `reference/`, `ui/`, and alpha-preserving `standees/`.
 - **Art Style Rule:** All new fighters (#55+) must use strict semi-realistic painterly realism anchored to `ryu` and `cammy` (no caricature drift).
-- `tests/portraits.test.ts` enforces the automated Portrait QA Gate in `npm test` using dynamic roster counts (`CHARACTERS` vs. `manifest.fighters`): valid JPEG/WebP headers and dimensions, unit coverage for `applyOverhangMask`/`taperSquareEdgeEffects`/`analyzePortraitQuality`, zero `NaN`/`undefined` substrings, `fast/` WebP savings `> 55%`, and zero SHA-256 drift on all locked `approved` fighters.
+- `tests/portraits.test.ts` enforces the automated Portrait QA Gate in `npm test` using dynamic roster counts (`CHARACTERS` vs. `manifest.fighters`): valid WebP headers and dimensions, `VP8X` alpha flags on all standees, unit coverage for `applyOverhangMask`/`taperSquareEdgeEffects`/`analyzePortraitQuality`, zero `NaN`/`undefined` substrings, and zero SHA-256 drift on all locked `approved` fighters.

@@ -21,6 +21,24 @@ function resolvePortraitAssetRev() {
   return crypto.createHash('sha256').update(fs.readFileSync(MANIFEST_PATH)).digest('hex').slice(0, 10);
 }
 
+function resolveStaticAssetRev() {
+  const hash = crypto.createHash('sha256');
+  let found = false;
+  for (const sub of ['ui', 'standees']) {
+    const dir = path.join(ROOT, 'public', 'assets', sub);
+    if (!fs.existsSync(dir)) continue;
+    const files = fs.readdirSync(dir).sort();
+    for (const file of files) {
+      const full = path.join(dir, file);
+      if (!fs.statSync(full).isFile()) continue;
+      hash.update(`${sub}/${file}:`);
+      hash.update(fs.readFileSync(full));
+      found = true;
+    }
+  }
+  return found ? hash.digest('hex').slice(0, 10) : '';
+}
+
 function readGameFile(relPath) {
   return fs.readFileSync(path.join(GAME_DIR, relPath), 'utf8').trimEnd();
 }
@@ -245,7 +263,11 @@ export function buildGame() {
   ];
 
   const portraitRev = resolvePortraitAssetRev();
-  const revScript = portraitRev ? [`<script>\nconst PORTRAIT_ASSET_REV = '${portraitRev}';\n</script>`] : [];
+  const staticAssetRev = resolveStaticAssetRev();
+  const revScriptLines = [];
+  if (portraitRev) revScriptLines.push(`const PORTRAIT_ASSET_REV = '${portraitRev}';`);
+  if (staticAssetRev) revScriptLines.push(`const STATIC_ASSET_REV = '${staticAssetRev}';`);
+  const revScript = revScriptLines.length ? [`<script>\n${revScriptLines.join('\n')}\n</script>`] : [];
 
   const scriptTags = [
     `<script>\n${coreBundle}\n</script>`,
@@ -253,8 +275,8 @@ export function buildGame() {
     ...secondaryModules.map((rel) => `<script>\n${readGameFile(rel)}\n</script>`),
   ].join('\n');
 
-  const prefix = shell.slice(0, markerIdx);
-  const suffix = shell.slice(markerIdx + MARKER.length);
+  const prefix = shell.slice(0, markerIdx).replaceAll('__EXCEED_ASSET_REV__', staticAssetRev || portraitRev || '1');
+  const suffix = shell.slice(markerIdx + MARKER.length).replaceAll('__EXCEED_ASSET_REV__', staticAssetRev || portraitRev || '1');
   const bundled = `${prefix}${scriptTags}${suffix}`;
   fs.writeFileSync(OUT_PATH, bundled, 'utf8');
 

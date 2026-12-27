@@ -11,6 +11,7 @@
 
 import {
   computeAdvanceAsFarPullDistance,
+  computeDiminishingBoostSum,
   getEffectiveCardGaugeCost,
   hasAstralInKit,
   isPullScalingAdvanceAsFarCard,
@@ -1215,13 +1216,16 @@ export function evaluateSinglePlayerNeutralEquity(
   if (player.advantage) initTerm += 0.65;
   if ((player.extraActionsRemaining || 0) > 0) initTerm += 1.0 * (player.extraActionsRemaining || 0);
 
-  let boostTerm = 0;
+  let boostTerm = computeDiminishingBoostSum(
+    player.boostsInPlay,
+    dist,
+    !!(charDef && charDef.gaugeIsBoostArmory),
+  );
   let hasSpdPowThreshold = false;
   let doublePowCount = 0;
   let posPowBoostSum = 0;
   for (let i = 0; i < player.boostsInPlay.length; i++) {
     const bCard = player.boostsInPlay[i].card;
-    boostTerm += scoreContinuousBoostCard(bCard, dist);
     if (bCard && bCard.boost) {
       if (bCard.boost.spdBonusIfBonusPowAtLeast) hasSpdPowThreshold = true;
       if (bCard.boost.doublePositivePowBonuses) doublePowCount++;

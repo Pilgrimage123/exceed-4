@@ -236,19 +236,21 @@ test('Axel Stone: Blitz Action Advance + Strike (+1 POW Exceed) and Green Health
   assert.equal(res.lifeAfterNormal, 22);
 });
 
-test('Blaze Fielding: immune to Normal Push/Pull, vulnerable to Special Push/Pull, defending 1F setTimeOption', () => {
+test('Blaze Fielding: immune to Range 1 Attack Push/Pull, vulnerable at Range 2+, defending 1F setTimeOption', () => {
   const { evalExpr } = loadGameSandbox();
   const res = evalExpr(`(() => {
     const e = new Engine('ryu', 'blaze', () => 0.5);
     const ryu = e.P('p1'), blaze = e.P('p2');
-    ryu.pos = 3; blaze.pos = 4;
+    ryu.pos = 3; blaze.pos = 4; // Range 1
     const normalCard = Engine.createCardInstance('ryu', 'sweep', () => e.nextUid());
     const specialCard = Engine.createCardInstance('ryu', 'shoryuken_ryu', () => e.nextUid());
     e._inStrike = true;
     e._resolvingCards = { p1: normalCard };
-    const normalImmune = Boolean(e.isPushPullImmune(blaze, ryu));
+    const normalImmuneR1 = Boolean(e.isPushPullImmune(blaze, ryu));
     e._resolvingCards = { p1: specialCard };
-    const specialImmune = Boolean(e.isPushPullImmune(blaze, ryu));
+    const specialImmuneR1 = Boolean(e.isPushPullImmune(blaze, ryu));
+    blaze.pos = 5; // Range 2
+    const specialImmuneR2 = Boolean(e.isPushPullImmune(blaze, ryu));
     e._inStrike = false;
 
     e.active = 'p1'; // blaze defending
@@ -265,18 +267,19 @@ test('Blaze Fielding: immune to Normal Push/Pull, vulnerable to Special Push/Pul
     e.active = 'p2'; // blaze initiating
     const availInit = CHARACTERS.blaze.setTimeOption.available(e, blaze);
 
-    return { normalImmune, specialImmune, availDef, availInit, modsDef, modsExc };
+    return { normalImmuneR1, specialImmuneR1, specialImmuneR2, availDef, availInit, modsDef, modsExc };
   })()`);
 
-  assert.equal(res.normalImmune, true);
-  assert.equal(res.specialImmune, false);
+  assert.equal(res.normalImmuneR1, true);
+  assert.equal(res.specialImmuneR1, true);
+  assert.equal(res.specialImmuneR2, false);
   assert.equal(res.availDef, true);
   assert.equal(res.availInit, false);
   assert.deepEqual(JSON.parse(JSON.stringify(res.modsDef)), { spd: 1, grd: 1 });
   assert.deepEqual(JSON.parse(JSON.stringify(res.modsExc)), { spd: 1, grd: 2 });
 });
 
-test('Adam Hunter: defending +1 GRD (+1 ARM Exceed) and oppMovedThisStrike refresh (+2 POW, +1 SPD Exceed)', () => {
+test('Adam Hunter: defending +1 GRD (+1 ARM Exceed) and oppMovedThisStrike refresh (+2 POW, +2 GRD Exceed)', () => {
   const { evalExpr } = loadGameSandbox();
   const res = evalExpr(`(() => {
     const e = new Engine('adam', 'ryu', () => 0.5);
@@ -317,7 +320,7 @@ test('Adam Hunter: defending +1 GRD (+1 ARM Exceed) and oppMovedThisStrike refre
   assert.equal(res.tracksFlag, true);
   assert.deepEqual(JSON.parse(JSON.stringify(res.defBase)), { grd: 1 });
   assert.deepEqual(JSON.parse(JSON.stringify(res.defOppMoved)), { grd: 1, pow: 2 });
-  assert.deepEqual(JSON.parse(JSON.stringify(res.excBoth)), { grd: 1, arm: 1, pow: 2, spd: 1 });
+  assert.deepEqual(JSON.parse(JSON.stringify(res.excBoth)), { grd: 3, arm: 1, pow: 2 });
 });
 
 test('Max Thunder: greenHealthBank caps at 4, wipes on Stun, heals at Range 1, Iron Curtain persists across opponent turn', () => {
@@ -421,12 +424,13 @@ test('Roo: Spring Bounce excludes Range 2 in engine & preview; Wild Swing bonus 
   assert.equal(res.r3Hit, true);
 });
 
-test('Ash: Range-1 aura (+POW/+SPD/-GRD/Ignore Armor in Exceed) and Exceed miss self-burn', () => {
+test('Ash: Range-1 aura (+POW/+SPD/-GRD) and Exceed miss self-burn', () => {
   const { evalExpr } = loadGameSandbox();
   const res = evalExpr(`(() => {
     const e = new Engine('ash', 'ryu', () => 0.5);
     const ash = e.P('p1'), ryu = e.P('p2');
     const sp = Engine.createCardInstance('ash', 'ash_rushing_claw', () => e.nextUid());
+    const ultra = Engine.createCardInstance('ash', 'ash_forbidden_rush', () => e.nextUid());
     const m1 = CHARACTERS.ash.attackStatMods(ash, sp, { dist: 1 });
     const m2 = CHARACTERS.ash.attackStatMods(ash, sp, { dist: 2 });
     ash.exceeded = true;
@@ -434,15 +438,16 @@ test('Ash: Range-1 aura (+POW/+SPD/-GRD/Ignore Armor in Exceed) and Exceed miss 
     const lifeBefore = ash.life;
     const g = CHARACTERS.ash.onAfterStrike(e, ash, ryu, { didHit: false, wasStunned: false });
     while (!g.next().done) {}
-    return { m1, m2, m1Exc, burned: lifeBefore - ash.life };
+    return { m1, m2, m1Exc, ultraIG: !!(ultra.hooks && ultra.hooks.ignoreGuard), burned: lifeBefore - ash.life };
   })()`);
 
-  assert.equal(res.m1.pow, 2);
+  assert.equal(res.m1.pow, 1);
   assert.equal(res.m1.spd, 1);
   assert.deepEqual(JSON.parse(JSON.stringify(res.m2)), {});
   assert.equal(res.m1Exc.pow, 2);
-  assert.equal(res.m1Exc.spd, 2);
-  assert.equal(res.m1Exc.ignoreArmor, true);
+  assert.equal(res.m1Exc.spd, 1);
+  assert.equal(res.m1Exc.ignoreArmor, undefined);
+  assert.equal(res.ultraIG, false);
   assert.equal(res.burned, 1);
 });
 
@@ -562,34 +567,35 @@ test('Electra: Range 2-4 drains Hand/Gauge once; Exceed Range 2-5 drains BOTH', 
   assert.equal(res.gaugeLeftExc, 0);
 });
 
-test('Jet: Airborne on Retreat, Range-1 Normal whiff while Airborne, +1 SPD Special, Exceed corner vault', () => {
+test('Jet: Strike Retreat grants +1 ARM / +1 GRD, +1 SPD Special in Exceed, automatic Exceed corner vault', () => {
   const { evalExpr } = loadGameSandbox();
   const res = evalExpr(`(() => {
     const e = new Engine('jet', 'ryu', () => 0.5);
     const jet = e.P('p1'), ryu = e.P('p2');
     jet.pos = 3; ryu.pos = 4;
+    e._inStrike = true;
+    jet.strikeState = {};
     e.retreatSelf(jet, ryu, 1);
-    const airborneAfterRetreat = jet.airborneTurns;
+    const retreated = !!jet.strikeState.retreatedThisStrike;
     const sp = Engine.createCardInstance('jet', 'jet_jet_swoop', () => e.nextUid());
-    const spdBonus = CHARACTERS.jet.attackStatMods(jet, sp).spd || 0;
-
-    // While Airborne, unboosted unmoved Range-1-only Normal whiffs in preview
-    jet.pos = 3; ryu.pos = 4;
-    const grasp = Engine.createCardInstance('ryu', 'grasp', () => e.nextUid()); // Range 1 only
-    const prevRyuGrasp = SimulateStrikePreview.run(e.getInformationSet('p2'), grasp, { isInitiator: true });
+    const modsBase = CHARACTERS.jet.attackStatMods(jet, sp);
+    jet.exceeded = true;
+    const modsExc = CHARACTERS.jet.attackStatMods(jet, sp);
+    e._inStrike = false;
 
     // Exceed corner vault: at Space 1 (pos 0), Retreat vaults Advance 3 past opponent
-    jet.exceeded = true;
     jet.pos = 0; ryu.pos = 1;
     e.retreatSelf(jet, ryu, 2);
     const posAfterVault = jet.pos;
 
-    return { airborneAfterRetreat, spdBonus, graspWhiffed: !prevRyuGrasp.expectedHit, posAfterVault };
+    return { hasAirborne: jet.airborneTurns !== undefined, retreated, modsBase, modsExc, posAfterVault };
   })()`);
 
-  assert.ok(res.airborneAfterRetreat > 0);
-  assert.equal(res.spdBonus, 1);
-  assert.equal(res.graspWhiffed, true);
+  assert.equal(res.hasAirborne, false);
+  assert.equal(res.retreated, true);
+  assert.equal(res.modsBase.arm, 1);
+  assert.equal(res.modsBase.grd, 1);
+  assert.equal(res.modsExc.spd, 1);
   assert.ok(res.posAfterVault > 1, `Expected Jet to vault past opponent at pos 1, got ${res.posAfterVault}`);
 });
 
