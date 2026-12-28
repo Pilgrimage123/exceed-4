@@ -1395,6 +1395,15 @@ export function evaluateSinglePlayerNeutralEquity(
       resourceZoneTerm += 0.65 + (distOpp === 0 ? 0.55 : between ? 0.45 : distOpp === 1 ? 0.35 : 0);
     }
   }
+  const pGalsias = (player as Record<string, any>).galsias as Array<{ pos: number; buffed?: boolean }> | undefined;
+  if (Array.isArray(pGalsias) && pGalsias.length > 0) {
+    for (let i = 0; i < pGalsias.length; i++) {
+      const g = pGalsias[i];
+      const distOpp = Math.abs(g.pos - opponent.pos);
+      const between = (player.pos < g.pos && g.pos < opponent.pos) || (opponent.pos < g.pos && g.pos < player.pos);
+      resourceZoneTerm += (g.buffed ? 1.05 : 0.65) + (distOpp <= 1 ? 0.55 : between ? 0.35 : 0);
+    }
+  }
   if (charDef && charDef.usesEddie && player.eddiePos != null) {
     const ed = Math.abs((player.eddiePos as number) - opponent.pos);
     resourceZoneTerm += ed >= 1 && ed <= 3 ? 0.75 : ed === 0 ? 0.6 : 0.35;
@@ -2396,6 +2405,18 @@ export function scoreNeutralActionQuick(
         const sp = oppMinesMove[i];
         if (sp === macro.targetSpace || (sp > mLo && sp < mHi)) {
           score -= 1.45;
+          break;
+        }
+      }
+    }
+    const oppGalsiasMove = (opp as Record<string, any>).galsias as Array<{ pos: number; buffed?: boolean }> | undefined;
+    if (Array.isArray(oppGalsiasMove) && oppGalsiasMove.length > 0 && !(macro.payload.followUpStrike && nextReach.maxPow >= opp.life)) {
+      const mLo = Math.min(player.pos, macro.targetSpace);
+      const mHi = Math.max(player.pos, macro.targetSpace);
+      for (let i = 0; i < oppGalsiasMove.length; i++) {
+        const g = oppGalsiasMove[i];
+        if (g.pos === macro.targetSpace || (g.pos > mLo && g.pos < mHi)) {
+          score -= g.buffed ? 1.45 : 1.15;
           break;
         }
       }

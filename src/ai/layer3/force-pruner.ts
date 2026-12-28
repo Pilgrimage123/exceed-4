@@ -619,6 +619,13 @@ export function estimateQuickBoostValue(
       : 0;
     if (cloudCount < 2) v += 0.65;
   }
+  if (b.choice && b.choice.kind === 'galsia_space') {
+    const gList = Array.isArray((player as Record<string, any>).galsias)
+      ? (player as Record<string, any>).galsias
+      : [];
+    if (gList.length < 2) v += 0.75;
+    else if (gList.some((g: any) => !g.buffed)) v += 0.3;
+  }
   if (b.choice && b.choice.kind === 'eddie_space' && charDef && charDef.usesEddie) {
     v += 0.45;
   }
@@ -1187,6 +1194,18 @@ export function buildCanonicalBoostChoice(
       choice.poisonCloudSpaces = engAny.chooseDefaultPoisonCloudSpaces(player, opp, validSpaces, maxC);
     } else {
       choice.poisonCloudSpaces = [];
+    }
+  } else if (choiceKind === 'galsia_space') {
+    const ch = (b.choice || {}) as Record<string, any>;
+    const minR = ch.minRange != null ? ch.minRange : 1;
+    const maxR = ch.maxRange != null ? ch.maxRange : 3;
+    const engAny = engine as Record<string, any>;
+    if (typeof engAny.getValidGalsiaSpaces === 'function') {
+      const validSpaces: number[] = engAny.getValidGalsiaSpaces(player, opp, minR, maxR);
+      if (validSpaces.length > 0) {
+        validSpaces.sort((a, b) => Math.abs(a - opp.pos) - Math.abs(b - opp.pos));
+        choice.galsiaSpace = validSpaces[0];
+      }
     }
   } else if (choiceKind === 'self_advance') {
     const minSt = (b.choice && b.choice.min) || 0;
@@ -2263,7 +2282,7 @@ export function enumerateCanonicalNeutralMacros(
 
       const dirSuffix = act.direction ? `:${act.direction}` : '';
       const stepsSuffix = act.steps != null ? `:steps:${act.steps}` : '';
-      const spaceSuffix = act.targetSpace != null ? `:sp:${act.targetSpace}` : '';
+      const spaceSuffix = act.galsiaAction ? `:galsia:${act.galsiaAction}` : (act.targetSpace != null ? `:sp:${act.targetSpace}` : '');
       let handToGaugeKeys: string[] | undefined;
       if (act.needsHandToGaugeChoice && act.maxHandToGauge) {
         const n = Math.min(act.maxHandToGauge, Math.max(1, player.hand.length - 2));
@@ -2313,7 +2332,9 @@ export function enumerateCanonicalNeutralMacros(
         fuhaCardKey = (fPlan && fPlan.forceCardKeys[0] && fPlan.forceCardKeys[0].key) || player.hand[0].key;
       }
       const baseLabel = (charDef && charDef.action && charDef.action.label) || 'Character Action';
-      const qualLabel = act.direction
+      const qualLabel = act.galsiaAction
+        ? ` (${act.galsiaAction === 'upgrade' ? 'Upgrade + Draw 1' : act.galsiaAction})`
+        : act.direction
         ? ` (${act.direction})`
         : (act.steps != null
           ? ` (${act.steps})`
@@ -2364,6 +2385,7 @@ export function enumerateCanonicalNeutralMacros(
           label: `${baseLabel}${qualLabel}`,
           payload: {
             type: 'action',
+            ...(act.galsiaAction ? { galsiaAction: act.galsiaAction } : {}),
             ...(act.direction ? { direction: act.direction } : {}),
             ...(act.steps != null ? { steps: act.steps } : {}),
             ...(act.targetSpace != null ? { targetSpace: act.targetSpace } : {}),

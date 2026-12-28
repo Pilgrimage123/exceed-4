@@ -1490,7 +1490,7 @@ export function getBoostEffectSummary(
     ];
     const dummyPlayer: Record<string, any> = {
       id: 'p1', name: 'P1', pos: startP, life: 20, maxLife: 30, hand: [], deck: [], discard: sentinelDiscard.slice(), gauge: [],
-      sealedCards: [], fuhaCards: [], kunai: 0, whirlwindPos: null, poisonClouds: [],
+      sealedCards: [], fuhaCards: [], kunai: 0, whirlwindPos: null, poisonClouds: [], galsias: [],
       boostsInPlay: [], strikeState: {}, turnState: {},
     };
     const dummyOpp: Record<string, any> = {
@@ -1523,6 +1523,9 @@ export function getBoostEffectSummary(
       retreatSelf(p: any, o: any, n: number) { retreat += Number(n) || 0; moveSim(p, o, Number(n) || 0, 'retreat'); },
       pushAway(_o: any, _p: any, n: number) { push += Number(n) || 0; },
       pushToward(_o: any, _p: any, n: number) { pull += Number(n) || 0; },
+      placeGalsia() { return true; },
+      upgradeGalsia() { return 0; },
+      getValidGalsiaSpaces() { return []; },
       pullTowardWithoutPassing(_o: any, _p: any, n: number) { pull += Number(n) || 0; },
       addToGauge(_p: any, _c: any) { gainGauge += 1; },
       addTopDeckToGauge() { gainGauge += 1; },

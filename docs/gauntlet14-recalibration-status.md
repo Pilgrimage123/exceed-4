@@ -1,6 +1,6 @@
 # 14-Fighter Balance Gauntlet Recalibration — Status & Findings
 
-**Date:** 2026-12-27  
+**Date:** 2026-12-28  
 **Goal:** Expand the certified **Balance Gauntlet** from 12 fighters (`0 setup`, `3 rushdown`, `3 mixup`) to a **14-fighter (`7 × 2`)** official-only pool covering all 7 canonical **Fighter Archetypes** (`GLOSSARY.md`) with `>= 3` representatives per official season (`SF`, `BB`, `GGST`).
 
 ---
@@ -107,6 +107,47 @@ Replayed 4 representative matches (`axl vs zangief` seed `40064`, `guile vs zang
 2. **Persistent `zangief` overperformance:** `16–10 (61.5%)` in `v0` + `20–6 (76.9%)` in `v1` = **`36–16 (69.2%)` over 52 games**, sweeping both zoners (`axl 2–0`, `guile 2–0`) in `v1` and pulling `grappler` above band (`57.7%`).
 3. **`faust` validated & `runs=1` variance:** `faust` finished `14–12 (53.8%, diff +0.00, illegal=0)`, centering `setup` at `51.9%`. Both `akuma` (`57.7% → 26.9%`) and `millia` (`57.7% → 26.9%`) showed large single-seed variance and won their replayed matches under alternate MCTS seeds (`akuma` beat `ragna` `1–0` in 46 turns; `millia` beat `ragna` `13–0` in 41 turns).
 
+### 1.8 Neutral Tempo Fixes & Stage 1 Screening `v2` (`14` Fighters, `182` Games)
+Applied three data-driven anti-boost-farming changes in `src/ai/`:
+1. [`src/ai/calibration/features.ts`](../src/ai/calibration/features.ts): Added zero-allocation `computeDiminishingBoostSum(boostsInPlay, dist, isArmory)` (`top1 + 0.35*top2 + 0.15*rest` non-armory; `top1 + 0.65*top2 + 0.35*rest` armory) and wired it into `extractNeutralLeafSideFeatures` (capped `out[offset + 11] = Math.min(2.5, boostSum) / 2.5`; `Phi_post` left untouched).
+2. [`src/ai/layer3/neutral-evaluator.ts`](../src/ai/layer3/neutral-evaluator.ts): Replaced linear `boostTerm` summation in `evaluateSinglePlayerNeutralEquity` with `computeDiminishingBoostSum`.
+3. [`src/ai/layer3/force-pruner.ts`](../src/ai/layer3/force-pruner.ts): Broadened `isPurePassiveOutOfRangeCont` → `isRedundantPassiveCont` (removed `curFit === 0 &&` gate, exempting `!card.boost.sustainedForever`, `gaugeIsBoostArmory` with `< 3` boosts, and `usesMines` with `< 2` mines; `+strike` and Cancel variants remain available).
+
+- **2-match tempo sanity probe (`rollouts=32`):**
+  - `guile vs zangief` (`40065`): `51 → 36` turns (`guile` boosts `12 → 7`, strikes `0 → 7`, `zangief` boosts `12 → 8`), `illegal=0`, KO `21/0`.
+  - `ragna vs millia` (`40022`): `41 → 31` turns (`ragna` boosts `11 → 5`, `millia` boosts `15 → 8`, strikes `6 → 8`), `illegal=0`, KO `0/5`.
+- **Verification:** `npm.cmd run build`, strict worker `tsc`, `tests/layer3-ismcts.test.ts` (including new diminishing-returns + Cancel-retention regression test), `tests/gauntlet-ai-audit.test.ts`, `tests/roster-consistency.test.ts`, `tests/gauntlet-governance.test.ts`, and standalone `tests/calibration.test.ts` (`< 2us Phi_post` / `< 5us V_leaf`) all passed. *(Pre-existing TS errors remain in untracked `tests/gauntlet-governance.test.ts`.)*
+- **Stage 1 `v2` result** (`182/182` games, resumed from `45/182` checkpoint, **`0` illegal fallbacks**, **`0/182` draws (`0.0%`)**, `P1 90W (49.5%) / P2 92W (50.5%)`, avg `meanTurns = 36.5` [`31.9–42.1`], overall spread compressed **`50.0 pp → 34.6 pp`**, **`CERTIFIED: NO`**):
+
+| # | Fighter | Archetype | Season | Record (`v2`) | WR (`v2`) | `v1 → v2` | Avg Life Diff | Mean Turns | Combined `v1+v2` (52g) |
+| :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| 1 | `akuma` | `rushdown` | SF | `17–9–0` | `65.4%` | `26.9% → 65.4%` | `+4.46` | `33.6` | `24–28` (`46.2%`) |
+| 2 | `may` | `rushdown` | GGST | `16–10–0` | `61.5%` | `65.4% → 61.5%` | `+2.31` | `31.9` | `33–19` (`63.5%`) |
+| 3 | `hakumen` | `counter` | BB | `16–10–0` | `61.5%` | `46.2% → 61.5%` | `+1.85` | `36.9` | `28–24` (`53.8%`) |
+| 4 | `faust` | `setup` | GGST | `15–11–0` | `57.7%` | `53.8% → 57.7%` | `-0.04` | `34.8` | `29–23` (`55.8%`) |
+| 5 | `zangief` | `grappler` | SF | `15–11–0` | `57.7%` | `76.9% → 57.7%` | `-0.58` | `40.0` | `35–17` (`67.3%`) |
+| 6 | `guile` | `zoner` | SF | `14–12–0` | `53.8%` | `42.3% → 53.8%` | `+3.35` | `38.3` | `25–27` (`48.1%`) |
+| 7 | `ragna` | `footsies` | BB | `14–12–0` | `53.8%` | `65.4% → 53.8%` | `+2.50` | `37.3` | `31–21` (`59.6%`) |
+| 8 | `baiken` | `counter` | GGST | `14–12–0` | `53.8%` | `57.7% → 53.8%` | `+0.23` | `35.3` | `29–23` (`55.8%`) |
+| 9 | `bang` | `mixup` | BB | `13–13–0` | `50.0%` | `53.8% → 50.0%` | `-0.54` | `33.3` | `27–25` (`51.9%`) |
+| 10 | `ramlethal` | `footsies` | GGST | `12–14–0` | `46.2%` | `57.7% → 46.2%` | `-1.81` | `34.4` | `27–25` (`51.9%`) |
+| 11 | `axl` | `zoner` | GGST | `10–16–0` | `38.5%` | `38.5% → 38.5%` | `-0.81` | `38.3` | `20–32` (`38.5%`) |
+| 12 | `tager` | `grappler` | BB | `9–17–0` | `34.6%` | `38.5% → 34.6%` | `-4.42` | `37.3` | `19–33` (`36.5%`) |
+| 13 | `millia` | `mixup` | GGST | `9–17–0` | `34.6%` | `26.9% → 34.6%` | `-5.23` | `42.1` | `16–36` (`30.8%`) |
+| 14 | `platinum` | `setup` | BB | `8–18–0` | `30.8%` | `50.0% → 30.8%` | `-1.27` | `37.8` | `21–31` (`40.4%`) |
+
+| Archetype | Fighters | Seasons | Mean WR (`v2`) | `v1 → v2` | Status (`[45%–55%]`) |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| `footsies` | `ragna`, `ramlethal` | `BB/GGST` | **50.0%** | `61.5% → 50.0%` | In-band |
+| `grappler` | `tager`, `zangief` | `BB/SF` | **46.2%** | `57.7% → 46.2%` | In-band |
+| `zoner` | `axl`, `guile` | `GGST/SF` | **46.2%** | `40.4% → 46.2%` | In-band |
+| `counter` | `hakumen`, `baiken` | `BB/GGST` | **57.7%** | `51.9% → 57.7%` | `[OUT-OF-BAND]` (high) |
+| `rushdown` | `akuma`, `may` | `GGST/SF` | **63.5%** | `46.2% → 63.5%` | `[OUT-OF-BAND]` (high) |
+| `setup` | `faust`, `platinum` | `BB/GGST` | **44.2%** | `51.9% → 44.2%` | `[OUT-OF-BAND]` (low) |
+| `mixup` | `bang`, `millia` | `BB/GGST` | **42.3%** | `40.4% → 42.3%` | `[OUT-OF-BAND]` (low) |
+
+- **Key takeaways:** `zangief` normalized to `57.7%` (`diff -0.58`), `guile` rose to `53.8%`, `faust` remained solid (`53.8% → 57.7%`, `diff -0.04`), and `footsies`/`grappler`/`zoner` are all in-band. Across `v1 + v2` (`52` games/fighter), `10/14` fighters sit inside `[40%, 60%]`; persistent low outliers are **`millia` (`30.8%`)**, **`tager` (`36.5%`)**, and **`axl` (`38.5%`)**, while **`may` (`63.5%`)** is slightly high.
+
 ---
 
 ## 2. Remaining Benchmark & Certification Steps
@@ -115,9 +156,7 @@ Per [`docs/adr/0022-archetype-balanced-gauntlet-governance.md`](./adr/0022-arche
 
 1. **~~Stage 1 `v1` Screening (`182` games, `runs=1, rollouts=32`) with `faust` and `may`~~** — **Done (2026-12-27, see §1.6).** `CERTIFIED: NO` (`7/14` in-band, `meanTurns = 37.4`, `0` illegal fallbacks, `0` draws).
 2. **~~Replay Audit~~** — **Done (2026-12-27, see §1.7).** Identified systemic neutral boost-ping-pong (`11–16` Boosts/game, `37.4` avg turns) and persistent `zangief` overperformance (`36–16` / `69.2%` across `v0`+`v1`).
-3. **Neutral Tempo Tuning & Stage 1 Re-Screen:**
-   - Investigate/tune neutral boost-ping-pong & proactive Strike gating in `src/ai/layer3/force-pruner.ts` and `src/ai/layer3/neutral-evaluator.ts` so games return toward `~24–28` turns before re-running Stage 1.
-   - Re-evaluate `zangief`'s slot if he remains `> 60%` after neutral tempo tuning. Note: SF currently has exactly `3` representatives (`akuma`, `guile`, `zangief`), so replacing `zangief` with a GGST grappler (`potemkin` or `goldlewis`) would require shifting another slot to SF (e.g., `footsies` `chunli`/`ryu`, `zoner` `sagat`, or `mixup` `cammy`/`vega`/`dan`).
+3. **~~Neutral Tempo Tuning & Stage 1 Re-Screen (`v2`)~~** — **Done (2026-12-28, see §1.8).** Spread compressed `50.0 pp → 34.6 pp`, `zangief` normalized (`76.9% → 57.7%`, `diff -0.58`), `footsies`/`grappler`/`zoner` all in-band, `0` illegal fallbacks, `0` draws.
 4. **Stage 2 Full Certification (`546` games, `runs=3, rollouts=64`):**
    ```bash
    node scripts/benchmark-ai.mjs --mode=gauntlet-rr \

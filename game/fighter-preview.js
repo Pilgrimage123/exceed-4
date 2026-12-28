@@ -112,7 +112,7 @@ var FighterPreview = (() => {
     ash:        { score: 3.0, stars: '★★★',   rank: 90, tier: 'Intermediate', hook: 'Extreme Range-1 live aura (+2 POW, +1/+2 SPD, Ignore Armor in Exceed, -1 GRD), Overcharge self-Life option, and Exceed miss/Stun burn' },
     mrx:        { score: 3.5, stars: '★★★½',  rank: 91, tier: 'High',         hook: 'Two-phase Syndicate boss: places non-blocking Mook traps (max 2) and sacrifices all Continuous Boosts + Mooks on Exceed for turn burst' },
     shiva:      { score: 3.0, stars: '★★★',   rank: 92, tier: 'Intermediate', hook: 'Atemi Speed Parry: defending Specials/Ultras beating opponent revealed Speed gain +2 POW and Hit: Advantage' },
-    electra:    { score: 3.0, stars: '★★★',   rank: 93, tier: 'Intermediate', hook: 'Once-per-Strike Range 2–4/2–5 Hand & Gauge drain on Special/Ultra hit plus interactive Push 2 / Pull 1 whip snares' },
+    nora:       { score: 3.5, stars: '★★★½',  rank: 93, tier: 'High',         hook: 'Cargo Ship whip setup/zoner: summons Galsia tokens (max 2), whips them into Super-Armored Galsiaaaaa! thugs, and zones Range 2–5' },
     jet:        { score: 3.0, stars: '★★★',   rank: 94, tier: 'Intermediate', hook: 'Retreat-triggered Airborne state evading unboosted Range-1-only Normals (+1 SPD on Specials/Ultras) and Exceed corner-vault' },
   };
 
@@ -211,7 +211,7 @@ var FighterPreview = (() => {
     ash:        { score: 4.0, stars: '★★★★',  rank: 90, tier: 'Very High',    hook: 'Razor-edge Range-1 glass cannon with almost no ranged kit, brittle 0–1 Guard, and Exceed self-burn on any miss or Stun' },
     mrx:        { score: 3.5, stars: '★★★½',  rank: 91, tier: 'High',         hook: 'Two-phase boss piloting: tax approaches with Mooks and Continuous Boosts early, then cash out the entire board on the exact Exceed turn' },
     shiva:      { score: 3.5, stars: '★★★½',  rank: 92, tier: 'High',         hook: 'Speed-read martial artist who turns defensive SPD wins into +2 POW Advantage swings rather than hiding behind heavy Armor' },
-    electra:    { score: 3.0, stars: '★★★',   rank: 93, tier: 'Intermediate', hook: 'Attritional whip zoner managing Range 2–5 resource drain and Push/Pull choices while guarding against Range-1 dives' },
+    nora:       { score: 3.5, stars: '★★★½',  rank: 93, tier: 'High',         hook: 'Setup/zoner piloting: deploy Galsia tokens around the opponent, whip them into Galsiaaaaa!, and corral foes with Push/Pull whips' },
     jet:        { score: 3.5, stars: '★★★½',  rank: 94, tier: 'High',         hook: 'Pendulum airborne zoner looping dive-ins with Retreat hovers and corner vaults while respecting boosted Range-1 approaches' },
   };
 
@@ -473,6 +473,7 @@ var FighterPreview = (() => {
     const traits = [];
     if (char.action) traits.push('Character Action');
     if (char.usesEddie) traits.push('Puppet Token (Eddie)');
+    if (char.usesGalsias) traits.push('Board Token (Galsia / Galsiaaaaa!)');
     if (char.canGoFaceUp) traits.push('Face-Up Strikes');
     if (char.selfMoveCap != null) traits.push('Self-Move Cap: 2 (Innate)');
     if (char.maxHandSize && char.maxHandSize !== 7) traits.push(`${char.maxHandSize}-Card Hand Limit`);

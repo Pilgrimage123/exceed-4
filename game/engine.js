@@ -233,6 +233,8 @@ function makePlayer(id, name, characterKey, startPos, isHuman = id === 'p1') {
     mines: [],
     // Mr. X's non-blocking Syndicate Mook tokens (max 2 on board, public to both players).
     mooks: [],
+    // Nora's non-blocking two-state Galsia / Galsiaaaaa! tokens (max 2, public to both players).
+    galsias: [],
     // Max Thunder's recoverable Green Health bank (max 4, public to both players).
     greenHealth: 0,
     // Balrog's face-down Charge card on his Character Card (max 1, private to owner).
@@ -1153,6 +1155,7 @@ class Engine {
       this.triggerPoisonCloudAlongPath(mover, entered);
       this.triggerMineAlongPath(mover, entered);
       this.triggerMookAlongPath(mover, entered);
+      this.triggerGalsiaAlongPath(mover, entered);
     }
   }
 
@@ -1186,6 +1189,7 @@ class Engine {
       this.triggerPoisonCloudAlongPath(mover, entered);
       this.triggerMineAlongPath(mover, entered);
       this.triggerMookAlongPath(mover, entered);
+      this.triggerGalsiaAlongPath(mover, entered);
     }
   }
 
@@ -1341,6 +1345,7 @@ class Engine {
       this.triggerPoisonCloudAt(mover, mover.pos, 'entered Poison Cloud');
       this.triggerMineAt(mover, mover.pos, 'entered Mine');
       this.triggerMookAt(mover, mover.pos, 'entered Syndicate Mook');
+      this.triggerGalsiaAt(mover, mover.pos, 'entered Galsia');
     }
     return mover.pos !== beforePos;
   }
@@ -1430,6 +1435,7 @@ class Engine {
       this.triggerPoisonCloudAlongPath(mover, entered);
       this.triggerMineAlongPath(mover, entered);
       this.triggerMookAlongPath(mover, entered);
+      this.triggerGalsiaAlongPath(mover, entered);
     }
     return force;
   }
@@ -1461,6 +1467,7 @@ class Engine {
       this.triggerPoisonCloudAlongPath(mover, entered);
       this.triggerMineAlongPath(mover, entered);
       this.triggerMookAlongPath(mover, entered);
+      this.triggerGalsiaAlongPath(mover, entered);
     }
     return force;
   }
@@ -1550,6 +1557,7 @@ class Engine {
         this.triggerPoisonCloudAlongPath(target, entered);
         this.triggerMineAlongPath(target, entered);
         this.triggerMookAlongPath(target, entered);
+        this.triggerGalsiaAlongPath(target, entered);
       }
       if ((rawPos < 0 || rawPos > BOARD_SIZE - 1) && this._inStrike && source && source.characterKey) {
         const srcChar = CHARACTERS[source.characterKey];
@@ -2075,6 +2083,121 @@ class Engine {
     const count = owner.mooks.length;
     owner.mooks = [];
     return count;
+  }
+  usesGalsias(player) {
+    const char = player && CHARACTERS[player.characterKey];
+    return !!(char && char.usesGalsias);
+  }
+  getValidGalsiaSpaces(owner, opponent, minRange = 1, maxRange = 3) {
+    if (!owner) return [];
+    const oppPos = opponent ? opponent.pos : -99;
+    const existing = Array.isArray(owner.galsias) ? owner.galsias : [];
+    const out = [];
+    for (let s = 0; s < BOARD_SIZE; s++) {
+      const d = Math.abs(s - owner.pos);
+      if (d < minRange || d > maxRange) continue;
+      if (s === oppPos) continue;
+      if (existing.some(g => g.pos === s)) continue;
+      out.push(s);
+    }
+    return out;
+  }
+  placeGalsia(owner, space, buffed = false, why = '') {
+    if (!owner || !Number.isInteger(space)) return false;
+    const sp = this.clampPos(space);
+    if (!Array.isArray(owner.galsias)) owner.galsias = [];
+    const existing = owner.galsias.find(g => g.pos === sp);
+    if (existing) {
+      if (buffed && !existing.buffed) {
+        existing.buffed = true;
+        this.logMsg(`${owner.name} whips Galsia on space ${sp + 1} into Galsiaaaaa!${why ? ` (${why})` : ''}`, 'buff', owner.id);
+        return true;
+      }
+      return false;
+    }
+    if (owner.galsias.length >= 2) {
+      owner.galsias.shift();
+    }
+    owner.galsias.push({ pos: sp, buffed: !!buffed });
+    const label = buffed ? 'Galsiaaaaa!' : 'Galsia';
+    this.logMsg(`${owner.name} places a ${label} on space ${sp + 1}${why ? ` (${why})` : ''}.`, 'action', owner.id);
+    return true;
+  }
+  upgradeGalsia(owner, count = 1, why = '') {
+    if (!owner || !Array.isArray(owner.galsias) || owner.galsias.length === 0 || count <= 0) return 0;
+    const opp = this.P(this.other(owner.id));
+    const oppPos = opp ? opp.pos : owner.pos;
+    const unbuffed = owner.galsias
+      .filter(g => !g.buffed)
+      .sort((a, b) => Math.abs(a.pos - oppPos) - Math.abs(b.pos - oppPos));
+    let upgraded = 0;
+    for (let i = 0; i < Math.min(count, unbuffed.length); i++) {
+      unbuffed[i].buffed = true;
+      upgraded += 1;
+      this.logMsg(`${owner.name} whips Galsia on space ${unbuffed[i].pos + 1} into Galsiaaaaa!${why ? ` (${why})` : ''}`, 'buff', owner.id);
+    }
+    return upgraded;
+  }
+  removeOneGalsia(owner, opponent = null, why = '') {
+    if (!owner || !Array.isArray(owner.galsias) || owner.galsias.length === 0) return false;
+    const oppPos = opponent ? opponent.pos : owner.pos;
+    let bestIdx = 0;
+    for (let i = 1; i < owner.galsias.length; i++) {
+      const a = owner.galsias[bestIdx];
+      const b = owner.galsias[i];
+      if (a.buffed && !b.buffed) { bestIdx = i; continue; }
+      if (a.buffed === b.buffed && Math.abs(b.pos - oppPos) < Math.abs(a.pos - oppPos)) bestIdx = i;
+    }
+    const [removed] = owner.galsias.splice(bestIdx, 1);
+    const label = removed.buffed ? 'Galsiaaaaa!' : 'Galsia';
+    this.logMsg(`${owner.name}'s ${label} on space ${removed.pos + 1} is removed${why ? ` (${why})` : ''}.`, 'discard', owner.id);
+    return true;
+  }
+  hasGalsiaNear(owner, targetPos, maxDist = 1) {
+    let normal = false;
+    let buffed = false;
+    if (!owner || !Array.isArray(owner.galsias) || targetPos == null) return { normal, buffed };
+    for (let i = 0; i < owner.galsias.length; i++) {
+      const g = owner.galsias[i];
+      if (Math.abs(g.pos - targetPos) <= maxDist) {
+        if (g.buffed) buffed = true;
+        else normal = true;
+      }
+    }
+    return { normal, buffed };
+  }
+  triggerGalsiaAt(mover, space, reason = 'entered Galsia') {
+    if (!mover || mover.life <= 0 || this.gameOver || !Number.isInteger(space)) return false;
+    const opp = this.P(this.other(mover.id));
+    if (!opp || !Array.isArray(opp.galsias) || opp.galsias.length === 0) return false;
+    const idx = opp.galsias.findIndex(g => g.pos === space);
+    if (idx === -1) return false;
+    const token = opp.galsias[idx];
+    const wasBuffed = !!token.buffed;
+    if (wasBuffed) {
+      token.buffed = false;
+    } else {
+      opp.galsias.splice(idx, 1);
+    }
+    const label = wasBuffed ? 'Galsiaaaaa!' : 'Galsia';
+    if (mover.hand && mover.hand.length > 0) {
+      const rIdx = Math.floor(this.rng() * mover.hand.length);
+      const [lost] = mover.hand.splice(rIdx, 1);
+      mover.discard.push(lost);
+      this.consumeKnownHandKey(mover, lost.key);
+      this.logMsg(`${mover.name} triggers ${opp.name}'s ${label} on space ${space + 1} (${reason}) and discards ${lost.name}${wasBuffed ? ' (Super Armor: reverts to Galsia)' : ''}.`, 'discard', mover.id);
+    } else {
+      this.logMsg(`${mover.name} triggers ${opp.name}'s ${label} on space ${space + 1} (${reason}) with an empty hand — ${opp.name} draws 1!${wasBuffed ? ' (Super Armor: reverts to Galsia)' : ''}`, 'draw', opp.id);
+      this.draw(opp, 1);
+    }
+    return true;
+  }
+  triggerGalsiaAlongPath(mover, spaces) {
+    if (!mover || !Array.isArray(spaces) || spaces.length === 0 || mover.life <= 0 || this.gameOver) return;
+    for (const sp of spaces) {
+      if (mover.life <= 0 || this.gameOver) break;
+      this.triggerGalsiaAt(mover, sp, 'entered Galsia');
+    }
   }
   tickEndOfTurnPoison(player) {
     if (!player || !player.poisoned || this.gameOver || player.life <= 0) return 0;
@@ -3262,6 +3385,7 @@ class Engine {
       advanceSteps: null,
       teleportSpace: null,
       poisonCloudSpaces: null,
+      galsiaSpace: null,
       lifeSpendForDraw: 0,
       gaugeOrMoveChoice: 'gauge',
       extra: {},
@@ -3376,6 +3500,7 @@ class Engine {
       whirlwindChoice: extra && extra.whirlwindChoice,
       whirlwindDelta: extra && extra.whirlwindDelta,
       poisonCloudSpaces: extra && extra.poisonCloudSpaces,
+      galsiaSpace: extra && extra.galsiaSpace != null ? extra.galsiaSpace : null,
       lifeSpendForDraw: extra && extra.lifeSpendForDraw != null ? extra.lifeSpendForDraw : 0,
       gaugeOrMoveChoice: (extra && extra.gaugeOrMoveChoice) || 'gauge',
       extra: extra || {},
@@ -4745,7 +4870,7 @@ class Engine {
         owner.strikeState.revealOppAtEdge = revealOppAtEdge;
       }
       const asm = char.attackStatMods
-        ? (char.attackStatMods(owner, card, { initiator: owner.id === initiator, fromWildSwing: !!fromWildSwing, dist: revealDist, oppAtEdge: revealOppAtEdge }) || {})
+        ? (char.attackStatMods(owner, card, { initiator: owner.id === initiator, fromWildSwing: !!fromWildSwing, dist: revealDist, oppAtEdge: revealOppAtEdge, oppPos: opponent ? opponent.pos : null, opponent }) || {})
         : {};
       // Set-time option (Noel's "+1SPD for [1]" — see setTimeOption in cards.js and
       // applySetTimeOption below): a per-Strike stat grant the player paid for when
@@ -6001,6 +6126,8 @@ class Engine {
               initiator: isInit, fromWildSwing: !!fromWS,
               dist: prevDist != null ? prevDist : postDist,
               oppAtEdge: prevOppAtEdge,
+              oppPos: oppP ? oppP.pos : null,
+              opponent: oppP,
               oppMovedThisStrike: prevOppMoved,
               movedPastOpponent: prevPassed,
               retreatedThisStrike: prevRetreated,
@@ -6009,6 +6136,8 @@ class Engine {
               initiator: isInit, fromWildSwing: !!fromWS,
               dist: postDist,
               oppAtEdge: postOppAtEdge,
+              oppPos: oppP ? oppP.pos : null,
+              opponent: oppP,
               oppMovedThisStrike: postOppMoved,
               movedPastOpponent: postPassed,
               retreatedThisStrike: postRetreated,
@@ -7597,6 +7726,7 @@ class Engine {
       poisonClouds: Array.isArray(p.poisonClouds) ? p.poisonClouds.slice() : [],
       mines: Array.isArray(p.mines) ? p.mines.slice() : [],
       mooks: Array.isArray(p.mooks) ? p.mooks.slice() : [],
+      galsias: Array.isArray(p.galsias) ? p.galsias.map(g => ({ pos: g.pos, buffed: !!g.buffed })) : [],
       greenHealth: p.greenHealth || 0,
       revertPending: !!p.revertPending,
       strikeFocusActive: !!(p.strikeState && p.strikeState.focusActive),
@@ -7802,6 +7932,7 @@ class Engine {
       poisonClouds: Array.isArray(p.poisonClouds) ? p.poisonClouds.slice() : [],
       mines: Array.isArray(p.mines) ? p.mines.slice() : [],
       mooks: Array.isArray(p.mooks) ? p.mooks.slice() : [],
+      galsias: Array.isArray(p.galsias) ? p.galsias.map(g => ({ pos: g.pos, buffed: !!g.buffed })) : [],
       greenHealth: p.greenHealth || 0,
       chargedCard: p.chargedCard || null,
       fuhaCards: p.fuhaCards && p.fuhaCards.length ? p.fuhaCards.slice() : [],
@@ -7995,6 +8126,7 @@ class Engine {
       p.poisonClouds = Array.isArray(snap.poisonClouds) ? snap.poisonClouds.slice() : [];
       p.mines = Array.isArray(snap.mines) ? snap.mines.slice() : [];
       p.mooks = Array.isArray(snap.mooks) ? snap.mooks.slice() : [];
+      p.galsias = Array.isArray(snap.galsias) ? snap.galsias.map(g => ({ pos: g.pos, buffed: !!g.buffed })) : [];
       p.greenHealth = snap.greenHealth || 0;
       p.revertPending = !!snap.revertPending;
       p._deusSummoned = !!snap.deusSummoned;
@@ -8419,6 +8551,16 @@ class Engine {
         } else if (char.action.needsAdjacentSpace) {
           const adj = this.getAdjacentEmptySpaces(player, opp);
           for (const sp of adj) {
+            actions.push({ type: 'action', targetSpace: sp, forceCost: actionCost });
+          }
+        } else if (char.action.needsGalsiaAction) {
+          if (Array.isArray(player.galsias) && player.galsias.some(g => !g.buffed)) {
+            actions.push({ type: 'action', galsiaAction: 'upgrade', forceCost: actionCost });
+          }
+          const maxR = player.exceeded ? 4 : 3;
+          const valid = this.getValidGalsiaSpaces(player, opp, 1, maxR);
+          valid.sort((a, b) => Math.abs(a - opp.pos) - Math.abs(b - opp.pos));
+          for (const sp of valid.slice(0, 2)) {
             actions.push({ type: 'action', targetSpace: sp, forceCost: actionCost });
           }
         } else if (char.action.needsDirection) {
@@ -8986,7 +9128,7 @@ class Engine {
       }
       this.startRound();
       if (actionCost > 0) this.payForceFromHandOrGauge(player, paidUids, 'character action');
-      const actionArg = action.targetSpace != null ? action.targetSpace : (action.steps != null ? action.steps : action.direction);
+      const actionArg = action.galsiaAction || (action.targetSpace != null ? action.targetSpace : (action.steps != null ? action.steps : action.direction));
       const res = char.action.resolve(this, player, opp, actionArg) || {};
       if (res.triggersStrike) {
         player.turnState.actionStrikeThisTurn = true;
@@ -9355,7 +9497,7 @@ class Engine {
         const oppPublic = publicInfoOf(opp, engine);
         const mods = engine.activeBoostMods(player);
         const choiceKind = card.boost && card.boost.choice && card.boost.choice.kind;
-        let namedKey = null, namedRange = null, targetBoostUid = null, pushPullDirection = null, moveDirection = null, bonusForceUids = null, eddieSpace = null, handToGaugeUid = undefined, advanceSteps = undefined, teleportSpace = undefined, oppDiscardUid = undefined, whirlwindChoice = undefined, whirlwindDelta = undefined, poisonCloudSpaces = undefined, lifeSpendForDraw = undefined, gaugeOrMoveChoice = undefined;
+        let namedKey = null, namedRange = null, targetBoostUid = null, pushPullDirection = null, moveDirection = null, bonusForceUids = null, eddieSpace = null, handToGaugeUid = undefined, advanceSteps = undefined, teleportSpace = undefined, oppDiscardUid = undefined, whirlwindChoice = undefined, whirlwindDelta = undefined, poisonCloudSpaces = undefined, galsiaSpace = undefined, lifeSpendForDraw = undefined, gaugeOrMoveChoice = undefined;
         if (choiceKind === 'card_name') {
           const oppPool = [];
           const seen = new Set();
@@ -9506,6 +9648,14 @@ class Engine {
           const maxC = (card.boost.choice && card.boost.choice.maxCount) || 2;
           const valid = engine.getEmptyPoisonCloudSpaces(player, opp, minR, maxR);
           poisonCloudSpaces = engine.chooseDefaultPoisonCloudSpaces(player, opp, valid, maxC);
+        } else if (choiceKind === 'galsia_space') {
+          const minR = (card.boost.choice && card.boost.choice.minRange) || 1;
+          const maxR = (card.boost.choice && card.boost.choice.maxRange) || 3;
+          const valid = engine.getValidGalsiaSpaces(player, opp, minR, maxR);
+          if (valid.length > 0) {
+            valid.sort((a, b) => Math.abs(a - opp.pos) - Math.abs(b - opp.pos));
+            galsiaSpace = valid[0];
+          }
         } else if (choiceKind === 'life_for_draw') {
           const maxL = (card.boost.choice && card.boost.choice.max) || 5;
           const maxHand = engine.getMaxHandSize(player.characterKey);
@@ -9530,7 +9680,7 @@ class Engine {
         if (card.boost && card.boost.optionalForceSpend) {
           bonusForceUids = chooseOptionalBoostForceSpend({ player, oppPublic, card, baseForceUids });
         }
-        return { namedCardKey: namedKey, namedRange, targetBoostUid, pushPullDirection, moveDirection, bonusForceUids, eddieSpace, handToGaugeUid, advanceSteps, teleportSpace, oppDiscardUid, whirlwindChoice, whirlwindDelta, poisonCloudSpaces, lifeSpendForDraw, gaugeOrMoveChoice };
+        return { namedCardKey: namedKey, namedRange, targetBoostUid, pushPullDirection, moveDirection, bonusForceUids, eddieSpace, handToGaugeUid, advanceSteps, teleportSpace, oppDiscardUid, whirlwindChoice, whirlwindDelta, poisonCloudSpaces, galsiaSpace, lifeSpendForDraw, gaugeOrMoveChoice };
       },
       chooseChargeCardUid(engine, player, opp) {
         return engine.chooseDefaultChargeCard(player, opp);
@@ -10256,7 +10406,7 @@ class Engine {
           } else {
             e.startRound();
           }
-          const arg = action.targetSpace != null ? action.targetSpace : (action.steps != null ? action.steps : action.direction);
+          const arg = action.galsiaAction || (action.targetSpace != null ? action.targetSpace : (action.steps != null ? action.steps : action.direction));
           const res = char.action.resolve(e, player, opp, arg) || {};
           const wantsActionStrike = res.triggersStrike || (
             res.mayStrike && (

@@ -52,6 +52,7 @@ export interface PublicPlayerSnapshot {
   readonly poisoned?: boolean;
   readonly poisonClouds?: readonly number[];
   readonly mines?: readonly number[];
+  readonly galsias?: readonly { readonly pos: number; readonly buffed: boolean }[];
   readonly hasChargedCard?: boolean;
   readonly chargedCardKey?: string | null;
   readonly chargedCardUid?: string | null;
@@ -120,6 +121,7 @@ export interface LegalNeutralAction {
     | 'burst'
     | 'reshuffle';
   readonly targetSpace?: number;
+  readonly galsiaAction?: string;
   readonly direction?: 'advance' | 'retreat';
   readonly steps?: number;
   readonly forceCost?: number;
@@ -142,6 +144,7 @@ export interface LegalNeutralAction {
 export interface NeutralActionPayload {
   readonly type: LegalNeutralAction['type'];
   readonly targetSpace?: number;
+  readonly galsiaAction?: string;
   readonly direction?: 'advance' | 'retreat';
   readonly steps?: number;
   readonly cardKey?: string;

@@ -23462,9 +23462,9 @@
       "preferredExceedReserveGauge": 2,
       "normalsPool": "standard"
     },
-    "electra": {
-      "key": "electra",
-      "name": "Electra",
+    "nora": {
+      "key": "nora",
+      "name": "Nora",
       "exceedCost": 3,
       "isStreetFighter": false,
       "isMortalKombat": false,
@@ -23472,15 +23472,17 @@
       "isFinalFight": false,
       "isStreetsOfRage": true,
       "isCustom": true,
-      "innateText": "Innate — Once per Strike, when your Special or Ultra Attack hits at Range 2-4, the opponent discards 1 card from hand (or loses 1 Gauge if empty).",
-      "exceedText": "Exceeded — When you Exceed, Push 2 and draw 1 card. Once per Strike, when your Special or Ultra Attack hits at Range 2-5, the opponent discards 1 card from hand and loses 1 Gauge (if able).",
-      "blurb": "High-voltage Syndicate whip zoner who bleeds opponents dry. Controls Range 2–5 lanes with Push/Pull snares while draining both Hand and Gauge on every landed Special or Ultra.",
+      "usesGalsias": true,
+      "attackStatModsDynamicRange": true,
+      "innateText": "Innate — Action: Place 1 Galsia within Range 1-3 of you, or upgrade 1 Galsia to Galsiaaaaa! and draw 1 card.",
+      "exceedText": "Exceeded — When you Exceed, Push 2, place 1 Galsia adjacent to the opponent (or upgrade 1 to Galsiaaaaa!), and draw 1 card. Action: Place 1 Galsiaaaaa! within Range 1-4 of you, or upgrade all Galsias to Galsiaaaaa! and draw 1 card.",
+      "blurb": "Cargo Ship whip dominatrix from SoR 4. Summons Galsia tokens to harass approaches, whips them into Super-Armored Galsiaaaaa! thugs, and punishes dives from Range 2-5.",
       "specials": [
         {
-          "key": "electra_electric_lash",
+          "key": "nora_electric_lash",
           "name": "Electric Lash",
           "type": "special",
-          "owner": "electra",
+          "owner": "nora",
           "range": [
             2,
             4
@@ -23503,10 +23505,10 @@
           "beforeMove": null
         },
         {
-          "key": "electra_whip_snare",
-          "name": "Whip Snare",
+          "key": "nora_leather_snare",
+          "name": "Leather Snare",
           "type": "special",
-          "owner": "electra",
+          "owner": "nora",
           "range": [
             2,
             4
@@ -23519,7 +23521,7 @@
           "boostText": "Push 2 or Pull 1.",
           "hooks": {
             "hitChoice": {
-              "promptText": "Whip Snare — Hit:",
+              "promptText": "Leather Snare — Hit:",
               "options": [
                 {
                   "key": "push2",
@@ -23544,10 +23546,10 @@
           "beforeMove": null
         },
         {
-          "key": "electra_high_voltage_coils",
-          "name": "High-Voltage Coils",
+          "key": "nora_crack_the_whip",
+          "name": "Crack the Whip",
           "type": "special",
-          "owner": "electra",
+          "owner": "nora",
           "range": [
             2,
             5
@@ -23556,7 +23558,7 @@
           "spd": 3,
           "arm": 0,
           "grd": 2,
-          "text": "Ignore Armor.",
+          "text": "Ignore Armor.\nAfter: Upgrade 1 Galsia to Galsiaaaaa! (or place 1 Galsia adjacent to you if you have none).",
           "boostText": "[+] +0~1 RNG, +1 POW. Sustain: If you were not Stunned.",
           "hooks": {
             "ignoreArmor": true
@@ -23573,22 +23575,22 @@
           "beforeMove": null
         },
         {
-          "key": "electra_taser_snap",
-          "name": "Taser Snap",
+          "key": "nora_armored_rise",
+          "name": "Armored Rise",
           "type": "special",
-          "owner": "electra",
+          "owner": "nora",
           "range": [
             1,
-            3
+            2
           ],
           "pow": 4,
-          "spd": 5,
-          "arm": 0,
-          "grd": 2,
-          "text": "If the opponent initiated, +1 SPD and +2 GRD.",
+          "spd": 3,
+          "arm": 1,
+          "grd": 3,
+          "text": "If the opponent initiated, +2 ARM and +2 GRD.\nHit: Push 2.",
           "boostText": "[+] Now: Retreat 2. +1 GRD.",
           "hooks": {
-            "spdBonusIfDefending": 1,
+            "armBonusIfDefending": 2,
             "grdBonusIfDefending": 2
           },
           "boost": {
@@ -23601,36 +23603,38 @@
           "beforeMove": null
         },
         {
-          "key": "electra_overload_pulse",
-          "name": "Overload Pulse",
+          "key": "nora_galsia_ambush",
+          "name": "Galsia Ambush",
           "type": "special",
-          "owner": "electra",
+          "owner": "nora",
           "range": [
-            3,
-            5
+            1,
+            3
           ],
-          "pow": 4,
-          "spd": 3,
+          "pow": 3,
+          "spd": 5,
           "arm": 0,
-          "grd": 1,
-          "text": "Hit: Push 2.",
-          "boostText": "[+] +1 POW, +0~1 RNG.",
+          "grd": 2,
+          "text": "Before: Retreat 1.\nAfter: Place 1 Galsia on the space you left (or adjacent to the opponent).",
+          "boostText": "Place 1 Galsia within Range 1-3 of you, then Strike.",
           "hooks": {},
           "boost": {
             "force": 0,
-            "continuous": true,
-            "rangeMaxBonus": 1,
-            "statMods": {
-              "pow": 1
+            "continuous": false,
+            "triggersStrike": true,
+            "choice": {
+              "kind": "galsia_space",
+              "minRange": 1,
+              "maxRange": 3
             }
           },
           "beforeMove": null
         },
         {
-          "key": "electra_lightning_barrage",
+          "key": "nora_lightning_barrage",
           "name": "Lightning Barrage",
           "type": "ultra",
-          "owner": "electra",
+          "owner": "nora",
           "gaugeCost": 2,
           "range": [
             2,
@@ -23639,7 +23643,7 @@
           "pow": 5,
           "spd": 4,
           "arm": 0,
-          "grd": 3,
+          "grd": 2,
           "text": "Hit: Push 2. Draw 1.",
           "boostText": "Retreat 2. Add this card to your Gauge.",
           "hooks": {},
@@ -23651,10 +23655,10 @@
           "beforeMove": null
         },
         {
-          "key": "electra_syndicate_shockwave",
-          "name": "Syndicate Shockwave",
+          "key": "nora_galsiaaaaa_riot",
+          "name": "Galsiaaaaa! Riot",
           "type": "ultra",
-          "owner": "electra",
+          "owner": "nora",
           "gaugeCost": 3,
           "range": [
             2,
@@ -23663,18 +23667,16 @@
           "pow": 6,
           "spd": 4,
           "arm": 0,
-          "grd": 3,
-          "text": "Ignore Guard.\nHit: Push 3.",
-          "boostText": "[+] +2 POW, +0~1 RNG.",
-          "hooks": {
-            "ignoreGuard": true
-          },
+          "grd": 2,
+          "text": "Before: Upgrade all Galsias to Galsiaaaaa!.\nIf a Galsiaaaaa! is on or adjacent to the opponent, +2 POW and Ignore Armor.\nHit: Push 3.",
+          "boostText": "[+] Now: Place 1 Galsiaaaaa! adjacent to the opponent. +1 POW, +0~1 RNG.",
+          "hooks": {},
           "boost": {
             "force": 1,
             "continuous": true,
             "rangeMaxBonus": 1,
             "statMods": {
-              "pow": 2
+              "pow": 1
             }
           },
           "beforeMove": null
@@ -23682,21 +23684,28 @@
       ],
       "silhouettePose": "whip_coil",
       "persona": {
-        "style": "zoner",
+        "style": "setup",
         "preferredRanges": [
           2,
           4
         ],
-        "aggression": 0.52,
-        "defensiveHabit": 0.6,
+        "aggression": 0.5,
+        "defensiveHabit": 0.56,
         "signatureKeys": [
-          "electra_electric_lash",
-          "electra_whip_snare",
-          "electra_high_voltage_coils",
-          "electra_syndicate_shockwave"
+          "nora_electric_lash",
+          "nora_leather_snare",
+          "nora_galsia_ambush",
+          "nora_galsiaaaaa_riot"
         ]
       },
       "preferredExceedReserveGauge": 2,
+      "action": {
+        "needsGalsiaAction": true,
+        "planning": {
+          "base": 0.42,
+          "wantsOutOfRange": true
+        }
+      },
       "normalsPool": "standard"
     },
     "jet": {
@@ -24213,7 +24222,7 @@
     "shiva": {
       "dslParity": "partial"
     },
-    "electra": {
+    "nora": {
       "dslParity": "partial"
     },
     "jet": {

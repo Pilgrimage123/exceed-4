@@ -111,6 +111,7 @@ export interface NeutralMacroAction {
   readonly payload: NeutralActionPayload;
   readonly forceCost: number;
   readonly targetSpace?: number;
+  readonly galsiaAction?: string;
   readonly cardKey?: string;
   readonly cancelPlan?: CancelPlanSpec | null;
 }

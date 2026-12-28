@@ -95,7 +95,7 @@ const FIGHTER_PHOTOS = {
   ash: '/assets/portraits/photos/ash.webp',
   mrx: '/assets/portraits/photos/mrx.webp',
   shiva: '/assets/portraits/photos/shiva.webp',
-  electra: '/assets/portraits/photos/electra.webp',
+  nora: '/assets/portraits/photos/nora.webp',
   jet: '/assets/portraits/photos/jet.webp',
 };
 
@@ -192,7 +192,7 @@ const FIGHTER_HEADSHOTS = {
   ash: '/assets/portraits/headshots/ash.webp',
   mrx: '/assets/portraits/headshots/mrx.webp',
   shiva: '/assets/portraits/headshots/shiva.webp',
-  electra: '/assets/portraits/headshots/electra.webp',
+  nora: '/assets/portraits/headshots/nora.webp',
   jet: '/assets/portraits/headshots/jet.webp',
 };
 
@@ -291,6 +291,6 @@ const FIGHTER_POPOUTS = {
   ash: { base: '/assets/portraits/popouts/ash_base.webp', overhang: '/assets/portraits/popouts/ash_overhang.webp', panX: '-1%', zoomHeight: '114%' },
   mrx: { base: '/assets/portraits/popouts/mrx_base.webp', overhang: '/assets/portraits/popouts/mrx_overhang.webp', panX: '-1%', zoomHeight: '114%' },
   shiva: { base: '/assets/portraits/popouts/shiva_base.webp', overhang: '/assets/portraits/popouts/shiva_overhang.webp', panX: '-1%', zoomHeight: '114%' },
-  electra: { base: '/assets/portraits/popouts/electra_base.webp', overhang: '/assets/portraits/popouts/electra_overhang.webp', panX: '-1%', zoomHeight: '114%' },
+  nora: { base: '/assets/portraits/popouts/nora_base.webp', overhang: '/assets/portraits/popouts/nora_overhang.webp', panX: '-1%', zoomHeight: '114%' },
   jet: { base: '/assets/portraits/popouts/jet_base.webp', overhang: '/assets/portraits/popouts/jet_overhang.webp', panX: '-1%', zoomHeight: '114%' },
 };

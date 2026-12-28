@@ -1045,8 +1045,8 @@ test('ADR-0021 P0-P2 custom fighter mechanic coherence regressions', () => {
   const kGen = CHARACTERS.kitana.attackHitHook({ engine: eKit, attacker: kit, defender: kOpp, attackerCard: kCard, hitRange: 2 });
   assert.equal(kGen.next().done, true, 'Kitana Exceed Hit (Range 3+) must not trigger when hitRange is 2');
 
-  // Electra Whip Snare: pullAmount matches printed Pull 1
-  const whip = CHARACTERS.electra.specials.find((c: any) => c.key === 'electra_whip_snare');
+  // Nora Leather Snare: pullAmount matches printed Pull 1
+  const whip = CHARACTERS.nora.specials.find((c: any) => c.key === 'nora_leather_snare');
   assert.equal(whip.boost.choice.amount, 2);
   assert.equal(whip.boost.choice.pullAmount, 1);
 

@@ -2438,7 +2438,7 @@ const ROO_NORMALS        = makeCustomNormals(['assault', 'cross'], ['block', 'sp
 const ASH_NORMALS        = makeCustomNormals(['assault', 'grasp'], ['block', 'focus']);
 const MRX_NORMALS        = makeCustomNormals(['spike', 'sweep'],   ['assault', 'dive']);
 const SHIVA_NORMALS      = makeCustomNormals(['focus', 'cross'],   ['dive', 'grasp']);
-const ELECTRA_NORMALS    = makeCustomNormals(['spike', 'cross'],   ['grasp', 'block']);
+const NORA_NORMALS       = makeCustomNormals(['spike', 'cross'],   ['grasp', 'block']);
 const JET_NORMALS        = makeCustomNormals(['cross', 'spike'],   ['block', 'grasp']);
 
 function makeCustomGGNormals(threeKeys, oneKeys) {
@@ -8152,9 +8152,9 @@ const SHIVA = [
   },
 ];
 
-const ELECTRA = [
+const NORA = [
   {
-    key: 'electra_electric_lash', name: 'Electric Lash', type: 'special', owner: 'electra',
+    key: 'nora_electric_lash', name: 'Electric Lash', type: 'special', owner: 'nora',
     range: [2, 4], pow: 4, spd: 4, arm: 0, grd: 2,
     text: 'Hit: Push 1.',
     boostText: '[+] +0~1 RNG, +1 GRD.',
@@ -8162,13 +8162,13 @@ const ELECTRA = [
     boost: { force: 0, continuous: true, rangeMaxBonus: 1, statMods: { grd: 1 } },
   },
   {
-    key: 'electra_whip_snare', name: 'Whip Snare', type: 'special', owner: 'electra',
+    key: 'nora_leather_snare', name: 'Leather Snare', type: 'special', owner: 'nora',
     range: [2, 4], pow: 3, spd: 4, arm: 0, grd: 3,
     text: 'Hit: Push 2 or Pull 1 (not past you).',
     boostText: 'Push 2 or Pull 1.',
     hooks: {
       hitChoice: {
-        promptText: 'Whip Snare — Hit:',
+        promptText: 'Leather Snare — Hit:',
         options: [
           { key: 'push2', label: 'Push 2' },
           { key: 'pull1', label: 'Pull 1' },
@@ -8188,35 +8188,84 @@ const ELECTRA = [
     },
   },
   {
-    key: 'electra_high_voltage_coils', name: 'High-Voltage Coils', type: 'special', owner: 'electra',
+    key: 'nora_crack_the_whip', name: 'Crack the Whip', type: 'special', owner: 'nora',
     range: [2, 5], pow: 3, spd: 3, arm: 0, grd: 2,
-    text: 'Ignore Armor.',
+    text: 'Ignore Armor.\nAfter: Upgrade 1 Galsia to Galsiaaaaa! (or place 1 Galsia adjacent to you if you have none).',
     boostText: '[+] +0~1 RNG, +1 POW. Sustain: If you were not Stunned.',
-    hooks: { ignoreArmor: true },
+    hooks: {
+      ignoreArmor: true,
+      after(ctx) {
+        if (!ctx.engine || typeof ctx.engine.upgradeGalsia !== 'function') return;
+        const upgraded = ctx.engine.upgradeGalsia(ctx.attacker, 1, 'Crack the Whip');
+        if (upgraded === 0 && (!Array.isArray(ctx.attacker.galsias) || ctx.attacker.galsias.length === 0)) {
+          const dir = ctx.attacker.pos < ctx.defender.pos ? 1 : -1;
+          const sp = ctx.engine.clampPos(ctx.attacker.pos + dir);
+          const fallback = ctx.engine.clampPos(ctx.attacker.pos - dir);
+          const target = sp !== ctx.defender.pos ? sp : fallback;
+          ctx.engine.placeGalsia(ctx.attacker, target, false, 'Crack the Whip');
+        }
+      },
+    },
     boost: { force: 1, continuous: true, rangeMaxBonus: 1, statMods: { pow: 1 }, sustainIfNotStunned: true },
   },
   {
-    key: 'electra_taser_snap', name: 'Taser Snap', type: 'special', owner: 'electra',
-    range: [1, 3], pow: 4, spd: 5, arm: 0, grd: 2,
-    text: 'If the opponent initiated, +1 SPD and +2 GRD.',
+    key: 'nora_armored_rise', name: 'Armored Rise', type: 'special', owner: 'nora',
+    range: [1, 2], pow: 4, spd: 3, arm: 1, grd: 3,
+    text: 'If the opponent initiated, +2 ARM and +2 GRD.\nHit: Push 2.',
     boostText: '[+] Now: Retreat 2. +1 GRD.',
-    hooks: { spdBonusIfDefending: 1, grdBonusIfDefending: 2 },
+    hooks: {
+      armBonusIfDefending: 2,
+      grdBonusIfDefending: 2,
+      hit(ctx) { ctx.engine.pushAway(ctx.defender, ctx.attacker, 2); },
+    },
     boost: {
       force: 0, continuous: true, statMods: { grd: 1 },
       resolve(ctx) { ctx.engine.retreatSelf(ctx.player, ctx.opponent, 2); },
     },
   },
   {
-    key: 'electra_overload_pulse', name: 'Overload Pulse', type: 'special', owner: 'electra',
-    range: [3, 5], pow: 4, spd: 3, arm: 0, grd: 1,
-    text: 'Hit: Push 2.',
-    boostText: '[+] +1 POW, +0~1 RNG.',
-    hooks: { hit(ctx) { ctx.engine.pushAway(ctx.defender, ctx.attacker, 2); } },
-    boost: { force: 0, continuous: true, rangeMaxBonus: 1, statMods: { pow: 1 } },
+    key: 'nora_galsia_ambush', name: 'Galsia Ambush', type: 'special', owner: 'nora',
+    range: [1, 3], pow: 3, spd: 5, arm: 0, grd: 2,
+    text: 'Before: Retreat 1.\nAfter: Place 1 Galsia on the space you left (or adjacent to the opponent).',
+    boostText: 'Place 1 Galsia within Range 1-3 of you, then Strike.',
+    hooks: {
+      before(ctx) {
+        if (ctx.attacker.strikeState) ctx.attacker.strikeState._noraRetreatedFrom = ctx.attacker.pos;
+        ctx.engine.retreatSelf(ctx.attacker, ctx.defender, 1);
+      },
+      after(ctx) {
+        if (!ctx.engine || typeof ctx.engine.placeGalsia !== 'function') return;
+        const left = ctx.attacker.strikeState ? ctx.attacker.strikeState._noraRetreatedFrom : null;
+        if (left != null && left !== ctx.defender.pos && (!Array.isArray(ctx.attacker.galsias) || !ctx.attacker.galsias.some(g => g.pos === left))) {
+          ctx.engine.placeGalsia(ctx.attacker, left, false, 'Galsia Ambush');
+          return;
+        }
+        const dir = ctx.attacker.pos < ctx.defender.pos ? -1 : 1;
+        const cands = [ctx.defender.pos + dir, ctx.defender.pos - dir]
+          .filter(s => s >= 0 && s < 9 && s !== ctx.defender.pos && (!Array.isArray(ctx.attacker.galsias) || !ctx.attacker.galsias.some(g => g.pos === s)));
+        if (cands.length > 0) ctx.engine.placeGalsia(ctx.attacker, cands[0], false, 'Galsia Ambush');
+      },
+    },
+    boost: {
+      force: 0, continuous: false, triggersStrike: true,
+      choice: { kind: 'galsia_space', minRange: 1, maxRange: 3 },
+      resolve(ctx) {
+        if (!ctx.engine || typeof ctx.engine.placeGalsia !== 'function') return;
+        let sp = ctx.galsiaSpace;
+        if (sp == null) {
+          const valid = ctx.engine.getValidGalsiaSpaces(ctx.player, ctx.opponent, 1, 3);
+          if (valid.length > 0) {
+            valid.sort((a, b) => Math.abs(a - ctx.opponent.pos) - Math.abs(b - ctx.opponent.pos));
+            sp = valid[0];
+          }
+        }
+        if (sp != null) ctx.engine.placeGalsia(ctx.player, sp, false, 'Galsia Ambush');
+      },
+    },
   },
   {
-    key: 'electra_lightning_barrage', name: 'Lightning Barrage', type: 'ultra', owner: 'electra', gaugeCost: 2,
-    range: [2, 5], pow: 5, spd: 4, arm: 0, grd: 3,
+    key: 'nora_lightning_barrage', name: 'Lightning Barrage', type: 'ultra', owner: 'nora', gaugeCost: 2,
+    range: [2, 5], pow: 5, spd: 4, arm: 0, grd: 2,
     text: 'Hit: Push 2. Draw 1.',
     boostText: 'Retreat 2. Add this card to your Gauge.',
     hooks: {
@@ -8231,15 +8280,36 @@ const ELECTRA = [
     },
   },
   {
-    key: 'electra_syndicate_shockwave', name: 'Syndicate Shockwave', type: 'ultra', owner: 'electra', gaugeCost: 3,
-    range: [2, 5], pow: 6, spd: 4, arm: 0, grd: 3,
-    text: 'Ignore Guard.\nHit: Push 3.',
-    boostText: '[+] +2 POW, +0~1 RNG.',
+    key: 'nora_galsiaaaaa_riot', name: 'Galsiaaaaa! Riot', type: 'ultra', owner: 'nora', gaugeCost: 3,
+    range: [2, 5], pow: 6, spd: 4, arm: 0, grd: 2,
+    text: 'Before: Upgrade all Galsias to Galsiaaaaa!.\nIf a Galsiaaaaa! is on or adjacent to the opponent, +2 POW and Ignore Armor.\nHit: Push 3.',
+    boostText: '[+] Now: Place 1 Galsiaaaaa! adjacent to the opponent. +1 POW, +0~1 RNG.',
     hooks: {
-      ignoreGuard: true,
+      before(ctx) {
+        if (ctx.engine && typeof ctx.engine.upgradeGalsia === 'function') {
+          ctx.engine.upgradeGalsia(ctx.attacker, 2, 'Galsiaaaaa! Riot');
+        }
+      },
+      liveStatMods(attacker, defender) {
+        if (!attacker || !defender || !Array.isArray(attacker.galsias)) return {};
+        if (attacker.galsias.some(g => g.buffed && Math.abs(g.pos - defender.pos) <= 1)) {
+          return { pow: 2, ignoreArmor: true };
+        }
+        return {};
+      },
       hit(ctx) { ctx.engine.pushAway(ctx.defender, ctx.attacker, 3); },
     },
-    boost: { force: 1, continuous: true, rangeMaxBonus: 1, statMods: { pow: 2 } },
+    boost: {
+      force: 1, continuous: true, rangeMaxBonus: 1, statMods: { pow: 1 },
+      resolve(ctx) {
+        if (!ctx.engine || typeof ctx.engine.placeGalsia !== 'function') return;
+        const dir = ctx.player.pos < ctx.opponent.pos ? -1 : 1;
+        const cands = [ctx.opponent.pos + dir, ctx.opponent.pos - dir]
+          .filter(s => s >= 0 && s < 9 && s !== ctx.opponent.pos && (!Array.isArray(ctx.player.galsias) || !ctx.player.galsias.some(g => g.pos === s)));
+        if (cands.length > 0) ctx.engine.placeGalsia(ctx.player, cands[0], true, 'Galsiaaaaa! Riot');
+        else ctx.engine.upgradeGalsia(ctx.player, 1, 'Galsiaaaaa! Riot');
+      },
+    },
   },
 ];
 
@@ -14557,39 +14627,77 @@ const CHARACTERS = {
     },
   },
 
-  electra: {
-    key: 'electra', name: 'Electra', exceedCost: 3, isStreetFighter: false, isMortalKombat: false, isGoldenAxe: false, isFinalFight: false, isStreetsOfRage: true, isCustom: true, normals: ELECTRA_NORMALS,
-    innateText: 'Innate — Once per Strike, when your Special or Ultra Attack hits at Range 2-4, the opponent discards 1 card from hand (or loses 1 Gauge if empty).',
-    exceedText: 'Exceeded — When you Exceed, Push 2 and draw 1 card. Once per Strike, when your Special or Ultra Attack hits at Range 2-5, the opponent discards 1 card from hand and loses 1 Gauge (if able).',
-    blurb: 'High-voltage Syndicate whip zoner who bleeds opponents dry. Controls Range 2–5 lanes with Push/Pull snares while draining both Hand and Gauge on every landed Special or Ultra.',
-    specials: ELECTRA,
+  nora: {
+    key: 'nora', name: 'Nora', exceedCost: 3, isStreetFighter: false, isMortalKombat: false, isGoldenAxe: false, isFinalFight: false, isStreetsOfRage: true, isCustom: true, normals: NORA_NORMALS,
+    usesGalsias: true,
+    attackStatModsDynamicRange: true,
+    innateText: 'Innate — Action: Place 1 Galsia within Range 1-3 of you, or upgrade 1 Galsia to Galsiaaaaa! and draw 1 card.',
+    exceedText: 'Exceeded — When you Exceed, Push 2, place 1 Galsia adjacent to the opponent (or upgrade 1 to Galsiaaaaa!), and draw 1 card. Action: Place 1 Galsiaaaaa! within Range 1-4 of you, or upgrade all Galsias to Galsiaaaaa! and draw 1 card.',
+    blurb: 'Cargo Ship whip dominatrix from SoR 4. Summons Galsia tokens to harass approaches, whips them into Super-Armored Galsiaaaaa! thugs, and punishes dives from Range 2-5.',
+    specials: NORA,
     silhouettePose: 'whip_coil',
-    persona: { style: 'zoner', preferredRanges: [2, 4], aggression: 0.52, defensiveHabit: 0.60, signatureKeys: ['electra_electric_lash', 'electra_whip_snare', 'electra_high_voltage_coils', 'electra_syndicate_shockwave'] },
+    persona: { style: 'setup', preferredRanges: [2, 4], aggression: 0.50, defensiveHabit: 0.56, signatureKeys: ['nora_electric_lash', 'nora_leather_snare', 'nora_galsia_ambush', 'nora_galsiaaaaa_riot'] },
     preferredExceedReserveGauge: 2,
-    *attackHitHook(ctx) {
-      const atk = ctx.attacker;
-      const def = ctx.defender;
-      const c = ctx.attackerCard;
-      if (!atk || !def || !c || (c.type !== 'special' && c.type !== 'ultra') || c.alwaysMiss) return;
-      if (atk.strikeState && atk.strikeState.electraDrainDone) return;
-      const rng = ctx.engine.attackRange(atk, def, c);
-      const maxDrainRange = atk.exceeded ? 5 : 4;
-      if (rng < 2 || rng > maxDrainRange) return;
-      if (atk.strikeState) atk.strikeState.electraDrainDone = true;
-      if (atk.exceeded) {
-        if (def.hand && def.hand.length > 0) ctx.engine.randomDiscardFromHand(def, 1);
-        if (ctx.engine.gaugeCount(def) > 0) ctx.engine.spendGauge(def, 1);
-        ctx.engine.logMsg(`${def.name} is drained by Syndicate Overload (-1 Hand, -1 Gauge)!`, 'discard', def.id);
-      } else if (def.hand && def.hand.length > 0) {
-        ctx.engine.randomDiscardFromHand(def, 1);
-        ctx.engine.logMsg(`${def.name} discards 1 card (High-Voltage Drain).`, 'discard', def.id);
-      } else if (ctx.engine.gaugeCount(def) > 0) {
-        ctx.engine.spendGauge(def, 1);
-        ctx.engine.logMsg(`${def.name} loses 1 Gauge (High-Voltage Drain).`, 'discard', def.id);
+    action: {
+      label: (player) => (player && player.exceeded ? 'Place Galsiaaaaa! (Range 1-4) or Upgrade All + Draw 1' : 'Place Galsia (Range 1-3) or Upgrade + Draw 1'),
+      needsGalsiaAction: true,
+      planning: { base: 0.42, wantsOutOfRange: true },
+      resolve(engine, player, opponent, arg) {
+        if (arg === 'upgrade') {
+          const count = player.exceeded ? 2 : 1;
+          const up = engine.upgradeGalsia(player, count, player.exceeded ? 'Nora Exceed Action' : 'Nora Action');
+          if (up > 0) engine.draw(player, 1);
+          return { mayStrike: false };
+        }
+        const maxR = player.exceeded ? 4 : 3;
+        const valid = engine.getValidGalsiaSpaces(player, opponent, 1, maxR);
+        let sp = (typeof arg === 'number' && valid.includes(arg)) ? arg : null;
+        if (sp == null && valid.length > 0) {
+          valid.sort((a, b) => Math.abs(a - opponent.pos) - Math.abs(b - opponent.pos));
+          sp = valid[0];
+        }
+        if (sp != null) {
+          engine.placeGalsia(player, sp, !!player.exceeded, player.exceeded ? 'Nora Exceed Action' : 'Nora Action');
+        } else if (Array.isArray(player.galsias) && player.galsias.some(g => !g.buffed)) {
+          engine.upgradeGalsia(player, player.exceeded ? 2 : 1, 'Nora Action');
+          engine.draw(player, 1);
+        }
+        return { mayStrike: false };
+      },
+    },
+    attackStatMods(player, card, info = {}) {
+      if (!player || !card || card.alwaysMiss) return {};
+      const oppPos = info && info.oppPos != null ? info.oppPos : (info && info.opponent ? info.opponent.pos : null);
+      if (oppPos == null || !Array.isArray(player.galsias) || player.galsias.length === 0) return {};
+      let nearNormal = false;
+      let nearBuffed = false;
+      for (let i = 0; i < player.galsias.length; i++) {
+        const g = player.galsias[i];
+        if (Math.abs(g.pos - oppPos) <= 1) {
+          if (g.buffed) nearBuffed = true;
+          else nearNormal = true;
+        }
+      }
+      if (nearBuffed) return { pow: 1, spd: 1 };
+      if (nearNormal) return { pow: 1 };
+      return {};
+    },
+    *onStrikeCleanup(engine, player, opponent, info) {
+      if (info && info.wasStunned && player.life > 0 && !engine.gameOver) {
+        engine.removeOneGalsia(player, opponent, 'Stunned');
       }
     },
     onExceed(engine, player, opponent) {
       engine.pushAway(opponent, player, 2);
+      const dir = player.pos < opponent.pos ? -1 : 1;
+      const cands = [opponent.pos + dir, opponent.pos - dir]
+        .filter(s => s >= 0 && s < 9 && s !== opponent.pos && (!Array.isArray(player.galsias) || !player.galsias.some(g => g.pos === s)));
+      if (cands.length > 0 && (!Array.isArray(player.galsias) || player.galsias.length < 2)) {
+        engine.placeGalsia(player, cands[0], false, 'Nora Exceed');
+      } else {
+        const up = engine.upgradeGalsia(player, 1, 'Nora Exceed');
+        if (up === 0 && cands.length > 0) engine.placeGalsia(player, cands[0], false, 'Nora Exceed');
+      }
       engine.draw(player, 1);
       return {};
     },

@@ -53,10 +53,12 @@
         innateText: 'Základní — Když se bráníš v Úderu a tvá odhalená Rychlost je přísně vyšší než soupeřova, tvůj Speciální nebo Ultra útok má +2 Síla a Zásah: Získej Výhodu.',
         exceedText: 'Exceed — Při aktivaci Exceedu dober 1 kartu a Přiblížení 1. Když se bráníš v Úderu, tvé Speciální a Ultra útoky mají +1 Rychlost a +1 Obrana a při přísně vyšší Rychlosti také +2 Síla a Zásah: Získej Výhodu.',
       },
-      electra: {
-        blurb: 'Vysokonapěťová bojovnice s bičem ze Syndikátu. Ovládá Dosah 2–5 interaktivními tahy Odtlačení/Přitažení a při zásahu vysává soupeřovu ruku i Ukazatel.',
-        innateText: 'Základní — Jednou za Úder, když tvůj Speciální nebo Ultra útok zasáhne na Dosahu 2–4, soupeř zahodí 1 kartu z ruky (nebo ztratí 1 z Ukazatele, pokud má prázdnou ruku).',
-        exceedText: 'Exceed — Při aktivaci Exceedu Odtlačení 2 a dober 1 kartu. Jednou za Úder, když tvůj Speciální nebo Ultra útok zasáhne na Dosahu 2–5, soupeř zahodí 1 kartu z ruky a ztratí 1 z Ukazatele (je-li to možné).',
+      nora: {
+        blurb: 'Dominatrix s bičem z nákladní lodi ze SoR 4. Vyvolává žetony Galsia, které obtěžují soupeře, bičuje je na obrněné Galsiaaaaa! a trestá nálety z Dosahu 2–5.',
+        innateText: 'Základní — Akce: Polož 1 Galsiu do Dosahu 1–3 od sebe, nebo vylepši 1 Galsiu na Galsiaaaaa! a dober 1 kartu.',
+        exceedText: 'Exceed — Při aktivaci Exceedu Odtlačení 2, polož 1 Galsiu vedle soupeře (nebo vylepši 1 na Galsiaaaaa!) a dober 1 kartu. Akce: Polož 1 Galsiaaaaa! do Dosahu 1–4 od sebe, nebo vylepši všechny Galsie na Galsiaaaaa! a dober 1 kartu.',
+        actionLabel: 'Položit Galsiu (Dosah 1–3) nebo Vylepšit + Dober 1',
+        actionLabelExceeded: 'Položit Galsiaaaaa! (Dosah 1–4) nebo Vylepšit všechny + Dober 1',
       },
       jet: {
         blurb: 'Zoner s jetpackem ze SoR 2. Střídá nálety s Ústupem, díky němuž během Úderu posiluje Zbroj a Obranu, a v Exceedu automaticky přeskočí soupeře z každého rohu.',
@@ -137,14 +139,14 @@
       shiva_shadow_clone_mirage: { name: 'Shadow Clone Mirage', text: 'Po: Ústup 1.', boostText: 'Ústup 1. Přidej tuto kartu do Ukazatele.' },
       shiva_shin_final_crash: { name: 'Shin Final Crash', text: 'Před: Postup 2.\nZásah: Odtlačení 2.', boostText: '[+] +2 Rychlost. Zásah: Získej Výhodu.' },
       shiva_senretsu_spirit_dance: { name: 'Senretsu Spirit Dance', text: 'Před: Přiblížení 1. Ignoruje Obranu.', boostText: '[+] +2 Síla, +2 Rychlost.' },
-      // Electra
-      electra_electric_lash: { name: 'Electric Lash', text: 'Zásah: Odtlačení 1.', boostText: '[+] +0~1 Dosah, +1 Obrana.' },
-      electra_whip_snare: { name: 'Whip Snare', text: 'Zásah: Odtlačení 2 nebo Přitažení 1 (ne přes sebe).', boostText: 'Odtlačení 2 nebo Přitažení 1.' },
-      electra_high_voltage_coils: { name: 'High-Voltage Coils', text: 'Ignoruje Zbroj.', boostText: '[+] +0~1 Dosah, +1 Síla. Udržet: Pokud jsi nebyl Omráčen.' },
-      electra_taser_snap: { name: 'Taser Snap', text: 'Pokud zahájil soupeř, +1 Rychlost a +2 Obrana.', boostText: '[+] Nyní: Ústup 2. +1 Obrana.' },
-      electra_overload_pulse: { name: 'Overload Pulse', text: 'Zásah: Odtlačení 2.', boostText: '[+] +1 Síla, +0~1 Dosah.' },
-      electra_lightning_barrage: { name: 'Lightning Barrage', text: 'Zásah: Odtlačení 2. Dober 1.', boostText: 'Ústup 2. Přidej tuto kartu do Ukazatele.' },
-      electra_syndicate_shockwave: { name: 'Syndicate Shockwave', text: 'Ignoruje Obranu.\nZásah: Odtlačení 3.', boostText: '[+] +2 Síla, +0~1 Dosah.' },
+      // Nora
+      nora_electric_lash: { name: 'Electric Lash', text: 'Zásah: Odtlačení 1.', boostText: '[+] +0~1 Dosah, +1 Obrana.' },
+      nora_leather_snare: { name: 'Leather Snare', text: 'Zásah: Odtlačení 2 nebo Přitažení 1 (ne přes sebe).', boostText: 'Odtlačení 2 nebo Přitažení 1.' },
+      nora_crack_the_whip: { name: 'Crack the Whip', text: 'Ignoruje Zbroj.\nPo: Vylepši 1 Galsiu na Galsiaaaaa! (nebo polož 1 Galsiu vedle sebe, pokud žádnou nemáš).', boostText: '[+] +0~1 Dosah, +1 Síla. Udržet: Pokud jsi nebyl Omráčen.' },
+      nora_armored_rise: { name: 'Armored Rise', text: 'Pokud zahájil soupeř, +2 Zbroj a +2 Obrana.\nZásah: Odtlačení 2.', boostText: '[+] Nyní: Ústup 2. +1 Obrana.' },
+      nora_galsia_ambush: { name: 'Galsia Ambush', text: 'Před: Ústup 1.\nPo: Polož 1 Galsiu na pole, které jsi opustil (nebo vedle soupeře).', boostText: 'Polož 1 Galsiu do Dosahu 1–3 od sebe, potom Úder.' },
+      nora_lightning_barrage: { name: 'Lightning Barrage', text: 'Zásah: Odtlačení 2. Dober 1.', boostText: 'Ústup 2. Přidej tuto kartu do Ukazatele.' },
+      nora_galsiaaaaa_riot: { name: 'Galsiaaaaa! Riot', text: 'Před: Vylepši všechny Galsie na Galsiaaaaa!.\nJe-li Galsiaaaaa! na poli soupeře nebo vedle něj, +2 Síla a Ignoruje Zbroj.\nZásah: Odtlačení 3.', boostText: '[+] Nyní: Polož 1 Galsiaaaaa! vedle soupeře. +1 Síla, +0~1 Dosah.' },
       // Jet
       jet_jet_swoop: { name: 'Jet Swoop', text: 'Před: Přiblížení 2.\nPo: Ústup 2.', boostText: 'Ústup 2. Dober 1.' },
       jet_hover_tackle: { name: 'Hover Tackle', text: 'Před: Postup 2.\nZásah: Odtlačení 1.\nPo: Ústup 1.', boostText: '[+] Nyní: Ústup 2. +1 Rychlost.' },

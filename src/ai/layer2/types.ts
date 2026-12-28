@@ -254,6 +254,7 @@ export interface Layer2EnginePlayer {
   poisoned?: boolean;
   poisonClouds?: number[];
   mines?: number[];
+  galsias?: Array<{ pos: number; buffed: boolean }>;
   chargedCard?: Layer2CardInstance | null;
   fuhaCards?: Layer2CardInstance[];
   fatalityCard?: Layer2CardInstance | null;

@@ -80,14 +80,14 @@ function toggleCoach(key) {
 }
 
 const INTERACTION_MODES = new Set([
-  'action_adjacent_space_choice', 'action_charge_select', 'action_force_select', 'action_fuha_select', 'action_gauge_select', 'action_steps_choice', 'altair_consume_whirlwind_choice', 'awaiting_action',
+  'action_adjacent_space_choice', 'action_charge_select', 'action_force_select', 'action_fuha_select', 'action_galsia_choice', 'action_gauge_select', 'action_steps_choice', 'altair_consume_whirlwind_choice', 'awaiting_action',
   'block_force_choice', 'boost', 'boost_advance_choice', 'boost_bonus_force_select',
   'boost_force_select', 'boost_select', 'boost_self_move_up_to_choice', 'boost_target_choice',
   'cancel_choice', 'changecards_select', 'changecards_setup',
   'char_exceed_action_choice', 'char_exceed_strike_choice',
   'critical_choice', 'deck_arrange_choice', 'decklook_choice', 'defend_select',
   'discard_to_seven', 'eddie_space_choice', 'exceed_advance_choice', 'exceed_discard_fuha_select', 'exceed_move_choice', 'exceed_poison_cloud_choice', 'exceed_pull_choice', 'exceed_push_pull_choice', 'exceed_retreat_choice', 'exceed_whirlwind_choice', 'face_up_choice',
-  'fuha_spend_choice', 'game_over', 'gauge_or_move_choice', 'grasp_choice', 'hadoken_recycle_choice', 'ice_ball_cleanup_boost_choice',
+  'fuha_spend_choice', 'galsia_space_choice', 'game_over', 'gauge_or_move_choice', 'grasp_choice', 'hadoken_recycle_choice', 'ice_ball_cleanup_boost_choice',
   'kunai_spend_choice', 'life_for_draw_choice', 'may_exceed_choice', 'may_strike_choice', 'move_after_continuous_boost_choice', 'move_direction_choice',
   'move_force_select', 'move_setup', 'mulligan_select',
   'name_choice', 'name_range_choice', 'named_choice_effect',
@@ -1938,6 +1938,18 @@ class GameController {
       render();
       return;
     }
+    if (char.action.needsGalsiaAction) {
+      const opp = this.ai();
+      const maxR = player.exceeded ? 4 : 3;
+      const spaces = this.engine.getValidGalsiaSpaces(player, opp, 1, maxR);
+      const canUpgrade = Array.isArray(player.galsias) && player.galsias.some(g => !g.buffed);
+      if (spaces.length === 0 && !canUpgrade) { this.mode = 'awaiting_action'; render(); return; }
+      const actTitle = typeof char.action.label === 'function' ? char.action.label(player) : char.action.label;
+      this.mode = 'action_galsia_choice';
+      this.sel = { spaces, canUpgrade, isExceeded: !!player.exceeded, title: actTitle || 'Galsia Action' };
+      render();
+      return;
+    }
     if (char.action.needsHandToGaugeChoice) {
       const max = char.action.maxHandToGauge(player);
       this.mode = 'action_gauge_select';
@@ -2442,6 +2454,23 @@ class GameController {
       };
       return render();
     }
+    if (choiceKind === 'galsia_space') {
+      const ch = card.boost.choice || {};
+      const minR = ch.minRange != null ? ch.minRange : 1;
+      const maxR = ch.maxRange != null ? ch.maxRange : 3;
+      const opp = this.ai();
+      const valid = this.engine.getValidGalsiaSpaces(player, opp, minR, maxR);
+      if (valid.length === 0) {
+        return this.doBoost(this.sel.cardUid, this.sel.chosen, null, null, null, null, null, null, null, undefined, { galsiaSpace: null });
+      }
+      this.mode = 'galsia_space_choice';
+      this.sel = {
+        ...this.sel,
+        spaces: valid,
+        promptText: `${card.name} — Place 1 Galsia (Range ${minR}~${maxR}), then Strike`,
+      };
+      return render();
+    }
     // Directional boost choice ("Advance or Retreat N" / "Move N") — read exact
     // distance from `choice.amount` so Anchor Swing (2) and Metsu Shoryuken (2)
     // display the true distance and allow backing out before committing.
@@ -2867,6 +2896,12 @@ class GameController {
   confirmPoisonClouds() {
     const spaces = (this.sel && this.sel.chosenSpaces) ? [...this.sel.chosenSpaces] : [];
     this.doBoost(this.sel.cardUid, this.sel.chosen, null, null, null, null, null, null, null, undefined, { poisonCloudSpaces: spaces });
+  }
+  pickGalsiaBoostSpace(space) {
+    this.doBoost(this.sel.cardUid, this.sel.chosen, null, null, null, null, null, null, null, undefined, { galsiaSpace: Number(space) });
+  }
+  pickGalsiaAction(arg) {
+    this.runCharacterAction(arg === 'upgrade' ? 'upgrade' : Number(arg));
   }
   pickBoostAdvanceSteps(steps) {
     this.doBoost(this.sel.cardUid, this.sel.chosen, null, null, null, null, null, null, null, undefined, { advanceSteps: Number(steps) });
@@ -4418,7 +4453,7 @@ class GameController {
       } else {
         this.engine.startRound();
       }
-      const actionParam = action.targetSpace != null ? action.targetSpace : (action.steps != null ? action.steps : action.direction);
+      const actionParam = action.galsiaAction || (action.targetSpace != null ? action.targetSpace : (action.steps != null ? action.steps : action.direction));
       const res = char.action.resolve(this.engine, player, opp, actionParam) || {};
       const aiActionLbl = (typeof charActionLabel === 'function' ? charActionLabel(player) : 'CHARACTER ACTION').replace(/\.$/, '').toUpperCase();
       const paramLbl = typeof actionParam === 'number' ? `ADVANCE ${actionParam}` : (actionParam ? String(actionParam).toUpperCase() : 'CHARACTER ACTION');
@@ -4610,7 +4645,7 @@ class GameController {
       const uids = need > 0 ? this._resolveActionForceUids(player, action, need, excludeBoostUids, { afterEndTurnDraw: endsTurnWithDraw }) : [];
       if (uids) {
         const bc = action.boostChoice && typeof action.boostChoice === 'object' ? action.boostChoice : null;
-        let namedKey = null, namedRange = null, targetBoostUid = null, pushPullDirection = null, moveDirection = null, bonusForceUids = null, eddieSpace = null, handToGaugeUid = undefined, advanceSteps = undefined, teleportSpace = undefined, oppDiscardUid = null, poisonCloudSpaces = undefined, lifeSpendForDraw = undefined, gaugeOrMoveChoice = undefined, whirlwindChoice = undefined, whirlwindDelta = undefined;
+        let namedKey = null, namedRange = null, targetBoostUid = null, pushPullDirection = null, moveDirection = null, bonusForceUids = null, eddieSpace = null, handToGaugeUid = undefined, advanceSteps = undefined, teleportSpace = undefined, oppDiscardUid = null, poisonCloudSpaces = undefined, galsiaSpace = undefined, lifeSpendForDraw = undefined, gaugeOrMoveChoice = undefined, whirlwindChoice = undefined, whirlwindDelta = undefined;
         const choiceKind = card.boost.choice && card.boost.choice.kind;
         if (choiceKind === 'card_name') {
           namedKey = (bc && typeof bc.namedCardKey === 'string' && bc.namedCardKey)
@@ -4842,6 +4877,21 @@ class GameController {
               player, opp, validSpaces, ch.maxCount != null ? ch.maxCount : 2
             );
           }
+        } else if (choiceKind === 'galsia_space') {
+          const ch = card.boost.choice || {};
+          if (action.boostChoice && action.boostChoice.galsiaSpace != null) {
+            galsiaSpace = Number(action.boostChoice.galsiaSpace);
+          } else {
+            const validSpaces = this.engine.getValidGalsiaSpaces(
+              player, opp,
+              ch.minRange != null ? ch.minRange : 1,
+              ch.maxRange != null ? ch.maxRange : 3
+            );
+            if (validSpaces.length > 0) {
+              validSpaces.sort((a, b) => Math.abs(a - opp.pos) - Math.abs(b - opp.pos));
+              galsiaSpace = validSpaces[0];
+            }
+          }
         } else if (choiceKind === 'life_for_draw') {
           if (action.boostChoice && action.boostChoice.lifeSpendForDraw != null) {
             lifeSpendForDraw = Math.max(0, Number(action.boostChoice.lifeSpendForDraw) | 0);
@@ -4908,7 +4958,7 @@ class GameController {
           ...(bc || {}),
           namedCardKey: namedKey, namedRange, targetBoostUid, pushPullDirection, moveDirection,
           bonusForceUids, eddieSpace, handToGaugeUid, advanceSteps, teleportSpace, oppDiscardUid,
-          whirlwindChoice, whirlwindDelta, poisonCloudSpaces, lifeSpendForDraw, gaugeOrMoveChoice,
+          whirlwindChoice, whirlwindDelta, poisonCloudSpaces, galsiaSpace, lifeSpendForDraw, gaugeOrMoveChoice,
         };
         const res = this.engine.playBoost(player, opp, card.uid, uids, extra);
         if (!res.ok) { this.engine.cancelRound(); this.aiFinishNonStrike(); return; }
@@ -5716,6 +5766,8 @@ class GameController {
     if (!player) return;
     if (kind === 'innate') {
       this.inspectorTarget = { kind: 'innate', who, player };
+    } else if (kind === 'galsia') {
+      this.inspectorTarget = { kind: 'galsia', who, player };
     } else if (kind === 'fatality') {
       const fCard = player.fatalityCard
         || (player.hand || []).find(c => this.engine.isFatalityCard(c))

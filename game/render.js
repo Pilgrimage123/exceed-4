@@ -175,6 +175,14 @@ const MODE_HELP = {
     title: 'Twin Orbs — Place Poison Clouds',
     body: 'Select up to 2 empty spaces at Range 2~4 to place Poison Clouds (max 2 active on the board; placing a 3rd replaces your oldest cloud).',
   },
+  galsia_space_choice: {
+    title: 'Place Galsia Token',
+    body: 'Choose an Arena Space within range to place a Galsia token, then Strike. Click the Galsia HUD badge for full token rules.',
+  },
+  action_galsia_choice: {
+    title: 'Nora Action — Galsia / Galsiaaaaa!',
+    body: 'Place a Galsia token on an Arena Space within range, or whip an existing Galsia into Galsiaaaaa! and draw 1 card.',
+  },
   face_up_choice: {
     title: 'Set your attack face up?',
     body: 'Setting face up reveals your card to the CPU BEFORE it chooses its defense — a real information disadvantage — in exchange for a stat bonus from your character’s Innate. Only take it if that bonus is worth giving away the surprise.',
@@ -945,6 +953,15 @@ function boardHTML(engine) {
       if (Array.isArray(p.mooks) && p.mooks.includes(i)) {
         occupant += `<div class="token mook" data-owner="${p.id}" title="Syndicate Mook (${p.name})">🕶</div>`;
       }
+      if (Array.isArray(p.galsias)) {
+        const gTok = p.galsias.find(g => g.pos === i);
+        if (gTok) {
+          const gTitle = gTok.buffed
+            ? _t('hud.galsia_token_buffed', { name: p.name }, `Galsiaaaaa! (${p.name}) — Super Armor · +1 POW/+1 SPD nearby`)
+            : _t('hud.galsia_token_normal', { name: p.name }, `Galsia (${p.name}) — +1 POW nearby · Discards 1 on entry`);
+          occupant += `<div class="token galsia${gTok.buffed ? ' is-buffed' : ''}" data-owner="${p.id}" title="${esc(gTitle)}" onmouseenter="G.onHudPillHover('galsia','${p.id === humanId ? 'human' : 'ai'}')" onmouseleave="G.onHudPillHoverEnd()">${gTok.buffed ? '⚡🔪' : '🔪'}</div>`;
+        }
+      }
     }
     const dist = Math.abs(i - humanPos);
     const selfCls = i === humanPos ? ' band-self' : '';
@@ -973,7 +990,9 @@ function boardHTML(engine) {
   const mineReadout = mineOwners.map(mo => `<span class="arena-mine-readout">· 💣 (${mo.id === humanId ? 'yours' : 'CPU'}): ${mo.mines.map(s => `Sp ${s + 1}`).join(', ')}</span>`).join('');
   const mookOwners = [p1, p2].filter(p => Array.isArray(p.mooks) && p.mooks.length > 0);
   const mookReadout = mookOwners.map(mo => `<span class="arena-mook-readout">· 🕶 (${mo.id === humanId ? 'yours' : 'CPU'}): ${mo.mooks.map(s => `Sp ${s + 1}`).join(', ')}</span>`).join('');
-  const moveHint = canTapMoveNow && !eddieOwner && whirlwindOwners.length === 0 && poisonOwners.length === 0 && mineOwners.length === 0 && mookOwners.length === 0 && !skipBtn
+  const galsiaOwners = [p1, p2].filter(p => Array.isArray(p.galsias) && p.galsias.length > 0);
+  const galsiaReadout = galsiaOwners.map(go => `<span class="arena-galsia-readout">· 🔪 (${go.id === humanId ? 'yours' : 'CPU'}): ${go.galsias.map(g => `Sp ${g.pos + 1}${g.buffed ? '★' : ''}`).join(', ')}</span>`).join('');
+  const moveHint = canTapMoveNow && !eddieOwner && whirlwindOwners.length === 0 && poisonOwners.length === 0 && mineOwners.length === 0 && mookOwners.length === 0 && galsiaOwners.length === 0 && !skipBtn
     ? '<span class="arena-move-hint">Tap open space to Move</span>'
     : '';
   return `<div class="arena-board-frame" style="--arena-focus-x:${midPct}%">
@@ -997,7 +1016,7 @@ function boardHTML(engine) {
       <span class="arena-range-core">${statPillHTML('rng', distBetween, { showFullLabel: true, extraClass: 'stat-inline' })}</span>
       <span class="arena-range-track" aria-hidden="true"></span>
       <span class="arena-coord cpu-coord">CPU · Sp ${p2.pos + 1}</span>
-      ${eddieReadout}${whirlwindReadout}${poisonReadout}${mineReadout}${mookReadout}${moveHint}${skipBtn}
+      ${eddieReadout}${whirlwindReadout}${poisonReadout}${mineReadout}${mookReadout}${galsiaReadout}${moveHint}${skipBtn}
     </div>
   </div>`;
 }
@@ -1203,6 +1222,9 @@ function lifeBar(g, who) {
       ${(CHARACTERS[player.characterKey] && CHARACTERS[player.characterKey].usesMooks)
         ? `<span class="hud-mooks-badge" title="${esc(_t('hud.mooks', { count: (player.mooks || []).length }, `Active Syndicate Mooks: ${(player.mooks || []).length}/2 (max 2, non-blocking)`))}">🕶 ${_t('badge.mooks', {}, 'Mooks')} ${(player.mooks || []).length}/2</span>`
         : ''}
+      ${(CHARACTERS[player.characterKey] && CHARACTERS[player.characterKey].usesGalsias)
+        ? `<span class="hud-galsias-badge${(player.galsias || []).some(g => g.buffed) ? ' has-buffed' : ''}" role="button" tabindex="0" title="${esc(_t('hud.galsias_title', { count: (player.galsias || []).length }, `Active Galsias: ${(player.galsias || []).length}/2 — hover or click for Token Reference Card`))}" onmouseenter="G.onHudPillHover('galsia','${who}')" onmouseleave="G.onHudPillHoverEnd()" onfocus="G.onHudPillHover('galsia','${who}')" onblur="G.onHudPillHoverEnd()" onclick="event.stopPropagation(); (G.onHudPillClick ? G.onHudPillClick('galsia','${who}') : G.onHudPillHover('galsia','${who}'))">🔪 ${_t('badge.galsias', {}, 'Galsia')} ${(player.galsias || []).length}/2${(player.galsias || []).some(g => g.buffed) ? ' ★' : ''}</span>`
+        : ''}
       ${(CHARACTERS[player.characterKey] && CHARACTERS[player.characterKey].greenHealthBank)
         ? `<span class="hud-green-health-badge" title="${esc(_t('hud.green_health', { count: player.greenHealth || 0 }, `Banked Green Health: ${player.greenHealth || 0}/4`))}">💚 ${_t('badge.green_health', {}, 'Green')} ${player.greenHealth || 0}/4</span>`
         : ''}
@@ -1394,6 +1416,20 @@ function deckReferenceHTML(charKey) {
     ${rows(regularKit)}
     ${astralKit.length ? `<h4>Astral Heat (Starts out of play)</h4>${rows(astralKit)}` : ''}
     ${fatalityKit.length ? `<h4>Fatality (Set Aside)</h4>${rows(fatalityKit)}` : ''}
+    ${char.usesGalsias ? galsiaReferenceHTML() : ''}
+  </div>`;
+}
+
+function galsiaReferenceHTML() {
+  const title = _t('galsia.ref_title', {}, 'Galsia / Galsiaaaaa! (Board Token · Max 2)');
+  const harass = _t('galsia.ref_harass', {}, 'Harass: While a Galsia is on or adjacent to the opponent\'s space, Nora\'s Attacks have +1 POW (+1 POW, +1 SPD if Galsiaaaaa!, non-stacking).');
+  const ambush = _t('galsia.ref_ambush', {}, 'Ambush: When the opponent enters or is Pushed/Pulled onto a Galsia, they discard 1 card at random (or Nora draws 1 if empty) and remove that Galsia (Galsiaaaaa! reverts to Galsia instead).');
+  const counter = _t('galsia.ref_counter', {}, 'Counterplay: Placing a 3rd replaces the oldest. When Nora is Stunned, remove 1 Galsia.');
+  return `<div class="info-row char-ability galsia-ref-card">
+    <div class="galsia-ref-head"><b>🔪 ${esc(title)}</b></div>
+    <div>• ${esc(harass)}</div>
+    <div>• ${esc(ambush)}</div>
+    <div>• ${esc(counter)}</div>
   </div>`;
 }
 
@@ -1438,6 +1474,7 @@ function infoModalHTML(g) {
         <div class="info-row char-ability ${!player.exceeded ? 'active-ability' : ''}"><b>Normal:</b> ${esc(_charField(player.characterKey, 'innateText', char.innateText || ''))}</div>
         <div class="info-row char-ability ${player.exceeded ? 'active-ability' : ''}"><b>Exceeded [${char.exceedCost} Gauge]:</b> ${esc(_charField(player.characterKey, 'exceedText', char.exceedText || ''))}</div>
         ${fatalitySummaryRowHTML(g, player, char)}
+        ${char.usesGalsias ? galsiaReferenceHTML() : ''}
 
         <h4>Active Boosts (${player.boostsInPlay.length})</h4>
         ${player.boostsInPlay.length ? player.boostsInPlay.map(b => {
@@ -1972,6 +2009,22 @@ function universalInspectorContentHTML(g) {
         <div class="info-row char-ability ${!p.exceeded ? 'active-ability' : ''}"><b>Normal Innate:</b> ${esc(_charField(p.characterKey, 'innateText', char.innateText || ''))}</div>
         <div class="info-row char-ability ${p.exceeded ? 'active-ability' : ''}"><b>Exceeded [${char.exceedCost || 0} Gauge]:</b> ${esc(_charField(p.characterKey, 'exceedText', char.exceedText || ''))}</div>
         ${fatalitySummaryRowHTML(g, p, char)}
+        ${char.usesGalsias ? galsiaReferenceHTML() : ''}
+      </div>`;
+    }
+    if (target.kind === 'galsia' && target.player) {
+      const p = target.player;
+      const whoLabel = target.who === 'human' ? 'You' : 'CPU';
+      const list = Array.isArray(p.galsias) && p.galsias.length
+        ? p.galsias.map(tok => `Sp ${tok.pos + 1}${tok.buffed ? ' (Galsiaaaaa!)' : ' (Galsia)'}`).join(', ')
+        : 'None on board';
+      return `${paneBar}<div class="inspector-ability-view">
+        <div class="inspector-head">
+          <span class="inspector-title">🔪 Galsia Tokens (${whoLabel})</span>
+          <span class="insp-type-badge">${(p.galsias || []).length}/2</span>
+        </div>
+        <div class="info-row"><b>Active:</b> ${esc(list)}</div>
+        ${galsiaReferenceHTML()}
       </div>`;
     }
     if (target.kind === 'fatality' && target.card && target.player) {
@@ -2945,6 +2998,27 @@ function stagePromptBarHTML(g) {
           return `<button type="button" class="${active ? 'big-btn' : ''}" onclick="G.togglePoisonCloudSpace(${s})">${active ? '✓ ☣' : '☣'} Sp ${s + 1}</button>`;
         }).join('')}
         <button type="button" class="big-btn" onclick="G.confirmPoisonClouds()">Confirm (${chosen.length})</button>
+        <button type="button" class="cancel-btn" onclick="G.setMode('awaiting_action', {}); render();">Cancel</button>
+      </div>
+    </div>`;
+  } else if (g.mode === 'galsia_space_choice') {
+    const spaces = (g.sel && g.sel.spaces) || [];
+    content = `<div class="stage-prompt-inline">
+      <span class="stage-prompt-title">${esc((g.sel && g.sel.promptText) || 'Place 1 Galsia, then Strike')}</span>
+      <div class="btn-row">
+        ${spaces.map(s => `<button type="button" class="big-btn" onclick="G.pickGalsiaBoostSpace(${s})">🔪 Sp ${s + 1}</button>`).join('')}
+        <button type="button" class="cancel-btn" onclick="G.setMode('awaiting_action', {}); render();">Cancel</button>
+      </div>
+    </div>`;
+  } else if (g.mode === 'action_galsia_choice') {
+    const spaces = (g.sel && g.sel.spaces) || [];
+    const canUpgrade = !!(g.sel && g.sel.canUpgrade);
+    const isExc = !!(g.sel && g.sel.isExceeded);
+    content = `<div class="stage-prompt-inline">
+      <span class="stage-prompt-title">${esc((g.sel && g.sel.title) || 'Galsia Action')}</span>
+      <div class="btn-row">
+        ${canUpgrade ? `<button type="button" class="big-btn" onclick="G.pickGalsiaAction('upgrade')">⚡ ${isExc ? 'Upgrade ALL → Galsiaaaaa! + Draw 1' : 'Upgrade 1 → Galsiaaaaa! + Draw 1'}</button>` : ''}
+        ${spaces.map(s => `<button type="button" onclick="G.pickGalsiaAction(${s})">${isExc ? '⚡🔪' : '🔪'} Sp ${s + 1}</button>`).join('')}
         <button type="button" class="cancel-btn" onclick="G.setMode('awaiting_action', {}); render();">Cancel</button>
       </div>
     </div>`;

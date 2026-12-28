@@ -80,7 +80,7 @@ const SOR_KEYS = [
   'ash',
   'mrx',
   'shiva',
-  'electra',
+  'nora',
   'jet',
 ] as const;
 
@@ -530,41 +530,99 @@ test('Shiva: defending Speed win grants +2 POW and Advantage on hit', () => {
   assert.ok(res.dmgToRyu >= res.basePow + 2, `Expected >= ${res.basePow + 2} damage, got ${res.dmgToRyu}`);
 });
 
-test('Electra: Range 2-4 drains Hand/Gauge once; Exceed Range 2-5 drains BOTH', () => {
+test('Nora: Galsia / Galsiaaaaa! tokens, Harass aura, Ambush Super Armor revert, Stun removal, Action, and kit synergy', () => {
   const { evalExpr } = loadGameSandbox();
   const res = evalExpr(`(() => {
-    const e = new Engine('electra', 'ryu', () => 0.5);
-    const el = e.P('p1'), ryu = e.P('p2');
+    const e = new Engine('nora', 'ryu', () => 0.5);
+    const nora = e.P('p1'), ryu = e.P('p2');
     e.draw(ryu, 5);
-    el.pos = 2; ryu.pos = 5; // dist 3
-    ryu.gauge = [Engine.createCardInstance('ryu', 'focus', () => e.nextUid())];
-    const handBefore1 = ryu.hand.length;
-    const sp = Engine.createCardInstance('electra', 'electra_electric_lash', () => e.nextUid());
-    el.strikeState = {};
-    const g1 = CHARACTERS.electra.attackHitHook({ engine: e, attacker: el, defender: ryu, attackerCard: sp });
-    while (!g1.next().done) {}
-    const handDropped1 = handBefore1 - ryu.hand.length;
-    const gaugeLeft1 = ryu.gauge.length;
+    nora.pos = 2; ryu.pos = 5; // dist 3
 
-    // Second hit in same strike does NOT drain again
-    const g1b = CHARACTERS.electra.attackHitHook({ engine: e, attacker: el, defender: ryu, attackerCard: sp });
-    while (!g1b.next().done) {}
-    const handAfterRepeat = handBefore1 - ryu.hand.length;
+    // Place 3 Galsias -> capped at 2 (oldest evicted)
+    e.placeGalsia(nora, 3, false, 'test1');
+    e.placeGalsia(nora, 4, false, 'test2');
+    e.placeGalsia(nora, 6, false, 'test3');
+    const countAfter3 = nora.galsias.length;
+    const evictedOldest = !nora.galsias.some(g => g.pos === 3);
 
-    // Exceed Range 5 drains BOTH hand and gauge
-    el.exceeded = true; el.pos = 1; ryu.pos = 6; // dist 5
-    el.strikeState = {};
-    const handBefore2 = ryu.hand.length;
-    const g2 = CHARACTERS.electra.attackHitHook({ engine: e, attacker: el, defender: ryu, attackerCard: sp });
-    while (!g2.next().done) {}
-    return { handDropped1, gaugeLeft1, handAfterRepeat, handDroppedExc: handBefore2 - ryu.hand.length, gaugeLeftExc: ryu.gauge.length };
+    // Harass aura: normal Galsia at 4 is adjacent to Ryu at 5 -> +1 POW
+    const lash = Engine.createCardInstance('nora', 'nora_electric_lash', () => e.nextUid());
+    const harassNormal = CHARACTERS.nora.attackStatMods(nora, lash, { oppPos: ryu.pos, opponent: ryu });
+    const prevNormal = SimulateStrikePreview.run(e.getInformationSet('p1'), lash, { isInitiator: true });
+
+    // Upgrade Galsia via Nora Action -> upgrades 1 to Galsiaaaaa! and draws 1
+    const handBeforeAct = nora.hand.length;
+    CHARACTERS.nora.action.resolve(e, nora, ryu, 'upgrade');
+    const handAfterAct = nora.hand.length;
+    const harassBuffed = CHARACTERS.nora.attackStatMods(nora, lash, { oppPos: ryu.pos, opponent: ryu });
+
+    // Ambush on buffed Galsiaaaaa! at 4 -> Ryu discards 1, Galsiaaaaa! reverts to normal Galsia
+    const ryuHandBefore = ryu.hand.length;
+    e.triggerGalsiaAt(ryu, 4, 'test step');
+    const ryuDiscarded1 = ryuHandBefore - ryu.hand.length;
+    const tokAfterBuffHit = nora.galsias.find(g => g.pos === 4);
+
+    // Ambush on normal Galsia at 4 with empty hand -> Nora draws 1, Galsia removed
+    ryu.hand = [];
+    const noraHandBeforeEmpty = nora.hand.length;
+    e.triggerGalsiaAt(ryu, 4, 'test empty');
+    const noraDrewOnEmpty = nora.hand.length - noraHandBeforeEmpty;
+    const removedNormal = !nora.galsias.some(g => g.pos === 4);
+
+    // Stun counterplay removes 1 Galsia
+    const gCountBeforeStun = nora.galsias.length;
+    const stunGen = CHARACTERS.nora.onStrikeCleanup(e, nora, ryu, { wasStunned: true });
+    while (!stunGen.next().done) {}
+    const gCountAfterStun = nora.galsias.length;
+
+    // Galsiaaaaa! Riot: upgrades all Galsias + +2 POW & Ignore Armor when Galsiaaaaa! near opp
+    e.placeGalsia(nora, 4, false, 'riot setup');
+    const riot = Engine.createCardInstance('nora', 'nora_galsiaaaaa_riot', () => e.nextUid());
+    riot.hooks.before({ engine: e, attacker: nora, defender: ryu });
+    const riotBuffedCount = nora.galsias.filter(g => g.buffed).length;
+    const riotMods = riot.hooks.liveStatMods(nora, ryu, e);
+
+    // Armored Rise defending bonus
+    const rise = Engine.createCardInstance('nora', 'nora_armored_rise', () => e.nextUid());
+
+    return {
+      usesGalsias: !!CHARACTERS.nora.usesGalsias,
+      countAfter3,
+      evictedOldest,
+      harassNormal,
+      prevNormalPowDelta: prevNormal.effectiveStats.pow - lash.pow,
+      drewOnUpgrade: handAfterAct - handBeforeAct,
+      harassBuffed,
+      ryuDiscarded1,
+      stillExistsAfterBuffHit: !!tokAfterBuffHit,
+      revertedToNormal: !!(tokAfterBuffHit && !tokAfterBuffHit.buffed),
+      noraDrewOnEmpty,
+      removedNormal,
+      stunRemovedOne: gCountBeforeStun - gCountAfterStun,
+      riotBuffedCount,
+      riotMods,
+      riseDefArm: rise.hooks.armBonusIfDefending,
+      riseDefGrd: rise.hooks.grdBonusIfDefending,
+    };
   })()`);
 
-  assert.equal(res.handDropped1, 1);
-  assert.equal(res.gaugeLeft1, 1);
-  assert.equal(res.handAfterRepeat, 1);
-  assert.equal(res.handDroppedExc, 1);
-  assert.equal(res.gaugeLeftExc, 0);
+  assert.equal(res.usesGalsias, true);
+  assert.equal(res.countAfter3, 2);
+  assert.equal(res.evictedOldest, true);
+  assert.deepEqual(JSON.parse(JSON.stringify(res.harassNormal)), { pow: 1 });
+  assert.equal(res.prevNormalPowDelta, 1);
+  assert.equal(res.drewOnUpgrade, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(res.harassBuffed)), { pow: 1, spd: 1 });
+  assert.equal(res.ryuDiscarded1, 1);
+  assert.equal(res.stillExistsAfterBuffHit, true);
+  assert.equal(res.revertedToNormal, true);
+  assert.equal(res.noraDrewOnEmpty, 1);
+  assert.equal(res.removedNormal, true);
+  assert.equal(res.stunRemovedOne, 1);
+  assert.equal(res.riotBuffedCount, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(res.riotMods)), { pow: 2, ignoreArmor: true });
+  assert.equal(res.riseDefArm, 2);
+  assert.equal(res.riseDefGrd, 2);
 });
 
 test('Jet: Strike Retreat grants +1 ARM / +1 GRD, +1 SPD Special in Exceed, automatic Exceed corner vault', () => {

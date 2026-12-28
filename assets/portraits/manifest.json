@@ -6818,8 +6818,8 @@
       "fullHash": "4dd30a8fff00c2ec2ecf737394ff72b25c5db9daa8ea1e8f415a939ddad7f515",
       "headshotHash": "4ab557123f28d2ffa940bd0126829b80f1a6cb8e08afa619b30a2dcbddc533ea"
     },
-    "electra": {
-      "sourcePath": "public/assets/portraits/photos/electra.webp",
+    "nora": {
+      "sourcePath": "public/assets/portraits/photos/nora.webp",
       "status": "approved",
       "locked": true,
       "backdrop": {
@@ -6861,10 +6861,10 @@
       },
       "fullCrop": null,
       "crop": {
-        "x": 349,
-        "y": 46,
-        "w": 352,
-        "h": 440
+        "x": 310,
+        "y": 15,
+        "w": 440,
+        "h": 550
       },
       "popout": {
         "enabled": true,
@@ -6881,12 +6881,12 @@
           },
           "excludePolys": []
         },
-        "baseHash": "de073a9e7403f846e0568d107ccbb8904250a82d9fe2f42202ff8b8e8e5ba35b",
-        "overhangHash": "4e3ab75da12a5f2f0e0609605fea74e076920bb67edc6dc528d86495eea63bb0"
+        "baseHash": "dfaf139861defe983a1cf715b5895fb5775fc0397b7261c0724588d52cdd4d04",
+        "overhangHash": "f566e1979e2a54430baa9812ca3de38644aa36b0aa9a6e1c86bb49519e7f6fba"
       },
-      "notes": "Streets of Rage fighter: Electra high-voltage shock whip",
-      "fullHash": "652ba4ce3984068b6e5428101903eda46420355fcb075fb4fd7a0349608ecf7e",
-      "headshotHash": "2d7387b11045dea3e47c28682316599344406c04649d37a2ffcb1e92130fadee"
+      "notes": "Streets of Rage 4 fighter: Nora Cargo Ship whip dominatrix with Galsia tokens",
+      "fullHash": "501425cb558c3ae57bc7209163460a9e6e4aa7a228f2e7cfbea5427c436f3842",
+      "headshotHash": "4be7b3ddd70899e86f84fb45266c955b4e6fb66d25b673ef6714967b0719e05f"
     },
     "jet": {
       "sourcePath": "public/assets/portraits/photos/jet.webp",

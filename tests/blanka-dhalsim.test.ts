@@ -649,7 +649,7 @@ test('Custom fighter differentiation, Fighter Select ordering (Set/Difficulty/Co
     };
   })()`);
 
-  assert.deepEqual(JSON.parse(JSON.stringify(res.customKeys)), ['abigail', 'adam', 'ash', 'axbattler', 'axel', 'balrog', 'baraka', 'belger', 'birdie', 'blanka', 'blaze', 'cody', 'deathadder', 'dhalsim', 'ehonda', 'electra', 'fang', 'gilius', 'goro', 'gouken', 'guy', 'haggar', 'hugo', 'ibuki', 'jet', 'johnnycage', 'juri', 'kenshi', 'kimberly', 'kitana', 'laura', 'liukang', 'mai', 'maki', 'makoto', 'maxthunder', 'mrx', 'poison', 'rachel', 'raiden', 'rashid', 'rolento', 'roo', 'rose', 'scorpion', 'shiva', 'skate', 'slayer', 'sodom', 'sonya', 'subzero', 'tyris', 'urien']);
+  assert.deepEqual(JSON.parse(JSON.stringify(res.customKeys)), ['abigail', 'adam', 'ash', 'axbattler', 'axel', 'balrog', 'baraka', 'belger', 'birdie', 'blanka', 'blaze', 'cody', 'deathadder', 'dhalsim', 'ehonda', 'fang', 'gilius', 'goro', 'gouken', 'guy', 'haggar', 'hugo', 'ibuki', 'jet', 'johnnycage', 'juri', 'kenshi', 'kimberly', 'kitana', 'laura', 'liukang', 'mai', 'maki', 'makoto', 'maxthunder', 'mrx', 'nora', 'poison', 'rachel', 'raiden', 'rashid', 'rolento', 'roo', 'rose', 'scorpion', 'shiva', 'skate', 'slayer', 'sodom', 'sonya', 'subzero', 'tyris', 'urien']);
   assert.equal(res.bIsCustom, true);
   assert.equal(res.modalHasCustomBadge, true);
   assert.equal(res.setHtmlAllHasSF26, true);

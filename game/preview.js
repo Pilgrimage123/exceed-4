@@ -157,6 +157,7 @@ const SimulateStrikePreview = (() => {
         mrxExceedBuffPowSpd: pub.mrxExceedBuffPowSpd || 0,
       },
       mooks: Array.isArray(pub.mooks) ? pub.mooks.slice() : [],
+    galsias: Array.isArray(pub.galsias) ? pub.galsias.map(g => ({ pos: g.pos, buffed: !!g.buffed })) : [],
       greenHealth: pub.greenHealth || 0,
       strikeState: {
         focusActive: false,
@@ -449,7 +450,7 @@ const SimulateStrikePreview = (() => {
 
     const oppAtEdgeNow = !!(simOpp && (simOpp.pos === 0 || simOpp.pos === BOARD_SIZE - 1));
     const asm = char.attackStatMods
-      ? (char.attackStatMods(simMePostSet, card, { initiator, fromWildSwing: !!opts.fromWildSwing, dist: distNow, oppAtEdge: oppAtEdgeNow }) || {})
+      ? (char.attackStatMods(simMePostSet, card, { initiator, fromWildSwing: !!opts.fromWildSwing, dist: distNow, oppAtEdge: oppAtEdgeNow, oppPos: simOpp ? simOpp.pos : null, opponent: simOpp }) || {})
       : {};
     const cdm = (card.hooks && card.hooks.liveStatMods)
       ? (card.hooks.liveStatMods(simMePostSet, simOpp, fakeEngine, { initiator, fromWildSwing: !!opts.fromWildSwing, dist: distNow }) || {})
@@ -1636,8 +1637,8 @@ const SimulateStrikePreview = (() => {
       const prevOppAtEdge = oppPub.pos === 0 || oppPub.pos === BOARD_SIZE - 1;
       const nextOppAtEdge = simOpp.pos === 0 || simOpp.pos === BOARD_SIZE - 1;
       if (char.attackStatMods && char.attackStatModsDynamicRange === true && (nextDist !== prevDist || nextOppAtEdge !== prevOppAtEdge)) {
-        const oldM = char.attackStatMods(simMe, card, { initiator: isInitiator, fromWildSwing: !!opts.fromWildSwing, dist: prevDist, oppAtEdge: prevOppAtEdge }) || {};
-        const newM = char.attackStatMods(simMe, card, { initiator: isInitiator, fromWildSwing: !!opts.fromWildSwing, dist: nextDist, oppAtEdge: nextOppAtEdge }) || {};
+        const oldM = char.attackStatMods(simMe, card, { initiator: isInitiator, fromWildSwing: !!opts.fromWildSwing, dist: prevDist, oppAtEdge: prevOppAtEdge, oppPos: simOpp ? simOpp.pos : null, opponent: simOpp }) || {};
+        const newM = char.attackStatMods(simMe, card, { initiator: isInitiator, fromWildSwing: !!opts.fromWildSwing, dist: nextDist, oppAtEdge: nextOppAtEdge, oppPos: simOpp ? simOpp.pos : null, opponent: simOpp }) || {};
         stats.pow += (newM.pow || 0) - (oldM.pow || 0);
         stats.arm += (newM.arm || 0) - (oldM.arm || 0);
         stats.grd += (newM.grd || 0) - (oldM.grd || 0);
@@ -2229,6 +2230,8 @@ const PreviewMemo = (() => {
       a.poisoned ? 1 : 0, o.poisoned ? 1 : 0,
       (a.poisonClouds || []).join(','), (o.poisonClouds || []).join(','),
       (a.mines || []).join(','), (o.mines || []).join(','),
+    (a.galsias || []).map(g => `${g.pos}:${g.buffed ? 1 : 0}`).join(','),
+    (o.galsias || []).map(g => `${g.pos}:${g.buffed ? 1 : 0}`).join(','),
       a.deusSummoned ? 1 : 0,
       (a.knownDeckTop || []).join(','),
       (a.handKeys || []).join(','),
