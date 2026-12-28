@@ -7,11 +7,14 @@ import { fileURLToPath } from 'node:url';
 
 import {
   canCardReachAtDist,
+  computeRange1BrawlerBonus,
   getBoostEffectSummary,
   scoreContinuousBoostCard,
 } from '../src/ai/calibration/features.ts';
+import { resolveStrikeYield } from '../src/ai/layer2/yield-policy.ts';
 import { parseBeforeMoveSpec } from '../src/ai/layer1/types.ts';
 import {
+  buildCanonicalBoostChoice,
   computeHandCardMrv,
   enumerateCanonicalNeutralMacros,
   estimateQuickBoostValue,
@@ -999,5 +1002,160 @@ test('Scope B regression: Ragna, Bang, Millia, I-No, Axl, Hakumen, Ken, Akuma, a
       0,
       'Hell\'s Fang lifeSpendForDraw must be quantized to multiples of 2',
     );
+  }
+});
+
+test('Zangief Range-1 efficiency, anti-Zangief spacing, and underperformer AI/cards fixes (Millia, Axl, Platinum)', () => {
+  const globals = loadHeadlessGlobals();
+  const { Engine, CHARACTERS, NORMALS, GG_NORMALS } = globals;
+  const blk = NORMALS.find((c: any) => c.key === 'block');
+  const ggBlk = GG_NORMALS.find((c: any) => c.key === 'gg_block');
+
+  // 1. interactiveHit shadowing fixes: Millia Septem Voices, Max Thunder German Suplex, Ash Psychic Grab
+  {
+    const e = new Engine('millia', 'axl', { seed: 1, silent: true });
+    const p1 = e.P('p1'), p2 = e.P('p2');
+    p1.pos = 2; p2.pos = 5;
+    p1.hand = [{ ...findCard(CHARACTERS, 'millia', 'septem_voices'), uid: 'sv1' }];
+    p1.gauge = makeGauge(GG_NORMALS, 2);
+    p1.deck = [{ ...ggBlk, uid: 'd1' }, { ...ggBlk, uid: 'd2' }];
+    p2.hand = [{ ...ggBlk, uid: 'b1' }, { ...ggBlk, uid: 'b2' }];
+    const s = e.resolveStrikeSteps({
+      initiator: 'p1',
+      attackerSel: e.resolveStrikeCardSelection(p1, { type: 'hand', uid: 'sv1' }),
+      defenderSel: e.resolveStrikeCardSelection(p2, { type: 'hand', uid: 'b1' }),
+      gaugePay: {},
+    });
+    let st = s.next();
+    while (!st.done) st = s.next({ direction: 'retreat', amount: 1 });
+    assert.equal(p1.hand.length, 1, 'Septem Voices must draw 1 on hit via afterInteractiveMove');
+    assert.equal(p2.hand.length, 0, 'Septem Voices must discard 1 random opp card on hit');
+
+    const german = findCard(CHARACTERS, 'maxthunder', 'maxthunder_german_suplex');
+    assert.equal(typeof german.hooks.afterInteractiveMove, 'function', 'German Suplex Advantage moved to afterInteractiveMove');
+    assert.equal(german.hooks.hit, undefined);
+    const psychic = findCard(CHARACTERS, 'ash', 'ash_psychic_grab');
+    assert.equal(typeof psychic.hooks.afterInteractiveMove, 'function', 'Psychic Grab discard moved to afterInteractiveMove');
+    assert.equal(psychic.hooks.hit, undefined);
+  }
+
+  // 2. Zangief Double Lariat Critical offers afterSelfMove 1 or 2 and stays at Range 1
+  {
+    const e = new Engine('zangief', 'axl', { seed: 1, silent: true });
+    const p1 = e.P('p1'), p2 = e.P('p2');
+    p1.pos = 3; p2.pos = 4;
+    p1.exceeded = true;
+    p1.gauge = makeGauge(NORMALS, 2);
+    p1.hand = [{ ...findCard(CHARACTERS, 'zangief', 'double_lariat'), uid: 'dl1' }];
+    p2.hand = [{ ...ggBlk, uid: 'b1' }];
+    const s = e.resolveStrikeSteps({
+      initiator: 'p1',
+      attackerSel: e.resolveStrikeCardSelection(p1, { type: 'hand', uid: 'dl1' }),
+      defenderSel: e.resolveStrikeCardSelection(p2, { type: 'hand', uid: 'b1' }),
+      gaugePay: { p1: true },
+    });
+    let st = s.next();
+    let sawSelfMove = false;
+    while (!st.done) {
+      if (st.value?.type === 'self_move' && st.value?.timing === 'after') {
+        sawSelfMove = true;
+        const picked = resolveStrikeYield(e, st.value, CHARACTERS);
+        assert.equal(Math.abs(Number(picked) - p2.pos), 1, 'Zangief AI must choose space keeping Range 1');
+        st = s.next(picked);
+      } else {
+        st = s.next(null);
+      }
+    }
+    assert.equal(sawSelfMove, true, 'Double Lariat Critical must yield interactive afterSelfMove');
+    assert.equal(Math.abs(p1.pos - p2.pos), 1, 'Zangief must stay at Range 1 after Double Lariat Critical');
+  }
+
+  // 3. Axl Sickle Flash / Snail 2-or-3 boost choices + Winter Mantis push vs no-op prune
+  {
+    const e = new Engine('axl', 'zangief', { seed: 1, silent: true });
+    const p1 = e.P('p1'), p2 = e.P('p2');
+    p1.pos = 3; p2.pos = 7; // dist 4
+    const snail = { ...findCard(CHARACTERS, 'axl', 'snail'), uid: 'sn1' };
+    p1.hand = [snail];
+    e.playBoost(p1, p2, 'sn1', [], { advanceSteps: 2 });
+    assert.equal(p1.pos, 5, 'Snail boost must honor advanceSteps=2');
+
+    p1.pos = 3; p2.pos = 4; // dist 1 vs Zangief
+    const sf = { ...findCard(CHARACTERS, 'axl', 'sickle_flash'), uid: 'sf1' };
+    p1.hand = [sf];
+    e.playBoost(p1, p2, 'sf1', [], { advanceSteps: 2 });
+    assert.equal(p1.pos, 1, 'Sickle Flash boost must honor advanceSteps=2');
+
+    // Winter Mantis: Range 5 full hand -> pruned; Range 1 vs Zangief with Gauge -> spends Force to Push
+    const wm = { ...findCard(CHARACTERS, 'axl', 'winter_mantis'), uid: 'wm1' };
+    p1.pos = 0; p2.pos = 5;
+    p1.hand = [wm, { ...ggBlk, uid: 'h1' }, { ...ggBlk, uid: 'h2' }, { ...ggBlk, uid: 'h3' }, { ...ggBlk, uid: 'h4' }, { ...ggBlk, uid: 'h5' }, { ...ggBlk, uid: 'h6' }];
+    const farMacros = enumerateCanonicalNeutralMacros(e, 'p1', globals);
+    assert.equal(farMacros.some((m) => m.cardKey === 'winter_mantis'), false, 'Winter Mantis no-op 0F boost must be pruned at Range 5 full hand');
+
+    p1.pos = 3; p2.pos = 4;
+    p2.gauge = makeGauge(NORMALS, 2);
+    const wmChoice = buildCanonicalBoostChoice(e, p1, p2, wm, [], globals);
+    assert.ok(Array.isArray(wmChoice.bonusForceUids) && wmChoice.bonusForceUids.length >= 1, 'Winter Mantis at Range 1 vs Zangief must spend Force to Push');
+  }
+
+  // 4. Anti-Zangief Range-1 brawler bonus & spacing score
+  {
+    const e = new Engine('millia', 'zangief', { seed: 1, silent: true });
+    const p1 = e.P('p1'), p2 = e.P('p2');
+    p1.pos = 3; p2.pos = 4; // Range 1
+    p2.exceeded = true;
+    p2.gauge = makeGauge(NORMALS, 2);
+    assert.equal(computeRange1BrawlerBonus(p2, 1, CHARACTERS.zangief), 1.15);
+    assert.equal(computeRange1BrawlerBonus(p2, 2, CHARACTERS.zangief), 0);
+    p1.hand = [{ ...GG_NORMALS.find((c: any) => c.key === 'gg_grasp'), uid: 'g1' }, { ...ggBlk, uid: 'b1' }];
+    const retScore = scoreNeutralActionQuick(e, 'p1', {
+      actionId: 'move:2', label: 'Retreat 1', payload: { type: 'move', targetSpace: 2, direction: 'retreat', steps: 1, forceUids: ['b1'], forceCardKeys: [] }, forceCost: 1, targetSpace: 2,
+    }, globals);
+    assert.ok(retScore > 0, `Millia retreating from Exceeded Zangief at R1 should score positively (got ${retScore})`);
+  }
+
+  // 5. Platinum yields: zone_card_pick stacks Continuous Boost, sustain_boost skips sustained, Cleanup declines low deck/non-cont
+  {
+    const e = new Engine('platinum', 'ryu', { seed: 1, silent: true });
+    const p1 = e.P('p1');
+    const momo = { ...findCard(CHARACTERS, 'platinum', 'plat_mystique_momo'), uid: 'mm1' };
+    const magicka = { ...findCard(CHARACTERS, 'platinum', 'plat_happy_magicka'), uid: 'hm1' };
+    const instant = { ...blk, uid: 'in1', boost: { force: 0, continuous: false } };
+    const pickTop = resolveStrikeYield(e, {
+      type: 'zone_card_pick',
+      playerId: 'p1',
+      fromZone: 'discard',
+      toZone: 'deck_top',
+      count: 1,
+      cards: [instant, magicka],
+      allowDecline: true,
+    } as any, CHARACTERS);
+    assert.deepEqual(pickTop, ['hm1'], 'Platinum Cure.Typhoon must pick Continuous Boost over Instant for Cleanup');
+
+    p1.boostsInPlay = [
+      { card: momo, sustained: false, _sustainOnce: true },
+      { card: magicka, sustained: false },
+    ];
+    const sustainPick = resolveStrikeYield(e, {
+      type: 'named_choice_effect',
+      playerId: 'p1',
+      options: [
+        { key: 'sustain_boost_0', label: 'Sustain Momo' },
+        { key: 'sustain_boost_1', label: 'Sustain Magicka' },
+      ],
+      allowDecline: true,
+    } as any, CHARACTERS);
+    assert.equal(sustainPick, 'sustain_boost_1', 'Dramatic Sammy must skip already-sustained index 0');
+
+    p1.reshuffleUsed = true;
+    p1.deck = [{ ...blk, uid: 'd1' }, { ...blk, uid: 'd2' }, { ...blk, uid: 'd3' }, { ...blk, uid: 'd4' }];
+    const revealLow = resolveStrikeYield(e, {
+      type: 'named_choice_effect',
+      playerId: 'p1',
+      options: [{ key: 'reveal', label: 'Reveal' }],
+      allowDecline: true,
+    } as any, CHARACTERS);
+    assert.equal(revealLow, null, 'Platinum Cleanup must decline reveal on low Cycle-2 deck');
   }
 });

@@ -148,6 +148,42 @@ Applied three data-driven anti-boost-farming changes in `src/ai/`:
 
 - **Key takeaways:** `zangief` normalized to `57.7%` (`diff -0.58`), `guile` rose to `53.8%`, `faust` remained solid (`53.8% → 57.7%`, `diff -0.04`), and `footsies`/`grappler`/`zoner` are all in-band. Across `v1 + v2` (`52` games/fighter), `10/14` fighters sit inside `[40%, 60%]`; persistent low outliers are **`millia` (`30.8%`)**, **`tager` (`36.5%`)**, and **`axl` (`38.5%`)**, while **`may` (`63.5%`)** is slightly high.
 
+### 1.9 Anti-Zangief Spacing, Zangief Range-1, & Underperformer Fixes — Stage 1 Screening `v3` (`182` Games)
+Applied Category A + B fixes across `game/cards.js`, `game/engine.js`, `game/preview.js`, `native/generated/card-dsl.json` (`94` fighters), and `src/ai/`:
+- **Category A:** Fixed `interactiveHit: 'grasp_move'` shadowing `hooks.hit` on `millia.septem_voices`, `maxthunder.maxthunder_german_suplex`, and `ash.ash_psychic_grab` (moved to `afterInteractiveMove`); converted `zangief.double_lariat` Critical to interactive `afterSelfMove: { min: 1, max: 2 }`; converted `axl.sickle_flash` / `axl.snail` boosts to `self_retreat` / `self_advance` (`min: 2, max: 3`).
+- **Category B:** Added zero-allocation symmetric `computeRange1BrawlerBonus` to `Phi_post` and `V_leaf`; added `extraCriticalStatsIfOpponentAtRange1` to `getPublicThreatProfile`, `initTerm` (including un-Exceeded Pull-2 threat), and `liveReach(1)`; enabled Force/boost disengages from Range-1 brawlers and zoner resets (`preferredRanges[0] >= 3`); added `rangeThreatAdjustment` to all modal boost choices; fixed `axl.winter_mantis` push spend + 0F prune; enabled `setTimeOption` inside `pickFastRolloutStrikeSelection` (`tager`) and Zangief `critical.after` Critical spend; fixed Platinum `discard_own_boost_${idx}`, `sustain_boost_${idx}`, `zone_card_pick` (`plat_cure_dot_typhoon`), and hardened Cleanup `'reveal'` (declines low Cycle-2 deck / known non-continuous top card).
+
+- **Stage 1 `v3` result** (`182/182` games in `2142.08s`, **`0` illegal fallbacks**, **`0/182` draws (`0.0%`)**, `P1 98W (53.8%) / P2 84W (46.2%)`, avg `meanTurns = 37.5` [`33.3–42.1`], spread `34.6 pp`, **`9/14` fighters in-band** [up from `7/14`], **`CERTIFIED: NO`**):
+
+| # | Fighter | Archetype | Season | Record (`v3`) | WR (`v3`) | `v2 → v3` | Avg Life Diff | Mean Turns | Status (`[40%–60%]`) |
+| :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| 1 | `hakumen` | `counter` | BB | `18–8–0` | `69.2%` | `61.5% → 69.2%` | `+2.85` | `37.0` | `[OUT-OF-BAND]` |
+| 2 | `may` | `rushdown` | GGST | `16–10–0` | `61.5%` | `61.5% → 61.5%` | `+2.96` | `33.3` | `[OUT-OF-BAND]` (+0.4g) |
+| 3 | `akuma` | `rushdown` | SF | `16–10–0` | `61.5%` | `65.4% → 61.5%` | `+2.50` | `33.4` | `[OUT-OF-BAND]` (+0.4g) |
+| 4 | `guile` | `zoner` | SF | `14–12–0` | `53.8%` | `53.8% → 53.8%` | `+3.62` | `40.9` | In-band |
+| 5 | `ragna` | `footsies` | BB | `14–12–0` | `53.8%` | `53.8% → 53.8%` | `+0.96` | `39.1` | In-band |
+| 6 | `baiken` | `counter` | GGST | `13–13–0` | `50.0%` | `53.8% → 50.0%` | `+0.35` | `37.0` | In-band |
+| 7 | `axl` | `zoner` | GGST | `13–13–0` | **`50.0%`** | `38.5% → 50.0%` | `-1.19` | `42.1` | In-band (exact center) |
+| 8 | `tager` | `grappler` | BB | `13–13–0` | **`50.0%`** | `34.6% → 50.0%` | `-3.69` | `39.8` | In-band (exact center) |
+| 9 | `ramlethal` | `footsies` | GGST | `12–14–0` | `46.2%` | `46.2% → 46.2%` | `+0.23` | `34.7` | In-band |
+| 10 | `bang` | `mixup` | BB | `12–14–0` | `46.2%` | `50.0% → 46.2%` | `-0.62` | `35.5` | In-band |
+| 11 | `faust` | `setup` | GGST | `11–15–0` | `42.3%` | `57.7% → 42.3%` | `-1.12` | `35.8` | In-band |
+| 12 | `millia` | `mixup` | GGST | `11–15–0` | **`42.3%`** | `34.6% → 42.3%` | `-1.92` | `40.3` | In-band (`v1 26.9% → v3 42.3%`) |
+| 13 | `zangief` | `grappler` | SF | `10–16–0` | **`38.5%`** | `57.7% → 38.5%` | `-1.77` | `38.7` | `[OUT-OF-BAND]` (`v1 76.9% → v3 38.5%`) |
+| 14 | `platinum` | `setup` | BB | `9–17–0` | `34.6%` | `30.8% → 34.6%` | `-3.15` | `37.6` | `[OUT-OF-BAND]` (**0 deckouts**, down from 4) |
+
+| Archetype | Fighters | Seasons | Mean WR (`v3`) | `v2 → v3` | Status (`[45%–55%]`) |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| `footsies` | `ragna`, `ramlethal` | `BB/GGST` | **50.0%** | `50.0% → 50.0%` | In-band |
+| `zoner` | `axl`, `guile` | `GGST/SF` | **51.9%** | `46.2% → 51.9%` | In-band |
+| `grappler` | `tager`, `zangief` | `BB/SF` | **44.2%** | `46.2% → 44.2%` | `[OUT-OF-BAND]` (-0.8 pp) |
+| `mixup` | `bang`, `millia` | `BB/GGST` | **44.2%** | `42.3% → 44.2%` | `[OUT-OF-BAND]` (-0.8 pp) |
+| `counter` | `hakumen`, `baiken` | `BB/GGST` | **59.6%** | `57.7% → 59.6%` | `[OUT-OF-BAND]` (high) |
+| `rushdown` | `akuma`, `may` | `GGST/SF` | **61.5%** | `63.5% → 61.5%` | `[OUT-OF-BAND]` (high) |
+| `setup` | `faust`, `platinum` | `BB/GGST` | **38.5%** | `44.2% → 38.5%` | `[OUT-OF-BAND]` (low) |
+
+- **Key takeaways:** All three underperformer fixes hit their exact targets — **`axl` (`38.5% → 50.0%`)**, **`tager` (`34.6% → 50.0%`)**, **`millia` (`26.9% → 34.6% → 42.3%`)**, and **`platinum` deckouts dropped `4 → 0`**. Meanwhile anti-Zangief spacing pulled `zangief` from **`76.9% → 57.7% → 38.5%`** (now just `0.4` wins below `[40%, 60%]`). Ready for **Stage 2 full certification (`546` games, `runs=3, rollouts=64`)** on this exact pool to separate true balance from `runs=1` noise.
+
 ---
 
 ## 2. Remaining Benchmark & Certification Steps

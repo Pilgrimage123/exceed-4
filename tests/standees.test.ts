@@ -1379,3 +1379,222 @@ test('Visual profiles, Death Adder boss scale, VFX Escalation Law, phase fills, 
   assert.ok(playbackSrc.includes('isGaUltraStep'), 'playback.js handles Golden Axe Ultra hit delays');
   assert.ok(playbackSrc.includes('isGaProjectileStep'), 'playback.js handles Golden Axe projectile hit delays');
 });
+
+test('Next-gen standee rework invariants: 8x10 mesh, breakout frames, rigid weapon, Verlet, Sakurai hitstop, Stage Summons & Superfreeze', () => {
+  const ctx = loadGameSandbox();
+  const stageSrc = fs.readFileSync(path.join(ROOT, 'game', 'standee-stage.js'), 'utf8');
+  const engineSrc = fs.readFileSync(path.join(ROOT, 'game', 'engine.js'), 'utf8');
+  const playbackSrc = fs.readFileSync(path.join(ROOT, 'game', 'playback.js'), 'utf8');
+
+  // 8x10 WebGL2 deformable mesh constants
+  assert.ok(stageSrc.includes('const GRID_COLS = 8;'), 'GRID_COLS is 8');
+  assert.ok(stageSrc.includes('const GRID_ROWS = 10;'), 'GRID_ROWS is 10');
+  assert.ok(stageSrc.includes('const VERTEX_COUNT = VERTEX_COLS * VERTEX_ROWS; // 99'), '99 vertices');
+  assert.ok(stageSrc.includes('const INDEX_COUNT = GRID_COLS * GRID_ROWS * 6; // 480'), '480 indices');
+  assert.ok(stageSrc.includes('const TRAIL_SAMPLES = 8;'), 'TRAIL_SAMPLES ring buffer');
+  assert.ok(stageSrc.includes('const MAX_BATTLE_SCARS = 6;'), 'MAX_BATTLE_SCARS capped at 6');
+  assert.ok(stageSrc.includes('superfreezeSeq') && !playbackSrc.includes('superfreezeSeq'), 'Superfreeze lives strictly on standee-stage.js (#standee-stage-root)');
+  assert.ok(stageSrc.includes('if (payload && payload.skipped)') && stageSrc.includes('clearBattleScars()'), 'Skip clears Superfreeze & battle scars');
+  assert.ok(stageSrc.includes('!f.isAttackerInHitstop'), 'Asymmetric Sakurai hitstop freezes attacker at 0px');
+  assert.ok(engineSrc.includes('stunned: isStunnedOnHit'), 'engine.js emits decoupled stunned boolean');
+  assert.ok(engineSrc.includes('wallSlammed = {'), 'engine.js emits wallSlammed telemetry');
+  assert.ok(engineSrc.includes("engine._activeMoveTelemetryKind = 'throw'"), 'engine.js tags Grasp throws');
+
+  const res = vm.runInContext(`(() => {
+    const ryu = getStandeeSpec('ryu');
+    const tyris = getStandeeSpec('tyris');
+    const framesToCheck = [];
+    for (const [fKey, fSpec] of Object.entries(ryu.frames || {})) framesToCheck.push({ who: 'ryu', fKey, fSpec });
+    for (const [fKey, fSpec] of Object.entries(tyris.frames || {})) framesToCheck.push({ who: 'tyris', fKey, fSpec });
+
+    const ryuIdleW = StandeeRigMath.resolveFrameRenderWidth('ryu', 'idle', 200, ryu.aspectRatio);
+    const ryuSweepW = StandeeRigMath.resolveFrameRenderWidth('ryu', 'sweep_active', 200, ryu.aspectRatio);
+    const tyrisIdleW = StandeeRigMath.resolveFrameRenderWidth('tyris', 'idle', 200, tyris.aspectRatio);
+    const tyrisExtW = StandeeRigMath.resolveFrameRenderWidth('tyris', 'strike_extend', 200, tyris.aspectRatio);
+
+    // Tier 1 rigid sword blade length preservation under crouch/lean
+    const tidle = tyris.frames.idle;
+    const gUv = tidle.uvSockets.weaponGrip;
+    const tUv = tidle.uvSockets.weaponTip;
+    const pUv = tidle.uvSockets.weaponPommel;
+    const wIdle = 200 * (tidle.calibration.width / tidle.calibration.height);
+    const baseLen = Math.hypot((tUv.normX - gUv.normX) * wIdle, (gUv.h - tUv.h) * 200);
+    const wr = { gripUv: gUv, tipUv: tUv, pommelUv: pUv, radiusUv: 0.16 };
+    const p1 = { anchorXRatio: tidle.calibration.anchorXRatio, footBottomRatio: tidle.calibration.footBottomRatio, width: wIdle, height: 200, anchorX: 100, groundY: 300, facingScale: 1, spine: { dx: 12, dy: 8, rotRad: 0.18, scaleX: 1.08 }, spring: { scaleX: 1.12, scaleY: 0.88 }, torsoTorqueRad: 0.22, weaponRig: wr };
+    const gOut = StandeeRigMath.computeDeformedMeshVertex(gUv.normX, gUv.h, p1, {});
+    const tOut = StandeeRigMath.computeDeformedMeshVertex(tUv.normX, tUv.h, p1, {});
+    const defLen = Math.hypot(tOut.x - gOut.x, tOut.y - gOut.y);
+    const bladeDeltaPct = Math.abs(defLen - baseLen) / baseLen * 100;
+
+    // Verlet zero-GC pause during hitstop & feet pinned
+    const strip = StandeeRigMath.createVerletStrip(3);
+    StandeeRigMath.stepVerletStrip(strip, 100, 100, 120, 0, 1, 0.016, 180, 0.72, 0);
+    const n2Before = strip.nodes[2].x;
+    StandeeRigMath.stepVerletStrip(strip, 120, 100, 120, 0, 1, 0.016, 180, 0.72, 0.1);
+    const verletPaused = strip.nodes[2].x === n2Before;
+    const footOut = StandeeRigMath.computeDeformedMeshVertex(0.5, 0.0, { anchorXRatio: 0.5, footBottomRatio: 1.0, width: 150, height: 200, anchorX: 100, groundY: 300, facingScale: 1, spine: { dx: 20, dy: 20, rotRad: 0.2, scaleX: 1.2 }, verletZone: ryu.verletZone, verletDeltaX: 10, verletDeltaY: 10 }, {});
+
+    // Altitude shadow/reflection monotonicity
+    const a0 = StandeeRigMath.computeAltitudeShadow(0);
+    const a60 = StandeeRigMath.computeAltitudeShadow(60);
+    const a120 = StandeeRigMath.computeAltitudeShadow(120);
+
+    // Speed-scaled startup & movementImmune & Tyris Caster lungePx <= 0 & Stage Summons
+    const fastCh = resolveStandeeChoreography('ryu', 'cross', 'hit_attack', { cardStats: { spd: 7, range: [1, 2] } });
+    const heavyCh = resolveStandeeChoreography('ryu', 'sweep', 'hit_attack', { cardStats: { spd: 2, range: [1, 3] } });
+    const dbCh = resolveStandeeChoreography('tyris', 'tyris_dragons_breath', 'hit_attack', {});
+    const fpCh = resolveStandeeChoreography('tyris', 'tyris_fire_pillars', 'hit_attack', {});
+    const ebCh = resolveStandeeChoreography('tyris', 'tyris_ember_bolt', 'hit_attack', {});
+    const fwCh = resolveStandeeChoreography('tyris', 'tyris_flame_ward', 'hit_attack', {});
+    const mpCh = resolveStandeeChoreography('tyris', 'tyris_magic_potion', 'hit_attack', {});
+    const rdmCh = resolveStandeeChoreography('tyris', 'tyris_red_dragon_mount', 'hit_attack', {});
+    const stunImmCh = resolveStandeeChoreography('ryu', 'focus', 'hit_defend', { damageDealt: 6, effectiveGuard: 2, guardBroken: true, stunned: false });
+    const izLow = resolveStandeeChoreography('ryu', 'idle', 'hit_defend', { damageDealt: 5, stunned: true, impactZone: 'low' });
+    const izUp = resolveStandeeChoreography('ryu', 'idle', 'hit_defend', { damageDealt: 5, stunned: true, impactZone: 'uppercut' });
+    const izOver = resolveStandeeChoreography('ryu', 'idle', 'hit_defend', { damageDealt: 5, stunned: true, impactZone: 'overhead' });
+    const wallCh = resolveStandeeChoreography('ryu', 'idle', 'hit_defend', { damageDealt: 5, stunned: true, wallSlammed: { targetId: 'p2', edgeSpace: 8, excessSpaces: 2 } });
+
+    return {
+      ryuStyle: ryu.combatStyle,
+      tyrisStyle: tyris.combatStyle,
+      framesToCheck: framesToCheck.map(x => ({ who: x.who, fKey: x.fKey, w: x.fSpec.calibration.width, h: x.fSpec.calibration.height, anchorXRatio: x.fSpec.calibration.anchorXRatio })),
+      ryuIdleW, ryuSweepW, tyrisIdleW, tyrisExtW,
+      bladeDeltaPct, verletPaused, footY: footOut.y,
+      a0, a60, a120,
+      fastTriggerU: fastCh.hitstopTriggerU,
+      heavyTriggerU: heavyCh.hitstopTriggerU,
+      dbCh: { lungePx: dbCh.lungePx, stageSummon: dbCh.stageSummon, sf: !!dbCh.superfreeze },
+      fpCh: { lungePx: fpCh.lungePx, sf: !!fpCh.superfreeze },
+      ebCh: { lungePx: ebCh.lungePx },
+      fwCh: { lungePx: fwCh.lungePx },
+      mpCh: { lungePx: mpCh.lungePx, stageSummon: mpCh.stageSummon },
+      rdmCh: { lungePx: rdmCh.lungePx, stageSummon: rdmCh.stageSummon },
+      stunImmPose: stunImmCh.poseKind,
+      izLowDy: izLow.waist.rotRad,
+      izUpHop: izUp.hopHeight,
+      izOverDy: izOver.pelvis.dy,
+      wallType: wallCh.vfx && wallCh.vfx.type,
+    };
+  })()`, ctx);
+
+  assert.equal(res.ryuStyle, 'ansatsuken_karate');
+  assert.equal(res.tyrisStyle, 'sword_and_sorcery');
+  for (const f of res.framesToCheck) {
+    assert.ok(f.h <= 640, `${f.who}:${f.fKey} height ${f.h} <= 640`);
+    assert.ok(f.w <= 1024, `${f.who}:${f.fKey} width ${f.w} <= 1024`);
+    assert.ok(f.anchorXRatio >= 0.30 && f.anchorXRatio <= 0.70, `${f.who}:${f.fKey} anchorXRatio ${f.anchorXRatio} in [0.30, 0.70]`);
+  }
+  assert.ok(res.ryuSweepW > res.ryuIdleW, 'ryu_sweep breakout frame renders wider than portrait idle');
+  assert.ok(res.tyrisExtW > res.tyrisIdleW, 'tyris_strike_extend breakout frame renders wider than portrait idle');
+  assert.ok(res.bladeDeltaPct < 2.0, `Tyris rigid blade length delta ${res.bladeDeltaPct.toFixed(2)}% < 2%`);
+  assert.equal(res.verletPaused, true, 'Verlet pauses during hitstop');
+  assert.ok(res.a0.shadowScale > res.a60.shadowScale && res.a60.shadowScale > res.a120.shadowScale, 'shadowScale monotonic');
+  assert.equal(res.a120.reflectionAlpha, 0, 'reflectionAlpha is 0 at alt >= 110');
+  assert.ok(res.fastTriggerU < res.heavyTriggerU, 'spd 7 hitstopTriggerU < spd 2');
+  assert.ok(res.dbCh.lungePx <= 0 && res.fpCh.lungePx <= 0 && res.ebCh.lungePx <= 0 && res.fwCh.lungePx <= 0 && res.mpCh.lungePx <= 0, 'Tyris Caster moves enforce lungePx <= 0');
+  assert.equal(res.dbCh.stageSummon, 'tyris_fire_dragon');
+  assert.equal(res.dbCh.sf, true);
+  assert.equal(res.fpCh.sf, true);
+  assert.equal(res.mpCh.stageSummon, 'tyris_magic_potion');
+  assert.equal(res.rdmCh.stageSummon, 'tyris_red_dragon_mount');
+  assert.ok(res.rdmCh.lungePx > 0, 'Tyris Striker Red Dragon Mount lunges forward');
+  assert.equal(res.stunImmPose, 'super_armor_grit', 'stunImmune keeps Track 2 grit even when guardBroken is true');
+  assert.ok(res.izLowDy > 0, 'low impactZone pitches torso forward');
+  assert.ok(res.izUpHop >= 24, 'uppercut impactZone launches defender airborne');
+  assert.ok(res.izOverDy >= 10, 'overhead impactZone crushes pelvis down');
+  assert.equal(res.wallType, 'corner_wall_slam');
+});
+
+test('Live Engine telemetry (stunned, repositioned throw/push, wallSlammed) and dead-wire stage invariants', () => {
+  const ctx = loadGameSandbox();
+  const stageSrc = fs.readFileSync(path.join(ROOT, 'game', 'standee-stage.js'), 'utf8');
+
+  // Dead-wire prevention: verify every helper is actually wired into live standee-stage.js
+  assert.ok(stageSrc.includes('resolveActiveFrameSize('), 'stage uses per-frame {width, height}');
+  assert.ok(stageSrc.includes('f.shadowEl.style.transform'), 'stage updates DOM .standee-shadow from computeAltitudeShadow');
+  assert.ok(stageSrc.includes('const sfFrozen = !!(superfreezeSeq && superfreezeSeq.freezeRemaining > 0'), 'Superfreeze actually freezes stage simulation');
+  assert.ok(stageSrc.includes('f.choreo.microTremorPx'), 'heavy microTremorPx wired in populateMeshVertices');
+  assert.ok(stageSrc.includes('f.choreo.isCaster || (f.choreo.lungePx || 0) <= 0'), 'Caster moves skip forward dynamic lunge');
+  assert.ok(stageSrc.includes('hitstopTriggerU: f.choreo.hitstopTriggerU'), 'stage passes hitstopTriggerU into computeDynamicLungeOffset');
+  assert.ok(stageSrc.includes('cardStats: attSide && attSide.live'), 'OnStrikeHit passes cardStats into attChoreo');
+
+  const res = vm.runInContext(`(() => {
+    // 1. Per-frame heightScale keeps crouched ryu_sweep proportional & wide, Caster lunge <= 0
+    const ryuIdleSz = StandeeRigMath.resolveFrameRenderSize('ryu', 'idle', 200, 896 / 1200);
+    const ryuSweepSz = StandeeRigMath.resolveFrameRenderSize('ryu', 'sweep_active', 200, 896 / 1200);
+    const tyrisIdleSz = StandeeRigMath.resolveFrameRenderSize('tyris', 'idle', 200, 896 / 1200);
+    const tyrisExtSz = StandeeRigMath.resolveFrameRenderSize('tyris', 'strike_extend', 200, 896 / 1200);
+    const casterLunge = StandeeRigMath.computeDynamicLungeOffset(0.3, -8, 420, false, false, null);
+    const casterZero = StandeeRigMath.computeDynamicLungeOffset(0.3, 0, 420, false, false, null);
+    const dbCh = resolveStandeeChoreography('tyris', 'tyris_dragons_breath', 'hit_attack', {});
+
+    // 2. Live Engine: stunImmune emits guardBroken: true, stunned: false
+    const e1 = new Engine('ryu', 'zangief');
+    const p1 = e1.P('p1'); const p2 = e1.P('p2');
+    p1.pos = 3; p2.pos = 4;
+    e1.silent = false;
+    const sweepCard = p1.deck.concat(p1.hand).find(c => c.key === 'sweep');
+    const fpbCard = p2.deck.concat(p2.hand).find(c => c.key === 'flying_power_bomb');
+    // Put cards cleanly in hand
+    const pullCard = (pl, key) => {
+      let idx = pl.hand.findIndex(c => c.key === key);
+      if (idx !== -1) return pl.hand[idx];
+      idx = pl.deck.findIndex(c => c.key === key);
+      if (idx !== -1) { const [c] = pl.deck.splice(idx, 1); pl.hand.push(c); return c; }
+      return null;
+    };
+    const rSweep = pullCard(p1, 'sweep');
+    const zFpb = pullCard(p2, 'flying_power_bomb');
+    p2.boostsInPlay.push({ card: { uid: 'test_imm', name: 'Test Stun Imm', boost: { stunImmune: true, statMods: { grd: -6 } } }, label: 'test' });
+    const gen1 = e1.resolveStrikeSteps({ initiator: 'p1', attackerSel: { card: rSweep }, defenderSel: { card: zFpb }, gaugePay: {} });
+    let n1 = gen1.next();
+    while (!n1.done) n1 = gen1.next({});
+    const hit1 = (e1.lastStrikeInfo.timeline || []).find(s => s.phase === 'hit' && s.actor === 'p1');
+
+    // 3. Live Engine: Grasp emits repositioned.kind === 'throw'
+    const e2 = new Engine('ryu', 'tyris');
+    const a2 = e2.P('p1'); const d2 = e2.P('p2');
+    a2.pos = 3; d2.pos = 4;
+    e2.silent = false;
+    const rGrasp = pullCard(a2, 'grasp');
+    const tDef2 = pullCard(d2, 'block');
+    const gen2 = e2.resolveStrikeSteps({ initiator: 'p1', attackerSel: { card: rGrasp }, defenderSel: { card: tDef2 }, gaugePay: {} });
+    let n2 = gen2.next();
+    while (!n2.done) {
+      if (n2.value && n2.value.type === 'grasp_move') n2 = gen2.next({ amount: 2, direction: 'retreat' });
+      else n2 = gen2.next({});
+    }
+    const hit2 = (e2.lastStrikeInfo.timeline || []).find(s => s.phase === 'hit' && s.actor === 'p1');
+
+    // 4. Live Engine: Corner Donkey Kick Push 2 past space 8 emits repositioned.kind === 'push' & wallSlammed
+    const e3 = new Engine('ryu', 'tyris');
+    const a3 = e3.P('p1'); const d3 = e3.P('p2');
+    a3.pos = 6; d3.pos = 7;
+    e3.silent = false;
+    const rDk = pullCard(a3, 'donkey_kick');
+    const tBlock = pullCard(d3, 'block');
+    const gen3 = e3.resolveStrikeSteps({ initiator: 'p1', attackerSel: { card: rDk }, defenderSel: { card: tBlock }, gaugePay: {} });
+    let n3 = gen3.next();
+    while (!n3.done) n3 = gen3.next({});
+    const hit3 = (e3.lastStrikeInfo.timeline || []).find(s => s.phase === 'hit' && s.actor === 'p1');
+
+    return {
+      ryuIdleSz, ryuSweepSz, tyrisIdleSz, tyrisExtSz,
+      casterLunge, casterZero, dbDyn: dbCh.dynamicLunge,
+      hit1: hit1 ? { guardBroken: hit1.guardBroken, stunned: hit1.stunned, dealt: hit1.damageDealt, grd: hit1.effectiveGuard } : null,
+      hit2: hit2 ? { rep: hit2.repositioned } : null,
+      hit3: hit3 ? { rep: hit3.repositioned, wall: hit3.wallSlammed } : null,
+    };
+  })()`, ctx);
+
+  assert.ok(res.ryuSweepSz.height < res.ryuIdleSz.height, `ryu_sweep height ${res.ryuSweepSz.height} < idle ${res.ryuIdleSz.height}`);
+  assert.ok(res.ryuSweepSz.width > res.ryuIdleSz.width, `ryu_sweep width ${res.ryuSweepSz.width} > idle ${res.ryuIdleSz.width}`);
+  assert.ok(res.tyrisExtSz.height < res.tyrisIdleSz.height, `tyris_strike_extend height ${res.tyrisExtSz.height} < idle ${res.tyrisIdleSz.height}`);
+  assert.ok(res.tyrisExtSz.width > res.tyrisIdleSz.width, `tyris_strike_extend width ${res.tyrisExtSz.width} > idle ${res.tyrisIdleSz.width}`);
+  assert.ok(res.casterLunge <= 0 && res.casterZero === 0, 'Caster lunge <= 0 never gets forward reachBridge');
+  assert.equal(res.dbDyn, false, 'Tyris Dragon Breath sets dynamicLunge: false');
+  assert.ok(res.hit1 && res.hit1.guardBroken === true && res.hit1.stunned === false, `stunImmune hit must emit guardBroken=true, stunned=false (got ${JSON.stringify(res.hit1)})`);
+  assert.ok(res.hit2 && res.hit2.rep && res.hit2.rep.kind === 'throw' && res.hit2.rep.spacesMoved >= 1, `Grasp must emit repositioned.kind='throw' (got ${JSON.stringify(res.hit2)})`);
+  assert.ok(res.hit3 && res.hit3.rep && res.hit3.rep.kind === 'push', `Donkey Kick must emit repositioned.kind='push' (got ${JSON.stringify(res.hit3)})`);
+  assert.ok(res.hit3 && res.hit3.wall && res.hit3.wall.edgeSpace === 8 && res.hit3.wall.excessSpaces === 1, `Corner Donkey Kick Push 2 from 7 must emit wallSlammed at edge 8 excess 1 (got ${JSON.stringify(res.hit3)})`);
+});

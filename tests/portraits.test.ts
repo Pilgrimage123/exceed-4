@@ -591,14 +591,22 @@ test('Single-source WebP asset suite keeps public/assets compact with zero redun
 
   const standeesDir = path.join(ROOT, 'public', 'assets', 'standees');
   assert.ok(fs.existsSync(standeesDir), 'Missing public/assets/standees directory');
-  for (const file of fs.readdirSync(standeesDir)) {
-    assert.ok(file.endsWith('.webp'), `Expected compact WebP asset in public/assets/standees (got ${file})`);
-    const fp = path.join(standeesDir, file);
-    const buf = fs.readFileSync(fp);
-    assert.equal(buf.subarray(12, 16).toString('ascii'), 'VP8X', `Expected VP8X container for pre-matted standee ${file}`);
-    assert.ok((buf[20] & 0x10) !== 0, `Expected alpha flag set on pre-matted standee ${file}`);
-    totalBytes += buf.length;
-  }
+  const checkStandeesDir = (dir: string) => {
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      const fp = path.join(dir, ent.name);
+      if (ent.isDirectory()) {
+        checkStandeesDir(fp);
+        continue;
+      }
+      const rel = path.relative(standeesDir, fp);
+      assert.ok(ent.name.endsWith('.webp'), `Expected compact WebP asset in public/assets/standees (got ${rel})`);
+      const buf = fs.readFileSync(fp);
+      assert.equal(buf.subarray(12, 16).toString('ascii'), 'VP8X', `Expected VP8X container for pre-matted standee ${rel}`);
+      assert.ok((buf[20] & 0x10) !== 0, `Expected alpha flag set on pre-matted standee ${rel}`);
+      totalBytes += buf.length;
+    }
+  };
+  checkStandeesDir(standeesDir);
 
   const checkNoMd = (dir: string) => {
     for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {

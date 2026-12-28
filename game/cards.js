@@ -688,10 +688,9 @@ const ZANGIEF = [
     range: [1, 2], pow: 5, spd: 2, arm: 1, grd: 6,
     text: "Opponents can't move you.",
     boostText: 'Add this card to your Gauge.',
-    // Auto-resolved to the max (2), toward the opponent, per the "up to X" rule —
-    // again an implementation note, kept out of the player-facing criticalText.
+    // Interactive "Move 1 or 2" choice so Zangief can stay at Range 1 instead of overshooting to Range 2.
     criticalText: 'Critical, After: Move 1 or 2.',
-    critical: { after(ctx) { ctx.engine.moveChoice(ctx.attacker, 2); } },
+    critical: { afterSelfMove: { min: 1, max: 2 } },
     hooks: { movementImmune: true },
     boost: { force: 0, continuous: false, toGaugeInstead: true, resolve() {} }
   },
@@ -7563,7 +7562,7 @@ const MAXTHUNDER = [
     boostText: 'Pull 2 (not past you).',
     hooks: {
       interactiveHit: 'grasp_move', moveMin: 2, moveMax: 2,
-      hit(ctx) { ctx.engine.grantAdvantage(ctx.attacker, 'German Suplex'); },
+      afterInteractiveMove(ctx) { ctx.engine.grantAdvantage(ctx.attacker, 'German Suplex'); },
     },
     boost: {
       force: 0, continuous: false,
@@ -7887,7 +7886,7 @@ const ASH = [
     boostText: 'Pull 1 (not past you), then Strike.',
     hooks: {
       interactiveHit: 'grasp_move', moveMin: 1, moveMax: 1,
-      hit(ctx) { ctx.engine.randomDiscardFromHand(ctx.defender, 1); },
+      afterInteractiveMove(ctx) { ctx.engine.randomDiscardFromHand(ctx.defender, 1); },
     },
     boost: {
       force: 0, continuous: false, triggersStrike: true,
@@ -8289,13 +8288,12 @@ const NORA = [
         if (ctx.engine && typeof ctx.engine.upgradeGalsia === 'function') {
           ctx.engine.upgradeGalsia(ctx.attacker, 2, 'Galsiaaaaa! Riot');
         }
-      },
-      liveStatMods(attacker, defender) {
-        if (!attacker || !defender || !Array.isArray(attacker.galsias)) return {};
-        if (attacker.galsias.some(g => g.buffed && Math.abs(g.pos - defender.pos) <= 1)) {
-          return { pow: 2, ignoreArmor: true };
+        if (ctx.attacker && ctx.defender && Array.isArray(ctx.attacker.galsias) && ctx.attacker.galsias.some(g => g.buffed && Math.abs(g.pos - ctx.defender.pos) <= 1)) {
+          if (ctx.attStats) {
+            ctx.attStats.pow = (ctx.attStats.pow || 0) + 2;
+            ctx.attStats.ignoreArmor = true;
+          }
         }
-        return {};
       },
       hit(ctx) { ctx.engine.pushAway(ctx.defender, ctx.attacker, 3); },
     },
@@ -8458,9 +8456,12 @@ const AXL = [
         if (moved < 1) ctx.powBonus = (ctx.powBonus || 0) + 2;
       },
     },
-    // "2 or 3" auto-resolves to 3 per this codebase's "up to X" convention.
-    boost: { cancelable: true, force: 0, continuous: false,
-      resolve(ctx) { ctx.engine.retreatSelf(ctx.player, ctx.opponent, 3); }
+    // Interactive "Retreat 2 or 3" choice so Axl can choose exact spacing.
+    boost: { cancelable: true, force: 0, continuous: false, choice: { kind: 'self_retreat', min: 2, max: 3 },
+      resolve(ctx) {
+        const steps = ctx.advanceSteps != null ? Math.max(2, Math.min(3, ctx.advanceSteps)) : 3;
+        ctx.engine.retreatSelf(ctx.player, ctx.opponent, steps);
+      }
     }
   },
   {
@@ -8471,9 +8472,12 @@ const AXL = [
     hooks: {
       hit(ctx) { ctx.engine.pushAway(ctx.defender, ctx.attacker, 1); ctx.engine.draw(ctx.attacker, 1); },
     },
-    // "2 or 3" auto-resolves to 3 per this codebase's "up to X" convention.
-    boost: { cancelable: true, force: 0, continuous: false,
-      resolve(ctx) { ctx.engine.advanceSelf(ctx.player, ctx.opponent, 3, true); }
+    // Interactive "Advance 2 or 3" choice so Axl doesn't overshoot into Range 1.
+    boost: { cancelable: true, force: 0, continuous: false, choice: { kind: 'self_advance', min: 2, max: 3 },
+      resolve(ctx) {
+        const steps = ctx.advanceSteps != null ? Math.max(2, Math.min(3, ctx.advanceSteps)) : 3;
+        ctx.engine.advanceSelf(ctx.player, ctx.opponent, steps, true);
+      }
     }
   },
   {
@@ -8981,8 +8985,7 @@ const MILLIA = [
     boostText: '[+] +1 POW.\nHit: Push or Pull 1. The opponent must discard a random card.',
     hooks: {
       interactiveHit: 'grasp_move', moveMin: 1, moveMax: 1,
-      hit(ctx) {
-        ctx.engine.pushAway(ctx.defender, ctx.attacker, 1);
+      afterInteractiveMove(ctx) {
         ctx.engine.draw(ctx.attacker, 1);
         ctx.engine.randomDiscardFromHand(ctx.defender, 1);
       },

@@ -153,7 +153,7 @@ app.get(['/', '/index.html', '/exceed_poc.html'], (req: Request, res: Response) 
 
 // Single-source WebP asset delivery for portraits, references, popouts, standees, and UI assets.
 // Legacy .jpg/.png -> .webp fallback is kept only for /assets/portraits/.
-app.get(/^\/assets\/(portraits\/(?:photos|headshots|popouts|reference)\/|standees\/|ui\/)([^/]+)$/, (req: Request, res: Response, next: NextFunction) => {
+app.get(/^\/assets\/(portraits\/(?:photos|headshots|popouts|reference)\/|standees\/(?:summons\/)?|ui\/)([^/]+)$/, (req: Request, res: Response, next: NextFunction) => {
   const subDir = req.params[0];
   const fileName = req.params[1];
   const targetName = subDir.startsWith('portraits/')

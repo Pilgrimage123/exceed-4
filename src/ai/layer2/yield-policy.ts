@@ -181,6 +181,7 @@ function scoreBoardPosition(
 ): number {
   const dist = Math.abs(myPos - oppPos);
   const myChar = charactersMap ? charactersMap[player.characterKey] : undefined;
+  const oppChar = charactersMap ? charactersMap[opponent.characterKey] : undefined;
   const oppAtCorner = oppPos === 0 || oppPos === 8;
   const myAtCorner = myPos === 0 || myPos === 8;
   const prefersEdge = !!(myChar && myChar.specialsUltrasStatModsIfAtEdge);
@@ -190,6 +191,28 @@ function scoreBoardPosition(
   if (oppAtCorner) score += 0.95;
   if (myAtCorner) score += prefersEdge ? 0.85 : -0.85;
   score += 0.35 * (1 - Math.abs(myPos - 4) / 4);
+
+  const selfIsR1Brawler = !!(
+    myChar &&
+    ((myChar.extraCriticalStatsIfOpponentAtRange1 && player.gauge.length >= 1) || myChar.rangeConditionalStatBonus)
+  );
+  const oppIsR1Brawler = !!(
+    oppChar &&
+    ((oppChar.extraCriticalStatsIfOpponentAtRange1 && opponent.gauge.length >= 1) || oppChar.rangeConditionalStatBonus)
+  );
+  if (dist === 1 && selfIsR1Brawler) {
+    score += player.exceeded ? 1.15 : 0.75;
+  } else if (dist === 1 && oppIsR1Brawler && !selfIsR1Brawler) {
+    score -= opponent.exceeded ? 1.25 : 0.85;
+  }
+  if (
+    Array.isArray(myChar?.persona?.preferredRanges) &&
+    myChar.persona.preferredRanges.length === 2 &&
+    Number(myChar.persona.preferredRanges[0]) >= 3
+  ) {
+    const prefMin = Number(myChar.persona.preferredRanges[0]);
+    score += dist >= prefMin ? 0.55 : (dist === 1 ? -0.65 : -0.2);
+  }
 
   // Range fit for remaining hand cards (honoring Eddie, Axl, Nu-13, Jack-O, C. Viper modifiers)
   let playable = 0;
@@ -875,9 +898,32 @@ export function resolveStrikeYield(
         } else if (typeof opt.key === 'string' && opt.key.startsWith('poison_space_')) {
           const sp = Number(opt.key.slice('poison_space_'.length));
           sc = 2.0 - Math.abs(sp - opp.pos) * 0.25;
+        } else if (typeof opt.key === 'string' && opt.key.startsWith('discard_own_boost_')) {
+          const idx = parseInt(opt.key.slice('discard_own_boost_'.length), 10);
+          const entry = (Number.isInteger(idx) && idx >= 0 ? player.boostsInPlay[idx] : undefined) as Record<string, any> | undefined;
+          const bVal = entry ? scoreContinuousBoostCard(entry.card) : 1.0;
+          const sustainedPenalty = entry && (entry._sustainOnce || entry.sustainedForever) ? 0.55 : 0;
+          sc = (opp.life <= 6 ? 2.4 : 1.5) - bVal - sustainedPenalty;
+        } else if (typeof opt.key === 'string' && opt.key.startsWith('sustain_boost_')) {
+          const idx = parseInt(opt.key.slice('sustain_boost_'.length), 10);
+          const entry = (Number.isInteger(idx) && idx >= 0 ? player.boostsInPlay[idx] : undefined) as Record<string, any> | undefined;
+          if (!entry || entry._sustainOnce || entry.sustainedForever) {
+            sc = -5.0;
+          } else {
+            sc = Math.max(0.1, scoreContinuousBoostCard(entry.card));
+          }
         } else if (opt.key === 'reveal') {
           // Platinum Cleanup: reveal top deck -> play Continuous Boost & sustain
-          if (player.reshuffleUsed && player.deck.length <= 2) {
+          const knownTopKey = Array.isArray(player.knownDeckTop) && player.knownDeckTop.length > 0 ? player.knownDeckTop[0] : null;
+          let knownNonCont = false;
+          if (knownTopKey && charDef) {
+            const kPool = [...(charDef.specials || []), ...(charDef.normals || [])];
+            const kDef = kPool.find((c: any) => c && c.key === knownTopKey);
+            if (kDef && !(kDef.boost && kDef.boost.continuous)) knownNonCont = true;
+          }
+          if (knownNonCont) {
+            sc = -3.0;
+          } else if (player.reshuffleUsed && (player.deck.length <= 5 || (player.deck.length <= 7 && player.boostsInPlay.length >= 1))) {
             sc = -4.0;
           } else {
             sc = 1.65;
@@ -1069,7 +1115,22 @@ export function resolveStrikeYield(
       if ((req as any).allowDecline && (req as any).fromZone === 'hand' && pool.length <= 2) {
         return [];
       }
-      return pool.slice(0, count).map((c: any) => c.uid);
+      if ((req as any).toZone === 'deck_top' && charDef && typeof charDef.onStrikeCleanup === 'function' && /boostsInPlay/.test(String(charDef.onStrikeCleanup))) {
+        const conts = pool.filter((c: any) => c && c.boost && c.boost.continuous);
+        if (conts.length === 0 && (req as any).allowDecline) return [];
+        const sorted = (conts.length > 0 ? conts : [...pool]).sort((a: any, b: any) => {
+          const sa = a && a.boost && a.boost.continuous ? scoreContinuousBoostCard(a) : -10;
+          const sb = b && b.boost && b.boost.continuous ? scoreContinuousBoostCard(b) : -10;
+          return sb - sa;
+        });
+        return sorted.slice(0, count).map((c: any) => c.uid);
+      }
+      const ranked = [...pool].sort((a: any, b: any) => {
+        const sa = (a && a.boost && a.boost.continuous ? 0.5 : 0) + (a?.pow || 0) * 0.25 + (a?.spd || 0) * 0.15;
+        const sb = (b && b.boost && b.boost.continuous ? 0.5 : 0) + (b?.pow || 0) * 0.25 + (b?.spd || 0) * 0.15;
+        return sb - sa;
+      });
+      return ranked.slice(0, count).map((c: any) => c.uid);
     }
 
     case 'nested_attack_select': {

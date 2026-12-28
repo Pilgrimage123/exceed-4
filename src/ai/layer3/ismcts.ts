@@ -20,6 +20,7 @@ import {
 import {
   StrikeTranspositionCache,
   canCardReachAtDist,
+  canCardReachAtDistWithSetOption,
   evaluateNormalizedUtility,
   resolveStrikeYield,
   sampleWeightedChargedIndex,
@@ -461,6 +462,11 @@ function pickFastRolloutStrikeSelection(
 
     let bestChoice: Record<string, any> = { type: 'wildswing' };
     let bestScore = -1.5;
+    let bestNeedsSetOpt = false;
+    let bestSetOptForce = 0;
+
+    let totalHandForce = 0;
+    for (const hc of player.hand) totalHandForce += simEngine.forceValueOfCard(hc);
 
     for (const copies of byKey.values()) {
       const c = copies[0];
@@ -470,7 +476,31 @@ function pickFastRolloutStrikeSelection(
       const isFat = !!(c.isFatality || c.type === 'fatality');
       const fatThresh = c.fatalityThreshold != null ? c.fatalityThreshold : 8;
       if (isFat && (!isInitiator || opp.life > fatThresh)) continue;
-      const inRange = canCardReachAtDist(c, dist, player, opp, charDef, undefined, isInitiator);
+      const baseInRange = canCardReachAtDist(c, dist, player, opp, charDef, undefined, isInitiator);
+      let inRange = baseInRange;
+      let needsSetOpt = false;
+      let setOptGaugeCost = 0;
+      let setOptForceCost = 0;
+      if (!baseInRange && isInitiator && typeof simEngine.setTimeOptionFor === 'function') {
+        const offer = simEngine.setTimeOptionFor(player, c, true);
+        if (offer) {
+          const optCost = offer.cost || {};
+          setOptGaugeCost = Number(optCost.gauge) || 0;
+          setOptForceCost = Number(optCost.force) || 0;
+          const optLifeCost = Number(optCost.life) || 0;
+          const effCardGauge = getEffectiveCardGaugeCost(simEngine, player, c);
+          const remForce = Math.max(0, totalHandForce - simEngine.forceValueOfCard(c));
+          if (
+            effCardGauge + setOptGaugeCost <= gaugeCount &&
+            setOptForceCost <= remForce &&
+            (optLifeCost <= 0 || player.life > optLifeCost) &&
+            canCardReachAtDistWithSetOption(c, dist, player, opp, charDef, remForce, gaugeCount, true)
+          ) {
+            inRange = true;
+            needsSetOpt = true;
+          }
+        }
+      }
       const hooks = (c.hooks || {}) as Record<string, any>;
       const defPowBonus = !isInitiator && hooks.powBonusIfDefending ? Number(hooks.powBonusIfDefending) || 0 : 0;
       const defSpdBonus = !isInitiator && hooks.spdBonusIfDefending ? Number(hooks.spdBonusIfDefending) || 0 : 0;
@@ -499,27 +529,39 @@ function pickFastRolloutStrikeSelection(
       if (c.type === 'ultra' && inRange) score += 0.9;
       if (isFat && isInitiator && inRange && opp.life <= fatThresh) score += 8.0;
       else if (inRange && (c.pow || 0) >= opp.life) score += 2.0;
-      if (score > bestScore) {
-        bestScore = score;
+      const setOptPenalty = needsSetOpt ? setOptGaugeCost * 0.45 + setOptForceCost * 0.35 : 0;
+      const adjScore = score - setOptPenalty;
+      if (adjScore > bestScore) {
+        bestScore = adjScore;
         const canEx = !!(
           copies.length >= 2 &&
           inRange &&
-          score > 3.6 &&
+          adjScore > 3.6 &&
           !c.alwaysMiss &&
+          (!needsSetOpt || getEffectiveCardGaugeCost(simEngine, player, c) + setOptGaugeCost <= gaugeCount) &&
           (typeof simEngine.canPayStrikeCard !== 'function' ||
             simEngine.canPayStrikeCard(player, c, { isEX: true, secondCard: copies[1] }))
         );
         bestChoice = canEx
           ? { type: 'ex', uid1: copies[0].uid, uid2: copies[1].uid }
           : { type: 'hand', uid: copies[0].uid };
+        bestNeedsSetOpt = needsSetOpt;
+        bestSetOptForce = setOptForceCost;
       }
     }
 
     sel = simEngine.resolveStrikeCardSelection(player, bestChoice);
     if (!sel && !simEngine.gameOver) {
       sel = simEngine.resolveStrikeCardSelection(player, { type: 'wildswing' });
+      bestNeedsSetOpt = false;
     }
     if (!sel) return null;
+    if (bestNeedsSetOpt && !sel.fromWildSwing && typeof simEngine.applySetTimeOption === 'function') {
+      const fUids = bestSetOptForce > 0
+        ? selectCheapestForceUids(simEngine, player, opp, bestSetOptForce, charactersMap).uids
+        : null;
+      simEngine.applySetTimeOption(player, opp, sel.card, fUids, null);
+    }
   }
   const freeCrit = !!(pendingFreeCritical || simEngine.hasFreeCriticalBoost(player, sel.card));
   let critPaid = freeCrit;
@@ -588,6 +630,7 @@ function pickFastRolloutStrikeSelection(
         remGauge > exceedCost ||
         opp.life <= 10 ||
         (hasPowSynergyBoost && (player.exceeded || (hasDoublePowInPlay && opp.life <= 14))) ||
+        (!!(charDef && charDef.extraCriticalStatsIfOpponentAtRange1 && dist === 1 && sel.card.critical?.after && remGauge >= 2)) ||
         hasCritBefore ||
         needsCritForRange;
       if (

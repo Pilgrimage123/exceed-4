@@ -1290,6 +1290,26 @@ const SimulateStrikePreview = (() => {
         }
         return 0;
       },
+      upgradeGalsia: (owner, count = 1) => {
+        if (!owner || !Array.isArray(owner.galsias)) return 0;
+        let up = 0;
+        for (const g of owner.galsias) {
+          if (!g.buffed && up < count) { g.buffed = true; up += 1; }
+        }
+        return up;
+      },
+      placeGalsia: (owner, space, buffed = false) => {
+        if (!owner || !Number.isInteger(space)) return false;
+        if (!Array.isArray(owner.galsias)) owner.galsias = [];
+        const existing = owner.galsias.find(g => g.pos === space);
+        if (existing) {
+          if (buffed) existing.buffed = true;
+          return true;
+        }
+        if (owner.galsias.length >= 2) owner.galsias.shift();
+        owner.galsias.push({ pos: space, buffed: !!buffed });
+        return true;
+      },
       shuffleDeck: () => {},
       forceExceed: () => { effectsSet.add('Exceed!'); },
       setReading: () => {},
@@ -1636,8 +1656,8 @@ const SimulateStrikePreview = (() => {
       const nextDist = Math.abs(postBeforeSpace - simOpp.pos);
       const prevOppAtEdge = oppPub.pos === 0 || oppPub.pos === BOARD_SIZE - 1;
       const nextOppAtEdge = simOpp.pos === 0 || simOpp.pos === BOARD_SIZE - 1;
-      if (char.attackStatMods && char.attackStatModsDynamicRange === true && (nextDist !== prevDist || nextOppAtEdge !== prevOppAtEdge)) {
-        const oldM = char.attackStatMods(simMe, card, { initiator: isInitiator, fromWildSwing: !!opts.fromWildSwing, dist: prevDist, oppAtEdge: prevOppAtEdge, oppPos: simOpp ? simOpp.pos : null, opponent: simOpp }) || {};
+      if (char.attackStatMods && char.attackStatModsDynamicRange === true && (nextDist !== prevDist || nextOppAtEdge !== prevOppAtEdge || simOpp.pos !== oppPub.pos)) {
+        const oldM = char.attackStatMods(simMe, card, { initiator: isInitiator, fromWildSwing: !!opts.fromWildSwing, dist: prevDist, oppAtEdge: prevOppAtEdge, oppPos: oppPub.pos, opponent: simOpp }) || {};
         const newM = char.attackStatMods(simMe, card, { initiator: isInitiator, fromWildSwing: !!opts.fromWildSwing, dist: nextDist, oppAtEdge: nextOppAtEdge, oppPos: simOpp ? simOpp.pos : null, opponent: simOpp }) || {};
         stats.pow += (newM.pow || 0) - (oldM.pow || 0);
         stats.arm += (newM.arm || 0) - (oldM.arm || 0);
@@ -1988,7 +2008,7 @@ const SimulateStrikePreview = (() => {
     const hasAfterHook = !!(
       (card.hooks && (card.hooks.after || card.hooks.afterSelfMove)) ||
       (stats.fuhaActive && card.fuha && card.fuha.after) ||
-      (criticalActive && card.critical && card.critical.after) ||
+      (criticalActive && card.critical && (card.critical.after || card.critical.afterSelfMove)) ||
       char.attackAfterHook ||
       (simMe.boostsInPlay || []).some((b) => b.card && b.card.boost && (b.card.boost.afterRetreat || b.card.boost.afterPlacePoisonCloudOnSelf || b.card.boost.afterLifeLossIfOppPoisoned))
     );

@@ -67,7 +67,12 @@ function buildHtml(files) {
         img.onerror = () => rej(new Error('Failed to load ' + file));
       });
       const MAX_CANVAS_HEIGHT = 640;
-      const scale = img.naturalHeight > MAX_CANVAS_HEIGHT ? (MAX_CANVAS_HEIGHT / img.naturalHeight) : 1;
+      const MAX_CANVAS_WIDTH = 1024;
+      const scale = Math.min(
+        1,
+        img.naturalHeight > MAX_CANVAS_HEIGHT ? (MAX_CANVAS_HEIGHT / img.naturalHeight) : 1,
+        img.naturalWidth > MAX_CANVAS_WIDTH ? (MAX_CANVAS_WIDTH / img.naturalWidth) : 1
+      );
       const w = Math.max(1, Math.round(img.naturalWidth * scale));
       const h = Math.max(1, Math.round(img.naturalHeight * scale));
       const canvas = document.createElement('canvas');
@@ -125,9 +130,28 @@ async function main() {
   if (!browserPath) {
     throw new Error('Could not find Chrome or Edge executable for offline canvas matting.');
   }
-  const files = fs.readdirSync(STANDEES_DIR).filter((f) => f.endsWith('.webp')).sort();
+  const filesArgIdx = process.argv.indexOf('--files');
+  const SUPPORTED_EXT = new Set(['.webp', '.png', '.jpg', '.jpeg']);
+  let files = [];
+  if (filesArgIdx !== -1 && process.argv[filesArgIdx + 1]) {
+    files = process.argv[filesArgIdx + 1]
+      .split(',')
+      .map((s) => s.trim().replace(/\\/g, '/').replace(/^\/+/, ''))
+      .filter((s) => s && SUPPORTED_EXT.has(path.extname(s).toLowerCase()));
+  } else {
+    const collect = (dir, relPrefix = '') => {
+      if (!fs.existsSync(dir)) return;
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+        const rel = relPrefix ? `${relPrefix}/${entry.name}` : entry.name;
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) collect(full, rel);
+        else if (entry.isFile() && entry.name.endsWith('.webp')) files.push(rel);
+      }
+    };
+    collect(STANDEES_DIR);
+  }
   if (files.length === 0) {
-    throw new Error(`No .webp files found in ${STANDEES_DIR}`);
+    throw new Error(`No supported standee files found in ${STANDEES_DIR}`);
   }
 
   console.log(`Found ${files.length} standee files. Using browser: ${browserPath}`);
@@ -154,10 +178,17 @@ async function main() {
       return;
     }
     if (req.method === 'GET' && urlPath.startsWith('/assets/standees/')) {
-      const name = path.basename(urlPath);
-      const fp = path.join(STANDEES_DIR, name);
-      if (fs.existsSync(fp)) {
-        res.writeHead(200, { 'Content-Type': 'image/webp' });
+      const rel = urlPath.slice('/assets/standees/'.length).replace(/\\/g, '/');
+      const fp = path.resolve(STANDEES_DIR, rel);
+      if (!fp.startsWith(STANDEES_DIR + path.sep) && fp !== STANDEES_DIR) {
+        res.writeHead(403);
+        res.end('Forbidden');
+        return;
+      }
+      if (fs.existsSync(fp) && fs.statSync(fp).isFile()) {
+        const ext = path.extname(fp).toLowerCase();
+        const mime = ext === '.png' ? 'image/png' : (ext === '.jpg' || ext === '.jpeg' ? 'image/jpeg' : 'image/webp');
+        res.writeHead(200, { 'Content-Type': mime });
         res.end(fs.readFileSync(fp));
         return;
       }
@@ -202,15 +233,28 @@ async function main() {
             res.end(`Invalid WebP dimensions for ${file}`);
             return;
           }
-          const outPath = path.join(STANDEES_DIR, path.basename(file));
-          const beforeBytes = fs.statSync(outPath).size;
-          if (!dryRun) {
-            fs.writeFileSync(outPath, buf);
+          const relInput = String(file).replace(/\\/g, '/').replace(/^\/+/, '');
+          const inPath = path.resolve(STANDEES_DIR, relInput);
+          if (!inPath.startsWith(STANDEES_DIR + path.sep)) {
+            res.writeHead(403);
+            res.end(`Forbidden path for ${file}`);
+            return;
           }
-          calibrations[file] = calibration;
-          stats.push({ file, width: dims.width, height: dims.height, beforeBytes, afterBytes: buf.length, matted, clearedPixels });
+          const ext = path.extname(relInput).toLowerCase();
+          const relOut = ext === '.webp' ? relInput : relInput.slice(0, -ext.length) + '.webp';
+          const outPath = path.resolve(STANDEES_DIR, relOut);
+          const beforeBytes = fs.existsSync(inPath) ? fs.statSync(inPath).size : 0;
+          if (!dryRun) {
+            fs.mkdirSync(path.dirname(outPath), { recursive: true });
+            fs.writeFileSync(outPath, buf);
+            if (inPath !== outPath && fs.existsSync(inPath)) {
+              fs.unlinkSync(inPath);
+            }
+          }
+          calibrations[relOut] = calibration;
+          stats.push({ file: relOut, width: dims.width, height: dims.height, beforeBytes, afterBytes: buf.length, matted, clearedPixels });
           console.log(
-            `  ${file}: ${dims.width}x${dims.height} | ${(beforeBytes / 1024).toFixed(1)} KB -> ${(buf.length / 1024).toFixed(1)} KB | matted=${matted} (${clearedPixels} px cleared)`
+            `  ${relOut}: ${dims.width}x${dims.height} | ${(beforeBytes / 1024).toFixed(1)} KB -> ${(buf.length / 1024).toFixed(1)} KB | matted=${matted} (${clearedPixels} px cleared)`
           );
           res.writeHead(200);
           res.end('ok');

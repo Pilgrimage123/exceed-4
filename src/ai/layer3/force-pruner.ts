@@ -1010,6 +1010,31 @@ function handRangeFitAtDist(
   return total > 0 ? reach / total : 0;
 }
 
+function rangeThreatAdjustment(
+  d: number,
+  opp: Layer2EnginePlayer,
+  charDef: Record<string, any> | undefined,
+  oppCharDef: Record<string, any> | undefined,
+): number {
+  const selfIsR1 = !!(charDef && (charDef.extraCriticalStatsIfOpponentAtRange1 || charDef.rangeConditionalStatBonus));
+  const oppIsR1 = !!(
+    oppCharDef &&
+    ((oppCharDef.extraCriticalStatsIfOpponentAtRange1 && opp.gauge.length >= 1) || oppCharDef.rangeConditionalStatBonus)
+  );
+  let adj = 0;
+  if (d === 1 && oppIsR1 && !selfIsR1) adj -= opp.exceeded ? 0.95 : 0.65;
+  if (d === 1 && selfIsR1) adj += 0.5;
+  if (
+    Array.isArray(charDef?.persona?.preferredRanges) &&
+    charDef.persona.preferredRanges.length === 2 &&
+    Number(charDef.persona.preferredRanges[0]) >= 3 &&
+    d >= Number(charDef.persona.preferredRanges[0])
+  ) {
+    adj += 0.35;
+  }
+  return adj;
+}
+
 /**
  * Builds canonical deterministic boost choice payloads (`boostChoice`) strictly from public
  * opponent information + actor's own hand.
@@ -1119,8 +1144,8 @@ export function buildCanonicalBoostChoice(
         ? (advEndPos != null ? Math.abs(advEndPos - opp.pos) : (amt < dist ? dist - amt : Math.max(1, 1 + amt - dist)))
         : Math.max(1, dist - amt);
     const retDist = choiceKind === 'direction' ? Math.abs(retPos - opp.pos) : Math.min(8, dist + amt);
-    const advFit = handRangeFitAtDist(player, opp, advDist, charDef, card.uid);
-    const retFit = handRangeFitAtDist(player, opp, retDist, charDef, card.uid);
+    const advFit = handRangeFitAtDist(player, opp, advDist, charDef, card.uid) + rangeThreatAdjustment(advDist, opp, charDef, oppCharDef);
+    const retFit = handRangeFitAtDist(player, opp, retDist, charDef, card.uid) + rangeThreatAdjustment(retDist, opp, charDef, oppCharDef);
     if (choiceKind === 'push_pull') {
       choice.pushPullDirection = advFit >= retFit ? 'pull' : 'push';
     } else if (retPos === player.pos && advEndPos !== player.pos) {
@@ -1222,7 +1247,7 @@ export function buildCanonicalBoostChoice(
     for (let st = minSt; st <= maxSt; st++) {
       const endPos = st === 0 ? basePos : (typeof engAny.simulateAdvance === 'function' ? engAny.simulateAdvance(basePos, opp.pos, st, player).pos : basePos);
       const endDist = Math.abs(endPos - opp.pos);
-      let fit = handRangeFitAtDist(player, opp, endDist, charDef, card.uid);
+      let fit = handRangeFitAtDist(player, opp, endDist, charDef, card.uid) + rangeThreatAdjustment(endDist, opp, charDef, oppCharDef);
       const crossed = (basePos < opp.pos && endPos > opp.pos) || (basePos > opp.pos && endPos < opp.pos);
       if (crossed && (player.exceeded || /cross-?up|pass(?:es|ing)?\s+through/i.test(String((card as Record<string, any>).boostText || '')))) fit += 0.6;
       if (fit > bestFit) { bestFit = fit; bestSt = st; }
@@ -1237,7 +1262,7 @@ export function buildCanonicalBoostChoice(
     for (let st = minSt; st <= maxSt; st++) {
       const endPos = Math.max(0, Math.min(8, player.pos + retDir * st));
       const endDist = Math.abs(endPos - opp.pos);
-      const fit = handRangeFitAtDist(player, opp, endDist, charDef, card.uid);
+      const fit = handRangeFitAtDist(player, opp, endDist, charDef, card.uid) + rangeThreatAdjustment(endDist, opp, charDef, oppCharDef);
       if (fit > bestFit) {
         bestFit = fit;
         bestSt = st;
@@ -1253,7 +1278,7 @@ export function buildCanonicalBoostChoice(
     let bestFit = -1e9;
     for (let st = minSt; st <= maxClose; st++) {
       const endDist = Math.max(1, distNow - st);
-      const fit = handRangeFitAtDist(player, opp, endDist, charDef, card.uid);
+      const fit = handRangeFitAtDist(player, opp, endDist, charDef, card.uid) + rangeThreatAdjustment(endDist, opp, charDef, oppCharDef);
       if (fit > bestFit) {
         bestFit = fit;
         bestSt = st;
@@ -1269,7 +1294,7 @@ export function buildCanonicalBoostChoice(
     let bestFit = -1e9;
     for (const sp of spaces) {
       const d = Math.abs(sp - opp.pos);
-      let fit = handRangeFitAtDist(player, opp, d, charDef, card.uid);
+      let fit = handRangeFitAtDist(player, opp, d, charDef, card.uid) + rangeThreatAdjustment(d, opp, charDef, oppCharDef);
       if (sp === 0 || sp === 8) fit -= 0.15;
       if (fit > bestFit) { bestFit = fit; bestSpace = sp; }
     }
@@ -1283,7 +1308,7 @@ export function buildCanonicalBoostChoice(
       let bestFit = -1e9;
       for (const sp of spaces) {
         const d = Math.abs(sp - opp.pos);
-        let fit = handRangeFitAtDist(player, opp, d, charDef, card.uid);
+        let fit = handRangeFitAtDist(player, opp, d, charDef, card.uid) + rangeThreatAdjustment(d, opp, charDef, oppCharDef);
         if (sp === 0 || sp === 8) fit -= 0.25;
         fit += 0.05 * (1 - Math.abs(sp - 4) / 4);
         if (fit > bestFit) { bestFit = fit; bestSpace = sp; }
@@ -1309,7 +1334,7 @@ export function buildCanonicalBoostChoice(
     let bestFit = -1e9;
     for (const c of cands) {
       const d = Math.abs(c.endPos - opp.pos);
-      const fit = handRangeFitAtDist(player, opp, d, charDef, card.uid) - (c.endPos === 0 || c.endPos === 8 ? 0.1 : 0);
+      const fit = handRangeFitAtDist(player, opp, d, charDef, card.uid) + rangeThreatAdjustment(d, opp, charDef, oppCharDef) - (c.endPos === 0 || c.endPos === 8 ? 0.1 : 0);
       if (fit > bestFit) {
         bestFit = fit;
         best = c;
@@ -1339,9 +1364,9 @@ export function buildCanonicalBoostChoice(
     const amt = Number((b.choice as Record<string, any>).amount) || 1;
     const gaugeNow = typeof engine.gaugeCount === 'function' ? engine.gaugeCount(player) : player.gauge.length;
     const excCost = typeof engine.exceedCostFor === 'function' ? engine.exceedCostFor(player) : 3;
-    const curFitNow = handRangeFitAtDist(player, opp, dist, charDef, card.uid, false, engine);
-    const advFit = handRangeFitAtDist(player, opp, Math.max(1, dist - amt), charDef, card.uid, false, engine);
-    const retFit = handRangeFitAtDist(player, opp, Math.min(8, dist + amt), charDef, card.uid, false, engine);
+    const curFitNow = handRangeFitAtDist(player, opp, dist, charDef, card.uid, false, engine) + rangeThreatAdjustment(dist, opp, charDef, oppCharDef);
+    const advFit = handRangeFitAtDist(player, opp, Math.max(1, dist - amt), charDef, card.uid, false, engine) + rangeThreatAdjustment(Math.max(1, dist - amt), opp, charDef, oppCharDef);
+    const retFit = handRangeFitAtDist(player, opp, Math.min(8, dist + amt), charDef, card.uid, false, engine) + rangeThreatAdjustment(Math.min(8, dist + amt), opp, charDef, oppCharDef);
     const needsGauge =
       (!player.exceeded && gaugeNow < excCost) ||
       (!!(charDef && charDef.grantsMutualCriticalPow) && gaugeNow < 2);
@@ -1451,7 +1476,15 @@ export function buildCanonicalBoostChoice(
     } else {
       const bText = String((card as Record<string, any>).boostText || '');
       const handAfterBase = Math.max(0, player.hand.length - 1 - (Number(b.force) || 0));
-      if (/draw\s+\d+/i.test(bText) && !(player.reshuffleUsed && player.deck.length <= 4) && handAfterBase <= 5) {
+      if (/Push\s+\d+/i.test(bText) && dist <= 2 && !(player.reshuffleUsed && player.deck.length <= 4)) {
+        const oppIsR1Brawler = !!(
+          oppCharDef &&
+          ((oppCharDef.extraCriticalStatsIfOpponentAtRange1 && opp.gauge.length >= 1) || oppCharDef.rangeConditionalStatBonus)
+        );
+        if (oppIsR1Brawler || handAfterBase <= 5 || dist === 1) {
+          want = Math.min(optSpend.max, dist === 1 ? 2 : 1);
+        }
+      } else if (/draw\s+\d+/i.test(bText) && !(player.reshuffleUsed && player.deck.length <= 4) && handAfterBase <= 5) {
         if (handAfterBase <= 3 && (!player.reshuffleUsed || player.deck.length >= 6)) {
           want = optSpend.max;
         } else {
@@ -1905,6 +1938,23 @@ export function enumerateCanonicalNeutralMacros(
       });
       if (!plan) continue;
       const baseBoostChoice = buildCanonicalBoostChoice(engine, player, opp, card, plan.forceUids, globals);
+      if (
+        !card.boost.continuous &&
+        card.boost.optionalForceSpend &&
+        !(card.boost.optionalForceSpend as Record<string, any>).triggersStrike &&
+        !card.boost.bonusAction &&
+        !card.boost.triggersStrike &&
+        bSum.draw === 0 &&
+        bSum.advance === 0 &&
+        bSum.close === 0 &&
+        bSum.retreat === 0 &&
+        bSum.push === 0 &&
+        bSum.pull === 0 &&
+        bSum.gainGauge === 0 &&
+        (!Array.isArray(baseBoostChoice.bonusForceUids) || baseBoostChoice.bonusForceUids.length === 0)
+      ) {
+        continue; // Prune no-op 0-Force optionalForceSpend discard boost (e.g., Winter Mantis at Range 5/full hand)
+      }
       const boostLabel = card.boost.name ? `${card.name} — ${card.boost.name}` : card.name;
       let postDistForFollowup = curDist;
       if (bSum.close > 0) postDistForFollowup = Math.max(1, postDistForFollowup - bSum.close);
@@ -2331,7 +2381,8 @@ export function enumerateCanonicalNeutralMacros(
         });
         fuhaCardKey = (fPlan && fPlan.forceCardKeys[0] && fPlan.forceCardKeys[0].key) || player.hand[0].key;
       }
-      const baseLabel = (charDef && charDef.action && charDef.action.label) || 'Character Action';
+      const rawActLabel = charDef && charDef.action && charDef.action.label;
+      const baseLabel = (typeof rawActLabel === 'function' ? rawActLabel(player) : rawActLabel) || 'Character Action';
       const qualLabel = act.galsiaAction
         ? ` (${act.galsiaAction === 'upgrade' ? 'Upgrade + Draw 1' : act.galsiaAction})`
         : act.direction

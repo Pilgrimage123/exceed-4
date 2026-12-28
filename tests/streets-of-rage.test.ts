@@ -575,12 +575,23 @@ test('Nora: Galsia / Galsiaaaaa! tokens, Harass aura, Ambush Super Armor revert,
     while (!stunGen.next().done) {}
     const gCountAfterStun = nora.galsias.length;
 
-    // Galsiaaaaa! Riot: upgrades all Galsias + +2 POW & Ignore Armor when Galsiaaaaa! near opp
+    // Galsiaaaaa! Riot: upgrades UNBUFFED adjacent Galsia in Before: -> +2 POW & Ignore Armor in BOTH Engine and Preview
     e.placeGalsia(nora, 4, false, 'riot setup');
     const riot = Engine.createCardInstance('nora', 'nora_galsiaaaaa_riot', () => e.nextUid());
-    riot.hooks.before({ engine: e, attacker: nora, defender: ryu });
+    const prevRiot = SimulateStrikePreview.run(e.getInformationSet('p1'), riot, { isInitiator: true });
+    nora.gauge = [1, 2, 3].map(i => Engine.createCardInstance('nora', 'focus', () => 'g' + i));
+    const blockCard = Engine.createCardInstance('ryu', 'block', () => e.nextUid());
+    const ryuLifeBeforeRiot = ryu.life;
+    const riotGen = e.resolveStrikeSteps({
+      initiator: 'p1',
+      attackerSel: { card: riot, ex: false },
+      defenderSel: { card: blockCard, ex: false },
+      gaugePay: {},
+    });
+    let riotStep = riotGen.next();
+    while (!riotStep.done) riotStep = riotGen.next(false);
     const riotBuffedCount = nora.galsias.filter(g => g.buffed).length;
-    const riotMods = riot.hooks.liveStatMods(nora, ryu, e);
+    const riotDmgVsBlock = ryuLifeBeforeRiot - ryu.life;
 
     // Armored Rise defending bonus
     const rise = Engine.createCardInstance('nora', 'nora_armored_rise', () => e.nextUid());
@@ -600,7 +611,9 @@ test('Nora: Galsia / Galsiaaaaa! tokens, Harass aura, Ambush Super Armor revert,
       removedNormal,
       stunRemovedOne: gCountBeforeStun - gCountAfterStun,
       riotBuffedCount,
-      riotMods,
+      prevRiotPow: prevRiot.effectiveStats.pow,
+      prevRiotIgnoreArmor: !!prevRiot.effectiveStats.ignoreArmor,
+      riotDmgVsBlock,
       riseDefArm: rise.hooks.armBonusIfDefending,
       riseDefGrd: rise.hooks.grdBonusIfDefending,
     };
@@ -620,7 +633,9 @@ test('Nora: Galsia / Galsiaaaaa! tokens, Harass aura, Ambush Super Armor revert,
   assert.equal(res.removedNormal, true);
   assert.equal(res.stunRemovedOne, 1);
   assert.equal(res.riotBuffedCount, 1);
-  assert.deepEqual(JSON.parse(JSON.stringify(res.riotMods)), { pow: 2, ignoreArmor: true });
+  assert.equal(res.prevRiotPow, 9);
+  assert.equal(res.prevRiotIgnoreArmor, true);
+  assert.equal(res.riotDmgVsBlock, 9);
   assert.equal(res.riseDefArm, 2);
   assert.equal(res.riseDefGrd, 2);
 });

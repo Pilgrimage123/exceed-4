@@ -92,8 +92,9 @@ const StrikePlaybackController = (() => {
 
     const isPhase = (p, actor) => cur.phase === p && (!actor || cur.actor === actor);
 
+    const curStunned = cur.stunned !== undefined ? !!cur.stunned : !!cur.guardBroken;
     const guardShield = (cur.phase === 'hit' || cur.phase === 'stunned')
-      ? `<span class="guard-shield ${cur.guardBroken ? 'cracked' : 'held'}" title="${cur.guardBroken ? 'Guard Broken (Stun!)' : 'Guard Held'}">${cur.guardBroken ? '🛡💥 GUARD BREAK' : '🛡 GUARD HELD'}</span>`
+      ? `<span class="guard-shield ${curStunned ? 'cracked' : 'held'}" title="${curStunned ? 'Guard Broken (Stun!)' : 'Guard Held'}">${curStunned ? '🛡💥 GUARD BREAK' : '🛡 GUARD HELD'}</span>`
       : '';
 
     return `<div class="trigger-timeline">
@@ -148,6 +149,7 @@ const StrikePlaybackController = (() => {
     skipped = false;
     onCompleteCb = typeof onComplete === 'function' ? onComplete : null;
 
+    let superfreezeSeen = { p1: false, p2: false };
     const advance = () => {
       if (skipped || !activeStrikeInfo) return;
       const tl = activeStrikeInfo.timeline;
@@ -178,6 +180,9 @@ const StrikePlaybackController = (() => {
             effectiveArmor: step.effectiveArmor || 0,
             effectiveGuard: step.effectiveGuard || 0,
             guardBroken: !!step.guardBroken,
+            stunned: step.stunned !== undefined ? !!step.stunned : !!step.guardBroken,
+            repositioned: step.repositioned || null,
+            wallSlammed: step.wallSlammed || null,
             confirmedLethal: !!step.confirmedLethal,
             cardKey: step.cardKey || (actorSide && actorSide.cardKey) || '',
             cardName: step.cardName || '',
@@ -241,6 +246,13 @@ const StrikePlaybackController = (() => {
             else delay = (step.damageDealt || 0) >= 5 ? (stepDist >= 3 ? 960 : 840) : 660;
           } else if (step.phase === 'stunned') {
             delay = 480;
+          }
+          // Extend activating step by +260ms when an Ultra triggers Superfreeze (never at reveal, once per actor per Strike)
+          const actorCardType = (step.cardType || (actorSide && actorSide.cardType) || '').toLowerCase();
+          if (actorCardType === 'ultra' && step.actor && !superfreezeSeen[step.actor] &&
+              (step.phase === 'before' || step.phase === 'range' || step.phase === 'hit')) {
+            superfreezeSeen[step.actor] = true;
+            delay += 260;
           }
         }
         timer = setTimeout(advance, delay);

@@ -1566,6 +1566,25 @@ class Engine {
           this.loseLife(target, srcChar.edgePushLifeLoss, `${source.name}'s Edge of the Dohyo`);
         }
       }
+      if (this._inStrike && !this.silent && amount > 0) {
+        const isWallSlam = rawPos < 0 || rawPos > BOARD_SIZE - 1;
+        if (actualMoved > 0 || isWallSlam) {
+          if (!this._strikeStepTelemetry) this._strikeStepTelemetry = {};
+          this._strikeStepTelemetry.repositioned = {
+            targetId: target.id,
+            kind: this._activeMoveTelemetryKind || 'push',
+            spacesMoved: actualMoved,
+            requestedSpaces: amount,
+          };
+          if (isWallSlam) {
+            this._strikeStepTelemetry.wallSlammed = {
+              targetId: target.id,
+              edgeSpace: rawPos < 0 ? 0 : BOARD_SIZE - 1,
+              excessSpaces: rawPos < 0 ? -rawPos : rawPos - (BOARD_SIZE - 1),
+            };
+          }
+        }
+      }
       if (this._inStrike && amount > 0 && source && source.characterKey && Array.isArray(source.boostsInPlay) && source.boostsInPlay.length > 0 && source.strikeState && !source.strikeState.pushPullBoostLifeLossTriggered && target.life > 0 && !this.gameOver) {
         const srcChar = CHARACTERS[source.characterKey];
         const loss = srcChar && typeof srcChar.pushPullBoostLifeLoss === 'function'
@@ -4868,6 +4887,7 @@ class Engine {
       if (owner.strikeState && owner.strikeState.revealDist == null) {
         owner.strikeState.revealDist = revealDist;
         owner.strikeState.revealOppAtEdge = revealOppAtEdge;
+        owner.strikeState.revealOppPos = opponent ? opponent.pos : null;
       }
       const asm = char.attackStatMods
         ? (char.attackStatMods(owner, card, { initiator: owner.id === initiator, fromWildSwing: !!fromWildSwing, dist: revealDist, oppAtEdge: revealOppAtEdge, oppPos: opponent ? opponent.pos : null, opponent }) || {})
@@ -5220,6 +5240,8 @@ class Engine {
         live: {
           pow: stats.pow, spd: stats.spd, arm: stats.arm, grd: stats.grd,
           ignoreArmor: !!stats.ignoreArmor, ignoreGuard: !!stats.ignoreGuard,
+          movementImmune: !!(card && card.hooks && card.hooks.movementImmune),
+          gainAdvantage: !!(card && card.hooks && (card.hooks.gainAdvantage || (card.text && /\bAdvantage\b/i.test(card.text)))),
         },
       });
       this.lastStrikeInfo = {
@@ -5247,11 +5269,19 @@ class Engine {
         });
       };
       pushTimeline = (step) => {
+        const tel = this._strikeStepTelemetry;
+        const extra = {};
+        if (tel && (step.phase === 'before' || step.phase === 'hit' || step.phase === 'after')) {
+          if (tel.repositioned) extra.repositioned = tel.repositioned;
+          if (tel.wallSlammed) extra.wallSlammed = tel.wallSlammed;
+          this._strikeStepTelemetry = null;
+        }
         strikeInfo.timeline.push({
           p1Pos: this.P('p1').pos,
           p2Pos: this.P('p2').pos,
           p1Life: this.P('p1').life,
           p2Life: this.P('p2').life,
+          ...extra,
           ...step,
         });
       };
@@ -5295,6 +5325,7 @@ class Engine {
         attStats, defStats,
       };
       if (attCard.alwaysMiss) engine.logMsg(`${attacker.name}'s ${attCard.name} cannot connect as an attack.`, 'miss', attacker.id);
+      engine._strikeStepTelemetry = null;
       // Cammy's Dive Kick boost: "Your Normals have 'Before: Advance 3.'" — a blanket
       // rule modifier on OTHER cards, checked generically off an active continuous
       // boost's `grantsNormalsBeforeAdvance` field rather than special-cased per
@@ -6110,7 +6141,9 @@ class Engine {
           const pChar = CHARACTERS[p.characterKey];
           const prevDist = p && p.strikeState && p.strikeState.revealDist != null ? p.strikeState.revealDist : null;
           const prevOppAtEdge = !!(p && p.strikeState && p.strikeState.revealOppAtEdge);
+          const prevOppPos = p && p.strikeState && p.strikeState.revealOppPos != null ? p.strikeState.revealOppPos : null;
           const postOppAtEdge = !!(oppP && (oppP.pos === 0 || oppP.pos === BOARD_SIZE - 1));
+          const postOppPos = oppP ? oppP.pos : null;
           const prevOppMoved = !!(p && p.strikeState && p.strikeState._prevOppMovedThisStrike);
           const postOppMoved = !!(oppP && oppP.strikeState && oppP.strikeState.movedThisStrike);
           const prevPassed = !!(p && p.strikeState && p.strikeState._prevMovedPastOpponent);
@@ -6119,14 +6152,14 @@ class Engine {
           const postRetreated = !!(p && p.strikeState && p.strikeState.retreatedThisStrike);
           const tracksMove = !!(pChar && pChar.attackStatModsTracksOppMove);
           const dynamicRange = !!(pChar && pChar.attackStatModsDynamicRange === true);
-          const changed = (dynamicRange && prevDist != null && (prevDist !== postDist || prevOppAtEdge !== postOppAtEdge)) ||
+          const changed = (dynamicRange && prevDist != null && (prevDist !== postDist || prevOppAtEdge !== postOppAtEdge || (prevOppPos != null && prevOppPos !== postOppPos))) ||
             (tracksMove && (prevOppMoved !== postOppMoved || prevPassed !== postPassed || prevRetreated !== postRetreated));
           if (pChar && pChar.attackStatMods && changed && c) {
             const oldM = pChar.attackStatMods(p, c, {
               initiator: isInit, fromWildSwing: !!fromWS,
               dist: prevDist != null ? prevDist : postDist,
               oppAtEdge: prevOppAtEdge,
-              oppPos: oppP ? oppP.pos : null,
+              oppPos: prevOppPos != null ? prevOppPos : postOppPos,
               opponent: oppP,
               oppMovedThisStrike: prevOppMoved,
               movedPastOpponent: prevPassed,
@@ -6136,7 +6169,7 @@ class Engine {
               initiator: isInit, fromWildSwing: !!fromWS,
               dist: postDist,
               oppAtEdge: postOppAtEdge,
-              oppPos: oppP ? oppP.pos : null,
+              oppPos: postOppPos,
               opponent: oppP,
               oppMovedThisStrike: postOppMoved,
               movedPastOpponent: postPassed,
@@ -6151,6 +6184,7 @@ class Engine {
             else if (!newM.ignoreGuard && oldM.ignoreGuard && !st._nonCharIgnoreGuard) st.ignoreGuard = false;
             p.strikeState.revealDist = postDist;
             p.strikeState.revealOppAtEdge = postOppAtEdge;
+            p.strikeState.revealOppPos = postOppPos;
             p.strikeState._prevOppMovedThisStrike = postOppMoved;
             p.strikeState._prevMovedPastOpponent = postPassed;
             p.strikeState._prevRetreatedThisStrike = postRetreated;
@@ -6334,8 +6368,14 @@ class Engine {
           const amount = Math.max(mMin, Math.min(mMax, (answer && answer.amount != null) ? answer.amount : mMax));
           const direction = forceDir || (answer && answer.direction) || 'retreat';
           const beforePos = defender.pos;
-          if (direction === 'advance') engine.pushToward(defender, attacker, amount);
-          else engine.pushAway(defender, attacker, amount);
+          const prevMoveKind = engine._activeMoveTelemetryKind;
+          engine._activeMoveTelemetryKind = 'throw';
+          try {
+            if (direction === 'advance') engine.pushToward(defender, attacker, amount);
+            else engine.pushAway(defender, attacker, amount);
+          } finally {
+            engine._activeMoveTelemetryKind = prevMoveKind || null;
+          }
           const actualMoved = Math.abs(defender.pos - beforePos);
           if (actualMoved > 0) {
             engine.logMsg(`${attacker.name}'s ${attCard.name} moves ${defender.name} ${engine.spaceWord(actualMoved)} (${direction === 'advance' ? 'toward' : 'away from'} ${attacker.name}).`, 'move', defender.id, { amount: actualMoved });
@@ -6659,6 +6699,12 @@ class Engine {
         if (engine.usesPoison(defender) && !defender.exceeded && attacker.poisoned) {
           engine.removePoison(attacker, `Hit ${defender.name}`);
         }
+        const defCritPaidForTel = !!gp[defender.id];
+        const defStunImmuneForTel = !!(defCard && defCard.critical && defCard.critical.stunImmune && defCritPaidForTel) ||
+          !!(defCard && defCard.hooks && defCard.hooks.stunImmune) ||
+          !!(defender.strikeState && defender.strikeState.setOptionStunImmune) ||
+          defender.boostsInPlay.some(b => b.card.boost && b.card.boost.stunImmune);
+        const isStunnedOnHit = actualDealt > effGrd && !defStunImmuneForTel;
         const fatalityWinTriggered = !!(attCard.hooks && !engine.gameOver && (attCard.hooks.winOnHit || (attCard.hooks.winIfDealsDamage && actualDealt > 0)));
         engine.logMsg(`${attacker.name}'s ${attCard.name} HITS for ${actualDealt} damage (POW ${effPow} \u2212 ARM ${effArm}). ${defender.name}: ${defender.life}/${defender.maxLife} life.`, 'hit', defender.id, {
           amount: actualDealt,
@@ -6672,6 +6718,7 @@ class Engine {
           effArm,
           effGrd,
           guardBroken: actualDealt > effGrd,
+          stunned: isStunnedOnHit,
           confirmedLethal: defender.life <= 0 || fatalityWinTriggered,
         });
         ctx._effGrd = effGrd; ctx._dealt = actualDealt;
@@ -6689,6 +6736,7 @@ class Engine {
           effectiveArmor: effArm,
           effectiveGuard: effGrd,
           guardBroken: actualDealt > effGrd,
+          stunned: isStunnedOnHit,
           confirmedLethal: defender.life <= 0 || fatalityWinTriggered,
           cardName: attCard.name,
           cardType: attCard.type || 'normal',
@@ -6869,6 +6917,9 @@ class Engine {
       const afterMoveSpecs = [];
       if (attCard.hooks && attCard.hooks.afterSelfMove) {
         afterMoveSpecs.push({ spec: attCard.hooks.afterSelfMove, cardName: attCard.name, cardKey: attCard.key });
+      }
+      if (attCriticalPaid && attCard.critical && attCard.critical.afterSelfMove) {
+        afterMoveSpecs.push({ spec: attCard.critical.afterSelfMove, cardName: attCard.name, cardKey: attCard.key });
       }
       for (const b of attacker.boostsInPlay) {
         if (b.card && b.card.boost && b.card.boost.afterSelfMove) {
@@ -7541,6 +7592,15 @@ class Engine {
     if (immune) { this.logMsg(immune); return; }
     const posBefore = target.pos;
     this.advanceSelf(target, source, amount, true, true);
+    if (this._inStrike && !this.silent && target.pos !== posBefore) {
+      if (!this._strikeStepTelemetry) this._strikeStepTelemetry = {};
+      this._strikeStepTelemetry.repositioned = {
+        targetId: target.id,
+        kind: this._activeMoveTelemetryKind || 'pull',
+        spacesMoved: Math.abs(target.pos - posBefore),
+        requestedSpaces: amount,
+      };
+    }
     if (target.pos !== posBefore && source && source.id && !this.gameOver && source.life > 0) {
       const srcChar = CHARACTERS[source.characterKey];
       if (srcChar && srcChar.onPullOpponent) {
@@ -7575,6 +7635,15 @@ class Engine {
     if (immune) { this.logMsg(immune); return; }
     const posBefore = target.pos;
     this.advanceSelf(target, source, amount, false, true);
+    if (this._inStrike && !this.silent && target.pos !== posBefore) {
+      if (!this._strikeStepTelemetry) this._strikeStepTelemetry = {};
+      this._strikeStepTelemetry.repositioned = {
+        targetId: target.id,
+        kind: this._activeMoveTelemetryKind || 'pull',
+        spacesMoved: Math.abs(target.pos - posBefore),
+        requestedSpaces: amount,
+      };
+    }
     if (target.pos !== posBefore && source && source.id && !this.gameOver && source.life > 0) {
       const srcChar = CHARACTERS[source.characterKey];
       if (srcChar && srcChar.onPullOpponent) {

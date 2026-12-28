@@ -171,6 +171,26 @@ export function computeDiminishingBoostSum(
 }
 
 /**
+ * Zero-allocation Range-1 brawler positional leverage for symmetric side evaluators.
+ * Positive for a Range-1 brawler (Zangief/Potemkin) holding Range 1; because evaluators
+ * take (baseMe - baseOpp), opponents are identically penalized for staying at Range 1.
+ */
+export function computeRange1BrawlerBonus(
+  player: Layer2EnginePlayer,
+  dist: number,
+  charDef: Record<string, any> | undefined,
+): number {
+  if (dist !== 1 || !charDef) return 0;
+  if (typeof charDef.extraCriticalStatsIfOpponentAtRange1 === 'function' && player.gauge.length >= 1) {
+    return player.exceeded ? 1.15 : 0.65;
+  }
+  if (typeof charDef.rangeConditionalStatBonus === 'function') {
+    return player.exceeded ? 0.85 : 0.55;
+  }
+  return 0;
+}
+
+/**
  * Returns the true runtime Gauge cost of a card, honoring character cost overrides
  * (e.g., Exceeded Hakumen `gaugeCostsFree`, Bang `ultraCostAdjust`).
  */
@@ -2020,7 +2040,7 @@ export function extractPostStrikeSideFeatures(
   const edgePinPenalty = effEdgePush > 0
     ? (atCorner ? -0.55 * effEdgePush : nearCorner ? -0.22 * effEdgePush : 0)
     : 0;
-  const vPos = 0.6 * center + (atCorner ? (prefersEdge ? 0.9 : -0.9) : 0) + edgePinPenalty + 0.8 * rangeFit;
+  const vPos = 0.6 * center + (atCorner ? (prefersEdge ? 0.9 : -0.9) : 0) + edgePinPenalty + 0.8 * rangeFit + computeRange1BrawlerBonus(player, dist, charDef);
   const vTempo = (isNextAct ? 1.4 : 0) + boostSum + 2.2 * exceededOd;
   return vLife + vRes + vPos + vTempo;
 }
@@ -2131,7 +2151,7 @@ export function extractNeutralLeafSideFeatures(
   const edgePinPenalty = effEdgePush > 0
     ? (atEdge ? -0.55 * effEdgePush : nearEdge ? -0.22 * effEdgePush : 0)
     : 0;
-  const phiPos = 0.65 * center + rawCornerPts + edgePinPenalty + 0.9 * rangeFit;
+  const phiPos = 0.65 * center + rawCornerPts + edgePinPenalty + 0.9 * rangeFit + computeRange1BrawlerBonus(player, dist, charDef);
   const initTerm =
     (isActive ? 1.45 : inOppOpt ? -1.85 : 0) +
     (player.advantage ? 0.65 : 0) +

@@ -216,13 +216,37 @@ _Avoid_: Sprite, cutout, token art
 A dedicated pose asset for a **Standee** swapped in for a specific Strike phase (such as windup, active impact, or retreat) using crisp cuts rather than opacity cross-fades.
 _Avoid_: Keyframe sprite, anim cell, morph frame
 
+**Breakout Frame**:
+An **Action Frame** whose horizontal canvas expands beyond the standard portrait frame so wide sweeps, weapons, and lunges keep full standing height without squishing.
+_Avoid_: Wide sprite, stretched cell
+
 **Standee Socket**:
 A named anatomical or weapon anchor point on a **Standee** frame where procedural combat effects attach so they move with the fighter.
 _Avoid_: Hardpoint, emitter offset, muzzle box
 
+**Impact Zone**:
+The vertical or directional strike height (`low`, `mid`, `overhead`, `uppercut`, or `projectile`) that determines how a defender visually recoils on contact, distinct from rules-level zone choices.
+_Avoid_: Hit zone, hit height
+
+**Superfreeze**:
+The brief pre-activation pause and diagonal **Pop-out** banner framing an **Ultra**, **Astral Heat**, or **Fatality** activation when it resolves.
+_Avoid_: Superflash, ultra cutscene
+
+**Impact Frame**:
+A brief high-contrast silhouette flash on **Ultra**, **Astral Heat**, **Fatality**, or **Confirmed Lethal** hit contact.
+_Avoid_: Hit flash, KO strobe
+
+**Battle Scar**:
+A transient, fading floor mark left on an **Arena Space** by a heavy impact or **Ultra** that clears automatically over time or on match reset.
+_Avoid_: Floor decal, arena stain
+
 **VFX Escalation Law**:
 The visual rule that **Standee** artwork remains free of baked-in energy effects, physical Normals stay grounded until **Exceeded**, and inherently magical or elemental Specials and Ultras render subdued while Innate and intensify when **Exceeded**, **Critical**, or **EX**.
 _Avoid_: Exceed-only VFX hack, baked aura
+
+**Stage Summon**:
+A transient, visual-only creature, mount, weapon, or spell manifestation rendered during a Strike choreography with zero board occupancy or rules state, distinct from a rules-governed **Board Token**.
+_Avoid_: Summon entity, cosmetic token, VFX puppet
 
 **Full Portrait**:
 The waist-up or full-figure processed fighter image used on Fighter Select cards and info panels.

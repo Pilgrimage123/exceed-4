@@ -210,6 +210,51 @@ Turning static full-body standee illustrations (`ryu_standee.jpg`, `ken_standee.
 - **What to Avoid Next Time**:
   - Never let offline baking scripts drift from runtime resolution limits, and don't leave obsolete vertex attributes or metadata fields serialized across every Standee entry.
 
+### Pitfall 20: Crouching & Lunging Breakout Frames Inflating to Giant Size (And Squished Afterimages)
+- **What Happened**: When widening **Breakout Frames** to `1024×576` (`ryu_sweep.webp`, `tyris_strike_extend.webp`), passing the standing portrait height `f.height` directly into `resolveFrameRenderWidth()` scaled a crouched sweep (~91% canvas fill) up to ~1.45× giant Ryu! Meanwhile, `spawnAfterimage()` still captured portrait `f.width`, horizontally squishing Tyris's trailing afterimages during her wide thrust, and `slideReach` measured against portrait `f.width` instead of the breakout frame width.
+- **What We Learned to Do**:
+  - Assign explicit per-frame `heightScale` to crouched/lunging **Action Frames** (`ryu.frames.sweep_active.heightScale = 0.70`, `tyris.frames.strike_extend.heightScale = 0.84`, `tyris.frames.coil_low.heightScale = 0.86`).
+  - Route mesh building, socket transforms, `slideReach`, **and** `spawnAfterimage()` through a single zero-GC **`StandeeRigMath.resolveFrameRenderSize(charKey, frameKey, standeeHeight, fallbackAspect, out)`** returning `{ width, height }`.
+- **What to Avoid Next Time**:
+  - Never render a crouched or low-lunging landscape **Breakout Frame** at `1.0 × standingHeight`, and never let `spawnAfterimage` or `slideReach` read portrait `f.width`.
+
+### Pitfall 21: Planted Caster Spells Silently Lunging Forward via `attackBase.dynamicLunge: true`
+- **What Happened**: Tyris's Caster moves (`tyris_dragons_breath`, `tyris_fire_pillars`, `tyris_ember_bolt`, `tyris_flame_ward`, `tyris_magic_potion`) set `lungePx <= 0`, yet inherited `dynamicLunge: true` from `attackBase`. Because `computeDynamicLungeOffset` only skipped `reachBridge` when `isProjectile === true`, non-projectile Caster moves still surged forward off her **Arena Space** plinth!
+- **What We Learned to Do**:
+  - Explicitly set `dynamicLunge: false` on every Caster move (`isCaster: true`), guard `if (base <= 0 && !slideReach)` inside `computeDynamicLungeOffset`, and check `if (f.choreo.isCaster || (f.choreo.lungePx || 0) <= 0)` in `computeFighterLungeOffsetX`.
+- **What to Avoid Next Time**:
+  - Never rely on `lungePx: 0` alone when spreading from `attackBase` that defaults `dynamicLunge: true`.
+
+### Pitfall 22: The "Dead-Wire Trap" (Built Helpers Never Called Live)
+- **What Happened**: Several roadmap primitives were implemented and unit-tested in isolation—`computeAsymmetricAttackCurve`, `shadowScale`/`shadowAlpha` from `computeAltitudeShadow`, `superfreezeSeq.freezeRemaining`, `microTremorPx`, and `cardStats` on `attChoreo`—but were never wired into the live `rAF` loop or `EventBus` handlers in `game/standee-stage.js`.
+- **What We Learned to Do**:
+  - Wire every helper into its live call site immediately in the same change (`computeDynamicLungeOffset` → `computeAsymmetricAttackCurve`; `stepFighter` → `f.shadowEl.style.transform/opacity`; `tick()` → `sfFrozen` skip; `populateMeshVertices` → `microTremorPx`; `OnStrikeHit` → `attChoreo.cardStats`; `OnStrikePhase` → `repositioned` `moveKind` and `cleanup` `initiative_ring`).
+  - Add direct **live-wiring assertions** in `tests/standees.test.ts` verifying each helper's real call site exists in `standee-stage.js`.
+- **What to Avoid Next Time**:
+  - Never declare a helper "complete" after writing only its pure unit test; trace its live caller inside `rAF` / `EventBus` before closing the step.
+
+### Pitfall 23: Dropping Rich Canvas2D Flame Torrents When Replacing a Vector Dragon With a Painted Stage Summon
+- **What Happened**: Skipping the entire `ga_dragons_breath` handler when `tyris_fire_dragon.webp` loaded looked clean (no double dragon), but replaced the billowing multi-layered inferno torrent and impact cloud with a stiff 4-vertex flat polygon triangle—and the dragon's initial canopy height slightly overlapped Tyris's raised face/head.
+- **What We Learned to Do**:
+  - Separate the **creature silhouette** (painted `tyris_fire_dragon.webp` hovering *above and behind* the caster at `arenaTop + drawH * 0.44`) from the **procedural elemental VFX** (sinuous bezier inferno torrent, incandescent white-gold core, 5 rolling spiral eddies, and multi-lobe defender impact cloud anchored directly to the dragon's calibrated `mouth` socket).
+- **What to Avoid Next Time**:
+  - Never downgrade procedural fire/beam VFX to a flat triangle just to swap in a painted **Stage Summon**; keep the best of both layers.
+
+### Pitfall 24: Collinear Horizontal Thrusts Collapsing Quad Ribbon Trails to Zero Area
+- **What Happened**: Tyris's `tyris_strike_extend.webp` drives her longsword straight horizontally. Connecting consecutive `[grip, tip]` samples into a raw quad produced nearly zero area (invisible blade sheen) during horizontal thrusts.
+- **What We Learned to Do**:
+  - Always compute the blade's perpendicular unit normal `(nx, ny)` and enforce a minimum tapered sheen half-width (`halfW = 3 + prog * 6.5`), plus sparse bright spark flecks along the newest `tip` tangent.
+- **What to Avoid Next Time**:
+  - Never assume consecutive weapon samples sweep a wide vertical arc; horizontal thrusts and spears need perpendicular sheen fallback.
+
+### Pitfall 25: Source-String Grep Assertions Masking Runtime Telemetry Bugs & Subdirectory Asset Checks
+- **What Happened**: Initial tests checked `engineSrc.includes('wallSlammed')` instead of executing real Strikes (`stunImmune`, `Grasp` throw, corner `Donkey Kick` push past space `8`), and `tests/portraits.test.ts` broke when `public/assets/standees/summons/` was added because its flat directory loop rejected non-`.webp` directory entries.
+- **What We Learned to Do**:
+  - Always test engine snapshot telemetry (`stunned`, `repositioned`, `wallSlammed`) by driving real `Engine.resolveStrikeSteps` exchanges in `tests/standees.test.ts`.
+  - Recurse cleanly in directory asset tests (`tests/portraits.test.ts`) so nested `summons/*.webp` assets get full VP8X alpha-WebP validation.
+- **What to Avoid Next Time**:
+  - Never substitute `src.includes(...)` for behavioral `Engine` execution tests on Strike telemetry.
+
 ---
 
 ## 3. Quick Reference Checklist for Future Standee Additions
@@ -228,5 +273,9 @@ Turning static full-body standee illustrations (`ryu_standee.jpg`, `ken_standee.
 | **Declare a `visualProfile` on every `FIGHTER_STANDEES` entry** (neutral default fallback) and add explicit particle branches for every projectile style. | Using `if (isFighter) ... else '#38bdf8'` chains that leak Ryu's cyan onto new fighters. |
 | **Follow the VFX Escalation Law** (`innateElemental: true` + `visualIntensity: 0.45..0.55` Innate → `1.0` Exceeded), dispatch `spawnStageVfx` on `range` whiffs, and keep the VFX-type exhaustiveness test green. | Faking `isExceeded: true` on Innate Specials or emitting unhandled `vfx.type` strings. |
 | **Sync `standees.js`, `standee-stage.js`, and `game/playback.js` together**: route sockets via `getFighterSocketPoint` (`weaponTip`, `head`), preserve ground-wave `startY` on release, and register projectile palettes & Ultra/projectile step delays. | Leaving `playback.js` to draw melee beams over projectiles or cut off `0.9s–1.1s` Ultras at `660ms`. |
-| **Keep `scripts/prematte-standees.mjs` capped at `MAX_CANVAS_HEIGHT = 640`** and prune unused WebGL attributes (`a_uv1`) and metadata (`slashRel`, `fallbackType`). | Allowing offline bake scripts to drift from runtime resolution limits or leaving dead vertex stride/fields behind. |
+| **Keep `scripts/prematte-standees.mjs` capped at `MAX_CANVAS_HEIGHT = 640` (width `<= 1024`)** and prune unused WebGL attributes (`a_uv1`) and metadata (`slashRel`, `fallbackType`). | Allowing offline bake scripts to drift from runtime resolution limits or leaving dead vertex stride/fields behind. |
+| **Give crouched/lunging Breakout Frames a per-frame `heightScale` and route mesh, sockets, `slideReach`, and `spawnAfterimage` through `resolveFrameRenderSize`.** | Scaling a crouched `1024×576` frame to `1.0 × standingHeight` or capturing portrait `f.width` inside `spawnAfterimage`. |
+| **Set `dynamicLunge: false` on planted Caster spells (`isCaster: true`, `lungePx <= 0`)** and verify `computeDynamicLungeOffset` returns `<= 0`. | Relying on `lungePx: 0` when spreading from `attackBase` with `dynamicLunge: true`. |
+| **Wire every helper (`computeAsymmetricAttackCurve`, `shadowScale`, `sfFrozen`, `microTremorPx`, `cardStats`) live in `standee-stage.js` and enforce perpendicular minimum width on weapon ribbons.** | Leaving tested helpers uncalled ("dead wires") or assuming horizontal sword thrusts sweep tall quad ribbons. |
+| **Test `Engine` telemetry (`stunned`, `repositioned`, `wallSlammed`) with real `resolveStrikeSteps` runs** and recurse into `summons/` in asset tests. | Relying on `src.includes(...)` grep checks or flat `readdirSync` loops that fail on `public/assets/standees/summons/`. |
 

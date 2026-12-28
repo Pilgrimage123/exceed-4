@@ -7,13 +7,15 @@
 // drawers/modals (z>=95) and foreground sparks/callouts (#fx-overlay-root z=1120).
 
 const StandeeStage = (() => {
-  const GRID_COLS = 4;
-  const GRID_ROWS = 6;
-  const VERTEX_COLS = GRID_COLS + 1; // 5
-  const VERTEX_ROWS = GRID_ROWS + 1; // 7
-  const VERTEX_COUNT = VERTEX_COLS * VERTEX_ROWS; // 35
-  const FLOATS_PER_VERTEX = 6; // [x, y, u0, v0, h, alpha]
-  const INDEX_COUNT = GRID_COLS * GRID_ROWS * 6; // 144
+  const GRID_COLS = 8;
+  const GRID_ROWS = 10;
+  const VERTEX_COLS = GRID_COLS + 1; // 9
+  const VERTEX_ROWS = GRID_ROWS + 1; // 11
+  const VERTEX_COUNT = VERTEX_COLS * VERTEX_ROWS; // 99
+  const FLOATS_PER_VERTEX = 6; // [x, y, u0, v0, h, alpha] -> Float32Array(594)
+  const INDEX_COUNT = GRID_COLS * GRID_ROWS * 6; // 480
+  const TRAIL_SAMPLES = 8;
+  const MAX_BATTLE_SCARS = 6;
 
   let mounted = false;
   let rootEl = null;
@@ -67,6 +69,97 @@ const StandeeStage = (() => {
   const stageParticles = []; // live physics particles for Hadoken/Metsu charge, flight, muzzle, and detonation
   const MAX_STAGE_PARTICLES = 420;
 
+  // 3-layer Finisher & Stage Summon state (strictly inside #standee-stage-root z-index 50)
+  let superfreezeSeq = null; // { pid, charKey, cardName, accent, elapsed, duration, freezeRemaining }
+  const superfreezeFiredThisStrike = { p1: false, p2: false };
+  let impactFrameTimer = 0; // 32ms stark flash strictly on Ultra or Confirmed Lethal contact
+  let impactFrameColor = '#ffffff';
+  const activeSummons = []; // { summonKey, pid, defPid, startX, targetX, groundY, height, facingSign, elapsed, duration }
+  const battleScars = []; // pre-allocated fixed MAX_BATTLE_SCARS (6) ring buffer
+  let battleScarHead = 0;
+  for (let _i = 0; _i < MAX_BATTLE_SCARS; _i++) {
+    battleScars.push({ active: false, kind: 'scorch', x: 0, groundY: 0, width: 90, color: '#ff4d2e', elapsed: 0, duration: 9.0 });
+  }
+  const popoutImgCache = new Map();
+
+  function getPopoutImage(charKey) {
+    if (!charKey || typeof FIGHTER_POPOUTS === 'undefined' || !FIGHTER_POPOUTS) return null;
+    const entry = FIGHTER_POPOUTS[charKey];
+    if (!entry || (!entry.overhang && !entry.base)) return null;
+    if (popoutImgCache.has(charKey)) {
+      const cached = popoutImgCache.get(charKey);
+      return cached && cached.complete && cached.naturalWidth > 0 ? cached : null;
+    }
+    if (typeof Image === 'undefined') return null;
+    const img = new Image();
+    img.decoding = 'async';
+    const raw = entry.overhang || entry.base;
+    img.src = (typeof withPortraitRev === 'function') ? withPortraitRev(raw) : raw;
+    popoutImgCache.set(charKey, img);
+    return img.complete && img.naturalWidth > 0 ? img : null;
+  }
+
+  function addBattleScar(x, groundY, kind = 'scorch', color = '#ff4d2e', width = 104) {
+    const slot = battleScars[battleScarHead % MAX_BATTLE_SCARS];
+    battleScarHead = (battleScarHead + 1) % MAX_BATTLE_SCARS;
+    slot.active = true;
+    slot.kind = kind || 'scorch';
+    slot.x = x;
+    slot.groundY = groundY;
+    slot.width = width;
+    slot.color = color || '#ff4d2e';
+    slot.elapsed = 0;
+    slot.duration = 9.0;
+  }
+
+  function clearBattleScars() {
+    for (let i = 0; i < MAX_BATTLE_SCARS; i++) {
+      battleScars[i].active = false;
+      battleScars[i].elapsed = 0;
+    }
+  }
+
+  function triggerSuperfreeze(pid, charKey, sfSpec) {
+    if (!sfSpec || superfreezeFiredThisStrike[pid]) return;
+    superfreezeFiredThisStrike[pid] = true;
+    const reduced = isReducedMotion();
+    superfreezeSeq = {
+      pid,
+      charKey,
+      cardName: sfSpec.cardName || 'ULTRA',
+      accent: sfSpec.accent || '#fde047',
+      elapsed: 0,
+      duration: reduced ? 0.24 : 0.42,
+      freezeRemaining: reduced ? 0 : 0.26,
+    };
+    getPopoutImage(charKey);
+  }
+
+  function spawnStageSummon(pid, defPid, summonKey, durationSec = 0.92) {
+    if (!summonKey || typeof getStageSummonSpec !== 'function') return;
+    const spec = getStageSummonSpec(summonKey);
+    if (!spec) return;
+    const att = fighters[pid];
+    const def = fighters[defPid];
+    if (!att || !att.active) return;
+    if (typeof StandeeAssets !== 'undefined' && StandeeAssets.ensureSummonLoaded) {
+      StandeeAssets.ensureSummonLoaded(summonKey);
+    }
+    activeSummons.push({
+      summonKey,
+      spec,
+      pid,
+      defPid,
+      startX: att.x,
+      targetX: (def && def.active) ? def.x : (att.x + att.facingSign * 260),
+      groundY: att.groundY,
+      height: att.height,
+      facingSign: att.facingSign,
+      elapsed: 0,
+      duration: Math.max(0.45, durationSec),
+    });
+  }
+
   const fighters = {
     p1: createFighterRuntime('p1'),
     p2: createFighterRuntime('p2'),
@@ -89,6 +182,12 @@ const StandeeStage = (() => {
     hopOffsetY: 0,
     wholeRotRad: 0,
     pivotHRatio: 0.38,
+    torsoTorqueRad: 0,
+    weaponRig: null,
+    verletZone: null,
+    verletDeltaX: 0,
+    verletDeltaY: 0,
+    _skipWeaponRig: false,
   };
 
   function createFighterRuntime(pid) {
@@ -154,6 +253,26 @@ const StandeeStage = (() => {
       cammyCrossUpFlashTimer: 0,
       lastSideSwapped: false,
       activeFrameKey: 'idle',
+      prevFrameKey: 'idle',
+      smearTimer: 0,
+      smearDuration: 0.024,
+      smearFromX: 0,
+      smearFromY: 0,
+      smearToX: 0,
+      smearToY: 0,
+      verletStrip: (typeof StandeeRigMath !== 'undefined' && StandeeRigMath.createVerletStrip)
+        ? StandeeRigMath.createVerletStrip(3)
+        : null,
+      trailBuf: (typeof Float32Array !== 'undefined') ? new Float32Array(TRAIL_SAMPLES * 4) : null,
+      trailHead: 0,
+      trailCount: 0,
+      life: 30,
+      boostArchetypes: [],
+      hoverShift: { dx: 0, dy: 0, socket: null, glintTimer: 0 },
+      exGhostTimer: 0,
+      critRingTimer: 0,
+      isAttackerInHitstop: false,
+      hitstopDirX: 1,
       zPriority: pid === 'p1' ? 2 : 2,
     };
   }
@@ -564,6 +683,8 @@ const StandeeStage = (() => {
       f.choreoElapsed = (choreo.holdAtU != null) ? (choreo.holdAtU * f.choreoDuration) : 0;
       f.choreoTargetDistPx = distPx;
       f.wildSwingHazard = !!choreo.wildSwingHazard;
+      f.isAttackerInHitstop = choreo.phase === 'hit_attack';
+      if (!choreo.weaponTrail) f.trailCount = 0;
     }
     if (choreo.springPreset && typeof StandeeRigMath !== 'undefined') {
       const sp = choreo.springPreset;
@@ -640,6 +761,48 @@ const StandeeStage = (() => {
     }
   }
 
+  const _wrGripUv = { normX: 0.5, h: 0.5 };
+  const _wrTipUv = { normX: 0.5, h: 0.5 };
+  const _wrPommelUv = { normX: 0.5, h: 0.5 };
+  const _wrCfg = { gripUv: _wrGripUv, tipUv: _wrTipUv, pommelUv: null, radiusUv: 0.16 };
+
+  function resolveActiveWeaponRig(spec, frameSpec) {
+    const wr = spec && spec.weaponRig;
+    const uv = frameSpec && frameSpec.uvSockets;
+    if (!wr || !uv) return null;
+    const g = uv[wr.gripSocket || 'weaponGrip'];
+    const t = uv[wr.tipSocket || 'weaponTip'];
+    if (!g || !t) return null;
+    _wrGripUv.normX = g.normX; _wrGripUv.h = g.h;
+    _wrTipUv.normX = t.normX; _wrTipUv.h = t.h;
+    const pom = wr.pommelSocket ? uv[wr.pommelSocket] : null;
+    if (pom) {
+      _wrPommelUv.normX = pom.normX; _wrPommelUv.h = pom.h;
+      _wrCfg.pommelUv = _wrPommelUv;
+    } else {
+      _wrCfg.pommelUv = null;
+    }
+    _wrCfg.radiusUv = wr.radiusUv || 0.16;
+    return _wrCfg;
+  }
+
+  const _sizeOut = { width: 120, height: 180 };
+
+  function resolveActiveFrameSize(f, frameKey, out = null) {
+    const target = out || _sizeOut;
+    const spec = (typeof getStandeeSpec === 'function') ? getStandeeSpec(f.charKey) : null;
+    if (typeof StandeeRigMath !== 'undefined' && StandeeRigMath.resolveFrameRenderSize) {
+      return StandeeRigMath.resolveFrameRenderSize(f.charKey, frameKey, f.height, spec ? spec.aspectRatio : (896 / 1200), target);
+    }
+    target.width = f.width;
+    target.height = f.height;
+    return target;
+  }
+
+  function resolveActiveFrameWidth(f, frameKey) {
+    return resolveActiveFrameSize(f, frameKey, _sizeOut).width;
+  }
+
   function getFighterSocketPoint(f, socketName, preferredFrameKey = null, fallbackFn = null) {
     if (!f || !f.active) return { x: 0, y: 0 };
     const frameKey = preferredFrameKey || getFighterActiveFrameKey(f);
@@ -659,8 +822,9 @@ const StandeeStage = (() => {
           : null;
         _meshParams.anchorXRatio = cal ? cal.anchorXRatio : 0.5;
         _meshParams.footBottomRatio = cal ? cal.footBottomRatio : 0.98;
-        _meshParams.width = f.width;
-        _meshParams.height = f.height;
+        const _fsz = resolveActiveFrameSize(f, frameKey, _sizeOut);
+        _meshParams.width = _fsz.width;
+        _meshParams.height = _fsz.height;
         _meshParams.anchorX = f.x + lungeOffsetX;
         _meshParams.groundY = f.groundY;
         _meshParams.facingScale = f.facingSign;
@@ -1541,13 +1705,15 @@ const StandeeStage = (() => {
   function spawnAfterimage(f, alpha, tintHex) {
     if (!f || !f.active || afterimages.length >= 24) return;
     const spinState = computeCurrentSpinState(f);
+    const activeFk = getFighterActiveFrameKey(f);
+    const aiSz = resolveActiveFrameSize(f, activeFk, { width: f.width, height: f.height });
     afterimages.push({
       charKey: f.charKey,
-      frameKey: getFighterActiveFrameKey(f),
+      frameKey: activeFk,
       x: f.x + computeFighterLungeOffsetX(f),
       groundY: f.groundY,
-      width: f.width,
-      height: f.height,
+      width: aiSz.width,
+      height: aiSz.height,
       facingSign: f.facingSign * spinState.horizSpinScaleX,
       scaleX: f.spring.scaleX,
       scaleY: f.spring.scaleY,
@@ -1707,6 +1873,15 @@ const StandeeStage = (() => {
       f.active = true;
       f.exceeded = !!(playerObj && playerObj.exceeded);
       const boostsArr = (playerObj && Array.isArray(playerObj.boostsInPlay)) ? playerObj.boostsInPlay : [];
+      f.life = (playerObj && typeof playerObj.life === 'number') ? playerObj.life : 30;
+      f.boostArchetypes.length = 0;
+      for (let bi = 0; bi < boostsArr.length; bi++) {
+        const bk = (boostsArr[bi] && boostsArr[bi].card && boostsArr[bi].card.key) ? String(boostsArr[bi].card.key) : '';
+        if (bk === 'tyris_flame_ward') f.boostArchetypes.push('ward');
+        else if (bk === 'tyris_magic_potion') f.boostArchetypes.push('potion');
+        else if (bk === 'tyris_amazon_saber') f.boostArchetypes.push('weapon');
+        else if (bk) f.boostArchetypes.push('generic');
+      }
       f.activeBoostCount = boostsArr.length;
       if (boostsArr.length > 0) {
         const lastB = boostsArr[boostsArr.length - 1];
@@ -1715,6 +1890,7 @@ const StandeeStage = (() => {
         f.activeBoostLabel = '';
       }
       f.domAnchor = anchor;
+      f.shadowEl = tok.querySelector('.standee-shadow');
       f.height = Math.max(48, rect.height || 180);
       f.width = f.height * (spec.aspectRatio || (1024 / 1536));
       const footShiftPx = f.height * ((spec.footOffsetPct || 0) / 100);
@@ -1837,6 +2013,8 @@ const StandeeStage = (() => {
       const firstStep = si.timeline[0];
       strikeSpaces.p1 = firstStep.p1Pos;
       strikeSpaces.p2 = firstStep.p2Pos;
+      superfreezeFiredThisStrike.p1 = false;
+      superfreezeFiredThisStrike.p2 = false;
       dimmerTarget = isReducedMotion() ? 0 : 0.48;
       clashSparkTimer = isReducedMotion() ? 0 : 0.42;
       syncDomMetrics();
@@ -1873,6 +2051,9 @@ const StandeeStage = (() => {
         f.zPriority = pid === firstId ? 4 : 3;
         startChoreography(f, choreo);
         if (choreo.vfx) spawnStageVfx(pid, choreo.vfx);
+        if (side && side.isEX && !isReducedMotion()) {
+          f.exGhostTimer = 0.34;
+        }
       }
     });
 
@@ -1901,12 +2082,13 @@ const StandeeStage = (() => {
           const movedSpace = prevSpace != null && curSpace != null && prevSpace !== curSpace;
           const nextX = spaceToX(pid, curSpace, strikeSpaces.p1, strikeSpaces.p2);
           if (nextX != null && movedSpace) {
+            const repKind = (step.repositioned && step.repositioned.targetId === pid) ? step.repositioned.kind : null;
             f.startX = f.x;
             f.targetX = nextX;
             f.moveElapsed = 0;
-            f.moveDuration = step.phase === 'after' ? 0.38 : 0.32;
+            f.moveDuration = repKind === 'throw' ? 0.42 : (step.phase === 'after' ? 0.38 : 0.32);
             f.moving = true;
-            f.moveKind = step.phase === 'after' ? 'retreat' : 'advance';
+            f.moveKind = repKind || (step.phase === 'after' ? 'retreat' : 'advance');
             anyMoving = true;
           }
         }
@@ -1974,8 +2156,13 @@ const StandeeStage = (() => {
             exceeded: att.exceeded,
             rangeSpaces: distSpaces,
             distanceToTargetPx: distPx,
+            cardStats: side && side.live ? { ...side.live, range: side.printed && side.printed.range } : null,
             reducedHitStop: isReducedMotion(),
           });
+          if (side && side.cardType === 'ultra' && !superfreezeFiredThisStrike[actorId]) {
+            const ultraCheck = resolveStandeeChoreography(att.charKey, side.cardKey, 'hit_attack', { exceeded: att.exceeded, reducedHitStop: isReducedMotion() });
+            if (ultraCheck && ultraCheck.superfreeze) triggerSuperfreeze(actorId, att.charKey, ultraCheck.superfreeze);
+          }
           startChoreography(att, choreo, { distanceToTargetPx: distPx });
           if (choreo.vfx) spawnStageVfx(actorId, choreo.vfx);
         }
@@ -1988,8 +2175,13 @@ const StandeeStage = (() => {
           exceeded: att.exceeded,
           rangeSpaces: distSpaces,
           distanceToTargetPx: distPx,
+          cardStats: side && side.live ? { ...side.live, range: side.printed && side.printed.range } : null,
           reducedHitStop: isReducedMotion(),
         });
+        if (side && side.cardType === 'ultra' && !superfreezeFiredThisStrike[actorId]) {
+          const ultraCheck = resolveStandeeChoreography(att.charKey, side.cardKey, 'hit_attack', { exceeded: att.exceeded, reducedHitStop: isReducedMotion() });
+          if (ultraCheck && ultraCheck.superfreeze) triggerSuperfreeze(actorId, att.charKey, ultraCheck.superfreeze);
+        }
         startChoreography(att, choreo, { distanceToTargetPx: distPx });
         if (choreo.vfx) spawnStageVfx(actorId, choreo.vfx, defId);
         if (choreo.projectile) spawnProjectile(actorId, defId, side && side.cardKey, choreo);
@@ -2018,6 +2210,11 @@ const StandeeStage = (() => {
         for (const pid of ['p1', 'p2']) {
           const f = fighters[pid];
           if (!f) continue;
+          const sideC = si.sides && si.sides[pid];
+          if (f.active && sideC && sideC.live && sideC.live.gainAdvantage) {
+            const clCh = resolveStandeeChoreography(f.charKey, sideC.cardKey, 'cleanup', { cardStats: sideC.live, reducedHitStop: isReducedMotion() });
+            if (clCh && clCh.vfx) spawnStageVfx(pid, clCh.vfx);
+          }
           if (f.choreo && f.choreo.phase === 'reveal') {
             f.choreo = null;
             f.choreoElapsed = 0;
@@ -2046,14 +2243,25 @@ const StandeeStage = (() => {
       const triggerDefendRecoil = () => {
         if (!def || !def.active) return;
         def.zPriority = 3;
+        const attIz = (typeof inferImpactZone === 'function') ? inferImpactZone(attSide && attSide.cardKey) : 'mid';
+        const defStunned = payload.stunned !== undefined ? !!payload.stunned : !!payload.guardBroken;
         const defChoreo = resolveStandeeChoreography(def.charKey, defSide && defSide.cardKey, 'hit_defend', {
           damageDealt: payload.damage || 0,
-          effectiveArmor: defSide && defSide.effectiveStats ? (defSide.effectiveStats.armor || 0) : 0,
-          effectiveGuard: defSide && defSide.effectiveStats ? (defSide.effectiveStats.guard || 0) : 0,
+          effectiveArmor: (payload.effectiveArmor != null) ? payload.effectiveArmor : (defSide && defSide.live ? (defSide.live.arm || 0) : 0),
+          effectiveGuard: (payload.effectiveGuard != null) ? payload.effectiveGuard : (defSide && defSide.live ? (defSide.live.grd || 0) : 0),
           guardBroken: !!payload.guardBroken,
+          stunned: defStunned,
+          impactZone: attIz,
+          attackerCardKey: attSide && attSide.cardKey,
+          attackerIgnoreArmor: !!(attSide && attSide.live && attSide.live.ignoreArmor),
+          attackerIgnoreGuard: !!(attSide && attSide.live && attSide.live.ignoreGuard),
+          repositioned: payload.repositioned || null,
+          wallSlammed: payload.wallSlammed || null,
+          cardStats: defSide && defSide.live ? { ...defSide.live, range: defSide.printed && defSide.printed.range } : null,
           exceeded: def.exceeded,
           reducedHitStop: isReducedMotion(),
         });
+        def.hitstopDirX = (att && att.active && def.x < att.x) ? -1 : 1;
         startChoreography(def, defChoreo);
         if (defChoreo.vfx) spawnStageVfx(defId, defChoreo.vfx);
       };
@@ -2069,8 +2277,26 @@ const StandeeStage = (() => {
           sideSwapped: !!att.lastSideSwapped,
           rangeSpaces: distSpaces,
           distanceToTargetPx: distPx,
+          cardStats: attSide && attSide.live ? { ...attSide.live, range: attSide.printed && attSide.printed.range } : null,
           reducedHitStop: isReducedMotion(),
         });
+        if (attChoreo.superfreeze && !superfreezeFiredThisStrike[attId]) {
+          triggerSuperfreeze(attId, att.charKey, attChoreo.superfreeze);
+        }
+        if (attChoreo.stageSummon) {
+          spawnStageSummon(attId, defId, attChoreo.stageSummon, attChoreo.durationSec || 0.92);
+        }
+        if (attChoreo.battleScar && def && def.active) {
+          addBattleScar(def.x, def.groundY, attChoreo.battleScar.kind || 'scorch', attChoreo.battleScar.color || '#ff4d2e', 112);
+        }
+        if (!isReducedMotion() && (payload.confirmedLethal || (attSide && attSide.cardType === 'ultra'))) {
+          impactFrameTimer = 0.032;
+          impactFrameColor = (attChoreo.superfreeze && attChoreo.superfreeze.accent) || '#ffffff';
+        }
+        if (payload.criticalPaid && !isReducedMotion()) {
+          att.critRingTimer = 0.24;
+          spawnStageVfx(attId, { type: 'critical_cross_flare', color: '#fde047', accent: '#ffffff' });
+        }
         startChoreography(att, attChoreo, { distanceToTargetPx: distPx });
         if (attChoreo.projectile) {
           deferDefendUntilProjectile = !isReducedMotion() && !attChoreo.projectile.whiff;
@@ -2135,12 +2361,60 @@ const StandeeStage = (() => {
       syncDomMetrics();
     });
 
-    EventBus.on('OnStrikePlaybackEnd', () => {
+    EventBus.on('OnCardHoverStart', (payload) => {
+      if (inStrikePlayback) return;
+      const p1 = fighters.p1;
+      if (!p1 || !p1.active) return;
+      const card = payload && payload.card;
+      const k = card && card.key ? String(card.key).replace(/^gg_/, '') : '';
+      p1.hoverShift.dx = k === 'focus' ? -3 : (k === 'sweep' ? 2 : 3);
+      p1.hoverShift.dy = k === 'sweep' ? 4 : (k === 'focus' ? 2 : 0);
+      p1.hoverShift.socket = (p1.charKey === 'tyris') ? 'weaponTip' : (k === 'sweep' ? 'leadFoot' : 'leadHand');
+      p1.hoverShift.glintTimer = 0.45;
+    });
+
+    EventBus.on('OnCardHoverEnd', () => {
+      const p1 = fighters.p1;
+      if (!p1) return;
+      p1.hoverShift.dx = 0;
+      p1.hoverShift.dy = 0;
+      p1.hoverShift.socket = null;
+      p1.hoverShift.glintTimer = 0;
+    });
+
+    EventBus.on('OnToggleCriticalPreview', () => {
+      if (inStrikePlayback || !fighters.p1 || !fighters.p1.active) return;
+      fighters.p1.critRingTimer = 0.36;
+    });
+
+    EventBus.on('OnToggleEXMode', () => {
+      if (inStrikePlayback || !fighters.p1 || !fighters.p1.active || isReducedMotion()) return;
+      fighters.p1.exGhostTimer = 0.28;
+    });
+
+    EventBus.on('OnForcePitched', (payload) => {
+      if (!payload || payload.playerId !== 'p1' || !fighters.p1 || !fighters.p1.active) return;
+      spawnStageVfx('p1', { type: 'initiative_ring', color: '#fde047', accent: '#ffffff' });
+    });
+
+    EventBus.on('OnStrikePlaybackEnd', (payload) => {
       inStrikePlayback = false;
       strikeSpaces.p1 = null;
       strikeSpaces.p2 = null;
       dimmerTarget = 0;
       clashSparkTimer = 0;
+      superfreezeFiredThisStrike.p1 = false;
+      superfreezeFiredThisStrike.p2 = false;
+      if (payload && payload.skipped) {
+        superfreezeSeq = null;
+        impactFrameTimer = 0;
+        activeSummons.length = 0;
+        clearBattleScars();
+        for (const pid of ['p1', 'p2']) {
+          fighters[pid].trailCount = 0;
+          fighters[pid].smearTimer = 0;
+        }
+      }
       for (const pid of ['p1', 'p2']) {
         const f = fighters[pid];
         if (!f) continue;
@@ -2341,14 +2615,24 @@ const StandeeStage = (() => {
       }
     }
 
+    // Low-Life (Life <= 5) idle kinematic tension (disabled during active attack poses & reducedHitStop)
+    const isLowLifeIdle = (!f.choreo || f.choreo.poseKind === 'idle' || f.choreo.poseKind === 'exceed_idle') && f.life > 0 && f.life <= 5 && !isReducedMotion();
+    const llAmpMul = isLowLifeIdle ? 1.35 : 1.0;
+    const llFreqMul = isLowLifeIdle ? 0.85 : 1.0;
+    const llBreath = isLowLifeIdle ? Math.sin(stageClockSec * Math.PI * 2 * freq * llFreqMul + phaseOff) : breath;
+
     // Subtle idle breathing (feet knot[0] stays strictly 0)
-    knots[1].dy += breath * 1.4;
-    knots[2].dy += breath * 2.2;
-    knots[2].dx += breath2 * lean;
-    knots[2].scaleX *= (1 + breath * amp);
-    knots[3].dy += breath * 2.8;
-    knots[3].dx += breath2 * lean * 1.2;
+    knots[1].dy += llBreath * 1.4 * llAmpMul;
+    knots[2].dy += llBreath * 2.2 * llAmpMul + (isLowLifeIdle ? 1.5 : 0);
+    knots[2].dx += breath2 * lean + (isLowLifeIdle ? 3.0 : 0) + (!inStrikePlayback ? f.hoverShift.dx : 0);
+    knots[2].scaleX *= (1 + llBreath * amp * llAmpMul);
+    knots[3].dy += llBreath * 2.8 * llAmpMul + (!inStrikePlayback ? f.hoverShift.dy : 0);
+    knots[3].dx += breath2 * lean * 1.2 + (isLowLifeIdle ? 2.5 : 0);
     knots[3].rotRad += breath2 * 0.012;
+    if (f.exGhostTimer > 0) f.exGhostTimer = Math.max(0, f.exGhostTimer - dt);
+    if (f.critRingTimer > 0) f.critRingTimer = Math.max(0, f.critRingTimer - dt);
+    if (f.smearTimer > 0) f.smearTimer = Math.max(0, f.smearTimer - dt);
+    if (f.hoverShift.glintTimer > 0) f.hoverShift.glintTimer = Math.max(0, f.hoverShift.glintTimer - dt);
 
     if (f.choreo) {
       const rawU = f.choreoDuration > 0 ? Math.min(1, f.choreoElapsed / f.choreoDuration) : 1;
@@ -2396,13 +2680,58 @@ const StandeeStage = (() => {
         knots[k].scaleX *= (1 + ((srcKnot.scaleX != null ? srcKnot.scaleX : 1) - 1) * aEnv);
       }
     }
-    f.activeFrameKey = getFighterActiveFrameKey(f);
+    const nextFk = getFighterActiveFrameKey(f);
+    if (nextFk !== f.prevFrameKey) {
+      if (!isReducedMotion() && f.choreo && (f.choreo.phase === 'hit_attack' || f.choreo.phase === 'before')) {
+        const oldPt = getFighterSocketPoint(f, f.charKey === 'tyris' ? 'weaponTip' : 'leadHand', f.prevFrameKey);
+        const newPt = getFighterSocketPoint(f, f.charKey === 'tyris' ? 'weaponTip' : 'leadHand', nextFk);
+        f.smearFromX = oldPt.x;
+        f.smearFromY = oldPt.y;
+        f.smearToX = newPt.x;
+        f.smearToY = newPt.y;
+        f.smearTimer = f.smearDuration;
+      }
+      f.prevFrameKey = nextFk;
+    }
+    f.activeFrameKey = nextFk;
+
+    // Altitude-coupled DOM .standee-shadow scaling & alpha (Pillar 6.1)
+    if (f.shadowEl && typeof StandeeRigMath !== 'undefined' && StandeeRigMath.computeAltitudeShadow) {
+      const alt = Math.max(0, -computeCurrentHopY(f));
+      const altStats = StandeeRigMath.computeAltitudeShadow(alt);
+      f.shadowEl.style.transform = 'translateX(-50%) scale(' + altStats.shadowScale.toFixed(3) + ')';
+      f.shadowEl.style.opacity = altStats.shadowAlpha.toFixed(3);
+    }
+
+    // Step 3-node zero-GC Verlet strip (paused during hitstop)
+    if (f.verletStrip && typeof StandeeRigMath !== 'undefined' && StandeeRigMath.stepVerletStrip) {
+      const headPt = getFighterSocketPoint(f, 'head', nextFk);
+      StandeeRigMath.stepVerletStrip(f.verletStrip, headPt.x, headPt.y, f.vx, 0, f.facingSign, dt, 180, 0.72, f.hitstopRemaining);
+    }
+
+    // Zero-GC circular weapon ribbon trail buffer (TRAIL_SAMPLES = 8, paused during hitstop)
+    if (f.trailBuf && f.choreo && f.choreo.weaponTrail && f.hitstopRemaining <= 0) {
+      const gPt = getFighterSocketPoint(f, 'weaponGrip', nextFk);
+      const tPt = getFighterSocketPoint(f, 'weaponTip', nextFk);
+      const off = f.trailHead * 4;
+      f.trailBuf[off] = gPt.x;
+      f.trailBuf[off + 1] = gPt.y;
+      f.trailBuf[off + 2] = tPt.x;
+      f.trailBuf[off + 3] = tPt.y;
+      f.trailHead = (f.trailHead + 1) % TRAIL_SAMPLES;
+      if (f.trailCount < TRAIL_SAMPLES) f.trailCount++;
+    } else if (!f.choreo || !f.choreo.weaponTrail) {
+      f.trailCount = 0;
+    }
   }
 
   function computeFighterLungeOffsetX(f) {
     if (!f.choreo || !f.choreoDuration || f.choreoDuration <= 0) return 0;
     const rawU = Math.min(1, f.choreoElapsed / f.choreoDuration);
     const u = (f.hitstopRemaining > 0 && f.pendingHitstopSec <= 0 && f.choreo.phase === 'hit_attack' && rawU < 0.05) ? Math.max(0.28, rawU) : rawU;
+    if (f.choreo.isCaster || (f.choreo.lungePx || 0) <= 0) {
+      return (f.choreo.lungePx || 0) * Math.sin(Math.min(1, u * 1.35) * Math.PI) * f.facingSign;
+    }
     if (f.choreo.dynamicLunge && typeof StandeeRigMath !== 'undefined' && StandeeRigMath.computeDynamicLungeOffset) {
       const isProj = !!f.choreo.projectile;
       const isWhiff = f.choreo.clipMode === 'whiff_3clip';
@@ -2413,13 +2742,15 @@ const StandeeStage = (() => {
         const liveSpaceW = (sp0 && sp1 && Math.abs(sp1.cx - sp0.cx) > 30)
           ? Math.abs(sp1.cx - sp0.cx)
           : (sp0 && sp0.width > 30 ? sp0.width : 145);
+        const activeFk = getFighterActiveFrameKey(f);
+        const realW = resolveActiveFrameSize(f, activeFk, _sizeOut).width || f.width || 148;
         slideReach = {
           ...slideReach,
-          fighterWidthPx: f.width || 148,
+          fighterWidthPx: realW,
           spaceWidthPx: liveSpaceW,
         };
       }
-      const dist = StandeeRigMath.computeDynamicLungeOffset(u, f.choreo.lungePx || 0, f.choreoTargetDistPx || 0, isProj, isWhiff, slideReach);
+      const dist = StandeeRigMath.computeDynamicLungeOffset(u, f.choreo.lungePx || 0, f.choreoTargetDistPx || 0, isProj, isWhiff, slideReach, { hitstopTriggerU: f.choreo.hitstopTriggerU });
       return dist * f.facingSign;
     }
     if (f.choreo.lungePx) {
@@ -2451,28 +2782,53 @@ const StandeeStage = (() => {
 
     const lungeOffsetX = computeFighterLungeOffsetX(f);
 
+    // Asymmetric Sakurai Hitstop + pre-impact heavy microTremorPx (spd 0-2)
     let shudderX = 0;
-    if (f.hitstopRemaining > 0 && f.shudderHz > 0) {
-      shudderX = Math.sin(stageClockSec * Math.PI * 2 * 38) * 5.0;
-    } else if (f.shudderRemaining > 0 && f.shudderHz > 0) {
-      const dec = Math.exp(-4 * (0.45 - Math.min(0.45, f.shudderRemaining)));
-      shudderX = Math.sin(stageClockSec * Math.PI * 2 * f.shudderHz) * 4.5 * dec;
+    if (!isReducedMotion()) {
+      if (f.hitstopRemaining > 0 && !f.isAttackerInHitstop) {
+        shudderX = Math.sin(stageClockSec * Math.PI * 2 * 38) * 5.0 * (f.hitstopDirX || 1);
+      } else if (f.shudderRemaining > 0 && f.shudderHz > 0 && !f.isAttackerInHitstop) {
+        const dec = Math.exp(-4 * (0.45 - Math.min(0.45, f.shudderRemaining)));
+        shudderX = Math.sin(stageClockSec * Math.PI * 2 * f.shudderHz) * 4.5 * dec;
+      } else if (f.choreo && f.choreo.microTremorPx > 0 && f.choreoDuration > 0 && (f.choreoElapsed / f.choreoDuration) < (f.choreo.hitstopTriggerU || 0.24)) {
+        shudderX = Math.sin(stageClockSec * Math.PI * 2 * 24) * f.choreo.microTremorPx;
+      }
     }
 
     const wholeRotRad = spinState.wholeRotRad;
+    const spec = (typeof getStandeeSpec === 'function') ? getStandeeSpec(f.charKey) : null;
+    const frameSpec = (typeof getStandeeFrameSpec === 'function') ? getStandeeFrameSpec(f.charKey, frameKey) : null;
+    const altStats = (typeof StandeeRigMath !== 'undefined' && StandeeRigMath.computeAltitudeShadow)
+      ? StandeeRigMath.computeAltitudeShadow(Math.max(0, -hopY))
+      : { shadowScale: 1, shadowAlpha: 1, reflectionAlpha: 0.20 };
 
     _meshParams.anchorXRatio = cal ? cal.anchorXRatio : 0.5;
     _meshParams.footBottomRatio = cal ? cal.footBottomRatio : 0.98;
-    _meshParams.width = f.width;
-    _meshParams.height = f.height;
+    const _meshSz = resolveActiveFrameSize(f, frameKey, _sizeOut);
+    _meshParams.width = _meshSz.width;
+    _meshParams.height = _meshSz.height;
     _meshParams.anchorX = f.x + lungeOffsetX + shudderX;
     _meshParams.groundY = f.groundY;
     _meshParams.facingScale = facingScale;
     _meshParams.spring = f.spring;
     _meshParams.hopOffsetY = isReflection ? -hopY * 0.32 : hopY;
     _meshParams.wholeRotRad = isReflection ? -wholeRotRad : wholeRotRad;
+    _meshParams.torsoTorqueRad = (f.choreo && f.choreo.torsoTorqueRad) ? f.choreo.torsoTorqueRad : 0;
+    _meshParams.weaponRig = (!isReflection) ? resolveActiveWeaponRig(spec, frameSpec) : null;
+    if (!isReflection && spec && spec.verletZone && f.verletStrip && f.verletStrip.nodes.length >= 3) {
+      const n0 = f.verletStrip.nodes[0];
+      const n2 = f.verletStrip.nodes[2];
+      const maxOff = spec.verletZone.maxOffsetPx || 12;
+      _meshParams.verletZone = spec.verletZone;
+      _meshParams.verletDeltaX = StandeeRigMath.clamp((n2.x - n0.x) * 0.55, -maxOff, maxOff);
+      _meshParams.verletDeltaY = StandeeRigMath.clamp((n2.y - n0.y) * 0.35, -maxOff * 0.6, maxOff * 0.6);
+    } else {
+      _meshParams.verletZone = null;
+      _meshParams.verletDeltaX = 0;
+      _meshParams.verletDeltaY = 0;
+    }
 
-    const baseAlpha = isReflection ? 0.20 : 1.0;
+    const baseAlpha = isReflection ? altStats.reflectionAlpha : 1.0;
 
     let ptr = 0;
     for (let r = 0; r < VERTEX_ROWS; r++) {
@@ -2809,6 +3165,299 @@ const StandeeStage = (() => {
       grad.addColorStop(1, `rgba(4, 6, 14, ${dimmerAlpha.toFixed(3)})`);
       c.fillStyle = grad;
       c.fillRect(0, 0, viewportW, viewportH);
+    }
+
+    // Layer A: Fading Battle Scars (capped 6-slot ring buffer, beneath fighters on #standee-stage-root)
+    for (let si = 0; si < MAX_BATTLE_SCARS; si++) {
+      const sc = battleScars[si];
+      if (!sc.active) continue;
+      sc.elapsed += dt;
+      if (sc.elapsed >= sc.duration) { sc.active = false; continue; }
+      const st = sc.elapsed / sc.duration;
+      const sa = Math.max(0, 1 - st * st);
+      c.save();
+      c.globalAlpha = sa * 0.58;
+      const grad = c.createRadialGradient(sc.x, sc.groundY - 2, 4, sc.x, sc.groundY - 2, sc.width * 0.55);
+      grad.addColorStop(0, 'rgba(15, 10, 8, 0.92)');
+      grad.addColorStop(0.55, sc.color);
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = grad;
+      c.beginPath();
+      c.ellipse(sc.x, sc.groundY - 2, sc.width * 0.55, 14, 0, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+    }
+
+    // Layer B: Painted Stage Summons (e.g. Tyris Great Fire Dragon, Red Dragon Mount, Magic Potion)
+    for (let si = activeSummons.length - 1; si >= 0; si--) {
+      const sm = activeSummons[si];
+      sm.elapsed += dt;
+      if (sm.elapsed >= sm.duration) { activeSummons.splice(si, 1); continue; }
+      const u = Math.min(1, sm.elapsed / sm.duration);
+      const spec = sm.spec;
+      const img = (typeof StandeeAssets !== 'undefined' && StandeeAssets.getSummonSurface)
+        ? StandeeAssets.getSummonSurface(sm.summonKey)
+        : null;
+      const sAlpha = u < 0.14 ? (u / 0.14) : (u > 0.78 ? ((1 - u) / 0.22) : 1.0);
+      const cal = spec.calibration;
+      const aspect = (cal && cal.width > 0 && cal.height > 0) ? (cal.width / cal.height) : (16 / 9);
+      const drawW = sm.height * (spec.widthScale || 1.5);
+      const drawH = drawW / aspect;
+      let sx = sm.startX;
+      let sy = sm.groundY - drawH * 0.55;
+      if (spec.entryCurve === 'sky_descent') {
+        const drop = u < 0.24 ? (1 - Math.pow(1 - u / 0.24, 3)) : 1.0;
+        const arenaTop = boardBounds ? (boardBounds.top + 8) : Math.max(0, sm.groundY - 360);
+        sx = sm.startX - sm.facingSign * drawW * 0.08;
+        sy = Math.max(arenaTop + drawH * 0.44, sm.groundY - sm.height * 1.56 + drop * sm.height * 0.20);
+      } else if (spec.entryCurve === 'mount_rush') {
+        sx = sm.startX + (sm.targetX - sm.startX) * Math.min(1, u * 1.15);
+        sy = sm.groundY - drawH * 0.44 - Math.sin(u * Math.PI) * 18;
+      } else if (spec.entryCurve === 'behind_caster') {
+        sx = sm.startX - sm.facingSign * sm.height * 0.22;
+        sy = sm.groundY - sm.height * 0.65 - Math.sin(u * Math.PI) * 14;
+      }
+      if (img) {
+        c.save();
+        c.globalAlpha = Math.max(0, sAlpha * 0.96);
+        c.translate(sx, sy);
+        if (spec.mirrorWithFacing && sm.facingSign < 0) c.scale(-1, 1);
+        c.drawImage(img, -drawW * 0.5, -drawH * 0.5, drawW, drawH);
+        c.restore();
+      }
+      // Sinuous multi-layered inferno torrent + spiral eddies + impact cloud streaming from dragon mouth socket
+      if (sm.summonKey === 'tyris_fire_dragon' && u >= 0.14 && u <= 0.80) {
+        const mouthUv = (spec.uvSockets && spec.uvSockets.mouth) ? spec.uvSockets.mouth : { normX: 0.71, h: 0.56 };
+        const mx = sx + (mouthUv.normX - 0.5) * drawW * (spec.mirrorWithFacing ? sm.facingSign : 1);
+        const my = sy + ((1 - mouthUv.h) - 0.5) * drawH;
+        const tx = sm.targetX;
+        const ty = sm.groundY - sm.height * 0.38;
+        const reach = Math.min(1, (u - 0.14) / 0.18);
+        const ex = mx + (tx - mx) * reach;
+        const ey = my + (ty - my) * reach;
+        const dx = ex - mx;
+        const dy = ey - my;
+        const dist = Math.max(40, Math.hypot(dx, dy));
+        const ang = Math.atan2(dy, dx);
+        const grow = Math.min(1, (u - 0.14) / 0.22);
+        const beamAlpha = Math.sin(((u - 0.14) / 0.66) * Math.PI);
+
+        c.save();
+        c.globalCompositeOperation = 'lighter';
+        c.translate(mx, my);
+        c.rotate(ang);
+        c.globalAlpha = Math.max(0, beamAlpha * 0.94);
+
+        const bGrad = c.createLinearGradient(0, 0, dist, 0);
+        bGrad.addColorStop(0, '#ffffff');
+        bGrad.addColorStop(0.18, '#fde047');
+        bGrad.addColorStop(0.54, 'rgba(249, 115, 22, 0.92)');
+        bGrad.addColorStop(0.88, 'rgba(220, 38, 38, 0.72)');
+        bGrad.addColorStop(1, 'rgba(185, 28, 28, 0)');
+        c.fillStyle = bGrad;
+        c.beginPath();
+        c.moveTo(0, -10);
+        c.bezierCurveTo(dist * 0.30, -24 - Math.sin(stageClockSec * 20) * 8, dist * 0.68, -60 * grow, dist, -46 * grow);
+        c.quadraticCurveTo(dist + 42 * grow, 0, dist, 46 * grow);
+        c.bezierCurveTo(dist * 0.68, 60 * grow, dist * 0.30, 24 + Math.cos(stageClockSec * 20) * 8, 0, 10);
+        c.closePath();
+        c.fill();
+
+        const coreGrad = c.createLinearGradient(0, 0, dist * 0.92, 0);
+        coreGrad.addColorStop(0, '#ffffff');
+        coreGrad.addColorStop(0.45, '#fef08a');
+        coreGrad.addColorStop(1, 'rgba(253, 224, 71, 0)');
+        c.fillStyle = coreGrad;
+        c.beginPath();
+        c.moveTo(0, -5);
+        c.quadraticCurveTo(dist * 0.45, -18 * grow, dist * 0.94, -12 * grow);
+        c.quadraticCurveTo(dist * 1.02, 0, dist * 0.94, 12 * grow);
+        c.quadraticCurveTo(dist * 0.45, 18 * grow, 0, 5);
+        c.closePath();
+        c.fill();
+
+        for (let w = 0; w < 5; w++) {
+          const frac = ((w / 5) + (u * 0.95)) % 1;
+          const wx = frac * dist;
+          const wr = (14 + frac * 38) * grow;
+          const eGrad = c.createRadialGradient(wx, 0, 2, wx, 0, wr);
+          eGrad.addColorStop(0, 'rgba(255, 251, 235, 0.78)');
+          eGrad.addColorStop(0.45, 'rgba(253, 224, 71, 0.58)');
+          eGrad.addColorStop(0.80, 'rgba(239, 68, 68, 0.32)');
+          eGrad.addColorStop(1, 'rgba(185, 28, 28, 0)');
+          c.fillStyle = eGrad;
+          c.beginPath();
+          c.arc(wx, Math.sin(w * 2.3 + stageClockSec * 18) * 10, wr, 0, Math.PI * 2);
+          c.fill();
+        }
+        c.restore();
+
+        // Defender multi-lobe inferno impact cloud
+        c.save();
+        c.globalCompositeOperation = 'lighter';
+        c.globalAlpha = Math.max(0, beamAlpha * 0.85);
+        const blastR = 60 + grow * 88;
+        const lobes = [
+          { ox: 0, oy: 0, r: blastR },
+          { ox: -34, oy: -22, r: blastR * 0.66 },
+          { ox: 36, oy: -18, r: blastR * 0.70 },
+          { ox: 10, oy: -42, r: blastR * 0.62 },
+        ];
+        for (const lb of lobes) {
+          const expGrad = c.createRadialGradient(tx + lb.ox, ty + lb.oy, 4, tx + lb.ox, ty + lb.oy, lb.r);
+          expGrad.addColorStop(0, '#fffbeb');
+          expGrad.addColorStop(0.30, '#fde047');
+          expGrad.addColorStop(0.68, 'rgba(249, 115, 22, 0.62)');
+          expGrad.addColorStop(1, 'rgba(185, 28, 28, 0)');
+          c.fillStyle = expGrad;
+          c.beginPath();
+          c.arc(tx + lb.ox, ty + lb.oy, lb.r, 0, Math.PI * 2);
+          c.fill();
+        }
+        c.restore();
+      }
+    }
+
+    // Layer C: Sustained Boost Archetype Tells, EX Twin-Ghosts, Critical Ring, Hover Glint, Smear Bridge & Zero-GC Sword Ribbon Trail
+    for (const f of activeList) {
+      if (!f.active) continue;
+      const vp = (typeof getStandeeVisualProfile === 'function') ? getStandeeVisualProfile(f.charKey) : { primary: '#e2e8f0', secondary: '#ffffff' };
+      // Subtle sustained Boost tells
+      for (let bi = 0; bi < f.boostArchetypes.length; bi++) {
+        const arch = f.boostArchetypes[bi];
+        c.save();
+        c.globalCompositeOperation = 'lighter';
+        if (arch === 'ward') {
+          const ang = stageClockSec * 1.6 + bi;
+          const wx = f.x + Math.cos(ang) * f.width * 0.42;
+          const wy = f.groundY - f.height * 0.56 + Math.sin(ang * 2) * 5;
+          c.strokeStyle = '#fb923c';
+          c.lineWidth = 2;
+          c.globalAlpha = 0.55;
+          c.beginPath();
+          c.moveTo(wx, wy - 7); c.lineTo(wx + 6, wy); c.lineTo(wx, wy + 7); c.lineTo(wx - 6, wy); c.closePath();
+          c.stroke();
+        } else if (arch === 'potion') {
+          const ph = (stageClockSec * 0.9 + bi * 0.35) % 1;
+          c.fillStyle = '#38bdf8';
+          c.globalAlpha = Math.sin(ph * Math.PI) * 0.6;
+          c.beginPath();
+          c.arc(f.x - f.facingSign * 14, f.groundY - f.height * (0.28 + ph * 0.56), 4, 0, Math.PI * 2);
+          c.fill();
+        } else if (arch === 'weapon') {
+          const wp = getFighterSocketPoint(f, 'weaponTip');
+          c.fillStyle = '#fde047';
+          c.globalAlpha = 0.35 + 0.25 * Math.sin(stageClockSec * 6.0);
+          c.beginPath();
+          c.arc(wp.x, wp.y, 6, 0, Math.PI * 2);
+          c.fill();
+        }
+        c.restore();
+      }
+      // Player-side hover socket glint & Critical ring pulse
+      if (!inStrikePlayback && f.hoverShift.glintTimer > 0 && f.hoverShift.socket) {
+        const sp = getFighterSocketPoint(f, f.hoverShift.socket);
+        c.save();
+        c.globalCompositeOperation = 'lighter';
+        c.strokeStyle = vp.secondary || '#ffffff';
+        c.globalAlpha = Math.min(0.65, f.hoverShift.glintTimer);
+        c.lineWidth = 2;
+        c.beginPath(); c.arc(sp.x, sp.y, 8, 0, Math.PI * 2); c.stroke();
+        c.restore();
+      }
+      if (f.critRingTimer > 0) {
+        c.save();
+        c.globalCompositeOperation = 'lighter';
+        c.strokeStyle = '#fde047';
+        c.lineWidth = 2.5;
+        c.globalAlpha = Math.min(0.85, f.critRingTimer * 2.5);
+        c.beginPath(); c.ellipse(f.x, f.groundY - 4, 48, 12, 0, 0, Math.PI * 2); c.stroke();
+        c.restore();
+      }
+      if (f.exGhostTimer > 0 && !isReducedMotion()) {
+        const off = 18 * Math.sin((f.exGhostTimer / 0.34) * Math.PI);
+        c.save();
+        c.globalCompositeOperation = 'lighter';
+        c.strokeStyle = vp.primary;
+        c.lineWidth = 2;
+        c.globalAlpha = Math.min(0.65, f.exGhostTimer * 2);
+        c.beginPath(); c.ellipse(f.x - off, f.groundY - f.height * 0.5, f.width * 0.34, f.height * 0.44, 0, 0, Math.PI * 2); c.stroke();
+        c.beginPath(); c.ellipse(f.x + off, f.groundY - f.height * 0.5, f.width * 0.34, f.height * 0.44, 0, 0, Math.PI * 2); c.stroke();
+        c.restore();
+      }
+      // 24ms directional smear bridge on crisp frame cuts
+      if (f.smearTimer > 0 && !isReducedMotion()) {
+        const smA = f.smearTimer / f.smearDuration;
+        c.save();
+        c.globalCompositeOperation = 'lighter';
+        c.strokeStyle = vp.secondary || '#ffffff';
+        c.lineWidth = 10 * smA;
+        c.globalAlpha = 0.55 * smA;
+        c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(f.smearFromX, f.smearFromY);
+        c.lineTo(f.smearToX, f.smearToY);
+        c.stroke();
+        c.restore();
+      }
+      // Startup keyword tells: Ignore Armor piercing diamond & Ignore Guard crimson crescent
+      if (f.choreo && f.choreo.phase === 'hit_attack' && (f.choreo.keywordIgnoreArmor || f.choreo.keywordIgnoreGuard) && f.choreoDuration > 0 && (f.choreoElapsed / f.choreoDuration) < 0.35) {
+        const kt = getFighterSocketPoint(f, f.charKey === 'tyris' ? 'weaponTip' : 'leadHand');
+        c.save();
+        c.globalCompositeOperation = 'lighter';
+        if (f.choreo.keywordIgnoreArmor) {
+          c.fillStyle = '#f97316';
+          c.globalAlpha = 0.85;
+          c.beginPath();
+          c.moveTo(kt.x, kt.y - 12); c.lineTo(kt.x + 9, kt.y); c.lineTo(kt.x, kt.y + 12); c.lineTo(kt.x - 9, kt.y);
+          c.closePath(); c.fill();
+        }
+        if (f.choreo.keywordIgnoreGuard) {
+          c.strokeStyle = '#dc2626';
+          c.lineWidth = 3.5;
+          c.globalAlpha = 0.85;
+          c.beginPath();
+          c.arc(kt.x, kt.y, 18, -Math.PI * 0.5, Math.PI * 0.5);
+          c.stroke();
+        }
+        c.restore();
+      }
+      // Zero-GC socket-driven weapon ribbon trail (TRAIL_SAMPLES = 8) with min perpendicular blade sheen
+      if (f.trailBuf && f.trailCount >= 2) {
+        c.save();
+        c.globalCompositeOperation = 'lighter';
+        for (let ti = 0; ti < f.trailCount - 1; ti++) {
+          const i0 = ((f.trailHead - f.trailCount + ti + TRAIL_SAMPLES * 2) % TRAIL_SAMPLES) * 4;
+          const i1 = ((f.trailHead - f.trailCount + ti + 1 + TRAIL_SAMPLES * 2) % TRAIL_SAMPLES) * 4;
+          const prog = (ti + 1) / f.trailCount;
+          const gx0 = f.trailBuf[i0], gy0 = f.trailBuf[i0 + 1], tx0 = f.trailBuf[i0 + 2], ty0 = f.trailBuf[i0 + 3];
+          const gx1 = f.trailBuf[i1], gy1 = f.trailBuf[i1 + 1], tx1 = f.trailBuf[i1 + 2], ty1 = f.trailBuf[i1 + 3];
+          const bdx = tx1 - gx1, bdy = ty1 - gy1;
+          const bLen = Math.hypot(bdx, bdy) || 1;
+          const nx = -bdy / bLen, ny = bdx / bLen;
+          const halfW = 3 + prog * 6.5;
+          c.fillStyle = prog > 0.70 ? (vp.secondary || '#ffffff') : (vp.primary || '#f97316');
+          c.globalAlpha = prog * 0.68;
+          c.beginPath();
+          c.moveTo(gx0 - nx * halfW * 0.3, gy0 - ny * halfW * 0.3);
+          c.lineTo(tx0 - nx * halfW, ty0 - ny * halfW);
+          c.lineTo(tx1 + nx * halfW, ty1 + ny * halfW);
+          c.lineTo(gx1 + nx * halfW * 0.3, gy1 + ny * halfW * 0.3);
+          c.closePath();
+          c.fill();
+        }
+        const latest = ((f.trailHead - 1 + TRAIL_SAMPLES) % TRAIL_SAMPLES) * 4;
+        const ltx = f.trailBuf[latest + 2], lty = f.trailBuf[latest + 3];
+        c.fillStyle = '#fffbeb';
+        c.globalAlpha = 0.85;
+        for (let sp = 0; sp < 3; sp++) {
+          const ang = (stageClockSec * 14 + sp * 2.1);
+          c.beginPath();
+          c.arc(ltx + Math.cos(ang) * 10, lty + Math.sin(ang) * 8, 2.4, 0, Math.PI * 2);
+          c.fill();
+        }
+        c.restore();
+      }
     }
 
     // 1.55s Exceed Mode Activation Sequence: 9-Space Outward Grid Shockwave + Battle Cry Flare
@@ -5493,6 +6142,13 @@ const StandeeStage = (() => {
           }
         }
       } else if (v.type === 'ga_dragons_breath') {
+        // When painted tyris_fire_dragon.webp Stage Summon is loaded, skip legacy vector dragon silhouette
+        const hasPaintedDragon = typeof StandeeAssets !== 'undefined' && StandeeAssets.getSummonSurface && !!StandeeAssets.getSummonSurface('tyris_fire_dragon');
+        if (hasPaintedDragon) {
+          c.restore();
+          if (t >= 1) stageVfx.splice(i, 1);
+          continue;
+        }
         // ============================================================
         // TYRIS FLARE ULTRA (4G): DRAGON'S BREATH — Mythic 1989 9-Potion Fire Dragon + Full-Stage Inferno
         // ============================================================
@@ -6018,6 +6674,60 @@ const StandeeStage = (() => {
         c.arc(v.x, v.groundY - v.height * 0.48, r, 0, Math.PI * 2);
         c.fillStyle = 'rgba(0,0,0,0)';
         c.stroke();
+      } else if (v.type === 'armor_pierced_burst') {
+        const cy = v.groundY - v.height * 0.56;
+        c.strokeStyle = v.color || '#f97316';
+        c.lineWidth = Math.max(1.5, 4 * (1 - t));
+        c.globalAlpha = Math.max(0, 1 - t);
+        for (let sh = 0; sh < 6; sh++) {
+          const ang = (sh / 6) * Math.PI * 2;
+          const r0 = 10 + t * 44;
+          c.beginPath();
+          c.moveTo(v.x + Math.cos(ang) * r0, cy + Math.sin(ang) * r0);
+          c.lineTo(v.x + Math.cos(ang) * (r0 + 16), cy + Math.sin(ang) * (r0 + 16));
+          c.stroke();
+        }
+      } else if (v.type === 'guard_crush_fracture') {
+        const cy = v.groundY - v.height * 0.56;
+        c.strokeStyle = '#dc2626';
+        c.lineWidth = Math.max(1.5, 5 * (1 - t));
+        c.globalAlpha = Math.max(0, 1 - t);
+        c.beginPath();
+        c.arc(v.x, cy, 18 + t * 58, 0, Math.PI * 2);
+        c.stroke();
+      } else if (v.type === 'anchor_root_sparks') {
+        c.strokeStyle = '#e2e8f0';
+        c.lineWidth = 3 * (1 - t);
+        c.globalAlpha = Math.max(0, 1 - t);
+        c.beginPath();
+        c.moveTo(v.x - 24, v.groundY - 2); c.lineTo(v.x - 10, v.groundY - 14);
+        c.moveTo(v.x + 24, v.groundY - 2); c.lineTo(v.x + 10, v.groundY - 14);
+        c.stroke();
+      } else if (v.type === 'initiative_ring') {
+        c.strokeStyle = '#fbbf24';
+        c.lineWidth = Math.max(1.5, 4 * (1 - t));
+        c.globalAlpha = Math.max(0, (1 - t) * 0.9);
+        c.beginPath();
+        c.ellipse(v.x, v.groundY - 4, 24 + t * 66, 7 + t * 14, 0, 0, Math.PI * 2);
+        c.stroke();
+      } else if (v.type === 'corner_wall_slam') {
+        c.strokeStyle = '#fde047';
+        c.lineWidth = Math.max(2, 7 * (1 - t));
+        c.globalAlpha = Math.max(0, 1 - t);
+        c.beginPath();
+        c.moveTo(v.x, v.groundY - v.height * 0.95);
+        c.lineTo(v.x, v.groundY);
+        c.stroke();
+      } else if (v.type === 'critical_cross_flare') {
+        const cy = v.groundY - v.height * 0.60;
+        const arm = 22 + t * 52;
+        c.strokeStyle = '#fde047';
+        c.lineWidth = Math.max(1.5, 4 * (1 - t));
+        c.globalAlpha = Math.max(0, 1 - t);
+        c.beginPath();
+        c.moveTo(v.x - arm, cy); c.lineTo(v.x + arm, cy);
+        c.moveTo(v.x, cy - arm); c.lineTo(v.x, cy + arm);
+        c.stroke();
       } else if (v.type === 'wild_swing_hazard') {
         const fade = Math.max(0, 1 - t);
         const cy = v.groundY - v.height * 0.54;
@@ -6052,6 +6762,55 @@ const StandeeStage = (() => {
 
     // Step & render live physics particles (ki motes, Denjin sparks, Ken embers, flame wisps, Metsu plasma bolts)
     stepAndRenderStageParticles(c, dt);
+
+    // Layer D: 3-Layer Superfreeze Pop-out Cut-In Banner (strictly on #standee-stage-root z-index 50)
+    if (superfreezeSeq) {
+      superfreezeSeq.elapsed += dt;
+      if (superfreezeSeq.freezeRemaining > 0) superfreezeSeq.freezeRemaining = Math.max(0, superfreezeSeq.freezeRemaining - dt);
+      if (superfreezeSeq.elapsed >= superfreezeSeq.duration) {
+        superfreezeSeq = null;
+      } else {
+        const su = superfreezeSeq.elapsed / superfreezeSeq.duration;
+        const sAlpha = su < 0.16 ? (su / 0.16) : (su > 0.72 ? (1 - (su - 0.72) / 0.28) : 1);
+        const bandY = viewportH * 0.36;
+        const bandH = Math.min(180, viewportH * 0.24);
+        c.save();
+        c.globalAlpha = Math.max(0, sAlpha * 0.90);
+        c.fillStyle = 'rgba(8, 12, 24, 0.88)';
+        c.beginPath();
+        c.moveTo(0, bandY - 22);
+        c.lineTo(viewportW, bandY - 56);
+        c.lineTo(viewportW, bandY + bandH - 36);
+        c.lineTo(0, bandY + bandH);
+        c.closePath();
+        c.fill();
+        c.strokeStyle = superfreezeSeq.accent;
+        c.lineWidth = 3;
+        c.stroke();
+        const popImg = getPopoutImage(superfreezeSeq.charKey);
+        if (popImg) {
+          const pH = bandH * 1.38;
+          const pW = pH * (popImg.naturalWidth / Math.max(1, popImg.naturalHeight));
+          const px = superfreezeSeq.pid === 'p1' ? (viewportW * 0.14 - pW * 0.3) : (viewportW * 0.86 - pW * 0.7);
+          c.drawImage(popImg, px, bandY + bandH - pH - 6, pW, pH);
+        }
+        c.fillStyle = superfreezeSeq.accent;
+        c.font = '900 32px system-ui, -apple-system, sans-serif';
+        c.textAlign = 'center';
+        c.fillText(superfreezeSeq.cardName, viewportW * 0.5, bandY + bandH * 0.48);
+        c.restore();
+      }
+    }
+
+    // Layer E: 32ms Stark Impact Frame on Ultra / Confirmed Lethal contact
+    if (impactFrameTimer > 0) {
+      impactFrameTimer = Math.max(0, impactFrameTimer - dt);
+      c.save();
+      c.fillStyle = impactFrameColor;
+      c.globalAlpha = 0.78;
+      c.fillRect(0, 0, viewportW, viewportH);
+      c.restore();
+    }
   }
 
   function tick(nowMs) {
@@ -6069,20 +6828,23 @@ const StandeeStage = (() => {
 
     syncDomMetrics(false);
 
-    // Update decaying afterimages
-    for (let i = afterimages.length - 1; i >= 0; i--) {
-      const ai = afterimages[i];
-      ai.elapsed += dt;
-      if (ai.elapsed >= ai.duration) {
-        afterimages.splice(i, 1);
-      } else {
-        ai.alpha = ai.maxAlpha * (1 - ai.elapsed / ai.duration);
+    const sfFrozen = !!(superfreezeSeq && superfreezeSeq.freezeRemaining > 0 && !isReducedMotion());
+    if (!sfFrozen) {
+      // Update decaying afterimages
+      for (let i = afterimages.length - 1; i >= 0; i--) {
+        const ai = afterimages[i];
+        ai.elapsed += dt;
+        if (ai.elapsed >= ai.duration) {
+          afterimages.splice(i, 1);
+        } else {
+          ai.alpha = ai.maxAlpha * (1 - ai.elapsed / ai.duration);
+        }
       }
-    }
 
-    stepFighter(fighters.p1, dt);
-    stepFighter(fighters.p2, dt);
-    stepCameraEffects(dt);
+      stepFighter(fighters.p1, dt);
+      stepFighter(fighters.p2, dt);
+      stepCameraEffects(dt);
+    }
 
     const activeList = [];
     if (fighters.p1.active) activeList.push(fighters.p1);

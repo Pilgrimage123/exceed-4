@@ -780,6 +780,8 @@ export function getPublicThreatProfile(
     kitMeta.hasRangeConditionalStatBonus && typeof charDef.rangeConditionalStatBonus === 'function'
       ? Number((charDef.rangeConditionalStatBonus(opp) as Record<string, any> | null | undefined)?.pow) || 0
       : 0;
+  const extraCritAt1Pow =
+    kitMeta.hasExtraCritAtRange1 && oppGauge >= 1 ? (opp.exceeded ? 3 : 1) : 0;
   const ppBoostLoss =
     boostsLen > 0 && kitMeta.hasPushPullBoostLifeLoss
       ? typeof charDef.pushPullBoostLifeLoss === 'function'
@@ -892,7 +894,7 @@ export function getPublicThreatProfile(
           ? Math.max(effPow, defLife)
           : entry.isAstral
             ? Math.max(effPow, 10)
-            : effPow + (d === 1 ? rcbAt1 : 0) + atkModPow + (entry.hasPushOrPull ? ppBoostLoss : 0);
+            : effPow + (d === 1 ? rcbAt1 + extraCritAt1Pow : 0) + atkModPow + (entry.hasPushOrPull ? ppBoostLoss : 0);
       if (rangePow > maxPowByRange[d]) maxPowByRange[d] = rangePow;
     }
   }
@@ -1215,6 +1217,25 @@ export function evaluateSinglePlayerNeutralEquity(
             : 0;
   if (player.advantage) initTerm += 0.65;
   if ((player.extraActionsRemaining || 0) > 0) initTerm += 1.0 * (player.extraActionsRemaining || 0);
+  if (!isActive && oppCharDef) {
+    const oppR1Brawler =
+      (typeof oppCharDef.extraCriticalStatsIfOpponentAtRange1 === 'function' && opponent.gauge.length >= 1) ||
+      typeof oppCharDef.rangeConditionalStatBonus === 'function';
+    if (oppR1Brawler && dist === 1) {
+      initTerm -= opponent.exceeded ? 0.85 : 0.45;
+    } else if (
+      !opponent.exceeded &&
+      dist >= 2 &&
+      dist <= 3 &&
+      typeof oppCharDef.extraCriticalStatsIfOpponentAtRange1 === 'function'
+    ) {
+      const oppKitM = getCharKitMeta(oppCharDef);
+      const oppExcCost = typeof engine.exceedCostFor === 'function' ? engine.exceedCostFor(opponent) : (oppCharDef.exceedCost || 3);
+      if (oppKitM.onExceedCloses >= 2 && opponent.gauge.length >= oppExcCost) {
+        initTerm -= 0.4;
+      }
+    }
+  }
 
   let boostTerm = computeDiminishingBoostSum(
     player.boostsInPlay,
@@ -1734,6 +1755,9 @@ export function scoreNeutralActionQuick(
         const rcb = (d === 1 && charDef && typeof charDef.rangeConditionalStatBonus === 'function')
           ? (charDef.rangeConditionalStatBonus(simPlayer) as Record<string, number> | null | undefined)
           : null;
+        const ec1 = (d === 1 && gauge >= 1 && charDef && typeof charDef.extraCriticalStatsIfOpponentAtRange1 === 'function')
+          ? (charDef.extraCriticalStatsIfOpponentAtRange1(simPlayer) as Record<string, number> | null | undefined)
+          : null;
         const next = (counts.get(c.key) || 0) + 1;
         counts.set(c.key, next);
         if (next >= 2) hasEx = true;
@@ -1752,6 +1776,7 @@ export function scoreNeutralActionQuick(
           (next >= 2 ? 1 : 0) +
           Math.max(0, mods?.pow || 0) +
           Math.max(0, rcb?.pow || 0) +
+          Math.max(0, ec1?.pow || 0) +
           Math.max(0, fuBonus?.pow || 0);
         const doubledPosPow = (simHasDoublePow || !!(cHooks && cHooks.doublePositivePowBonuses))
           ? cardPosPowBonus * 2
@@ -1765,6 +1790,9 @@ export function scoreNeutralActionQuick(
         }
         if (rcb) {
           cardInitBonus += 0.22 * (rcb.pow || 0) + 0.28 * (rcb.spd || 0) + 0.14 * (rcb.arm || 0);
+        }
+        if (ec1) {
+          cardInitBonus += 0.22 * (ec1.pow || 0) + 0.28 * (ec1.spd || 0);
         }
         if (fuBonus) {
           cardInitBonus += 0.22 * (fuBonus.pow || 0) + 0.28 * (fuBonus.spd || 0);
@@ -2228,11 +2256,40 @@ export function scoreNeutralActionQuick(
         const stackPenalty = player.boostsInPlay.length >= 2 ? 1.55 : 1.05;
         score -= (isComplementaryPowSpdBoost || isActiveLifeDraw) ? 0.2 : stackPenalty; // Prefer striking with live in-range attacks over stacking duplicate passive boosts
       }
+      if (boostSummary && boostSummary.close > 0 && dist === 1 && macro.forceCost > 0) {
+        score -= 0.6; // Avoid paying Force for a 0-space Close boost when already at Range 1
+      } else if (
+        boostSummary &&
+        boostSummary.close > 0 &&
+        dist > 1 &&
+        postDist === 1 &&
+        charDef &&
+        ((charDef.extraCriticalStatsIfOpponentAtRange1 && gauge >= 1) || charDef.rangeConditionalStatBonus)
+      ) {
+        score += 0.55; // Reward closing boosts that land a Range-1 brawler at Range 1
+      }
     } else if (!isContinuous && !keepsTurnOrStrikes && curReach.count > 0) {
       const postReach = liveReach(postDist, excluded, simBoostParam);
       const escapesLethal = isOppLethalAt(dist) && !isOppLethalAt(postDist);
+      const oppCharDefBoost = (globals.CHARACTERS ? globals.CHARACTERS[opp.characterKey] : undefined) as Record<string, any> | undefined;
+      const escapesR1Brawler = !!(
+        oppCharDefBoost &&
+        ((oppCharDefBoost.extraCriticalStatsIfOpponentAtRange1 && opp.gauge.length >= 1) || oppCharDefBoost.rangeConditionalStatBonus) &&
+        dist === 1 &&
+        postDist >= 2 &&
+        !(charDef && (charDef.extraCriticalStatsIfOpponentAtRange1 || charDef.rangeConditionalStatBonus))
+      );
+      const zonerDisengage = !!(
+        Array.isArray(charDef?.persona?.preferredRanges) &&
+        charDef.persona.preferredRanges.length === 2 &&
+        Number(charDef.persona.preferredRanges[0]) >= 3 &&
+        dist <= 2 &&
+        postDist >= Number(charDef.persona.preferredRanges[0])
+      );
       const isDisruptBoost = !!(boostObj && (boostObj.discardsOppBoost || boostObj.discardsAllContinuousBoosts || boostObj.choice?.kind === 'opp_hand_discard'));
-      if (!escapesLethal && !isDisruptBoost && postReach.maxPow <= curReach.maxPow && !(boostSummary && boostSummary.gainGauge > 0 && !player.exceeded && gauge < exceedCost)) {
+      if (escapesR1Brawler) score += 0.55;
+      if (zonerDisengage) score += 0.4;
+      if (!escapesLethal && !escapesR1Brawler && !zonerDisengage && !isDisruptBoost && postReach.maxPow <= curReach.maxPow && !(boostSummary && boostSummary.gainGauge > 0 && !player.exceeded && gauge < exceedCost)) {
         score -= 0.55;
       }
     }
@@ -2473,6 +2530,29 @@ export function scoreNeutralActionQuick(
       ) {
         const closeThreat = oppKitMetaQuick.actionPlanning.closes + 1;
         if (nextDist <= closeThreat && dist > closeThreat) score -= 0.55;
+      }
+      const oppIsR1Brawler = !!(
+        oppCharDefMove &&
+        ((oppCharDefMove.extraCriticalStatsIfOpponentAtRange1 && opp.gauge.length >= 1) || oppCharDefMove.rangeConditionalStatBonus)
+      );
+      const selfIsR1Brawler = !!(
+        charDef &&
+        ((charDef.extraCriticalStatsIfOpponentAtRange1 && gauge >= 1) || charDef.rangeConditionalStatBonus)
+      );
+      const selfPrefMin =
+        Array.isArray(charDef?.persona?.preferredRanges) && charDef.persona.preferredRanges.length === 2
+          ? Number(charDef.persona.preferredRanges[0])
+          : 1;
+      if (oppIsR1Brawler && dist === 1 && nextDist >= 2 && !selfIsR1Brawler) {
+        score += opp.exceeded ? 1.25 : 0.95; // Escape Range-1 brawler even when holding Range-1 Normals
+      }
+      if (selfPrefMin >= 3 && dist <= 2 && nextDist >= selfPrefMin && nextReach.count > 0) {
+        score += 0.65; // Let zoners reset to preferred range even when Normals reach close
+      }
+      if (selfIsR1Brawler && dist > 1 && nextDist === 1 && nextReach.count > 0) {
+        score += 0.75; // Reward Range-1 brawlers closing into their optimal threat range
+      } else if (selfIsR1Brawler && dist === 1 && nextDist > 1) {
+        score -= 0.65;
       }
       if (
         nextDist === 1 &&
