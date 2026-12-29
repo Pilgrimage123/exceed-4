@@ -416,13 +416,40 @@ export function resolveStrikeYield(
       const hasCardRef = Boolean(reqAny.cardKey || req.cardName);
       const isBefore = reqAny.timing === 'before' || Array.isArray(reqAny.cardRange) || !!matchedBeforeCard || (!reqAny.timing && !hasCardRef);
       if (isBefore) {
-        const range: [number, number] | null = Array.isArray(reqAny.cardRange) && reqAny.cardRange.length >= 2
+        const hasEngineEffRange = Array.isArray(reqAny.cardRange) && reqAny.cardRange.length >= 2;
+        const rawRange: [number, number] | null = hasEngineEffRange
           ? [Number(reqAny.cardRange[0]), Number(reqAny.cardRange[1])]
           : (matchedBeforeCard && Array.isArray(matchedBeforeCard.range)
               ? matchedBeforeCard.range
               : (!hasCardRef ? [2, 4] : null));
-        if (range) {
-          const [minR, maxR] = range;
+        if (rawRange) {
+          let minR = rawRange[0];
+          let maxR = rawRange[1];
+          // Engine's req.cardRange is already getEffectiveRangeBand(...); only apply modifiers on raw card fallback
+          if (!hasEngineEffRange) {
+            for (const be of player.boostsInPlay) {
+              const bb = be && be.card && be.card.boost;
+              if (!bb) continue;
+              if (bb.rangeMinBonus) minR += Number(bb.rangeMinBonus) || 0;
+              if (bb.rangeMaxBonus) maxR += Number(bb.rangeMaxBonus) || 0;
+            }
+            const stAny = player.strikeState as Record<string, any> | undefined;
+            if (stAny) {
+              if (stAny.setOptionRangeMinBonus) minR += Number(stAny.setOptionRangeMinBonus) || 0;
+              if (stAny.setOptionRangeBonus) maxR += Number(stAny.setOptionRangeBonus) || 0;
+            }
+            const cardObj = matchedBeforeCard || (charDef && reqAny.cardKey
+              ? [...(charDef.normals || []), ...(charDef.specials || [])].find((c: any) => c && c.key === reqAny.cardKey)
+              : undefined);
+            if (cardObj && cardObj.type === 'normal' && charDef) {
+              if (typeof charDef.normalsRangeMinBonus === 'function') minR += charDef.normalsRangeMinBonus(player) || 0;
+              if (typeof charDef.normalsRangeBonus === 'function') maxR += charDef.normalsRangeBonus(player) || 0;
+            }
+            if (cardObj && charDef && typeof charDef.attackRangeBonus === 'function') {
+              maxR += charDef.attackRangeBonus(player, cardObj) || 0;
+            }
+            minR = Math.max(rawRange[0] === 0 ? 0 : 1, minR);
+          }
           const oppImm = (d: number) =>
             opp.boostsInPlay.some((b) => {
               const imm = b && b.card && b.card.boost && (b.card.boost as Record<string, any>).rangeImmuneRanges;
@@ -513,7 +540,10 @@ export function resolveStrikeYield(
             sc = scoreBoardPosition(player.pos, newOppPos, player, opp, charactersMap);
           }
           if ((req as unknown as Record<string, any>).timing === 'before' && Array.isArray((req as unknown as Record<string, any>).cardRange)) {
-            const [minR, maxR] = (req as unknown as Record<string, any>).cardRange as [number, number];
+            // Engine passes getEffectiveRangeBand(...) in req.cardRange; also check opponent rangeImmuneRanges
+            const effR = (req as unknown as Record<string, any>).cardRange as [number, number];
+            const minR = Number(effR[0]);
+            const maxR = Number(effR[1]);
             const newDist = Math.abs(player.pos - newOppPos);
             const oppImm = opp.boostsInPlay.some((b) => {
               const imm = b && b.card && b.card.boost && (b.card.boost as Record<string, any>).rangeImmuneRanges;
@@ -581,7 +611,19 @@ export function resolveStrikeYield(
         const stunPenalty = dmgAfter > grd ? -1.8 : 0;
         const hpTerm = -dmgAfter * hpSlope;
         const { uids, opportunityCost } = selectCheapestForceUids(engine, player, opp, f, charactersMap);
-        const net = lethalPenalty + stunPenalty + hpTerm - opportunityCost;
+        let handSpent = 0;
+        if (f > 0 && uids.length > 0) {
+          const paidSet = new Set(uids);
+          for (let hi = 0; hi < player.hand.length; hi++) {
+            if (paidSet.has(player.hand[hi].uid)) handSpent++;
+          }
+        }
+        const remHand = player.hand.length - handSpent;
+        const starvationPenalty =
+          baseDmg < life && dmgAfter < life
+            ? (remHand === 0 ? 1.45 : remHand === 1 ? 0.35 : 0)
+            : 0;
+        const net = lethalPenalty + stunPenalty + hpTerm - opportunityCost - starvationPenalty;
         if (net > bestNet + 1e-9) {
           bestNet = net;
           bestForce = f;
@@ -718,6 +760,7 @@ export function resolveStrikeYield(
 
     case 'gauge_spend_scaling': {
       // Declarative Before scaling Gauge spend (e.g., Iron Tager Ultras, Hakumen Guren Boost):
+      const charDef = charactersMap ? charactersMap[player.characterKey] : undefined;
       const gauge = typeof engine.gaugeCount === 'function' ? engine.gaugeCount(player) : player.gauge.length;
       const maxSpend = Math.max(0, Math.min(Number(req.max) || 0, gauge));
       if (maxSpend === 0) return 0;
@@ -725,12 +768,13 @@ export function resolveStrikeYield(
       const powPerGaugeRaw = Number(req.powPerGauge) || 0;
       if (!isMoveEffect && powPerGaugeRaw > 0) {
         const exceedCost = typeof engine.exceedCostFor === 'function' ? engine.exceedCostFor(player) : 3;
+        const hasFreeGaugeExceed = !!(charDef && typeof charDef.gaugeCostsFree === 'function');
         if (player.exceeded) {
           return Math.min(maxSpend, opp.life <= 12 ? maxSpend : Math.max(1, Math.min(2, maxSpend)));
         }
         if (opp.life <= 9) return maxSpend;
         if (gauge > exceedCost) return Math.min(maxSpend, gauge - exceedCost);
-        if (exceedCost >= 6 && gauge >= 2 && opp.life <= 16) return 1;
+        if (exceedCost >= 6 && !hasFreeGaugeExceed && gauge >= 3 && opp.life <= 12) return 1;
         return 0;
       }
       if (req.effect === 'pull') {
@@ -744,7 +788,6 @@ export function resolveStrikeYield(
         if (selfLocked) return 0;
       }
       const perGauge = Math.max(1, Number(req.perGauge) || 1);
-      const charDef = charactersMap ? charactersMap[player.characterKey] : undefined;
       const cardDef = charDef && Array.isArray(charDef.specials)
         ? charDef.specials.find((c: any) => c && c.key === req.cardKey)
         : undefined;
@@ -799,16 +842,31 @@ export function resolveStrikeYield(
     }
 
     case 'sustain_choice': {
-      // Free sustain of an active continuous boost: sustain whenever boost has non-negative value
+      // Free sustain of an active continuous boost: account for current range and reach impact
       const entry = player.boostsInPlay.find((b) => b.card.key === req.cardKey || b.card.name === req.cardName);
       if (!entry) return true;
-      return scoreContinuousBoostCard(entry.card) >= 0;
+      const dist = Math.abs(player.pos - opp.pos);
+      const val = scoreContinuousBoostCard(entry.card, dist) + scoreBoostReachImpact(entry.card, dist, player, opp, charDef);
+      return val >= 0;
     }
 
     case 'sustain_choice_paid': {
       const cost = req.cost || 1;
+      const dist = Math.abs(player.pos - opp.pos);
       const entry = player.boostsInPlay.find((b) => b.card.key === req.cardKey || b.card.name === req.cardName);
-      const boostVal = entry ? scoreContinuousBoostCard(entry.card) : 1.0;
+      let boostVal = entry
+        ? scoreContinuousBoostCard(entry.card, dist) + scoreBoostReachImpact(entry.card, dist, player, opp, charDef)
+        : 1.0;
+      const entryBoost = entry && (entry.card.boost as Record<string, any> | undefined);
+      if (entryBoost && Array.isArray(entryBoost.rangeImmuneRanges)) {
+        if (entryBoost.rangeImmuneRanges.includes(dist)) {
+          // Active range immunity at current distance shuts down opponent's attacks right now
+          boostVal += 0.85;
+        } else {
+          // Outside immune range band, paying Force/Gauge to sustain is rarely worthwhile
+          boostVal -= 0.15;
+        }
+      }
       if (boostVal <= 0) return false;
       if (req.currency === 'gauge') {
         const gauge = typeof engine.gaugeCount === 'function' ? engine.gaugeCount(player) : player.gauge.length;
@@ -926,12 +984,17 @@ export function resolveStrikeYield(
       for (const opt of options) {
         let sc = -Infinity;
         if (opt.key === 'advantage') {
-          // Extra turn / Advantage is almost always top value, especially when pressing lethal or holding attacks
-          const dist = Math.abs(player.pos - opp.pos);
-          const hasReach = player.hand.some(
-            (c) => effectiveGaugeCost(c, player, charDef) <= player.gauge.length && canCardReachAtDist(c, dist, player, opp, charDef),
-          );
-          sc = 2.35 + (hasReach ? 0.65 : 0) + (opp.life <= 10 ? 0.75 : 0);
+          // Extra turn / Advantage is top value when holding playable cards and not already advantaged
+          if (player.advantage) {
+            sc = 0.1;
+          } else {
+            const dist = Math.abs(player.pos - opp.pos);
+            const hasReach = player.hand.some(
+              (c) => effectiveGaugeCost(c, player, charDef) <= player.gauge.length && canCardReachAtDist(c, dist, player, opp, charDef),
+            );
+            const emptyHandPenalty = player.hand.length === 0 ? -1.45 : (player.hand.length === 1 && !hasReach ? -0.75 : 0);
+            sc = 2.35 + emptyHandPenalty + (hasReach ? 0.65 : 0) + (opp.life <= 10 ? 0.75 : 0);
+          }
         } else if (opt.key === 'discard_boost_bonus') {
           sc = opp.life <= 5 ? 0.2 : 3.2;
         } else if (opt.key === 'draw') {
@@ -939,7 +1002,7 @@ export function resolveStrikeYield(
             sc = -5.0; // Cycle-1 self-mill guard
           } else {
             const hl = player.hand.length;
-            sc = hl <= 3 ? 1.85 : hl === 4 ? 1.25 : hl === 5 ? 0.7 : hl >= maxHand ? 0.15 : 0.4;
+            sc = hl === 0 ? 2.45 : hl <= 3 ? 1.85 : hl === 4 ? 1.25 : hl === 5 ? 0.7 : hl >= maxHand ? 0.15 : 0.4;
           }
         } else if (opt.key === 'advance' || opt.key === 'retreat' || opt.key === 'close') {
           const optDigit = /(\d+)/.exec(`${opt.label || ''} ${opt.key || ''}`);
@@ -1027,11 +1090,11 @@ export function resolveStrikeYield(
             if (!kDef || !(kDef.boost && kDef.boost.continuous)) {
               sc = -3.0;
             } else {
-              const bVal = scoreContinuousBoostCard(kDef, distNow) + scoreBoostReachImpact(kDef, distNow, player, opp, charDef);
-              if (bVal <= -0.25 || (player.reshuffleUsed && player.deck.length <= 2)) {
+              const bVal = scoreContinuousBoostCard(kDef, distNow) + 0.35 * scoreBoostReachImpact(kDef, distNow, player, opp, charDef);
+              if (bVal <= -0.35 || (player.reshuffleUsed && player.deck.length <= 2)) {
                 sc = -2.0;
               } else {
-                sc = Math.max(0.35, 0.9 + bVal - (player.boostsInPlay.length >= 2 ? 0.55 : 0));
+                sc = Math.max(0.45, 0.95 + bVal - (player.boostsInPlay.length >= 2 ? 0.45 : 0));
               }
             }
           } else {
@@ -1046,7 +1109,7 @@ export function resolveStrikeYield(
                 const dc = player.deck[di];
                 if (dc && dc.boost && dc.boost.continuous) {
                   contCount++;
-                  contValSum += scoreContinuousBoostCard(dc, distNow) + scoreBoostReachImpact(dc, distNow, player, opp, charDef);
+                  contValSum += scoreContinuousBoostCard(dc, distNow) + 0.35 * scoreBoostReachImpact(dc, distNow, player, opp, charDef);
                 }
               }
               if (contCount === 0) {
@@ -1151,16 +1214,46 @@ export function resolveStrikeYield(
           : null;
         let sc = phi !== null ? phi : scoreBoardPosition(sp, oppPos, player, opp, charactersMap);
         const dist = Math.abs(sp - oppPos);
-        if (req.timing === 'before' && cardRange) {
+        const reqSelfAny = req as unknown as Record<string, any>;
+        const hasEngineSelfRange = Array.isArray(cardRange) && cardRange.length >= 2;
+        const fallbackAttCard = reqSelfAny.attCard || cardDef;
+        const rawSelfRange: [number, number] | null = hasEngineSelfRange
+          ? [Number(cardRange[0]), Number(cardRange[1])]
+          : (fallbackAttCard && Array.isArray(fallbackAttCard.range) ? fallbackAttCard.range : null);
+        if (req.timing === 'before' && rawSelfRange) {
+          let effMinR = rawSelfRange[0];
+          let effMaxR = rawSelfRange[1];
+          // Engine's req.cardRange is already getEffectiveRangeBand(...); only apply modifiers on raw card fallback
+          if (!hasEngineSelfRange) {
+            for (const be of player.boostsInPlay) {
+              const bb = be && be.card && be.card.boost;
+              if (!bb) continue;
+              if (bb.rangeMinBonus) effMinR += Number(bb.rangeMinBonus) || 0;
+              if (bb.rangeMaxBonus) effMaxR += Number(bb.rangeMaxBonus) || 0;
+            }
+            const stAny = player.strikeState as Record<string, any> | undefined;
+            if (stAny) {
+              if (stAny.setOptionRangeMinBonus) effMinR += Number(stAny.setOptionRangeMinBonus) || 0;
+              if (stAny.setOptionRangeBonus) effMaxR += Number(stAny.setOptionRangeBonus) || 0;
+            }
+            if (fallbackAttCard && fallbackAttCard.type === 'normal' && charDef) {
+              if (typeof charDef.normalsRangeMinBonus === 'function') effMinR += charDef.normalsRangeMinBonus(player) || 0;
+              if (typeof charDef.normalsRangeBonus === 'function') effMaxR += charDef.normalsRangeBonus(player) || 0;
+            }
+            if (fallbackAttCard && charDef && typeof charDef.attackRangeBonus === 'function') {
+              effMaxR += charDef.attackRangeBonus(player, fallbackAttCard) || 0;
+            }
+            effMinR = Math.max(rawSelfRange[0] === 0 ? 0 : 1, effMinR);
+          }
           const oppRangeImmune = opp.boostsInPlay.some((b) => {
             const imm = b && b.card && b.card.boost && (b.card.boost as Record<string, any>).rangeImmuneRanges;
             return Array.isArray(imm) && imm.includes(dist);
           });
           const swapWhiffs = selfSwapCannotHit && (sp < oppPos) !== startSide;
-          const inBand = dist >= cardRange[0] && dist <= cardRange[1] && !oppRangeImmune && !swapWhiffs;
+          const inBand = dist >= effMinR && dist <= effMaxR && !oppRangeImmune && !swapWhiffs;
           sc += inBand
             ? 6.0
-            : -4.0 - Math.min(Math.abs(dist - cardRange[0]), Math.abs(dist - cardRange[1])) * 0.5 - (swapWhiffs ? 4.0 : 0);
+            : -4.0 - Math.min(Math.abs(dist - effMinR), Math.abs(dist - effMaxR)) * 0.5 - (swapWhiffs ? 4.0 : 0);
           if (req.prefersCrossUp && !swapWhiffs && (sp < oppPos) !== startSide) {
             sc += 2.25;
           }
@@ -1282,27 +1375,79 @@ export function resolveStrikeYield(
       const pool = Array.isArray((req as any).cards) ? (req as any).cards : [];
       if (pool.length === 0) return [];
       const count = Math.max(1, Number((req as any).count) || 1);
-      if ((req as any).allowDecline && (req as any).fromZone === 'hand' && pool.length <= 2) {
+      const fromZone = (req as any).fromZone || 'discard';
+      const toZone = (req as any).toZone || 'gauge';
+      if ((req as any).allowDecline && fromZone === 'hand' && pool.length <= 2) {
         return [];
       }
-      if ((req as any).toZone === 'deck_top' && charDef && typeof charDef.onStrikeCleanup === 'function' && /boostsInPlay/.test(String(charDef.onStrikeCleanup))) {
-        const distNow = Math.abs(player.pos - opp.pos);
-        const conts = pool.filter((c: any) => c && c.boost && c.boost.continuous);
-        const evalCont = (c: any) =>
-          c && c.boost && c.boost.continuous
-            ? scoreContinuousBoostCard(c, distNow) + scoreBoostReachImpact(c, distNow, player, opp, charDef)
-            : -10;
-        if (conts.length === 0 && (req as any).allowDecline) return [];
-        const sorted = (conts.length > 0 ? conts : [...pool]).sort((a: any, b: any) => evalCont(b) - evalCont(a));
-        if ((req as any).allowDecline && evalCont(sorted[0]) <= 0) return [];
-        return sorted.slice(0, count).map((c: any) => c.uid);
+      const sourceZoneArr: readonly Layer2CardInstance[] =
+        fromZone === 'hand'
+          ? player.hand
+          : fromZone === 'gauge'
+            ? player.gauge
+            : player.discard;
+      const specList: readonly any[] = charDef
+        ? [...(charDef.specials || []), ...(charDef.ultras || []), ...(charDef.normals || [])]
+        : [];
+      const resolveFull = (entry: any): Layer2CardInstance => {
+        if (entry && entry.boost) return entry as Layer2CardInstance;
+        const foundZone =
+          sourceZoneArr.find((z) => z && z.uid === entry?.uid) ||
+          sourceZoneArr.find((z) => z && z.key === entry?.key);
+        if (foundZone) return foundZone;
+        const foundDef = specList.find((z) => z && z.key === entry?.key);
+        return (foundDef || entry) as Layer2CardInstance;
+      };
+      interface ZonePickItem {
+        uid: string;
+        card: Layer2CardInstance;
       }
-      const ranked = [...pool].sort((a: any, b: any) => {
-        const sa = (a && a.boost && a.boost.continuous ? 0.5 : 0) + (a?.pow || 0) * 0.25 + (a?.spd || 0) * 0.15;
-        const sb = (b && b.boost && b.boost.continuous ? 0.5 : 0) + (b?.pow || 0) * 0.25 + (b?.spd || 0) * 0.15;
-        return sb - sa;
-      });
-      return ranked.slice(0, count).map((c: any) => c.uid);
+      const items: ZonePickItem[] = pool.map((entry: any) => ({ uid: String(entry.uid), card: resolveFull(entry) }));
+      const distNow = Math.abs(player.pos - opp.pos);
+
+      const hasCleanupBoostPlay = !!(
+        charDef &&
+        (charDef.overdrivePreference === 'continuous_boost' ||
+          (typeof charDef.onStrikeCleanup === 'function' && /boostsInPlay|peekTopN/.test(String(charDef.onStrikeCleanup))))
+      );
+      if (toZone === 'deck_top' && hasCleanupBoostPlay) {
+        const conts = items.filter((it: ZonePickItem) => {
+          const b = it.card && (it.card.boost as Record<string, any> | undefined);
+          return !!(b && b.continuous && b.targetPlayer !== 'opponent');
+        });
+        const evalCont = (card: Layer2CardInstance) =>
+          scoreContinuousBoostCard(card, distNow) + 0.35 * scoreBoostReachImpact(card, distNow, player, opp, charDef);
+        if (conts.length > 0) {
+          conts.sort((a: ZonePickItem, b: ZonePickItem) => evalCont(b.card) - evalCont(a.card));
+          if (!(req as any).allowDecline || evalCont(conts[0].card) > -0.35) {
+            return conts.slice(0, count).map((it: ZonePickItem) => it.uid);
+          }
+        }
+        if ((req as any).allowDecline && player.deck.length > 3) {
+          return [];
+        }
+      }
+
+      const handCounts = new Map<string, number>();
+      for (const hc of player.hand) {
+        if (hc && hc.key) handCounts.set(hc.key, (handCounts.get(hc.key) || 0) + 1);
+      }
+      const isArmory = !!(charDef && charDef.gaugeIsBoostArmory);
+      const rankItem = (c: Layer2CardInstance): number => {
+        if (toZone === 'gauge') {
+          // Moving a card from discard into Gauge is free Gauge resource
+          if (isArmory && c.boost && c.boost.continuous) return 3.0 + scoreContinuousBoostCard(c, distNow);
+          // Prefer putting weaker/low-value cards into Gauge rather than burying key reshuffle finishers unless reshuffleUsed
+          const keepForReshuffle = !player.reshuffleUsed ? ((c.isAstral ? 2.5 : c.type === 'ultra' ? 1.2 : 0) + (c.pow || 0) * 0.08) : 0;
+          return 1.5 - keepForReshuffle;
+        }
+        const exBonus = handCounts.has(c.key) && !c.alwaysMiss ? 1.15 : 0;
+        const reaches = canCardReachAtDist(c, distNow, player, opp, charDef) ? 0.55 : 0;
+        const boostBonus = c.boost && c.boost.continuous ? 0.65 : 0;
+        return boostBonus + exBonus + reaches + (c.pow || 0) * 0.25 + (c.spd || 0) * 0.15;
+      };
+      items.sort((a: ZonePickItem, b: ZonePickItem) => rankItem(b.card) - rankItem(a.card));
+      return items.slice(0, count).map((it: ZonePickItem) => it.uid);
     }
 
     case 'nested_attack_select': {

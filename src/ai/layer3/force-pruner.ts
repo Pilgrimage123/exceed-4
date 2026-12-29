@@ -310,16 +310,22 @@ export function estimateQuickBoostValue(
     }
   }
   const isRequiresEdgeBlocked = !!(b.choice && b.choice.requiresEdge && player.pos !== 0 && player.pos !== 8);
-  const isLowHandBoostBlocked =
-    typeof (card as Record<string, any>).boostText === 'string' &&
-    /3\s+or\s+fewer\s+cards\s+in\s+hand/i.test((card as Record<string, any>).boostText) &&
-    Math.max(0, player.hand.length - 1 - (Number(b.force) || 0)) > 3;
+  const handAfterBoostBase = Math.max(0, player.hand.length - 1 - (Number(b.force) || 0));
+  const lowHandThresh =
+    bSum.lowHandThreshold !== undefined
+      ? bSum.lowHandThreshold
+      : (typeof (card as Record<string, any>).boostText === 'string' &&
+          /3\s+or\s+fewer\s+cards\s+in\s+hand/i.test((card as Record<string, any>).boostText)
+          ? 3
+          : undefined);
+  const isLowHandBoostBlocked = lowHandThresh !== undefined && handAfterBoostBase > lowHandThresh;
+  const effDrawRaw = isLowHandBoostBlocked ? (bSum.highHandDraw ?? 0) : bSum.draw;
   const rawDrawAmt = bSum.resetHandTarget
-    ? bSum.resetHandTarget - Math.max(0, player.hand.length - 1 - (Number(b.force) || 0))
-    : bSum.draw;
-  const drawAmt = isLowHandBoostBlocked ? 0 : rawDrawAmt;
+    ? bSum.resetHandTarget - handAfterBoostBase
+    : effDrawRaw;
+  const drawAmt = isLowHandBoostBlocked ? (bSum.highHandDraw ?? 0) : rawDrawAmt;
   if (drawAmt > 0) {
-    if (player.reshuffleUsed && player.deck.length <= Math.max(2, bSum.draw + 1)) {
+    if (player.reshuffleUsed && player.deck.length <= Math.max(2, drawAmt + 1)) {
       v -= 0.85;
     } else {
       v += 0.35 * drawAmt;
@@ -327,18 +333,19 @@ export function estimateQuickBoostValue(
   } else if (drawAmt < 0 && bSum.resetHandTarget) {
     v += 0.45 * drawAmt;
   }
-  if (bSum.returnsToHand && bSum.draw > 0 && !(player.reshuffleUsed && player.deck.length <= 3)) {
+  if (bSum.returnsToHand && effDrawRaw > 0 && !(player.reshuffleUsed && player.deck.length <= 3)) {
     v += 0.5;
   }
   if (
     bSum.drawIfOppMoreHand &&
-    opp.hand.length > Math.max(0, player.hand.length - 1 - (Number(b.force) || 0)) &&
+    opp.hand.length > handAfterBoostBase &&
     !(player.reshuffleUsed && player.deck.length <= 2)
   ) {
     v += 0.35 * bSum.drawIfOppMoreHand;
   }
   const hasBlankGaugeBounce = !!(btFlags.returnsGaugeToHand && player.gauge.length === 0);
-  if (!isLowHandBoostBlocked && !hasBlankGaugeBounce && (b.bonusAction || bSum.bonusAction)) v += 0.7;
+  const effBonusAction = isLowHandBoostBlocked ? !!(b.bonusAction || bSum.highHandBonusAction) : !!(b.bonusAction || bSum.bonusAction);
+  if (!hasBlankGaugeBounce && effBonusAction) v += 0.7;
   if (bSum.forceExceed && !player.exceeded && !(charDef && charDef.exceedIsPenalty)) v += 1.25;
   if (bSum.selfDamage && bSum.selfDamage > 0) {
     const dmgScale = player.life <= 8 ? 0.55 : player.life <= 15 ? 0.32 : 0.16;
@@ -408,7 +415,29 @@ export function estimateQuickBoostValue(
   if (!isRequiresEdgeBlocked && hasRealStrikeExtra && (b.triggersStrike || bSum.triggersStrike || (b.conditionalTriggersStrikeIfCharged && player.chargedCard))) {
     v += 0.45;
   }
-  if (isOppBoostDiscard && opp.boostsInPlay.length > 0) v += 1.0;
+  if (isOppBoostDiscard) {
+    const canTargetSelf = !!(b.discardsAnyContinuousBoost || (b.choice && b.choice.includeSelf));
+    let bestSwing = 0;
+    for (const be of opp.boostsInPlay) {
+      const sv = scoreContinuousBoostCard(be.card, dist);
+      if (sv > bestSwing) bestSwing = sv;
+    }
+    if (canTargetSelf) {
+      for (const be of player.boostsInPlay) {
+        const sv = scoreContinuousBoostCard(be.card, dist);
+        const isHostile = sv < -0.1 || !!(be && (be as Record<string, any>).ownerId && (be as Record<string, any>).ownerId !== player.id);
+        if (isHostile) {
+          const swing = Math.max(0.55, -sv);
+          if (swing > bestSwing) bestSwing = swing;
+        }
+      }
+    }
+    if (bestSwing > 0) {
+      v += Math.max(0.85, Math.min(1.6, bestSwing * 1.15));
+    } else if (opp.boostsInPlay.length > 0) {
+      v += 1.0;
+    }
+  }
   if (b.discardsAllContinuousBoosts) {
     let oppSum = 0;
     for (const be of opp.boostsInPlay) oppSum += Math.max(0.3, scoreContinuousBoostCard(be.card, dist));
@@ -600,25 +629,40 @@ export function estimateQuickBoostValue(
     v += 0.65;
   }
   if (b.choice && b.choice.kind === 'boost_target_bounce') {
-    let bestOppBoost = -Infinity;
+    let bestTargetSwing = -Infinity;
     for (const be of opp.boostsInPlay) {
       const sv = scoreContinuousBoostCard(be.card, dist);
-      if (sv > bestOppBoost) bestOppBoost = sv;
+      if (sv > bestTargetSwing) bestTargetSwing = sv;
     }
-    if (opp.boostsInPlay.length > 0) {
-      v += Math.max(0.35, Math.min(1.5, bestOppBoost * 0.75));
-    } else if (player.boostsInPlay.some((be) => scoreContinuousBoostCard(be.card, dist) < -0.1)) {
-      v += 0.65;
+    for (const be of player.boostsInPlay) {
+      const sv = scoreContinuousBoostCard(be.card, dist);
+      const isHostile = sv < -0.1 || !!(be && (be as Record<string, any>).ownerId && (be as Record<string, any>).ownerId !== player.id);
+      if (isHostile) {
+        const swing = Math.max(0.55, -sv);
+        if (swing > bestTargetSwing) bestTargetSwing = swing;
+      }
+    }
+    if (bestTargetSwing > -Infinity) {
+      v += Math.max(0.45, Math.min(1.65, bestTargetSwing * 0.9));
+    } else if (player.boostsInPlay.length > 0) {
+      // Forced bounce of our own positive continuous boost when no opponent boost or debuff exists
+      let minOwn = Infinity;
+      for (const be of player.boostsInPlay) {
+        const sv = scoreContinuousBoostCard(be.card, dist);
+        if (sv < minOwn) minOwn = sv;
+      }
+      if (minOwn > 0) v -= Math.min(0.85, minOwn * 0.55);
     }
     if ((b.choice as Record<string, any>).drawOrAction) {
-      const deckDanger = !!(player.reshuffleUsed && player.deck.length <= 2 && player.hand.length <= 3);
-      v += deckDanger ? 0.35 : 0.45;
+      const deckDanger = !!(player.reshuffleUsed && player.deck.length <= 2);
+      const choosesAction = player.hand.length > 3 || deckDanger;
+      v += choosesAction ? 0.72 : (deckDanger ? 0.25 : 0.45);
     }
   }
   if (b.choice && (b.choice.kind === 'card_name' || b.choice.kind === 'range_name') && opp.hand.length > 0) {
-    v += 0.45;
+    v += b.choice.kind === 'range_name' ? (opp.hand.length >= 3 ? 0.85 : 0.65) : 0.45;
     if (typeof (card as Record<string, any>).boostText === 'string' && /discarded this way,\s*Strike/i.test((card as Record<string, any>).boostText)) {
-      v += 0.25;
+      v += 0.3;
     }
   }
   if (b.choice && b.choice.kind === 'deck_arrange') {
@@ -974,10 +1018,12 @@ export function selectCanonicalForce(
     const remPool = [...candidates, ...ccBonusGaugeEntries.filter((_, i) => i !== bestGIdx)];
     const remSol = runDpKnapsack(remPool, remTarget);
     if (remSol) {
+      const totalBonusForce = firstG.forceValue + ccGaugeBonus + remSol.totalForce;
+      const bonusWastePenalty = totalBonusForce > forceNeeded ? (totalBonusForce - forceNeeded) * 0.45 : 0;
       const bonusSolution = {
         entries: [firstG, ...remSol.entries],
-        totalForce: firstG.forceValue + ccGaugeBonus + remSol.totalForce,
-        cost: firstG.mrv + remSol.cost,
+        totalForce: totalBonusForce,
+        cost: firstG.mrv + remSol.cost + bonusWastePenalty,
       };
       // Include raw gauge entries in case spending Gauge without counting bonus is ever needed
       if (!handOnly || bonusSolution.cost < handOnly.cost - 1e-9) {
@@ -1144,32 +1190,78 @@ export function buildCanonicalBoostChoice(
     }
     choice.namedCardKey = bestKey || (oppNormals[0] && oppNormals[0].key) || 'sweep';
   } else if (choiceKind === 'range_name') {
-    choice.namedRange = Math.max(1, Math.min(4, dist));
+    const oppNormals = (oppCharDef && oppCharDef.normals) || globals.NORMALS;
+    const pool = [...oppNormals, ...((oppCharDef && oppCharDef.specials) || [])];
+    const publicCounts = new Map<string, number>();
+    for (const c of opp.discard) publicCounts.set(c.key, (publicCounts.get(c.key) || 0) + 1);
+    for (const c of opp.gauge) publicCounts.set(c.key, (publicCounts.get(c.key) || 0) + 1);
+    for (const be of opp.boostsInPlay) publicCounts.set(be.card.key, (publicCounts.get(be.card.key) || 0) + 1);
+    if (opp.sealedCards) {
+      for (const c of opp.sealedCards) publicCounts.set(c.key, (publicCounts.get(c.key) || 0) + 1);
+    }
+    if (opp.overdrive) {
+      for (const c of opp.overdrive) publicCounts.set(c.key, (publicCounts.get(c.key) || 0) + 1);
+    }
+    const oppAny = opp as unknown as Record<string, any>;
+    const revealedKeys = new Set<string>(
+      Array.isArray(oppAny.revealedHand)
+        ? oppAny.revealedHand.map((c: any) => (typeof c === 'string' ? c : c && c.key)).filter(Boolean)
+        : Array.isArray(oppAny.knownHandKeys)
+          ? oppAny.knownHandKeys
+          : [],
+    );
+    const rangeScore = new Float64Array(9);
+    const seen = new Set<string>();
+    for (const def of pool) {
+      if (!def || def.isAstral || def.isFatality || !Array.isArray(def.range) || seen.has(def.key)) continue;
+      seen.add(def.key);
+      const isConfirmed = revealedKeys.has(def.key);
+      const totalCopies = def.copies != null ? def.copies : 2;
+      const unseen = isConfirmed ? 1 : Math.max(0, totalCopies - (publicCounts.get(def.key) || 0));
+      if (unseen <= 0) continue;
+      const lo = Math.max(1, Number(def.range[0]) || 1);
+      const hi = Math.min(8, Number(def.range[1]) || lo);
+      const weight = (isConfirmed ? 24.0 : 1.0) * unseen * (1.0 + (def.pow || 0) * 0.08 + (def.type !== 'normal' ? 0.15 : 0));
+      for (let r = lo; r <= hi; r++) {
+        rangeScore[r] += weight;
+      }
+    }
+    let bestRange = Math.max(1, Math.min(8, dist));
+    let bestVal = -1;
+    for (let r = 1; r <= 8; r++) {
+      // Mild tie-breaker toward current distance so threats at current spacing are stripped first
+      const val = rangeScore[r] + (r === dist ? 0.12 : 0);
+      if (val > bestVal) {
+        bestVal = val;
+        bestRange = r;
+      }
+    }
+    choice.namedRange = bestRange;
   } else if (choiceKind === 'boost_target') {
-    if (opp.boostsInPlay.length > 0) {
-      let best = opp.boostsInPlay[0];
-      let bestVal = -1e9;
-      for (const be of opp.boostsInPlay) {
-        const v = scoreContinuousBoostCard(be.card);
-        if (v > bestVal) {
-          bestVal = v;
-          best = be;
-        }
+    const canTargetSelf = !!(b.discardsAnyContinuousBoost || (b.choice && b.choice.includeSelf));
+    let bestEntry: { card: Layer2CardInstance } | null = null;
+    let bestSwing = -1e9;
+    for (const be of opp.boostsInPlay) {
+      const sv = scoreContinuousBoostCard(be.card, dist);
+      if (sv > bestSwing) {
+        bestSwing = sv;
+        bestEntry = be;
       }
-      choice.targetBoostUid = best.card.uid;
-      choice.targetBoostKey = best.card.key;
-    } else if ((b.discardsAnyContinuousBoost || (b.choice && b.choice.includeSelf)) && player.boostsInPlay.length > 0) {
-      let worst = player.boostsInPlay[0];
-      let worstVal = 1e9;
+    }
+    if (canTargetSelf) {
       for (const be of player.boostsInPlay) {
-        const v = scoreContinuousBoostCard(be.card);
-        if (v < worstVal) {
-          worstVal = v;
-          worst = be;
+        const sv = scoreContinuousBoostCard(be.card, dist);
+        const isHostile = sv < -0.1 || !!(be && (be as Record<string, any>).ownerId && (be as Record<string, any>).ownerId !== player.id);
+        const swing = isHostile ? Math.max(0.55, -sv) : -sv - 0.5;
+        if (opp.boostsInPlay.length === 0 ? swing > bestSwing : (isHostile && swing > bestSwing)) {
+          bestSwing = swing;
+          bestEntry = be;
         }
       }
-      choice.targetBoostUid = worst.card.uid;
-      choice.targetBoostKey = worst.card.key;
+    }
+    if (bestEntry) {
+      choice.targetBoostUid = bestEntry.card.uid;
+      choice.targetBoostKey = bestEntry.card.key;
     }
   } else if (choiceKind === 'push_pull' || choiceKind === 'direction') {
     const amt = (b.choice && b.choice.amount) || 1;
@@ -1442,34 +1534,32 @@ export function buildCanonicalBoostChoice(
         choice.targetBoostKey = contInDiscard[contInDiscard.length - 1].key;
       }
     } else if (choiceKind === 'discard_continuous_boost' || choiceKind === 'boost_target_bounce') {
-      if (opp.boostsInPlay.length > 0) {
-        let best = opp.boostsInPlay[0];
-        let bestVal = -Infinity;
-        for (const be of opp.boostsInPlay) {
-          const sv = scoreContinuousBoostCard(be.card, dist);
-          if (sv > bestVal) {
-            bestVal = sv;
-            best = be;
-          }
+      let bestEntry: { card: Layer2CardInstance } | null = null;
+      let bestSwing = -Infinity;
+      for (const be of opp.boostsInPlay) {
+        const sv = scoreContinuousBoostCard(be.card, dist);
+        if (sv > bestSwing) {
+          bestSwing = sv;
+          bestEntry = be;
         }
-        choice.targetBoostUid = best.card.uid;
-        choice.targetBoostKey = best.card.key;
-      } else if (player.boostsInPlay.length > 0) {
-        let worst = player.boostsInPlay[0];
-        let worstVal = Infinity;
-        for (const be of player.boostsInPlay) {
-          const sv = scoreContinuousBoostCard(be.card, dist);
-          if (sv < worstVal) {
-            worstVal = sv;
-            worst = be;
-          }
+      }
+      for (const be of player.boostsInPlay) {
+        const sv = scoreContinuousBoostCard(be.card, dist);
+        const isHostile = sv < -0.1 || !!(be && (be as Record<string, any>).ownerId && (be as Record<string, any>).ownerId !== player.id);
+        const swing = isHostile ? Math.max(0.55, -sv) : -sv - 0.5;
+        if (opp.boostsInPlay.length === 0 ? swing > bestSwing : (isHostile && swing > bestSwing)) {
+          bestSwing = swing;
+          bestEntry = be;
         }
-        choice.targetBoostUid = worst.card.uid;
-        choice.targetBoostKey = worst.card.key;
+      }
+      if (bestEntry) {
+        choice.targetBoostUid = bestEntry.card.uid;
+        choice.targetBoostKey = bestEntry.card.key;
       }
       if (choiceKind === 'boost_target_bounce' && (b.choice as Record<string, any>)?.drawOrAction) {
         const deckDanger = !!(player.reshuffleUsed && player.deck.length <= 2);
-        choice.drawOrActionChoice = player.hand.length <= 3 && !deckDanger ? 'draw' : 'action';
+        const pressLethal = opp.life <= 8 && player.hand.length >= 2 && handRangeFitAtDist(player, opp, dist, charDef, card.uid, false, engine) > 0;
+        choice.drawOrActionChoice = (player.hand.length <= 3 && !deckDanger && !pressLethal) ? 'draw' : 'action';
       }
     } else if (choiceKind === 'draw_or_strike') {
       const inRangeNow = handRangeFitAtDist(player, opp, Math.max(1, dist - 1), charDef, card.uid, false, engine);
@@ -1844,6 +1934,30 @@ export function enumerateCanonicalNeutralMacros(
       continue;
     }
 
+    if (act.type === 'discard_opp_boost') {
+      const cost = act.forceCost || 2;
+      const plan = selectCanonicalForce(engine, player, opp, cost, {
+        targetDist: Math.abs(player.pos - opp.pos),
+        afterEndTurnDraw: true,
+        charDef,
+      });
+      if (!plan) continue;
+      pushMacro({
+        actionId: `discard_opp_boost:${act.cardKey || act.boostUid || 'boost'}`,
+        label: `Discard Opponent Boost (${act.cardKey || 'Boost'}, ${cost}F)`,
+        payload: {
+          type: 'discard_opp_boost',
+          cardKey: act.cardKey,
+          boostUid: act.boostUid,
+          forceCardKeys: plan.forceCardKeys,
+          forceUids: plan.forceUids,
+        },
+        forceCost: cost,
+        cardKey: act.cardKey,
+      });
+      continue;
+    }
+
     if (act.type === 'move' && typeof act.targetSpace === 'number') {
       const cost = act.forceCost || 0;
       const targetDist = Math.abs(act.targetSpace - opp.pos);
@@ -2151,7 +2265,18 @@ export function enumerateCanonicalNeutralMacros(
           ((((card.boost.statMods && card.boost.statMods.pow) || card.boost.pow || 0) > 0) && hasPowSpdEngineBoostInPlay))
       );
       const isLifeForDrawBoost = !!(card.boost.choice && card.boost.choice.kind === 'life_for_draw' && player.life >= 12);
-      const isRedundantPassiveCont = !!(
+      const boostCapPruner = charDef && charDef.gaugeIsBoostArmory ? 3 : 2;
+      const isAtPassiveBoostCap = !!(
+        card.boost.continuous &&
+        card.boost.targetPlayer !== 'opponent' &&
+        player.boostsInPlay.length >= boostCapPruner &&
+        !card.boost.triggersStrike &&
+        !card.boost.mayTriggerStrike &&
+        !card.boost.conditionalMayTriggerStrike &&
+        !card.boost.bonusAction &&
+        !(charDef && charDef.usesMines && ((player as unknown as Record<string, any>).mines?.length || 0) < 2)
+      );
+      const isRedundantPassiveCont = isAtPassiveBoostCap || !!(
         card.boost.continuous &&
         player.boostsInPlay.length >= 1 &&
         !isComplementaryPowSpdBoost &&
@@ -2291,7 +2416,10 @@ export function enumerateCanonicalNeutralMacros(
     if (act.type === 'changecards' && typeof act.count === 'number') {
       // Collapse Change Cards to k in {1, 2, 3} (or max legal) to keep branching <= 16
       if (act.count > 3) continue;
-      const allowGauge = !!(charDef && charDef.changeCardsForceBonus) || player.hand.length <= 2;
+      const exceedCostCc = typeof engine.exceedCostFor === 'function' ? engine.exceedCostFor(player) : 3;
+      const hasCcGaugeBonus = !!(charDef && charDef.changeCardsForceBonus);
+      const readyForCcGauge = hasCcGaugeBonus && (player.exceeded || gaugeCount > exceedCostCc);
+      const allowGauge = readyForCcGauge || player.hand.length <= 2;
       const plan = selectCanonicalForce(engine, player, opp, act.count, {
         targetDist: curDist,
         allowGauge,
@@ -2362,12 +2490,30 @@ export function enumerateCanonicalNeutralMacros(
       const cost = act.forceCost || 0;
       const engAnyAct = engine as Record<string, any>;
       const actTextForMove = `${(charDef && charDef.action && charDef.action.label) || ''} ${(charDef && charDef.innateText) || ''}`;
-      const isAdvanceAction = !!(planning && planning.closes && /\bAdvance\b/i.test(actTextForMove) && !/\bClose\b/i.test(actTextForMove));
-      const targetDistForForce = planning && planning.closes
-        ? (isAdvanceAction && typeof engAnyAct.simulateAdvance === 'function'
-            ? Math.abs(engAnyAct.simulateAdvance(player.pos, opp.pos, planning.closes, player).pos - opp.pos)
-            : (player.exceeded && curDist === 1 && planning.closes >= 2 ? 2 : Math.max(1, curDist - planning.closes)))
-        : curDist;
+      const resolveSrcAct = charDef && charDef.action && typeof charDef.action.resolve === 'function' ? String(charDef.action.resolve) : '';
+      const isAdvanceAction = resolveSrcAct.includes('advanceSelf') || !!(planning && planning.closes && /\bAdvance\b/i.test(actTextForMove) && !/\bClose\b/i.test(actTextForMove));
+      const isPullAction = resolveSrcAct.includes('pushToward') || resolveSrcAct.includes('pullTowardWithoutPassing');
+      const oppMoveImmuneAct = opp.boostsInPlay.some((b) => !!(b && b.card && b.card.boost && b.card.boost.movementImmune));
+      let targetDistForForce = curDist;
+      if (planning && planning.closes) {
+        if (isAdvanceAction && typeof engAnyAct.simulateAdvance === 'function') {
+          targetDistForForce = Math.abs(engAnyAct.simulateAdvance(player.pos, opp.pos, planning.closes, player).pos - opp.pos);
+        } else if (isPullAction && oppMoveImmuneAct) {
+          targetDistForForce = curDist;
+        } else if (isPullAction && player.exceeded && resolveSrcAct.includes('pushToward')) {
+          const stepToward = opp.pos > player.pos ? -1 : 1;
+          let oPos = opp.pos;
+          for (let s = 0; s < planning.closes; s++) {
+            let next = oPos + stepToward;
+            if (next === player.pos) next += stepToward;
+            if (next < 0 || next > 8) break;
+            oPos = next;
+          }
+          targetDistForForce = Math.abs(player.pos - oPos);
+        } else {
+          targetDistForForce = Math.max(1, curDist - planning.closes);
+        }
+      }
       const plan = selectCanonicalForce(engine, player, opp, cost, {
         targetDist: targetDistForForce,
         afterEndTurnDraw: !(planning && planning.alwaysStrikes),

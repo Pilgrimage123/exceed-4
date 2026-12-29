@@ -1301,6 +1301,18 @@ function actionButtons(g) {
       label: _t('action.burst_label', { name: _cardName(b.card, b.card.name) }, `Burst: ${b.card.name}`),
       sub: _t('action.burst_sub', { count: b.card.boost.grantsBurstAction.extraActions }, `Discard \u2192 ${b.card.boost.grantsBurstAction.extraActions} actions`), disabled: false,
     })),
+    ...[...g.ai().boostsInPlay, ...p.boostsInPlay]
+      .filter(b => b.card && b.card.boost && b.card.boost.oppSpendForceToDiscard && b.ownerId !== p.id)
+      .map(b => {
+        const cost = b.card.boost.oppSpendForceToDiscard;
+        const canAfford = g.engine.canPayForce(p, cost);
+        return {
+          fn: `G.actionDiscardOppBoost('${b.card.uid}')`, icon: '\u{1F5D1}',
+          label: `Discard ${b.card.name}`,
+          sub: canAfford ? `Spend ${cost} Force to discard` : `Needs ${cost} Force`,
+          disabled: !canAfford,
+        };
+      }),
     { fn: 'G.actionReshuffle()', icon: '\u267B', label: _t('action.reshuffle', {}, 'Reshuffle'), sub: p.reshuffleUsed ? _t('action.reshuffle_used', {}, 'Already used') : _t('action.reshuffle_once', {}, 'Once per game'), disabled: p.reshuffleUsed },
     { fn: 'G.suggestMove()', icon: '\u{1F4A1}', label: _t('action.coach', {}, 'Coach'), sub: _t('action.coach_sub', {}, 'Suggest a move'), disabled: false, extraCls: 'coach-suggest-btn' },
   ];

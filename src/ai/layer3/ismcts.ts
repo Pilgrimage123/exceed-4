@@ -12,7 +12,7 @@
  *   - Bounded-rationality QRE Softmax root selection for difficulty tiers (Champion / Warrior / Student)
  */
 
-import { getEffectiveCardGaugeCost } from '../calibration/features.ts';
+import { getEffectiveCardGaugeCost, getSetTimeOptionCombatInfo } from '../calibration/features.ts';
 import {
   CompiledBeliefModel,
   buildOpponentBeliefForTier,
@@ -478,6 +478,11 @@ function pickFastRolloutStrikeSelection(
     let totalHandForce = 0;
     for (const hc of player.hand) totalHandForce += simEngine.forceValueOfCard(hc);
 
+    const sharedAfterActive =
+      player.boostsInPlay.some((b) => !!(b && b.card && b.card.boost && (b.card.boost as Record<string, any>).sharedAfterDamageAndDiscard)) ||
+      opp.boostsInPlay.some((b) => !!(b && b.card && b.card.boost && (b.card.boost as Record<string, any>).sharedAfterDamageAndDiscard));
+    const setOptInfo = getSetTimeOptionCombatInfo(charDef, !!player.exceeded);
+
     for (const copies of byKey.values()) {
       const c = copies[0];
       if (!c || getEffectiveCardGaugeCost(simEngine, player, c) > gaugeCount) continue;
@@ -491,6 +496,12 @@ function pickFastRolloutStrikeSelection(
       let needsSetOpt = false;
       let setOptGaugeCost = 0;
       let setOptForceCost = 0;
+      let setOptPowBonus = 0;
+      let setOptSpdBonus = 0;
+      let setOptArmBonus = 0;
+      let setOptGrdBonus = 0;
+      const effCardGauge = getEffectiveCardGaugeCost(simEngine, player, c);
+      const remForce = Math.max(0, totalHandForce - simEngine.forceValueOfCard(c));
       if (!baseInRange && isInitiator && typeof simEngine.setTimeOptionFor === 'function') {
         const offer = simEngine.setTimeOptionFor(player, c, true);
         if (offer) {
@@ -498,8 +509,6 @@ function pickFastRolloutStrikeSelection(
           setOptGaugeCost = Number(optCost.gauge) || 0;
           setOptForceCost = Number(optCost.force) || 0;
           const optLifeCost = Number(optCost.life) || 0;
-          const effCardGauge = getEffectiveCardGaugeCost(simEngine, player, c);
-          const remForce = Math.max(0, totalHandForce - simEngine.forceValueOfCard(c));
           if (
             effCardGauge + setOptGaugeCost <= gaugeCount &&
             setOptForceCost <= remForce &&
@@ -508,6 +517,12 @@ function pickFastRolloutStrikeSelection(
           ) {
             inRange = true;
             needsSetOpt = true;
+            if (setOptInfo) {
+              setOptPowBonus = setOptInfo.powBonus;
+              setOptSpdBonus = setOptInfo.spdBonus;
+              setOptArmBonus = setOptInfo.armBonus;
+              setOptGrdBonus = setOptInfo.grdBonus;
+            }
           }
         }
       }
@@ -519,15 +534,50 @@ function pickFastRolloutStrikeSelection(
       const charMod = (charDef && typeof charDef.attackStatMods === 'function')
         ? (charDef.attackStatMods(player, c, { initiator: isInitiator, dist, oppAtEdge: opp.pos === 0 || opp.pos === 8 }) as Record<string, number> | null | undefined)
         : null;
-      const mPow = charMod?.pow || 0;
-      const mSpd = charMod?.spd || 0;
-      const mArm = charMod?.arm || 0;
-      const mGrd = charMod?.grd || 0;
+      const normMod = (c.type === 'normal' && charDef && typeof charDef.normalsStatMods === 'function')
+        ? (charDef.normalsStatMods(player) as Record<string, number> | null | undefined)
+        : null;
+      const mPow = (charMod?.pow || 0) + (normMod?.pow || 0);
+      const mSpd = (charMod?.spd || 0) + (normMod?.spd || 0);
+      const mArm = (charMod?.arm || 0) + (normMod?.arm || 0);
+      const mGrd = (charMod?.grd || 0) + (normMod?.grd || 0);
+      if (
+        baseInRange &&
+        !c.alwaysMiss &&
+        setOptInfo &&
+        (!setOptInfo.initiatorOnly || isInitiator) &&
+        (setOptInfo.powBonus > 0 || setOptInfo.spdBonus > 0) &&
+        typeof simEngine.setTimeOptionFor === 'function' &&
+        effCardGauge + setOptInfo.gaugeCost <= gaugeCount &&
+        setOptInfo.forceCost <= remForce &&
+        (setOptInfo.lifeCost <= 0 || player.life > setOptInfo.lifeCost)
+      ) {
+        const basePowTotal = (c.pow || 0) + defPowBonus + mPow;
+        const optGain =
+          0.35 * setOptInfo.powBonus +
+          0.32 * setOptInfo.spdBonus +
+          0.2 * setOptInfo.armBonus +
+          (basePowTotal < opp.life && basePowTotal + setOptInfo.powBonus >= opp.life ? 2.0 : 0);
+        const optCostVal = setOptInfo.gaugeCost * 0.45 + setOptInfo.forceCost * 0.35 + setOptInfo.lifeCost * 0.25;
+        if (optGain > optCostVal + 0.05 && simEngine.setTimeOptionFor(player, c, isInitiator)) {
+          needsSetOpt = true;
+          setOptGaugeCost = setOptInfo.gaugeCost;
+          setOptForceCost = setOptInfo.forceCost;
+          setOptPowBonus = setOptInfo.powBonus;
+          setOptSpdBonus = setOptInfo.spdBonus;
+          setOptArmBonus = setOptInfo.armBonus;
+          setOptGrdBonus = setOptInfo.grdBonus;
+        }
+      }
       const isWasHitCounter =
         typeof c.text === 'string' && /Before:\s*If\s+you\s+were\s+hit\b/i.test(c.text) && (c.pow || 0) <= 2;
+      const effPowRoll = (c.pow || 0) + defPowBonus + mPow + setOptPowBonus;
+      const effSpdRoll = (c.spd || 0) + defSpdBonus + mSpd + setOptSpdBonus;
+      const effArmRoll = (c.arm || 0) + defArmBonus + mArm + setOptArmBonus;
+      const effGrdRoll = (c.grd || 0) + defGrdBonus + mGrd + setOptGrdBonus;
       let score = inRange
-        ? 1.8 + 0.35 * ((c.pow || 0) + defPowBonus + mPow) + 0.32 * ((c.spd || 0) + defSpdBonus + mSpd) + 0.2 * ((c.arm || 0) + defArmBonus + mArm) + 0.12 * ((c.grd || 0) + defGrdBonus + mGrd)
-        : -0.6 + 0.15 * ((c.arm || 0) + defArmBonus + mArm) + 0.1 * ((c.grd || 0) + defGrdBonus + mGrd);
+        ? 1.8 + 0.35 * effPowRoll + 0.32 * effSpdRoll + 0.2 * effArmRoll + 0.12 * effGrdRoll
+        : -2.4 + 0.15 * effArmRoll + 0.1 * effGrdRoll;
       if (c.alwaysMiss && !isInitiator) {
         // Defensive Block/Guard cards are viable only when holding solid ARM/GRD.
         score = Math.max(score, -0.15 + 0.22 * (c.arm || 0) + 0.18 * (c.grd || 0));
@@ -538,19 +588,25 @@ function pickFastRolloutStrikeSelection(
         }
         if (hooks.ignoreArmor) score += 0.3;
         if (hooks.ignoreGuard) score += 0.4;
+        if (hooks.hitImmuneToFasterAttacks) score += 1.1;
+        if (hooks.beforeOptionalFreeBoost && player.hand.length >= 2) score += 0.55;
         const stunPayoff = Number(charDef?.stunGatedPayoff) || 0;
-        if (stunPayoff > 0 && (c.spd || 0) >= 5 && ((c.pow || 0) >= 3 || hooks.ignoreGuard)) {
+        if (stunPayoff > 0 && effSpdRoll >= 5 && (effPowRoll >= 3 || hooks.ignoreGuard)) {
           score += 0.4 * (player.exceeded ? 1.35 : 1.0);
         }
         if (cardHasHitAdvantage(c)) score += 0.35;
+        if (sharedAfterActive) {
+          // Faster attacks resolve shared After: damage first; reward sturdy slower answers
+          score -= 0.08 * Math.max(0, effSpdRoll - 2);
+        }
       }
       if (isWasHitCounter) {
         if (isInitiator) score -= 2.2;
-        else if (inRange && (hooks.stunImmune || (c as Record<string, any>).stunImmune)) score += 2.2;
+        else if (inRange && (hooks.stunImmune || (c as Record<string, any>).stunImmune || effGrdRoll >= 5)) score += 2.2;
       }
       if (c.type === 'ultra' && inRange) score += 0.9;
       if (isFat && isInitiator && inRange && opp.life <= fatThresh) score += 8.0;
-      else if (inRange && (c.pow || 0) >= opp.life) score += 2.0;
+      else if (inRange && effPowRoll >= opp.life) score += 2.0;
       const setOptPenalty = needsSetOpt ? setOptGaugeCost * 0.45 + setOptForceCost * 0.35 : 0;
       const adjScore = score - setOptPenalty;
       if (adjScore > bestScore) {
@@ -875,6 +931,17 @@ function bindPayloadToDeterminization(
   }
   if (payload.cardKey && payload.type === 'burst') {
     const found = player.boostsInPlay.find((b) => b.card && b.card.key === payload.cardKey);
+    if (found) out.boostUid = found.card.uid;
+    else delete out.boostUid;
+  }
+  if (payload.type === 'discard_opp_boost') {
+    const found = [...opp.boostsInPlay, ...player.boostsInPlay].find(
+      (b) =>
+        b &&
+        b.card &&
+        (b as Record<string, any>).ownerId !== actorId &&
+        ((payload.cardKey && b.card.key === payload.cardKey) || (payload.boostUid && b.card.uid === payload.boostUid)),
+    );
     if (found) out.boostUid = found.card.uid;
     else delete out.boostUid;
   }

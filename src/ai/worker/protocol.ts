@@ -119,6 +119,7 @@ export interface LegalNeutralAction {
     | 'exceed'
     | 'action'
     | 'burst'
+    | 'discard_opp_boost'
     | 'reshuffle';
   readonly targetSpace?: number;
   readonly galsiaAction?: string;

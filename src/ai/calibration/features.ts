@@ -180,6 +180,21 @@ export function scoreContinuousBoostCard(card: Layer2CardInstance, dist?: number
   if (b.wildSwingStatMods) v += 0.45;
   if (b.grantsBeforeAdvanceIfAtEdge) v += 0.3;
   if (b.optionalForceSpendForPowOnHit) v += 0.35;
+  if (b.beforeIfWasHitPow) {
+    v += 0.28 * (Number(b.beforeIfWasHitPow) || 0);
+  }
+  if (b.beforeIfWasHitToGauge) {
+    v += 0.22;
+  }
+  if (b.powPerDamageTakenThisStrike) {
+    v += 0.85 * (Number(b.powPerDamageTakenThisStrike) || 0);
+  }
+  if (b.returnToHandIfExceeded) {
+    v += 0.25;
+  }
+  if (b.sharedAfterDamageAndDiscard) {
+    v += 0.12;
+  }
   if (b.sustainIfNoNormalUsed || b.sustainIfNotStunned || b.sustainIfNotStunnedCost || b.sustainOnHitGaugeCost) v += 0.15;
   if (dist === undefined) b._staticScore = v;
   return v;
@@ -1445,12 +1460,26 @@ export function getCancelBehaviorInfo(
   return out;
 }
 
-const _setTimeOptionRangeCache = new Map<string, { rangeMinBonus: number; rangeBonus: number; pullAmount: number; forceCost: number; gaugeCost: number; initiatorOnly: boolean } | null>();
+export interface SetTimeOptionCombatInfo {
+  readonly rangeMinBonus: number;
+  readonly rangeBonus: number;
+  readonly pullAmount: number;
+  readonly powBonus: number;
+  readonly spdBonus: number;
+  readonly armBonus: number;
+  readonly grdBonus: number;
+  readonly forceCost: number;
+  readonly gaugeCost: number;
+  readonly lifeCost: number;
+  readonly initiatorOnly: boolean;
+}
 
-function getSetTimeOptionRangeInfo(
+const _setTimeOptionRangeCache = new Map<string, SetTimeOptionCombatInfo | null>();
+
+export function getSetTimeOptionCombatInfo(
   charDef: Record<string, any> | undefined,
   exceeded: boolean,
-): { rangeMinBonus: number; rangeBonus: number; pullAmount: number; forceCost: number; gaugeCost: number; initiatorOnly: boolean } | null {
+): SetTimeOptionCombatInfo | null {
   const opt = charDef && charDef.setTimeOption;
   if (!opt || typeof opt.apply !== 'function') return null;
   const charKey = String(charDef.key || '');
@@ -1483,16 +1512,29 @@ function getSetTimeOptionRangeInfo(
     return null;
   }
   const cost = opt.cost || {};
-  const info = {
+  const statMods = (dummyPlayer.strikeState && dummyPlayer.strikeState.setOptionStatMods) || {};
+  const info: SetTimeOptionCombatInfo = {
     rangeMinBonus: Number(dummyPlayer.strikeState && dummyPlayer.strikeState.setOptionRangeMinBonus) || 0,
     rangeBonus: Number(dummyPlayer.strikeState && dummyPlayer.strikeState.setOptionRangeBonus) || 0,
     pullAmount,
+    powBonus: Number(statMods.pow) || 0,
+    spdBonus: Number(statMods.spd) || 0,
+    armBonus: Number(statMods.arm) || 0,
+    grdBonus: Number(statMods.grd) || 0,
     forceCost: Number(cost.force) || 0,
     gaugeCost: Number(cost.gauge) || 0,
+    lifeCost: Number(cost.life) || 0,
     initiatorOnly: !!opt.initiatorOnly,
   };
   if (charKey) _setTimeOptionRangeCache.set(cacheKey, info);
   return info;
+}
+
+function getSetTimeOptionRangeInfo(
+  charDef: Record<string, any> | undefined,
+  exceeded: boolean,
+): SetTimeOptionCombatInfo | null {
+  return getSetTimeOptionCombatInfo(charDef, exceeded);
 }
 
 /**
@@ -1577,6 +1619,9 @@ export interface BoostEffectSummary {
   readonly selfDamage?: number;
   readonly sealedToHand?: boolean;
   readonly returnsToHand?: boolean;
+  readonly lowHandThreshold?: number;
+  readonly highHandDraw?: number;
+  readonly highHandBonusAction?: boolean;
 }
 
 const _boostSummaryCache = new Map<string, BoostEffectSummary>();
@@ -1634,6 +1679,9 @@ export function getBoostEffectSummary(
   let selfDamage = 0;
   let sealedToHand = false;
   let returnsToHand = false;
+  let lowHandThreshold: number | undefined = undefined;
+  let highHandDraw: number | undefined = undefined;
+  let highHandBonusAction: boolean | undefined = undefined;
 
   if (b.moveSpec && typeof b.moveSpec === 'object') {
     const ms = b.moveSpec as Record<string, any>;
@@ -1803,6 +1851,45 @@ export function getBoostEffectSummary(
         // ignore defensive mismatch
       }
     }
+    const resolveSrcStr = String(b.resolve);
+    const mLowHand = /hand\.length\s*<=\s*(\d+)/.exec(resolveSrcStr);
+    if (mLowHand) {
+      const thresh = parseInt(mLowHand[1], 10);
+      if (Number.isFinite(thresh) && thresh >= 0 && thresh <= 7) {
+        let hiDraw = (Number(b.draw) || 0) + (skipsNowDrawInEngine ? 0 : (Number(b.nowDraw) || 0));
+        let hiBonus = !!(b.bonusAction || b.grantsAnotherTurn);
+        const hiPlayer: Record<string, any> = {
+          ...dummyPlayer,
+          hand: Array.from({ length: thresh + 3 }, (_, idx) => ({ uid: `__hi_${idx}`, key: 'grasp', type: 'normal' })),
+          gauge: [],
+          discard: sentinelDiscard.slice(),
+        };
+        const hiEngine: Record<string, any> = {
+          ...dummyEngine,
+          draw(p: any, n: number) { if (p !== dummyOpp) hiDraw += Number(n) || 0; },
+        };
+        const hiCtx: Record<string, any> = {
+          ...resolveCtx,
+          engine: hiEngine,
+          player: hiPlayer,
+          opponent: { ...dummyOpp },
+          grantBonusAction: false,
+          grantTriggersStrike: false,
+          returnBoostToHand: false,
+        };
+        try {
+          b.resolve(hiCtx);
+          if (hiCtx.grantBonusAction) hiBonus = true;
+          if (hiDraw !== draw || hiBonus !== bonusAction) {
+            lowHandThreshold = thresh;
+            highHandDraw = hiDraw;
+            highHandBonusAction = hiBonus;
+          }
+        } catch {
+          // ignore defensive mismatch
+        }
+      }
+    }
     const bt = String((card as Record<string, any>).boostText || '');
     if (bt) {
       const mAdjust = /until\s+they\s+have\s+(\d+)\s+cards/i.exec(bt);
@@ -1823,6 +1910,7 @@ export function getBoostEffectSummary(
     bonusAction, triggersStrike,
     resetHandTarget, discardToGaugeMax, drawIfOppMoreHand, revivesContinuousBoost,
     placeEddie, forceExceed, selfDamage, sealedToHand, returnsToHand,
+    lowHandThreshold, highHandDraw, highHandBonusAction,
   };
   if (cacheKey) _boostSummaryCache.set(cacheKey, out);
   return out;

@@ -293,6 +293,20 @@ class GameController {
     if (action.type === 'exceed') return { kind: 'turn_exceed' };
     if (action.type === 'reshuffle') return { kind: 'turn_reshuffle' };
     if (action.type === 'burst' && action.boostUid) return { kind: 'turn_burst', boostUid: action.boostUid };
+    if (action.type === 'discard_opp_boost' && (action.boostUid || action.cardKey)) {
+      const targetEntry = [...opp.boostsInPlay, ...p.boostsInPlay].find(b =>
+        b && b.card && b.ownerId !== p.id &&
+        (b.card.uid === action.boostUid || b.card.key === action.cardKey) &&
+        b.card.boost && b.card.boost.oppSpendForceToDiscard
+      );
+      if (!targetEntry) return null;
+      const need = targetEntry.card.boost.oppSpendForceToDiscard || 2;
+      const pay = typeof coachExplainForcePayment === 'function'
+        ? coachExplainForcePayment(p, need, null, { dist, mb, lethalEmergency })
+        : { affordable: this.engine.canPayForce(p, need), uids: this.engine.pickExactForceCards(p, need) || [] };
+      if (!pay.affordable) return null;
+      return { kind: 'turn_discard_opp_boost', boostUid: targetEntry.card.uid, forceUids: [...pay.uids] };
+    }
     if (action.type === 'strike') {
       const sa = typeof adviseClassicStrike === 'function'
         ? adviseClassicStrike({ meFull: p, oppPublic, isDefense: false, myBoostMods: mb, buildExCardFn: (a, b) => this.engine.buildExCard(a, b), turnNumber: this.engine.turn })
@@ -375,6 +389,12 @@ class GameController {
         if (!exec.boostUid) return false;
         this.actionBurst(exec.boostUid);
         return true;
+
+      case 'turn_discard_opp_boost': {
+        if (!exec.boostUid) return false;
+        const uids = Array.isArray(exec.forceUids) ? exec.forceUids : [];
+        return this.executeDiscardOppBoost(exec.boostUid, uids);
+      }
 
       case 'turn_strike':
         if (exec.selection) {
@@ -1886,6 +1906,48 @@ class GameController {
     this.emitActionCallout(this.humanId, 'burst', 'BURST!', 'EXTRA ACTIONS');
   }
 
+  actionDiscardOppBoost(boostUid) {
+    const player = this.human(), opp = this.ai();
+    const target = [...opp.boostsInPlay, ...player.boostsInPlay].find(b =>
+      b && b.card && b.ownerId !== player.id && b.card.uid === boostUid && b.card.boost && b.card.boost.oppSpendForceToDiscard
+    );
+    if (!target) { this.mode = 'awaiting_action'; render(); return; }
+    const need = target.card.boost.oppSpendForceToDiscard || 2;
+    if (!this.engine.canPayForce(player, need)) { this.mode = 'awaiting_action'; render(); return; }
+    this.sel = { discardOppBoostUid: boostUid, need, chosen: [] };
+    this.mode = 'action_force_select';
+    render();
+  }
+
+  executeDiscardOppBoost(boostUid, chosenUids) {
+    const player = this.human(), opp = this.ai();
+    let targetList = null, target = null;
+    for (const list of [opp.boostsInPlay, player.boostsInPlay]) {
+      const found = list.find(b =>
+        b && b.card && b.ownerId !== player.id && b.card.uid === boostUid && b.card.boost && b.card.boost.oppSpendForceToDiscard
+      );
+      if (found) { targetList = list; target = found; break; }
+    }
+    if (!target || !targetList) return false;
+    const cost = target.card.boost.oppSpendForceToDiscard || 2;
+    const uids = (Array.isArray(chosenUids) && this.engine.sumForceValue(player, chosenUids) >= cost)
+      ? chosenUids
+      : this.engine.pickExactForceCards(player, cost);
+    if (!uids) return false;
+    this.engine.startRound();
+    this.engine.payForceFromHandOrGauge(player, uids, `discarding ${target.card.name}`);
+    const idx = targetList.indexOf(target);
+    if (idx !== -1) {
+      targetList.splice(idx, 1);
+      const owner = (target.ownerId && this.engine.P(target.ownerId)) || opp;
+      owner.discard.push(target.card);
+      this.engine.logMsg(`${player.name} spends ${cost} Force to discard ${target.card.name}.`, 'boost', player.id);
+    }
+    this.finishNonStrikeAction();
+    this.emitActionCallout(this.humanId, 'boost', 'DISCARD BOOST', target.card.name.toUpperCase());
+    return true;
+  }
+
   // ----- character action (fully data-driven — see CHARACTERS[key].action in cards.js) -----
   actionSpecial() {
     const player = this.human();
@@ -2099,6 +2161,10 @@ class GameController {
     const player = this.human();
     const chosen = this.sel.chosen || [];
     if (this.engine.sumForceValue(player, chosen) < this.sel.need) return;
+    if (this.sel.discardOppBoostUid) {
+      this.executeDiscardOppBoost(this.sel.discardOppBoostUid, chosen);
+      return;
+    }
     this.engine.startRound();
     this.engine.payForceFromHandOrGauge(player, chosen, 'your character action');
     this.executeCharacterAction(this.sel.direction, true);
@@ -4410,6 +4476,37 @@ class GameController {
       this.engine.useBurstAction(player, targetBoostUid);
       this.aiFinishNonStrike();
       this.emitActionCallout(player.id, 'burst', 'BURST!', 'EXTRA ACTIONS');
+      return;
+    }
+    if (action.type === 'discard_opp_boost') {
+      let targetList = null, target = null;
+      for (const list of [opp.boostsInPlay, player.boostsInPlay]) {
+        const found = list.find(b =>
+          b && b.card && b.ownerId !== player.id &&
+          (b.card.uid === action.boostUid || b.card.key === action.cardKey) &&
+          b.card.boost && b.card.boost.oppSpendForceToDiscard
+        );
+        if (found) { targetList = list; target = found; break; }
+      }
+      const cost = target ? (target.card.boost.oppSpendForceToDiscard || 2) : 2;
+      const uids = target ? this.engine._resolveForceUidsForNeutral(player, cost, action, null, { afterEndTurnDraw: true }) : null;
+      if (target && targetList && uids) {
+        this.engine.startRound();
+        this.engine.payForceFromHandOrGauge(player, uids, `discarding ${target.card.name}`);
+        const idx = targetList.indexOf(target);
+        if (idx !== -1) {
+          targetList.splice(idx, 1);
+          const owner = (target.ownerId && this.engine.P(target.ownerId)) || opp;
+          owner.discard.push(target.card);
+          this.engine.logMsg(`${player.name} spends ${cost} Force to discard ${target.card.name}.`, 'boost', player.id);
+        }
+        this.aiFinishNonStrike();
+        this.emitActionCallout(player.id, 'boost', 'DISCARD BOOST', target.card.name.toUpperCase());
+        return;
+      }
+      this.engine.startRound();
+      this.engine.draw(player, 1);
+      this.aiFinishNonStrike();
       return;
     }
     if (action.type === 'action') {

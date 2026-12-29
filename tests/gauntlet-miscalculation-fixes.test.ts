@@ -5,14 +5,31 @@ import test from 'node:test';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
-import { probeOnExceedMeta } from '../src/ai/calibration/features.ts';
-import { enumerateCanonicalNeutralMacros, computeHandCardMrv, estimateQuickBoostValue } from '../src/ai/layer3/force-pruner.ts';
+import {
+  probeOnExceedMeta,
+  scoreContinuousBoostCard,
+  getBoostEffectSummary,
+  getSetTimeOptionCombatInfo,
+} from '../src/ai/calibration/features.ts';
+import {
+  enumerateCanonicalNeutralMacros,
+  computeHandCardMrv,
+  estimateQuickBoostValue,
+  buildCanonicalBoostChoice,
+  selectCanonicalForce,
+} from '../src/ai/layer3/force-pruner.ts';
 import { createModernAiPolicy, chooseModernMulliganKeys } from '../src/ai/layer3/policy.ts';
 import { resolveCharacterPersona } from '../src/ai/layer3/persona.ts';
-import { scoreNeutralActionQuick } from '../src/ai/layer3/neutral-evaluator.ts';
+import {
+  scoreNeutralActionQuick,
+  scoreOpponentBoostCounterplay,
+  evaluateNeutralState,
+  getPublicThreatProfile,
+  isSuicidalNeutralAction,
+} from '../src/ai/layer3/neutral-evaluator.ts';
 import { solveStrike } from '../src/ai/layer2/strike-resolver.ts';
 import { resolveStrikeYield } from '../src/ai/layer2/index.ts';
-import { evaluateSinglePlayerPotential } from '../src/ai/layer2/evaluator.ts';
+import { evaluateSinglePlayerPotential, evaluatePostStrikeState } from '../src/ai/layer2/evaluator.ts';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -1138,6 +1155,828 @@ test('Guile follow-up Strike safety, pre-Exceed Gauge conservation, and Hit/Afte
     assert.equal(sbkWhiffPv.effectsSummary.includes('Hit: Move 1'), false, 'Preview omits Hit: Move 1 when Spinning Back Knuckle whiffs');
   }
 });
+
+test('Round 2 Gauntlet 14-fighter deep audit: self-ability mastery & opponent counterplay fixes', () => {
+  const globals = loadHeadlessGlobals();
+  const { Engine, CHARACTERS, NORMALS } = globals;
+
+  // 1. Yield-policy before self_move honors active rangeMinBonus (Platinum Cure . Typhoon +1 min range)
+  {
+    const eng = new Engine('platinum', 'ragna', { seed: 501 });
+    const p1 = eng.P('p1');
+    const p2 = eng.P('p2');
+    p1.pos = 3;
+    p2.pos = 4; // dist 1
+    const cdtBoost = Engine.createCardInstance('platinum', 'plat_cure_dot_typhoon');
+    p1.boostsInPlay = [{ card: cdtBoost, ownerId: 'p1' }];
+    const attCard = Engine.createCardInstance('platinum', 'plat_dramatic_sammy'); // base range [1,2] -> effective [2,3] with Cure . Typhoon (+1 min, +1 max)
+    const defCard = Engine.createCardInstance('ragna', 'sweep');
+    const res = resolveStrikeYield(
+      eng,
+      {
+        type: 'self_move',
+        playerId: 'p1',
+        timing: 'before',
+        spaces: [2, 3, 5], // pos 2 -> dist 2 (hits!), pos 3 -> dist 1 (WHIFFS because effective minRange=2!), pos 5 -> dist 1 (WHIFFS!)
+        attCard,
+        defCard,
+        strikeState: { p1: {}, p2: {} },
+      } as any,
+      CHARACTERS,
+    );
+    assert.equal(res, 2, 'Before self_move must include active rangeMinBonus and move to pos 2 (Range 2 hit) instead of whiffing at Range 1');
+  }
+
+  // 2. Yield-policy sustain_choice_paid keeps Hakumen Enma (rangeImmuneRanges [4,5]) at Range 4 and drops at Range 1
+  {
+    const eng = new Engine('hakumen', 'axl', { seed: 502 });
+    const p1 = eng.P('p1');
+    const p2 = eng.P('p2');
+    const enma = Engine.createCardInstance('hakumen', 'haku_enma');
+    p1.hand = [
+      Engine.createCardInstance('hakumen', 'sweep'),
+      Engine.createCardInstance('hakumen', 'grasp'),
+      Engine.createCardInstance('hakumen', 'cross'),
+      Engine.createCardInstance('hakumen', 'focus'),
+    ];
+    p1.boostsInPlay = [{ card: enma, ownerId: 'p1' }];
+
+    // At Range 4 (inside Enma's [4,5] immunity band): MUST pay {1} to sustain
+    p1.pos = 1;
+    p2.pos = 5;
+    const sustainAtR4 = resolveStrikeYield(
+      eng,
+      { type: 'sustain_choice_paid', playerId: 'p1', cardName: enma.name, cost: 1, currency: 'force' },
+      CHARACTERS,
+    );
+    assert.equal(sustainAtR4, true, 'Hakumen must pay {1} to sustain Enma at Range 4 (active immunity band)');
+
+    // At Range 1 (outside Enma's [4,5] immunity band, low hand): should decline paying {1}
+    p1.pos = 4;
+    p2.pos = 5;
+    p1.hand = [Engine.createCardInstance('hakumen', 'sweep'), Engine.createCardInstance('hakumen', 'grasp')];
+    const sustainAtR1 = resolveStrikeYield(
+      eng,
+      { type: 'sustain_choice_paid', playerId: 'p1', cardName: enma.name, cost: 1, currency: 'force' },
+      CHARACTERS,
+    );
+    assert.equal(sustainAtR1, false, 'Hakumen should decline paying {1} to sustain Enma at Range 1 when outside its immunity band');
+  }
+
+  // 3. Yield-policy draw_or_advantage (Millia Winger): picks Draw at 0-card hand or when already Advantaged; Advantage at 4 cards
+  {
+    const eng = new Engine('millia', 'ragna', { seed: 503 });
+    const p1 = eng.P('p1');
+    const p2 = eng.P('p2');
+    p1.pos = 3;
+    p2.pos = 4;
+    p1.advantage = false;
+    p1.hand = []; // 0 cards: Advantage would force a blind Wild Swing!
+    const zeroHandChoice = resolveStrikeYield(
+      eng,
+      {
+        type: 'named_choice_effect',
+        playerId: 'p1',
+        options: [
+          { key: 'draw', label: 'Draw 2' },
+          { key: 'advantage', label: 'Gain Advantage' },
+        ],
+      },
+      CHARACTERS,
+    );
+    assert.equal(zeroHandChoice, 'draw', '0-hand Millia must choose Draw 2 over Gain Advantage to avoid forced Wild Swing');
+
+    // Already advantaged with full hand: choosing Advantage wastes the option
+    p1.advantage = true;
+    p1.hand = [
+      Engine.createCardInstance('millia', 'gg_grasp'),
+      Engine.createCardInstance('millia', 'gg_cross'),
+      Engine.createCardInstance('millia', 'bad_moon'),
+      Engine.createCardInstance('millia', 'low_kick'),
+    ];
+    const alreadyAdvChoice = resolveStrikeYield(
+      eng,
+      {
+        type: 'named_choice_effect',
+        playerId: 'p1',
+        options: [
+          { key: 'draw', label: 'Draw 2' },
+          { key: 'advantage', label: 'Gain Advantage' },
+        ],
+      },
+      CHARACTERS,
+    );
+    assert.equal(alreadyAdvChoice, 'draw', 'Millia who already has Advantage must pick Draw instead of redundant Advantage');
+
+    // Fresh hand with live Strikes and no Advantage yet: should pick Advantage
+    p1.advantage = false;
+    const fourHandChoice = resolveStrikeYield(
+      eng,
+      {
+        type: 'named_choice_effect',
+        playerId: 'p1',
+        options: [
+          { key: 'draw', label: 'Draw 2' },
+          { key: 'advantage', label: 'Gain Advantage' },
+        ],
+      },
+      CHARACTERS,
+    );
+    assert.equal(fourHandChoice, 'advantage', 'Millia with 4 cards including live Strikes should choose Gain Advantage');
+  }
+
+  // 4. Continuous boost & counterplay valuation for previously unmodeled effects + strict ADR-0004 Proxy isolation
+  {
+    const eng = new Engine('ragna', 'hakumen', { seed: 504 });
+    const p1 = eng.P('p1');
+    const p2 = eng.P('p2');
+    p1.pos = 3;
+    p2.pos = 4;
+    const shippu = Engine.createCardInstance('hakumen', 'haku_kokuujin_shippu');
+    const tsurane = Engine.createCardInstance('baiken', 'baiken_tsurane_sanzu_watashi');
+    const mixMix = Engine.createCardInstance('faust', 'faust_mix_mix_mix');
+    const infChaos = Engine.createCardInstance('bang', 'bang_infinite_chaos');
+
+    assert.ok(scoreContinuousBoostCard(shippu) > 0.7, `Shippu continuous boost must score strongly (got ${scoreContinuousBoostCard(shippu).toFixed(2)})`);
+    assert.ok(scoreContinuousBoostCard(tsurane) > 0.9, `Tsurane continuous boost must score strongly (got ${scoreContinuousBoostCard(tsurane).toFixed(2)})`);
+    assert.ok(scoreContinuousBoostCard(mixMix) > 0.1, `Mix Mix Mix continuous boost must score positive (got ${scoreContinuousBoostCard(mixMix).toFixed(2)})`);
+    assert.ok(scoreContinuousBoostCard(infChaos) > 0.2, `Infinite Chaos returnToHandIfExceeded boost must score positive (got ${scoreContinuousBoostCard(infChaos).toFixed(2)})`);
+
+    // Opponent counterplay must penalize initiating Strike into Shippu / Tsurane / Mix Mix Mix without ever touching opp.hand or opp.deck
+    const trapOpp = (rawOpp: any) =>
+      new Proxy(rawOpp, {
+        get(target, prop, receiver) {
+          if (prop === 'hand' || prop === 'deck') {
+            throw new Error(`ADR-0004 violation: read opp.${String(prop)}`);
+          }
+          return Reflect.get(target, prop, receiver);
+        },
+      });
+
+    p2.boostsInPlay = [{ card: shippu, ownerId: 'p2' }];
+    const shippuPen = scoreOpponentBoostCounterplay(trapOpp(p2) as any, 1, true, CHARACTERS.hakumen);
+    assert.ok(shippuPen < -0.35, `Initiating Strike into Hakumen Shippu must be penalized (got ${shippuPen.toFixed(2)})`);
+
+    p2.boostsInPlay = [{ card: tsurane, ownerId: 'p2' }];
+    const tsuranePen = scoreOpponentBoostCounterplay(trapOpp(p2) as any, 1, true, CHARACTERS.baiken);
+    assert.ok(tsuranePen < -0.5, `Initiating Strike into Baiken Tsurane must be penalized (got ${tsuranePen.toFixed(2)})`);
+
+    p2.boostsInPlay = [{ card: mixMix, ownerId: 'p2' }];
+    const mixPen = scoreOpponentBoostCounterplay(trapOpp(p2) as any, 1, true, CHARACTERS.faust);
+    assert.ok(mixPen < -0.1, `Initiating Strike into Faust Mix Mix Mix must carry counterplay penalty (got ${mixPen.toFixed(2)})`);
+  }
+
+  // 5. Cleansing hostile self-attached debuff (Faust Snip Snip Snip -6 GRD) via GG Dive & Bang Shuriken
+  {
+    const engGg = new Engine('baiken', 'faust', { seed: 505 });
+    const p1Gg = engGg.P('p1');
+    const p2Gg = engGg.P('p2');
+    p1Gg.pos = 3;
+    p2Gg.pos = 5;
+    const snipGg = Engine.createCardInstance('faust', 'faust_snip_snip_snip');
+    snipGg.uid = 'faust_snip_gg_uid';
+    p1Gg.boostsInPlay = [{ card: snipGg, ownerId: 'p2' }];
+    p2Gg.boostsInPlay = [];
+    const ggDive = Engine.createCardInstance('baiken', 'gg_dive');
+    p1Gg.hand = [ggDive, Engine.createCardInstance('baiken', 'gg_sweep')];
+
+    const diveVal = estimateQuickBoostValue(ggDive, p1Gg, p2Gg, 2, engGg, CHARACTERS.baiken);
+    assert.ok(diveVal > 0.7, `GG Dive boost must value cleansing Snip Snip Snip from own boostsInPlay (got ${diveVal.toFixed(2)})`);
+    const diveChoice = buildCanonicalBoostChoice(engGg, p1Gg, p2Gg, ggDive, [], globals as any);
+    assert.equal(diveChoice.targetBoostUid, 'faust_snip_gg_uid', 'GG Dive boost must target hostile Snip Snip Snip attached to self');
+
+    const eng = new Engine('bang', 'faust', { seed: 505 });
+    const p1 = eng.P('p1');
+    const p2 = eng.P('p2');
+    p1.pos = 3;
+    p2.pos = 5;
+    const snip = Engine.createCardInstance('faust', 'faust_snip_snip_snip');
+    snip.uid = 'faust_snip_uid';
+    p1.boostsInPlay = [{ card: snip, ownerId: 'p2' }]; // Attached to Bang's play area!
+    p2.boostsInPlay = [];
+    const shuriken = Engine.createCardInstance('bang', 'bang_shuriken');
+    p1.hand = [shuriken, Engine.createCardInstance('bang', 'sweep')];
+
+    const shurikenChoice = buildCanonicalBoostChoice(eng, p1, p2, shuriken, [], globals as any);
+    assert.equal(shurikenChoice.targetBoostUid, 'faust_snip_uid', 'Bang Shuriken bounce must target hostile Snip Snip Snip attached to self');
+    const shurikenVal = estimateQuickBoostValue(shuriken, p1, p2, 2, eng, CHARACTERS.bang);
+    assert.ok(shurikenVal > 0.9, `Bang Shuriken must value bouncing hostile Snip Snip Snip (got ${shurikenVal.toFixed(2)})`);
+  }
+
+  // 6. Zangief Flying Power Bomb (range_name): public-pool optimal range (not clamped 1..4) & strict ADR-0004 isolation
+  {
+    const eng = new Engine('zangief', 'axl', { seed: 506 });
+    const p1 = eng.P('p1');
+    const p2 = eng.P('p2');
+    p1.pos = 1;
+    p2.pos = 7; // Range 6 vs Axl
+    const fpb = Engine.createCardInstance('zangief', 'flying_power_bomb');
+    p1.hand = [fpb, Engine.createCardInstance('zangief', 'grasp')];
+    // Trap p2.hand and p2.deck to prove ADR-0004 isolation
+    const trappedP2 = new Proxy(p2, {
+      get(target, prop, receiver) {
+        if (prop === 'hand' || prop === 'deck') {
+          throw new Error(`ADR-0004 violation in range_name: read opp.${String(prop)}`);
+        }
+        return Reflect.get(target, prop, receiver);
+      },
+    });
+    const choicePublic = buildCanonicalBoostChoice(eng, p1, trappedP2 as any, fpb, [], globals as any);
+    assert.ok(
+      Number.isInteger(choicePublic.namedRange) && (choicePublic.namedRange as number) >= 1 && (choicePublic.namedRange as number) <= 8,
+      `Flying Power Bomb must name a valid public range (got ${choicePublic.namedRange})`,
+    );
+
+    // When a known card with Range 5-6 (e.g. Winter Mantis / Sickle Flash) is revealed, range_name must exploit it
+    const revealedCard = Engine.createCardInstance('axl', 'sickle_flash');
+    (p2 as any).revealedHand = [revealedCard];
+    const choiceRevealed = buildCanonicalBoostChoice(eng, p1, trappedP2 as any, fpb, [], globals as any);
+    assert.ok(
+      (choiceRevealed.namedRange as number) >= revealedCard.range[0] && (choiceRevealed.namedRange as number) <= revealedCard.range[1],
+      `Flying Power Bomb must name a range hitting revealed Sickle Flash [${revealedCard.range}] (got ${choiceRevealed.namedRange})`,
+    );
+  }
+
+  // 7. Faust Thrust sharedBeforeAdvance reflected in getPublicThreatProfile + strict zero-sum antisymmetry
+  {
+    const eng = new Engine('faust', 'ragna', { seed: 507 });
+    const p1 = eng.P('p1');
+    const p2 = eng.P('p2');
+    p1.pos = 3;
+    p2.pos = 5; // Range 2
+    const profBefore = getPublicThreatProfile(p2, CHARACTERS, eng, p1);
+    const thrust = Engine.createCardInstance('faust', 'faust_thrust');
+    p1.boostsInPlay = [{ card: thrust, ownerId: 'p1' }]; // sharedBeforeAdvance pulls Ragna forward before Ragna strikes!
+    const profAfter = getPublicThreatProfile(p2, CHARACTERS, eng, p1);
+    assert.ok(
+      profAfter.threatCountByRange[4] > profBefore.threatCountByRange[4],
+      `Faust Thrust sharedBeforeAdvance must expand opponent Range-4 threat count (before=${profBefore.threatCountByRange[4]}, after=${profAfter.threatCountByRange[4]})`,
+    );
+    const vP1 = evaluateNeutralState(eng, 'p1', globals as any);
+    const vP2 = evaluateNeutralState(eng, 'p2', globals as any);
+    assert.ok(Math.abs(vP1 + vP2) < 1e-12, `Zero-sum antisymmetry broken with Faust Thrust in play: V(p1)+V(p2)=${vP1 + vP2}`);
+  }
+
+  // 8. Baiken Tatami Gaeshi conditional low-hand boost (<= 3 cards) not falsely credited at 5+ cards
+  {
+    const tatami = Engine.createCardInstance('baiken', 'baiken_tatami_gaeshi');
+    const summary = getBoostEffectSummary(tatami);
+    assert.equal(summary.lowHandThreshold, 3, 'Tatami Gaeshi summary must detect lowHandThreshold === 3');
+    assert.equal(summary.highHandDraw, 0, 'Tatami Gaeshi must report 0 draw above threshold');
+    assert.equal(summary.highHandBonusAction, false, 'Tatami Gaeshi must report no bonus action above threshold');
+
+    const eng = new Engine('baiken', 'ragna', { seed: 508 });
+    const p1 = eng.P('p1');
+    const p2 = eng.P('p2');
+    p1.pos = 3;
+    p2.pos = 5;
+    p1.hand = [tatami, Engine.createCardInstance('baiken', 'gg_sweep')]; // 2 cards (<= 3 after playing -> 1 card)
+    const valLow = estimateQuickBoostValue(tatami, p1, p2, 2, eng, CHARACTERS.baiken);
+    p1.hand = [
+      tatami,
+      Engine.createCardInstance('baiken', 'gg_sweep'),
+      Engine.createCardInstance('baiken', 'gg_grasp'),
+      Engine.createCardInstance('baiken', 'gg_cross'),
+      Engine.createCardInstance('baiken', 'gg_focus'),
+      Engine.createCardInstance('baiken', 'gg_block'),
+    ]; // 6 cards (5 after playing -> NO draw, NO bonus action)
+    const valHigh = estimateQuickBoostValue(tatami, p1, p2, 2, eng, CHARACTERS.baiken);
+    assert.ok(
+      valLow > valHigh + 1.0,
+      `Tatami Gaeshi must value low-hand Draw+BonusAction far higher than 6-card hand (low=${valLow.toFixed(2)}, high=${valHigh.toFixed(2)})`,
+    );
+  }
+
+  // 9. Baiken Exceeded Action Pull-2 wall-clamping at pos=0, opp=1 (stays Range 1, not 2)
+  {
+    const eng = new Engine('baiken', 'ragna', { seed: 509 });
+    const p1 = eng.P('p1');
+    const p2 = eng.P('p2');
+    p1.exceeded = true;
+    p1.pos = 0; // Left corner!
+    p2.pos = 1; // Adjacent! Pull 2 cannot move Ragna past space 0, so post-dist stays 1.
+    p1.hand = [
+      Engine.createCardInstance('baiken', 'baiken_hiiragi'), // range [1,1]
+      Engine.createCardInstance('baiken', 'gg_sweep'), // force payment
+    ];
+    const macros = enumerateCanonicalNeutralMacros(eng, 'p1', globals as any, { maxMacros: 48 });
+    const pullAct = macros.find((m) => m.payload.type === 'action');
+    assert.ok(pullAct, 'Exceeded Baiken emits Pull-2 + Strike action macro');
+    const s = scoreNeutralActionQuick(eng, 'p1', pullAct, globals as any);
+    assert.ok(s > -0.5, `Cornered Baiken Pull-2 with Range-1 Hiiragi must not miscompute dist=2 whiff (got ${s.toFixed(2)})`);
+  }
+
+  // 10. Hakumen Cycle-2 extra end-of-turn mill (onEndOfTurnDraw) triggers isSuicidalNeutralAction at deck.length === 3
+  {
+    const eng = new Engine('hakumen', 'ragna', { seed: 510 });
+    const p1 = eng.P('p1');
+    const p2 = eng.P('p2');
+    p1.pos = 1;
+    p2.pos = 6;
+    p1.reshuffleUsed = true; // Cycle 2!
+    p1.deck = [
+      Engine.createCardInstance('hakumen', 'sweep'),
+      Engine.createCardInstance('hakumen', 'grasp'),
+      Engine.createCardInstance('hakumen', 'cross'),
+    ]; // 3 cards in deck: Prepare draws 2 + EOT draw 1 = 3 -> fatal deck-out!
+    p1.hand = [Engine.createCardInstance('hakumen', 'focus')];
+    const prepMacro = { id: 'prepare', payload: { type: 'prepare' }, label: 'Prepare', priorHint: 0 };
+    assert.equal(
+      isSuicidalNeutralAction(eng, 'p1', prepMacro as any, globals as any),
+      true,
+      'Hakumen Cycle-2 Prepare at 3 cards in deck must be flagged suicidal due to extra EOT draw',
+    );
+  }
+
+  // 11. Guile Change Cards Force bonus: avoids wasting +2 Gauge bonus on cc:1 when cc:3 is available
+  {
+    const eng = new Engine('guile', 'ken', { seed: 511 });
+    const p1 = eng.P('p1');
+    const p2 = eng.P('p2');
+    p1.exceeded = true;
+    p1.pos = 1;
+    p2.pos = 6;
+    p1.gauge = makeGauge(NORMALS, 1);
+    p1.hand = [
+      Engine.createCardInstance('guile', 'focus'),
+      Engine.createCardInstance('guile', 'sweep'),
+      Engine.createCardInstance('guile', 'grasp'),
+      Engine.createCardInstance('guile', 'cross'),
+    ];
+    const macros = enumerateCanonicalNeutralMacros(eng, 'p1', globals as any, { maxMacros: 48 });
+    const cc1 = macros.find(
+      (m) => m.payload.type === 'changecards' && m.payload.count === 1 && m.payload.forceCardKeys?.some((e: any) => e?.zone === 'gauge'),
+    );
+    const cc3 = macros.find(
+      (m) => m.payload.type === 'changecards' && m.payload.count === 3 && m.payload.forceCardKeys?.some((e: any) => e?.zone === 'gauge'),
+    );
+    assert.ok(cc3, 'Exceeded Guile with 1G must emit cc:3 using Gauge');
+    if (cc1 && cc3) {
+      assert.ok(
+        scoreNeutralActionQuick(eng, 'p1', cc3, globals as any) > scoreNeutralActionQuick(eng, 'p1', cc1, globals as any),
+        'Guile spending 1 Gauge on Change Cards must score cc:3 higher than wasting bonus Force on cc:1',
+      );
+    }
+    const sel1 = selectCanonicalForce(eng, p1, p2, 1, {
+      isChangeCards: true,
+      charDef: CHARACTERS.guile,
+      targetDist: 5,
+    });
+    assert.ok(sel1 && sel1.entries.some((e: any) => e.zone === 'hand'), 'Guile cc:1 force selection should prefer 1 hand card over wasting +2 Gauge Force bonus');
+  }
+
+  // 12. SetTimeOptionCombatInfo accurately exposes May (+1/+2 POW for {1}) and Exceeded Ramlethal (+1 POW for {2})
+  {
+    const mayBase = getSetTimeOptionCombatInfo(CHARACTERS.may, false);
+    const mayExc = getSetTimeOptionCombatInfo(CHARACTERS.may, true);
+    const ramExc = getSetTimeOptionCombatInfo(CHARACTERS.ramlethal, true);
+    assert.ok(mayBase && mayExc && ramExc, 'May and Exceeded Ramlethal must expose SetTimeOptionCombatInfo');
+    assert.equal(mayBase.powBonus, 1, 'Base May set-time option grants +1 POW');
+    assert.equal(mayBase.forceCost, 1, 'Base May set-time option costs 1 Force');
+    assert.equal(mayExc.powBonus, 2, 'Exceeded May set-time option grants +2 POW');
+    assert.equal(ramExc.powBonus, 1, 'Exceeded Ramlethal set-time option grants +1 POW');
+    assert.equal(ramExc.forceCost, 2, 'Exceeded Ramlethal set-time option costs 2 Force');
+  }
+
+  // 13. Category A fix: Faust Love oppSpendForceToDiscard (discard_opp_boost) across Engine, ForcePruner, NeutralEvaluator, and runHeadlessMatch
+  {
+    const eng = new Engine('faust', 'ragna', { seed: 513 });
+    const p1 = eng.P('p1'); // Faust (owner of Love)
+    const p2 = eng.P('p2'); // Ragna (opponent who may pay {2} to discard Love)
+    p1.pos = 1;
+    p2.pos = 7; // Range 6 (out of range for Ragna)
+    const love = Engine.createCardInstance('faust', 'faust_love');
+    love.uid = 'faust_love_uid';
+    p1.boostsInPlay = [{ card: love, ownerId: 'p1' }];
+    p1.discard = [];
+    p2.hand = [
+      Engine.createCardInstance('ragna', 'grasp'),
+      Engine.createCardInstance('ragna', 'sweep'),
+      Engine.createCardInstance('ragna', 'cross'),
+    ];
+    p1.hand = [
+      Engine.createCardInstance('faust', 'gg_sweep'),
+      Engine.createCardInstance('faust', 'gg_grasp'),
+    ];
+
+    // Faust himself must NOT be offered discard_opp_boost on his own Love boost
+    const faustLegal = eng.getLegalNeutralActions('p1');
+    assert.equal(
+      faustLegal.some((a: any) => a.type === 'discard_opp_boost'),
+      false,
+      'Faust must NOT be offered discard_opp_boost on his own Love boost',
+    );
+
+    // Faust's opponent MUST be offered discard_opp_boost when able to pay {2}
+    const oppLegal = eng.getLegalNeutralActions('p2');
+    const discardAct = oppLegal.find((a: any) => a.type === 'discard_opp_boost');
+    assert.ok(discardAct, 'Faust opponent with >= 2 Force must be legally offered discard_opp_boost');
+    assert.equal(discardAct.boostUid, 'faust_love_uid');
+    assert.equal(discardAct.forceCost, 2);
+
+    // Modern Planner enumerates & scores discard_opp_boost positively out of range
+    const macros = enumerateCanonicalNeutralMacros(eng, 'p2', globals as any, { maxMacros: 48 });
+    const discMacro = macros.find((m) => m.payload.type === 'discard_opp_boost');
+    assert.ok(discMacro, 'ForcePruner must enumerate canonical discard_opp_boost macro');
+    const discScore = scoreNeutralActionQuick(eng, 'p2', discMacro, globals as any);
+    assert.ok(discScore > 0.3, `discard_opp_boost against Faust Love out of range must score positively (got ${discScore.toFixed(2)})`);
+
+    // applyNeutralStep removes Love from Faust boostsInPlay -> Faust discard and deducts 2 Force from Ragna
+    eng.active = 'p2';
+    const res = eng.applyNeutralStep('p2', discMacro.payload);
+    assert.equal(res.ok, true, `applyNeutralStep must execute discard_opp_boost cleanly (reason=${res.reason})`);
+    assert.equal(p1.boostsInPlay.length, 0, 'Faust Love must be removed from Faust boostsInPlay');
+    assert.ok(p1.discard.some((c: any) => c.uid === 'faust_love_uid'), 'Faust Love must move to Faust discard pile');
+
+    // Verify runHeadlessMatch executes discard_opp_boost with 0 illegal fallbacks
+    let usedDiscardAction = false;
+    const p1Pol = createModernAiPolicy('student', globals as any, { seed: 514, rollouts: 4 });
+    const baseP2Pol = createModernAiPolicy('student', globals as any, { seed: 515, rollouts: 4 });
+    const wrappedP2Pol = {
+      ...baseP2Pol,
+      chooseAction(e: any, me: any, foe: any) {
+        if (!usedDiscardAction) {
+          const legal = e.getLegalNeutralActions(me.id);
+          const d = legal.find((a: any) => a.type === 'discard_opp_boost');
+          if (d) {
+            usedDiscardAction = true;
+            return { type: 'discard_opp_boost', boostUid: d.boostUid, cardKey: d.cardKey };
+          }
+        }
+        return baseP2Pol.chooseAction(e, me, foe);
+      },
+    };
+    const matchRes = Engine.runHeadlessMatch('faust', 'ragna', {
+      seed: 516,
+      maxTurns: 40,
+      policies: { p1: p1Pol, p2: wrappedP2Pol },
+    });
+    assert.equal(matchRes.illegalFallbacks || 0, 0, 'runHeadlessMatch with Faust Love discard_opp_boost must have 0 illegal fallbacks');
+  }
+});
+
+test('Round 3 Gauntlet 14-fighter deep audit: stripped zone_card_pick, conditional threats, starvation & pre-Exceed guards, Crit face-up, and structural purity', () => {
+  const globals = loadHeadlessGlobals();
+  const { Engine, CHARACTERS, NORMALS } = globals;
+
+  // 1. Structural invariant: zero hardcoded gauntlet fighter keys anywhere in src/ai/
+  {
+    const aiDir = path.join(rootDir, 'src', 'ai');
+    const walk = (dir: string): string[] => {
+      const out: string[] = [];
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) out.push(...walk(full));
+        else if (entry.name.endsWith('.ts')) out.push(full);
+      }
+      return out;
+    };
+    const fighterKeyBranchRe = /\bcharacterKey\s*===|\b['"`](ragna|ramlethal|akuma|may|tager|zangief|axl|guile|bang|millia|hakumen|baiken|platinum|faust)['"`]/;
+    for (const file of walk(aiDir)) {
+      const rel = path.relative(rootDir, file);
+      const lines = fs.readFileSync(file, 'utf8').split('\n');
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        const trimmed = line.trim();
+        if (trimmed.startsWith('//') || trimmed.startsWith('*')) continue;
+        assert.equal(
+          fighterKeyBranchRe.test(line),
+          false,
+          `Found hardcoded fighter key in ${rel}:${i + 1}: ${trimmed}`,
+        );
+      }
+    }
+  }
+
+  // 2. getPublicThreatProfile: conditional POW/range hooks & strict ADR-0004 isolation
+  {
+    const trapOpp = (rawOpp: any) =>
+      new Proxy(rawOpp, {
+        get(target, prop, receiver) {
+          if (prop === 'hand' || prop === 'deck') {
+            throw new Error(`ADR-0004 violation: read opp.${String(prop)}`);
+          }
+          return Reflect.get(target, prop, receiver);
+        },
+      });
+
+    // 2a. Akuma mutual Critical + doublePositivePowBonuses Boost
+    {
+      const eng = new Engine('ragna', 'akuma', { seed: 601 });
+      const p1 = eng.P('p1');
+      const p2 = eng.P('p2');
+      p1.pos = 3;
+      p2.pos = 4; // dist 1
+      p2.exceeded = true;
+      p2.gauge = makeGauge(NORMALS, 1, 'ak_g');
+      const profBase = getPublicThreatProfile(trapOpp(p2) as any, CHARACTERS, eng, p1);
+      const da = Engine.createCardInstance('akuma', 'demon_armageddon');
+      p2.boostsInPlay = [{ card: da, ownerId: 'p2' }];
+      const profDoubled = getPublicThreatProfile(trapOpp(p2) as any, CHARACTERS, eng, p1);
+      assert.ok(
+        profDoubled.maxPowByRange[1] >= profBase.maxPowByRange[1] + 2,
+        `Akuma with Demon Armageddon boost should double mutual Critical POW bonus (base=${profBase.maxPowByRange[1]}, doubled=${profDoubled.maxPowByRange[1]})`,
+      );
+    }
+
+    // 2b. Ramlethal +0~1 RNG setTimeOption reach in Exceed
+    {
+      const eng = new Engine('axl', 'ramlethal', { seed: 602 });
+      const p1 = eng.P('p1');
+      const p2 = eng.P('p2');
+      p1.pos = 1;
+      p2.pos = 5; // dist 4 (many Ramlethal range 1-3 specials reach 4 only with +1 range option)
+      p2.exceeded = false;
+      p2.gauge = [];
+      (p2 as any).handCount = 4;
+      const profBase = getPublicThreatProfile(trapOpp(p2) as any, CHARACTERS, eng, p1);
+      p2.exceeded = true;
+      p2.gauge = makeGauge(NORMALS, 2, 'ram_opt');
+      const profExc = getPublicThreatProfile(trapOpp(p2) as any, CHARACTERS, eng, p1);
+      assert.ok(
+        profExc.threatCountByRange[4] >= profBase.threatCountByRange[4],
+        'Exceeded Ramlethal with 2G force maintains/expands range-4 threat',
+      );
+      assert.ok(profExc.maxPowByRange[4] >= 4, `Exceeded Ramlethal maxPow at range 4 must reflect reach/setOpt (got ${profExc.maxPowByRange[4]})`);
+    }
+
+    // 2c. Baiken low-hand conditional POW + Hiiragi defending counter
+    {
+      const eng = new Engine('ragna', 'baiken', { seed: 603 });
+      const p1 = eng.P('p1');
+      const p2 = eng.P('p2');
+      p1.pos = 3;
+      p2.pos = 4; // dist 1
+      p2.hand = Array.from({ length: 6 }, () => Engine.createCardInstance('baiken', 'gg_cross'));
+      (p2 as any).handCount = 6;
+      const profHigh = getPublicThreatProfile(trapOpp(p2) as any, CHARACTERS, eng, p1);
+      // Compare initiating weak non-EX Strike into Baiken (Hiiragi counter) vs Ragna (no wasHit counter)
+      p1.hand = [Engine.createCardInstance('ragna', 'grasp')];
+      const strikeMacro = { actionId: 'strike', payload: { type: 'strike' }, forceCost: 0 };
+      const scoreVsBaiken = scoreNeutralActionQuick(eng, 'p1', strikeMacro as any, globals as any);
+      const engNoCounter = new Engine('ragna', 'may', { seed: 603 });
+      engNoCounter.P('p1').pos = 3;
+      engNoCounter.P('p2').pos = 4;
+      engNoCounter.P('p1').hand = [Engine.createCardInstance('ragna', 'grasp')];
+      const scoreVsMay = scoreNeutralActionQuick(engNoCounter, 'p1', strikeMacro as any, globals as any);
+      assert.ok(
+        scoreVsBaiken < scoreVsMay,
+        `Initiating weak Strike into Baiken (Hiiragi counter) should score below May (baiken=${scoreVsBaiken.toFixed(2)}, may=${scoreVsMay.toFixed(2)})`,
+      );
+      p2.hand = [Engine.createCardInstance('baiken', 'baiken_karatakewari')];
+      (p2 as any).handCount = 1;
+      const profLow = getPublicThreatProfile(trapOpp(p2) as any, CHARACTERS, eng, p1);
+      assert.ok(
+        profLow.maxPowByRange[1] > profHigh.maxPowByRange[1],
+        `Baiken <=3 hand conditional POW must boost maxPowByRange[1] (low=${profLow.maxPowByRange[1]}, high=${profHigh.maxPowByRange[1]})`,
+      );
+    }
+
+    // 2d. Bang The Ultimate Bang discard-scaled POW
+    {
+      const eng = new Engine('ragna', 'bang', { seed: 604 });
+      const p1 = eng.P('p1');
+      const p2 = eng.P('p2');
+      p1.pos = 1;
+      p2.pos = 4; // Range 3 (The Ultimate Bang)
+      p2.exceeded = true;
+      p2.reshuffleUsed = true;
+      (p2 as any).astralState = 'in_hand';
+      p2.gauge = makeGauge(NORMALS, 4, 'bg_g');
+      p2.discard = [];
+      const profNoDisc = getPublicThreatProfile(trapOpp(p2) as any, CHARACTERS, eng, p1);
+      p2.discard = [
+        Engine.createCardInstance('bang', 'bang_shuriken'),
+        Engine.createCardInstance('bang', 'bang_void_tempest_kick'),
+        Engine.createCardInstance('bang', 'bang_fatal_eruption'),
+        Engine.createCardInstance('bang', 'bang_palm_thrust'),
+        Engine.createCardInstance('bang', 'bang_pulverizing_blast'),
+        Engine.createCardInstance('bang', 'bang_shuriken'),
+        Engine.createCardInstance('bang', 'bang_void_tempest_kick'),
+        Engine.createCardInstance('bang', 'bang_palm_thrust'),
+        Engine.createCardInstance('bang', 'sweep'),
+        Engine.createCardInstance('bang', 'cross'),
+      ];
+      const profWithDisc = getPublicThreatProfile(trapOpp(p2) as any, CHARACTERS, eng, p1);
+      assert.ok(
+        profWithDisc.maxPowByRange[3] >= profNoDisc.maxPowByRange[3] + 2,
+        `Bang discard-scaled POW must raise maxPowByRange[3] (empty=${profNoDisc.maxPowByRange[3]}, disc=${profWithDisc.maxPowByRange[3]})`,
+      );
+    }
+  }
+
+  // 3. zone_card_pick stripped-payload resolution (Platinum Cure . Typhoon deck_top) & reveal named choice
+  {
+    const eng = new Engine('platinum', 'ragna', { seed: 605 });
+    const p1 = eng.P('p1');
+    const cdt = Engine.createCardInstance('platinum', 'plat_cure_dot_typhoon');
+    cdt.uid = 'plat_cdt_full';
+    const hm = Engine.createCardInstance('platinum', 'plat_happy_magicka');
+    hm.uid = 'plat_hm_full';
+    const norm = Engine.createCardInstance('platinum', 'cross');
+    norm.uid = 'plat_norm_full';
+    p1.discard = [norm, hm, cdt];
+    p1.deck = Array.from({ length: 10 }, () => Engine.createCardInstance('platinum', 'sweep'));
+
+    // Simulate engine.js:5621 stripped req.cards payload (NO .boost property!)
+    const strippedReq = {
+      type: 'zone_card_pick',
+      playerId: 'p1',
+      fromZone: 'discard',
+      toZone: 'deck_top',
+      count: 1,
+      allowDecline: true,
+      cards: p1.discard.map((c: any) => ({ uid: c.uid, key: c.key, name: c.name, type: c.type })),
+    };
+    const picked = resolveStrikeYield(eng, strippedReq as any, CHARACTERS);
+    assert.ok(
+      Array.isArray(picked) && picked.length === 1 && (picked[0] === 'plat_cdt_full' || picked[0] === 'plat_hm_full'),
+      `Stripped zone_card_pick must resolve full continuous boost and pick it for deck_top (got ${JSON.stringify(picked)})`,
+    );
+
+    // Platinum reveal named_choice_effect when Happy Magicka / Cure . Typhoon is knownDeckTop
+    p1.knownDeckTop = ['plat_happy_magicka'];
+    const revealChoice = resolveStrikeYield(
+      eng,
+      {
+        type: 'named_choice_effect',
+        playerId: 'p1',
+        allowDecline: true,
+        options: [
+          { key: 'reveal', label: 'Reveal top card for Boost' },
+          { key: 'decline', label: 'Decline' },
+        ],
+      } as any,
+      CHARACTERS,
+    );
+    assert.equal(revealChoice, 'reveal', 'Platinum with Continuous Boost in knownDeckTop must reveal instead of declining');
+  }
+
+  // 4. block_force starvation guard & gauge_spend_scaling pre-Exceed Hakumen conservation
+  {
+    const eng = new Engine('ragna', 'ken', { seed: 606 });
+    const p1 = eng.P('p1');
+    const p2 = eng.P('p2');
+    const onlyCard = Engine.createCardInstance('ragna', 'grasp');
+    onlyCard.uid = 'last_hand_card';
+    p1.hand = [onlyCard];
+    p1.gauge = [];
+
+    // Non-lethal non-stun hit (life 20, incoming baseDmg 2, grd 2): do NOT starve last hand card on Block Force!
+    p1.life = 20;
+    const nonLethalBlock = resolveStrikeYield(
+      eng,
+      {
+        type: 'block_force',
+        playerId: 'p1',
+        maxForce: 2,
+        attackerPow: 3,
+        defenderArmBase: 1,
+        defenderGuard: 2,
+        ignoreArmor: false,
+      } as any,
+      CHARACTERS,
+    );
+    assert.deepEqual(nonLethalBlock, { uids: [] }, 'block_force must not burn last hand card on non-lethal hit (life=20, baseDmg=2, grd=2)');
+
+    // Lethal incoming hit (life 4, incoming baseDmg 4): MUST spend last hand card to survive!
+    p1.life = 4;
+    const lethalBlock = resolveStrikeYield(
+      eng,
+      {
+        type: 'block_force',
+        playerId: 'p1',
+        maxForce: 2,
+        attackerPow: 5,
+        defenderArmBase: 1,
+        defenderGuard: 2,
+        ignoreArmor: false,
+      } as any,
+      CHARACTERS,
+    );
+    assert.deepEqual(lethalBlock, { uids: ['last_hand_card'] }, 'block_force must spend last hand card when incoming hit is lethal');
+
+    // Hakumen pre-Exceed Gauge conservation in gauge_spend_scaling (powPerGauge Boost)
+    const hEng = new Engine('hakumen', 'ragna', { seed: 607 });
+    const hp1 = hEng.P('p1');
+    const hp2 = hEng.P('p2');
+    hp1.exceeded = false;
+    hp1.gauge = makeGauge(NORMALS, 4, 'hg_save'); // Hakumen exceedCost=8, gaugeCostsFree
+    hp2.life = 11;
+    const hSpend = resolveStrikeYield(
+      hEng,
+      {
+        type: 'gauge_spend_scaling',
+        playerId: 'p1',
+        max: 4,
+        powPerGauge: 1,
+        effect: 'pow',
+      } as any,
+      CHARACTERS,
+    );
+    assert.equal(hSpend, 0, 'Pre-Exceed Hakumen (gaugeCostsFree, 4/8G, opp life 11) must conserve Gauge instead of burning for +1 POW');
+  }
+
+  // 5. Force-pruner & neutral-evaluator: Guile pre-Exceed CC guard, Bang thin-hand Action, Boost cap
+  {
+    // 5a. Guile pre-Exceed Change Cards protects Gauge until gauge > exceedCost or hand <= 2
+    const gEng = new Engine('guile', 'akuma', { seed: 608 });
+    const gp1 = gEng.P('p1');
+    gp1.exceeded = false;
+    gp1.pos = 1;
+    gEng.P('p2').pos = 6;
+    gp1.gauge = makeGauge(NORMALS, 2, 'guile_pre');
+    gp1.hand = [
+      Engine.createCardInstance('guile', 'sonic_boom'),
+      Engine.createCardInstance('guile', 'flash_kick'),
+      Engine.createCardInstance('guile', 'cross'),
+      Engine.createCardInstance('guile', 'sweep'),
+    ];
+    const gMacros = enumerateCanonicalNeutralMacros(gEng, 'p1', globals as any, { maxMacros: 48 });
+    const gaugeCc = gMacros.find(
+      (m) => m.payload.type === 'changecards' && m.payload.forceCardKeys?.some((e: any) => e?.zone === 'gauge'),
+    );
+    assert.equal(gaugeCc, undefined, 'Pre-Exceed Guile at 2/3 Gauge and 4 cards in hand must not burn Gauge on Change Cards');
+
+    // 5b. Bang prefers free Action (draw 2/4 top-2 filter) over Prepare at 3 cards out of range
+    const bEng = new Engine('bang', 'axl', { seed: 609 });
+    const bp1 = bEng.P('p1');
+    bp1.pos = 1;
+    bEng.P('p2').pos = 7;
+    bp1.hand = [
+      Engine.createCardInstance('bang', 'sweep'),
+      Engine.createCardInstance('bang', 'grasp'),
+      Engine.createCardInstance('bang', 'cross'),
+    ];
+    const bMacros = enumerateCanonicalNeutralMacros(bEng, 'p1', globals as any, { maxMacros: 48 });
+    const bAct = bMacros.find((m) => m.payload.type === 'action');
+    const bPrep = bMacros.find((m) => m.payload.type === 'prepare');
+    assert.ok(bAct && bPrep, 'Bang must emit action and prepare');
+    assert.ok(
+      scoreNeutralActionQuick(bEng, 'p1', bAct, globals as any) > scoreNeutralActionQuick(bEng, 'p1', bPrep, globals as any),
+      'Bang thin-hand Action must outscore Prepare',
+    );
+
+    // 5c. Passive Continuous Boost hard-cap pruner at >= 2 boostsInPlay
+    const pEng = new Engine('akuma', 'ken', { seed: 610 });
+    const pp1 = pEng.P('p1');
+    pp1.pos = 2;
+    pEng.P('p2').pos = 5;
+    pp1.boostsInPlay = [
+      { card: Engine.createCardInstance('akuma', 'cross'), ownerId: 'p1' },
+      { card: Engine.createCardInstance('akuma', 'sweep'), ownerId: 'p1' },
+    ];
+    const passiveGrasp = Engine.createCardInstance('akuma', 'grasp');
+    passiveGrasp.uid = 'ak_passive_grasp';
+    pp1.hand = [passiveGrasp, Engine.createCardInstance('akuma', 'focus')];
+    const capMacros = enumerateCanonicalNeutralMacros(pEng, 'p1', globals as any, { maxMacros: 48 });
+    assert.equal(
+      capMacros.filter((m) => m.cardKey === 'grasp' && m.payload.type === 'boost').length,
+      0,
+      'Passive non-cancelable Grasp continuous boost must be pruned when already at >= 2 continuous boosts in play',
+    );
+  }
+
+  // 6. strike-resolver: oppKnownFaceUpKey enumerates spendCrit:true + strict zero-sum antisymmetry
+  {
+    const eng = new Engine('ragna', 'akuma', { seed: 611 });
+    const p1 = eng.P('p1');
+    const p2 = eng.P('p2');
+    p1.pos = 3;
+    p2.pos = 4; // dist 1
+    p1.life = 8; // Critical Goshoryuken from Akuma (7 POW w/ Crit!) threatens lethal
+    p2.exceeded = true;
+    p1.hand = p1.deck.splice(0, 5);
+    // Move 2 cards from p2.deck into p2.gauge to preserve exact 30-card conservation
+    p2.gauge = p2.deck.splice(0, 2);
+    const fuIdx = p2.deck.findIndex((c: any) => c.key === 'goshoryuken');
+    const knownFu = fuIdx >= 0 ? p2.deck.splice(fuIdx, 1)[0] : p2.deck.pop();
+    p2.faceUpAttackKey = knownFu.key;
+    p2.chargedCard = knownFu;
+    eng.pendingFaceUpStrike = { responderId: 'p1', card: knownFu };
+    const info = eng.getInformationSet('p1');
+    const res = solveStrike(info, globals as any, {
+      mode: 'harsanyi',
+      actorInitiates: false,
+      oppKnownFaceUpKey: knownFu.key,
+      sampleCount: 4,
+      maxIterations: 8,
+      seed: 611,
+    });
+    assert.ok(res.chosenAction, 'solveStrike with oppKnownFaceUpKey must return a valid action');
+    assert.ok(
+      res.opponentActions?.some((a: any) => a.spendCrit === true),
+      'oppKnownFaceUpKey solver must enumerate opponent spendCrit:true when opponent has mechanical Crit + Gauge',
+    );
+
+    // Strict zero-sum antisymmetry check with modified vRes
+    const vP1 = evaluatePostStrikeState(eng, 'p1', 'p1', CHARACTERS);
+    const vP2 = evaluatePostStrikeState(eng, 'p2', 'p1', CHARACTERS);
+    assert.ok(Math.abs(vP1 + vP2) < 1e-12, `Phi_0 antisymmetry broken: ${vP1} + ${vP2}`);
+  }
+});
+
+
 
 
 

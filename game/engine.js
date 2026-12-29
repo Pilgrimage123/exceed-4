@@ -8690,15 +8690,21 @@ class Engine {
           extraActions: b.card.boost.grantsBurstAction.extraActions || 1,
         });
       }
-      if (b.card && b.card.boost && b.card.boost.oppSpendForceToDiscard) {
-        const cost = b.card.boost.oppSpendForceToDiscard;
-        if (this.canPayForce(player, cost)) {
-          actions.push({
-            type: 'discard_opp_boost',
-            boostUid: b.card.uid,
-            cardKey: b.card.key,
-            forceCost: cost,
-          });
+    }
+
+    // 7b. Opponent-discardable Continuous Boosts (e.g., Faust's Love: oppSpendForceToDiscard)
+    for (const list of [opp.boostsInPlay, player.boostsInPlay]) {
+      for (const b of list) {
+        if (b.card && b.card.boost && b.card.boost.oppSpendForceToDiscard && b.ownerId !== player.id) {
+          const cost = b.card.boost.oppSpendForceToDiscard;
+          if (this.canPayForce(player, cost)) {
+            actions.push({
+              type: 'discard_opp_boost',
+              boostUid: b.card.uid,
+              cardKey: b.card.key,
+              forceCost: cost,
+            });
+          }
         }
       }
     }
@@ -9009,17 +9015,32 @@ class Engine {
     }
 
     if (action.type === 'discard_opp_boost') {
-      const boostEntry = player.boostsInPlay.find(b => b.card && (b.card.uid === action.boostUid || b.card.key === action.cardKey) && b.card.boost && b.card.boost.oppSpendForceToDiscard);
-      if (!boostEntry) return { ok: false, reason: 'boost_not_found' };
+      let targetList = null;
+      let boostEntry = null;
+      for (const list of [opp.boostsInPlay, player.boostsInPlay]) {
+        const found = list.find(b =>
+          b.card &&
+          b.ownerId !== player.id &&
+          (b.card.uid === action.boostUid || b.card.key === action.cardKey) &&
+          b.card.boost &&
+          b.card.boost.oppSpendForceToDiscard
+        );
+        if (found) {
+          targetList = list;
+          boostEntry = found;
+          break;
+        }
+      }
+      if (!boostEntry || !targetList) return { ok: false, reason: 'boost_not_found' };
       const cost = boostEntry.card.boost.oppSpendForceToDiscard || 2;
       const uids = this._resolveForceUidsForNeutral(player, cost, action, null, { ...opts, afterEndTurnDraw: true });
       if (!uids) return { ok: false, reason: 'insufficient_force' };
       this.startRound();
       this.payForceFromHandOrGauge(player, uids, `discarding ${boostEntry.card.name}`);
-      const bIdx = player.boostsInPlay.findIndex(b => b === boostEntry);
+      const bIdx = targetList.findIndex(b => b === boostEntry);
       if (bIdx !== -1) {
-        player.boostsInPlay.splice(bIdx, 1);
-        const owner = (boostEntry.ownerId && this.P(boostEntry.ownerId)) || player;
+        targetList.splice(bIdx, 1);
+        const owner = (boostEntry.ownerId && this.P(boostEntry.ownerId)) || opp;
         owner.discard.push(boostEntry.card);
         this.logMsg(`${player.name} spends ${cost} Force to discard ${boostEntry.card.name}.`, 'boost', player.id);
       }
@@ -9999,8 +10020,8 @@ class Engine {
     const pendingFreeCritical = { p1: false, p2: false };
     const pendingCancelPlan = { p1: null, p2: null };
     const actionCounts = {
-      p1: { strike: 0, boost: 0, move: 0, prepare: 0, changecards: 0, exceed: 0, reshuffle: 0, action: 0, burst: 0, cancel: 0 },
-      p2: { strike: 0, boost: 0, move: 0, prepare: 0, changecards: 0, exceed: 0, reshuffle: 0, action: 0, burst: 0, cancel: 0 },
+      p1: { strike: 0, boost: 0, move: 0, prepare: 0, changecards: 0, exceed: 0, reshuffle: 0, action: 0, burst: 0, discard_opp_boost: 0, cancel: 0 },
+      p2: { strike: 0, boost: 0, move: 0, prepare: 0, changecards: 0, exceed: 0, reshuffle: 0, action: 0, burst: 0, discard_opp_boost: 0, cancel: 0 },
     };
     let illegalFallbacks = 0;
 
@@ -10437,6 +10458,48 @@ class Engine {
           actionCounts[pid].burst++;
           e.startRound();
           e.useBurstAction(player, boostUid);
+          finishNonStrikeTurn(pid);
+          break;
+        }
+
+        if (action.type === 'discard_opp_boost') {
+          let targetList = null;
+          let boostEntry = null;
+          for (const list of [opp.boostsInPlay, player.boostsInPlay]) {
+            const found = list.find(b =>
+              b.card &&
+              b.ownerId !== player.id &&
+              (b.card.uid === action.boostUid || b.card.key === action.cardKey) &&
+              b.card.boost &&
+              b.card.boost.oppSpendForceToDiscard
+            );
+            if (found) {
+              targetList = list;
+              boostEntry = found;
+              break;
+            }
+          }
+          const cost = boostEntry ? (boostEntry.card.boost.oppSpendForceToDiscard || 2) : 2;
+          const uids = boostEntry
+            ? e._resolveForceUidsForNeutral(player, cost, action, null, { afterEndTurnDraw: true })
+            : null;
+          if (!boostEntry || !targetList || !uids) {
+            illegalFallbacks++;
+            e.startRound();
+            e.draw(player, 1);
+            finishNonStrikeTurn(pid);
+            break;
+          }
+          actionCounts[pid].discard_opp_boost++;
+          e.startRound();
+          e.payForceFromHandOrGauge(player, uids, `discarding ${boostEntry.card.name}`);
+          const bIdx = targetList.findIndex(b => b === boostEntry);
+          if (bIdx !== -1) {
+            targetList.splice(bIdx, 1);
+            const owner = (boostEntry.ownerId && e.P(boostEntry.ownerId)) || opp;
+            owner.discard.push(boostEntry.card);
+            e.logMsg(`${player.name} spends ${cost} Force to discard ${boostEntry.card.name}.`, 'boost', player.id);
+          }
           finishNonStrikeTurn(pid);
           break;
         }

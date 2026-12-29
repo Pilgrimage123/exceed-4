@@ -603,18 +603,35 @@ function enumerateOpponentCandidates(
         (kind === 'ex' && !(oppChar && typeof oppChar.gaugeCostsFree === 'function' && oppChar.gaugeCostsFree(opp))
           ? (Number(probeFaceUp.exExtraGaugeCost) || 0)
           : 0);
-    const act = makeAction({
-      kind,
-      cardKey: desc.key,
-      gaugeCost: faceUpGauge,
-      cardsCommitted: kind === 'ex' ? 2 : 1,
-      spendCrit: false,
-      faceUp: true,
-      spendSetTimeOption: false,
-    });
+    const oppGaugeCount = engine.gaugeCount(opp);
+    const freeCrit = engine.hasFreeCriticalBoost(opp, probeFaceUp);
+    const hasCrit = cardHasMechanicalCritical(probeFaceUp, oppChar, distNow, kind === 'ex');
+    const canOppCrit =
+      !probeFaceUp.alwaysMiss &&
+      hasCrit &&
+      (freeCrit || (engine.canPayCritical(opp) && oppGaugeCount >= faceUpGauge + 1));
+    const critChoices = canOppCrit ? (freeCrit ? [true] : [false, true]) : [false];
+    const candidates: OpponentCandidateSpec[] = [];
+    const famIds: number[] = [];
+    for (const sc of critChoices) {
+      candidates.push({
+        action: makeAction({
+          kind,
+          cardKey: desc.key,
+          gaugeCost: sc && !freeCrit ? Math.min(oppGaugeCount, faceUpGauge + 1) : faceUpGauge,
+          cardsCommitted: kind === 'ex' ? 2 : 1,
+          spendCrit: sc,
+          faceUp: true,
+          spendSetTimeOption: false,
+        }),
+        cap: 1.0,
+        familyKey: desc.key,
+      });
+      famIds.push(0);
+    }
     return {
-      candidates: [{ action: act, cap: 1.0, familyKey: desc.key }],
-      familyIds: [0],
+      candidates,
+      familyIds: famIds,
       familyCaps: [1.0],
       wildSwingIndex: -1,
     };
@@ -1583,11 +1600,11 @@ export function solveStrike(
 
   const actorWsMillCost =
     actorWs.dist.size > 0 && actorWs.expectedInvalidFlips > 0
-      ? Math.min(actorWs.expectedInvalidFlips, Math.max(0, baseEngine.P(actorId).deck.length - 1)) * 0.18
+      ? Math.min(actorWs.expectedInvalidFlips, Math.max(0, baseEngine.P(actorId).deck.length - 1)) * 0.30
       : 0;
   const oppWsMillGain =
     oppWsDist.size > 0 && oppWsInvalidFlips > 0
-      ? Math.min(oppWsInvalidFlips, Math.max(0, baseEngine.P(oppId).deck.length - 1)) * 0.18
+      ? Math.min(oppWsInvalidFlips, Math.max(0, baseEngine.P(oppId).deck.length - 1)) * 0.30
       : 0;
 
   // Helper: evaluate any (actorAction, concreteOppAction) strictly zero-sum (no asymmetric penalties)
@@ -1796,7 +1813,7 @@ export function solveStrike(
             }
             wsPayoffsByTopKey.set(topLegalKey, cachedRow);
           }
-          const millBonus = invalidFlipsCount > 0 ? invalidFlipsCount * 0.18 : 0;
+          const millBonus = invalidFlipsCount > 0 ? invalidFlipsCount * 0.30 : 0;
           wsPayoffs = millBonus > 0
             ? cachedRow.map((v) => (Math.abs(v) < 5_000 ? v + millBonus : v))
             : cachedRow;

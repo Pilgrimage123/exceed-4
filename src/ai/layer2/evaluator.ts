@@ -265,10 +265,12 @@ export function evaluateSinglePlayerPotential(
     handQuality = HAND_EVAL_SCRATCH[2];
   }
 
+  const highHandExcess = Math.max(0, player.hand.length - 4);
   let vRes =
-    diminishingHandUtility(player.hand.length, maxHand) +
-    0.32 * handQuality +
-    0.18 * player.deck.length +
+    diminishingHandUtility(player.hand.length, maxHand) -
+    0.08 * highHandExcess +
+    0.24 * handQuality +
+    0.30 * player.deck.length +
     weights.wGauge * gauge +
     weights.wPair * livePairs;
 

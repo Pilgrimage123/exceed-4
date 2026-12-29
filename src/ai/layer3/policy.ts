@@ -436,6 +436,24 @@ export function createModernAiPolicy(
         };
       }
 
+      if (act.type === 'discard_opp_boost') {
+        const oppObj = _opp || engine.P(engine.other(player.id));
+        const found = [...oppObj.boostsInPlay, ...player.boostsInPlay].find(
+          (b) =>
+            b &&
+            b.card &&
+            (b as Record<string, any>).ownerId !== player.id &&
+            (b.card.uid === act.boostUid || b.card.key === act.cardKey),
+        );
+        return {
+          type: 'discard_opp_boost',
+          cardKey: act.cardKey,
+          boostUid: found ? found.card.uid : act.boostUid,
+          ...(Array.isArray(act.forceUids) ? { forceUids: [...act.forceUids] } : {}),
+          ...(Array.isArray(act.forceCardKeys) ? { forceCardKeys: [...act.forceCardKeys] } : {}),
+        };
+      }
+
       if (act.type === 'action') {
         if (typeof act.followUpStrike === 'boolean') {
           pendingFollowupStrikeDecision = {
