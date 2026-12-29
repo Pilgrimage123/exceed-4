@@ -2755,6 +2755,33 @@ export function scoreNeutralActionQuick(
       else if (ts >= 2 && ts <= 6) score += 0.2;
       if (postDist <= oppBand.optimalMax && dist > oppBand.optimalMax && !crossed) score -= 0.65;
       if (mustStrikeToKeepExceed) score -= 1.8;
+    } else if (charDef && charDef.action && charDef.action.needsGalsiaAction) {
+      const pGalsias = Array.isArray((player as unknown as Record<string, any>).galsias)
+        ? ((player as unknown as Record<string, any>).galsias as Array<{ pos: number; buffed?: boolean }>)
+        : [];
+      const isUpgrade = macro.payload.galsiaAction === 'upgrade';
+      if (isUpgrade) {
+        const unbuffed = pGalsias.filter((g) => !g.buffed);
+        if (unbuffed.length === 0) return -3.0;
+        const nearUnbuffed = unbuffed.some((g) => Math.abs(g.pos - opp.pos) <= 1);
+        const canDraw = !(player.reshuffleUsed && player.deck.length <= 2);
+        score += 0.65
+          + (nearUnbuffed ? 0.55 : 0.15)
+          + (player.exceeded && unbuffed.length >= 2 ? 0.35 : 0)
+          + (canDraw ? (player.hand.length <= 4 ? 0.45 : 0.2) : -1.8);
+      } else if (macro.payload.targetSpace != null) {
+        const ts = macro.payload.targetSpace;
+        const tokDistOpp = Math.abs(ts - opp.pos);
+        const between = (ts > player.pos && ts < opp.pos) || (ts < player.pos && ts > opp.pos);
+        const alreadyNearOpp = pGalsias.some((g) => Math.abs(g.pos - opp.pos) <= 1);
+        score += (pGalsias.length < 2 ? 0.45 : -0.15)
+          + (tokDistOpp <= 1 ? (alreadyNearOpp ? 0.25 : 0.75) : tokDistOpp === 2 ? 0.3 : -0.2)
+          + (between ? 0.25 : 0)
+          + (player.exceeded ? 0.2 : 0);
+      }
+      if (curReach.maxPow >= opp.life) score -= 2.0;
+      if (isOppLethalAt(dist)) score -= 1.25;
+      if (mustStrikeToKeepExceed) score -= 1.8;
     } else if (planning) {
       const excluded = buildExcludedSet();
       const resolveSrc = charDef && charDef.action && typeof charDef.action.resolve === 'function' ? String(charDef.action.resolve) : '';

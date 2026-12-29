@@ -153,7 +153,7 @@ app.get(['/', '/index.html', '/exceed_poc.html'], (req: Request, res: Response) 
 
 // Single-source WebP asset delivery for portraits, references, popouts, standees, and UI assets.
 // Legacy .jpg/.png -> .webp fallback is kept only for /assets/portraits/.
-app.get(/^\/assets\/(portraits\/(?:photos|headshots|popouts|reference)\/|standees\/(?:summons\/)?|ui\/)([^/]+)$/, (req: Request, res: Response, next: NextFunction) => {
+app.get(/^\/assets\/(portraits\/(?:photos|headshots|popouts|reference)\/|standees\/(?:summons\/)?|ui\/|audio\/)([^/]+)$/, (req: Request, res: Response, next: NextFunction) => {
   const subDir = req.params[0];
   const fileName = req.params[1];
   const targetName = subDir.startsWith('portraits/')
@@ -164,6 +164,8 @@ app.get(/^\/assets\/(portraits\/(?:photos|headshots|popouts|reference)\/|standee
     res.setHeader('Cache-Control', assetCacheControl(req));
     if (targetName.endsWith('.webp')) {
       res.type('image/webp');
+    } else if (targetName.endsWith('.mp3')) {
+      res.type('audio/mpeg');
     }
     res.sendFile(candidate);
     return;
@@ -177,6 +179,8 @@ app.use(express.static(PUBLIC_DIR, {
   setHeaders: (res, filePath) => {
     if (filePath.endsWith('.webp')) {
       res.setHeader('Content-Type', 'image/webp');
+    } else if (filePath.endsWith('.mp3')) {
+      res.setHeader('Content-Type', 'audio/mpeg');
     }
   },
 }));

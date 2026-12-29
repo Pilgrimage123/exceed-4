@@ -6,6 +6,18 @@ import {
   loadFighterMetadata,
 } from '../scripts/benchmark-ai.mjs';
 
+interface FighterMetaEntry {
+  archetype: string;
+  season: string;
+  isCustom: boolean;
+}
+
+interface ArchetypeDiagnostics {
+  byArchetype: Record<string, { winRate: number }>;
+  polarizationSpread: number;
+  diagnosticWarnings: string[];
+}
+
 test('computeBalanceArchetypeDiagnostics reports clean balanced splits with zero warnings', () => {
   const meta = {
     akuma: { archetype: 'rushdown', season: 'SF', isCustom: false },
@@ -20,7 +32,7 @@ test('computeBalanceArchetypeDiagnostics reports clean balanced splits with zero
     guile: { wins: 5, losses: 5, draws: 0, total: 10 },
   };
 
-  const diag = computeBalanceArchetypeDiagnostics(byOpponent, meta);
+  const diag = computeBalanceArchetypeDiagnostics(byOpponent, meta) as ArchetypeDiagnostics;
   assert.equal(diag.byArchetype.rushdown.winRate, 0.55);
   assert.equal(diag.byArchetype.zoner.winRate, 0.45);
   assert.ok(Math.abs(diag.polarizationSpread - 0.1) < 1e-9);
@@ -45,7 +57,7 @@ test('computeBalanceArchetypeDiagnostics flags <20%, >80%, and single-opponent s
     zangief: { wins: 5, losses: 5, draws: 0, total: 10 },
   };
 
-  const diag = computeBalanceArchetypeDiagnostics(byOpponent, meta);
+  const diag = computeBalanceArchetypeDiagnostics(byOpponent, meta) as ArchetypeDiagnostics;
   assert.equal(diag.byArchetype.rushdown.winRate, 0.85);
   assert.equal(diag.byArchetype.zoner.winRate, 0.15);
   assert.equal(diag.byArchetype.grappler.winRate, 0.5);
@@ -93,7 +105,7 @@ test('queued 14-fighter v1 roster satisfies ADR-0022 composition invariants', ()
     'faust', 'ragna', 'ramlethal', 'akuma', 'may', 'tager', 'zangief',
     'axl', 'guile', 'bang', 'millia', 'hakumen', 'baiken', 'platinum',
   ];
-  const meta = loadFighterMetadata(v1Roster);
+  const meta = loadFighterMetadata(v1Roster) as Record<string, FighterMetaEntry>;
 
   const byArch = new Map<string, string[]>();
   const bySeason = new Map<string, number>();

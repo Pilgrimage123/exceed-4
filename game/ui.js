@@ -2111,8 +2111,10 @@ class GameController {
     const actionLbl = (typeof charActionLabel === 'function' ? charActionLabel(player) : 'Character Action').replace(/\.$/, '').toUpperCase();
     const dirLabels = char.action && char.action.directionLabels;
     const dirLabel = typeof direction === 'number'
-      ? (char.action && char.action.needsAdjacentSpace ? `Space ${direction + 1}` : `Advance ${direction}`)
-      : (direction ? ((dirLabels && dirLabels[direction]) || String(direction)) : '');
+      ? ((char.action && (char.action.needsAdjacentSpace || char.action.needsGalsiaAction)) ? `Space ${direction + 1}` : `Advance ${direction}`)
+      : (direction === 'upgrade' && char.action && char.action.needsGalsiaAction
+        ? 'Upgrade + Draw 1'
+        : (direction ? ((dirLabels && dirLabels[direction]) || String(direction)) : ''));
     this.log(`You use ${player.exceeded ? 'Exceeded' : 'Innate'} action: ${charActionLabel(player)}${dirLabel ? ` (${dirLabel})` : ''}`);
     if (res.mayStrike) {
       this.mode = 'char_exceed_strike_choice';
@@ -4456,7 +4458,11 @@ class GameController {
       const actionParam = action.galsiaAction || (action.targetSpace != null ? action.targetSpace : (action.steps != null ? action.steps : action.direction));
       const res = char.action.resolve(this.engine, player, opp, actionParam) || {};
       const aiActionLbl = (typeof charActionLabel === 'function' ? charActionLabel(player) : 'CHARACTER ACTION').replace(/\.$/, '').toUpperCase();
-      const paramLbl = typeof actionParam === 'number' ? `ADVANCE ${actionParam}` : (actionParam ? String(actionParam).toUpperCase() : 'CHARACTER ACTION');
+      const paramLbl = typeof actionParam === 'number'
+        ? ((char.action && (char.action.needsAdjacentSpace || char.action.needsGalsiaAction)) ? `SPACE ${actionParam + 1}` : `ADVANCE ${actionParam}`)
+        : (actionParam === 'upgrade' && char.action && char.action.needsGalsiaAction
+          ? 'UPGRADE + DRAW 1'
+          : (actionParam ? String(actionParam).toUpperCase() : 'CHARACTER ACTION'));
       this.log(`CPU uses character action.`);
       // Mandatory Strike triggered by character actions (Baiken, Faust, Giovanna, I-No, Jack-O, Blanka cross-up):
       if (res && res.triggersStrike) {

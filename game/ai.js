@@ -6072,6 +6072,23 @@ function planCandidateActions(st, ctx, mePublicFull, canExceed, boosts, windowOv
             acts.push({ type: 'action', targetSpace: sp, _spec: char.action, _forceCost: cost });
           }
         }
+      } else if (char.action.needsGalsiaAction) {
+        const myPos = st.myPos != null ? st.myPos : mePublicFull.pos;
+        const oppPos = st.oppPos != null ? st.oppPos : 4;
+        const galsias = Array.isArray(mePublicFull.galsias) ? mePublicFull.galsias : [];
+        if (galsias.some(g => !g.buffed)) {
+          acts.push({ type: 'action', galsiaAction: 'upgrade', _spec: char.action, _forceCost: cost });
+        }
+        const maxR = st.exceeded ? 4 : 3;
+        const valid = [];
+        for (let sp = 0; sp < BOARD_SIZE; sp++) {
+          const d = Math.abs(sp - myPos);
+          if (d >= 1 && d <= maxR && sp !== oppPos && !galsias.some(g => g.pos === sp)) valid.push(sp);
+        }
+        valid.sort((a, b) => Math.abs(a - oppPos) - Math.abs(b - oppPos));
+        for (const sp of valid.slice(0, 2)) {
+          acts.push({ type: 'action', targetSpace: sp, _spec: char.action, _forceCost: cost });
+        }
       } else {
         acts.push({ type: 'action', _spec: char.action, _forceCost: cost });
       }
@@ -8383,6 +8400,22 @@ function coachVerifyNeutralAction(action, { mePublicFull, oppPublic, canExceed, 
         if (!adj.length) return { legal: false };
         const cross = adj.find(sp => (mePublicFull.pos < oppPublic.pos && sp > oppPublic.pos) || (mePublicFull.pos > oppPublic.pos && sp < oppPublic.pos));
         actCopy.targetSpace = cross != null ? cross : adj[0];
+      } else if (char.action.needsGalsiaAction && !actCopy.galsiaAction && actCopy.targetSpace == null) {
+        const galsias = Array.isArray(mePublicFull.galsias) ? mePublicFull.galsias : [];
+        const maxR = mePublicFull.exceeded ? 4 : 3;
+        const valid = [];
+        for (let sp = 0; sp < BOARD_SIZE; sp++) {
+          const d = Math.abs(sp - mePublicFull.pos);
+          if (d >= 1 && d <= maxR && sp !== oppPublic.pos && !galsias.some(g => g.pos === sp)) valid.push(sp);
+        }
+        valid.sort((a, b) => Math.abs(a - oppPublic.pos) - Math.abs(b - oppPublic.pos));
+        if (galsias.some(g => !g.buffed) && (galsias.length >= 2 || valid.length === 0)) {
+          actCopy.galsiaAction = 'upgrade';
+        } else if (valid.length > 0) {
+          actCopy.targetSpace = valid[0];
+        } else {
+          return { legal: false };
+        }
       }
       let gaugePicks = null;
       if (char.action.needsHandToGaugeChoice) {

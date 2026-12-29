@@ -1281,6 +1281,11 @@ function actionButtons(g) {
         else if (p.hand.length === 0) blockedReason = _t('action.blocked_no_hand', {}, 'No cards in hand');
       } else if (char.action.needsAdjacentSpace) {
         if (g.engine.getAdjacentEmptySpaces(p, g.ai()).length === 0) blockedReason = 'No empty adjacent space';
+      } else if (char.action.needsGalsiaAction) {
+        const maxR = p.exceeded ? 4 : 3;
+        const canPlace = g.engine.getValidGalsiaSpaces(p, g.ai(), 1, maxR).length > 0;
+        const canUpgrade = Array.isArray(p.galsias) && p.galsias.some(tok => !tok.buffed);
+        if (!canPlace && !canUpgrade) blockedReason = 'No valid Galsia space or upgrade';
       }
       const baseSub = p.exceeded ? _t('action.char_exceeded_sub', {}, 'Exceeded action') : _t('action.char_innate_sub', {}, 'Innate action');
       const sub = blockedReason

@@ -1149,7 +1149,7 @@ test('Zoomed Headshot Portraits option applies to all 41 fighters across HUD, to
       !u.includes('NaN') &&
       !u.includes('undefined') &&
       ((u.startsWith('data:image/jpeg;base64,') && u.length > 1000) ||
-        (u.startsWith('/assets/portraits/') && u.endsWith('.jpg')));
+        (u.startsWith('/assets/portraits/') && (u.endsWith('.webp') || u.endsWith('.jpg'))));
     const nonPendingCharKeys = allCharKeys;
     const validPhotoData = nonPendingCharKeys.every(k => isValidPortraitRef(FIGHTER_PHOTOS[k]));
     const newKeysChecked = ['ragna', 'jin', 'noel', 'taokaka', 'tager', 'nu13', 'bang', 'hakumen', 'platinum', 'testament', 'leo', 'guile', 'chipp', 'anji', 'may', 'ramlethal', 'nagoriyuki', 'baiken', 'faust', 'ino', 'jacko', 'happychaos', 'zato1', 'goldlewis', 'mbison', 'ky', 'sagat', 'millia', 'sol'];

@@ -1315,10 +1315,18 @@ const SimulateStrikePreview = (() => {
         return 0;
       },
       upgradeGalsia: (owner, count = 1) => {
-        if (!owner || !Array.isArray(owner.galsias)) return 0;
+        if (!owner || !Array.isArray(owner.galsias) || owner.galsias.length === 0 || count <= 0) return 0;
+        const oppObj = (typeof simOpp !== 'undefined' && simOpp && simOpp.id !== owner.id)
+          ? simOpp
+          : ((typeof simMe !== 'undefined' && simMe && simMe.id !== owner.id) ? simMe : null);
+        const oppPos = oppObj && oppObj.pos != null ? oppObj.pos : owner.pos;
+        const unbuffed = owner.galsias
+          .filter(g => !g.buffed)
+          .sort((a, b) => Math.abs(a.pos - oppPos) - Math.abs(b.pos - oppPos));
         let up = 0;
-        for (const g of owner.galsias) {
-          if (!g.buffed && up < count) { g.buffed = true; up += 1; }
+        for (let i = 0; i < Math.min(count, unbuffed.length); i++) {
+          unbuffed[i].buffed = true;
+          up += 1;
         }
         return up;
       },

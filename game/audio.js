@@ -6,7 +6,25 @@ const AudioManager = (() => {
   let masterGain = null;
   let bgmEl = null;
   const assetOverrides = new Map();
+  const decodedBuffers = new Map();
+  const loadingBuffers = new Set();
+  const preloadedElements = new Map();
   const lastCueTime = new Map();
+
+  const _staticAssetRev = (typeof STATIC_ASSET_REV !== 'undefined' && STATIC_ASSET_REV) ? `?v=${encodeURIComponent(STATIC_ASSET_REV)}` : '';
+  const VOICE_ASSETS = {
+    ryuHadoken: `/assets/audio/ryu_hadoken.mp3${_staticAssetRev}`,
+    ryuShoryuken: `/assets/audio/ryu_shoryuken.mp3${_staticAssetRev}`,
+    kenHadoken: `/assets/audio/ken_hadoken.mp3${_staticAssetRev}`,
+    kenShoryuken: `/assets/audio/ken_shoryuken.mp3${_staticAssetRev}`,
+  };
+
+  function getVolumeState() {
+    const muted = typeof UXSettings !== 'undefined' && !!UXSettings.get('muted');
+    const rawVol = typeof UXSettings !== 'undefined' ? UXSettings.get('volume') : undefined;
+    const vol = Number.isFinite(rawVol) ? Math.max(0, Math.min(1, rawVol)) : 0.65;
+    return { muted, vol };
+  }
 
   function ensureCtx() {
     if (typeof window === 'undefined') return null;
@@ -20,8 +38,7 @@ const AudioManager = (() => {
     if (ctx.state === 'suspended') {
       ctx.resume().catch(() => {});
     }
-    const muted = typeof UXSettings !== 'undefined' && UXSettings.get('muted');
-    const vol = typeof UXSettings !== 'undefined' ? (UXSettings.get('volume') ?? 0.65) : 0.65;
+    const { muted, vol } = getVolumeState();
     if (masterGain) masterGain.gain.value = muted ? 0 : vol;
     return ctx;
   }
@@ -34,19 +51,99 @@ const AudioManager = (() => {
     return false;
   }
 
-  function registerAudioAsset(cueId, urlOrAudio) {
-    assetOverrides.set(cueId, urlOrAudio);
+  function preloadAudioUrl(url, allowCtxInit = false) {
+    if (typeof url !== 'string' || !url || typeof window === 'undefined') return;
+    if (!preloadedElements.has(url) && typeof Audio !== 'undefined') {
+      try {
+        const el = new Audio(url);
+        el.preload = 'auto';
+        if (typeof el.load === 'function') el.load();
+        preloadedElements.set(url, el);
+      } catch (_) {}
+    }
+    if ((allowCtxInit || ctx) && !decodedBuffers.has(url) && !loadingBuffers.has(url) && typeof fetch === 'function') {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      loadingBuffers.add(url);
+      fetch(url)
+        .then((res) => (res && res.ok ? res.arrayBuffer() : null))
+        .then((ab) => {
+          if (!ab) return null;
+          if (!ctx) {
+            ctx = new AC();
+            masterGain = ctx.createGain();
+            masterGain.connect(ctx.destination);
+            const { muted, vol } = getVolumeState();
+            masterGain.gain.value = muted ? 0 : vol;
+          }
+          return ctx.decodeAudioData(ab);
+        })
+        .then((buf) => {
+          if (buf) decodedBuffers.set(url, buf);
+        })
+        .catch(() => {})
+        .finally(() => {
+          loadingBuffers.delete(url);
+        });
+    }
   }
 
-  function playOverride(cueId) {
+  function warmDecodedBuffers() {
+    for (const item of assetOverrides.values()) {
+      if (typeof item === 'string') preloadAudioUrl(item, true);
+    }
+  }
+
+  function registerAudioAsset(cueId, urlOrAudio) {
+    assetOverrides.set(cueId, urlOrAudio);
+    if (typeof urlOrAudio === 'string') {
+      preloadAudioUrl(urlOrAudio, false);
+    }
+  }
+
+  function getRegisteredAsset(cueId) {
+    return assetOverrides.get(cueId) || null;
+  }
+
+  function playOverride(cueId, gainMult = 1.0) {
     const item = assetOverrides.get(cueId);
     if (!item) return false;
+    const { muted, vol } = getVolumeState();
+    const targetGain = muted ? 0 : Math.max(0, Math.min(1, vol * gainMult));
+
+    // Prefer sample-accurate Web Audio buffer playback when already decoded.
+    if (typeof item === 'string' && decodedBuffers.has(item)) {
+      const c = ensureCtx();
+      if (c && masterGain) {
+        try {
+          const src = c.createBufferSource();
+          src.buffer = decodedBuffers.get(item);
+          if (gainMult !== 1.0) {
+            const g = c.createGain();
+            g.gain.value = gainMult;
+            src.connect(g);
+            g.connect(masterGain);
+          } else {
+            src.connect(masterGain);
+          }
+          src.start(c.currentTime);
+          return true;
+        } catch (_) {
+          // Fall through to HTMLAudioElement playback.
+        }
+      }
+    }
+
     try {
-      const a = typeof item === 'string' ? new Audio(item) : item.cloneNode();
-      const muted = typeof UXSettings !== 'undefined' && UXSettings.get('muted');
-      const vol = typeof UXSettings !== 'undefined' ? (UXSettings.get('volume') ?? 0.65) : 0.65;
-      a.volume = muted ? 0 : vol;
-      a.play().catch(() => {});
+      const cachedEl = typeof item === 'string' ? preloadedElements.get(item) : null;
+      const a = typeof item === 'string'
+        ? (cachedEl && typeof cachedEl.cloneNode === 'function' ? cachedEl.cloneNode() : new Audio(item))
+        : (typeof item.cloneNode === 'function' ? item.cloneNode() : item);
+      a.volume = targetGain;
+      if (a.play) {
+        const p = a.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      }
       return true;
     } catch (_) {
       return false;
@@ -184,7 +281,18 @@ const AudioManager = (() => {
         return true;
       }
       if (norm === 'hadoken_ken') {
-        if (!playOverride('kenHadoken')) {
+        if (isDebounced('kenHadoken', 350)) return true;
+        const playedMp3 = playOverride('kenHadoken', 1.0);
+        if (playedMp3) {
+          // Layer a subtle fiery ignition whoosh under Ken's bright Hadoken shout.
+          noiseBurst(0.14, 0.14, 1500, 0.06);
+          noiseBurst(0.24, 0.11, 720, 0.11);
+          tone(210, 0.18, 'sawtooth', 0.08, 72, 0.08);
+          if (boosted) {
+            tone(380, 0.16, 'triangle', 0.10, 160, 0.10);
+          }
+          duckBgm(0.95);
+        } else {
           // Explosive fire ignition snap + crackling fiery roar
           noiseBurst(0.14, 0.28, 1500, 0.06);
           noiseBurst(0.26, 0.24, 720, 0.11);
@@ -194,7 +302,18 @@ const AudioManager = (() => {
         return true;
       }
       if (norm === 'hadoken_ryu') {
-        if (!playOverride('ryuHadoken')) {
+        if (isDebounced('ryuHadoken', 350)) return true;
+        const playedMp3 = playOverride('ryuHadoken', 1.0);
+        if (playedMp3) {
+          // Layer a subtle ki wave release under the intense MP3 shout so the voice stays dominant.
+          tone(240, 0.18, 'sine', 0.08, 520, 0.07);
+          noiseBurst(0.24, 0.12, 1850, 0.09);
+          if (boosted) {
+            noiseBurst(0.16, 0.16, 3600, 0.14);
+            tone(1180, 0.12, 'square', 0.07, 640, 0.14);
+          }
+          duckBgm(0.95);
+        } else {
           // Focused harmonic Ansatsuken ki surge + laminar wind whoosh (+ Denjin zap if boosted)
           tone(240, 0.20, 'sine', 0.20, 520, 0.05);
           tone(480, 0.24, 'triangle', 0.16, 220, 0.10);
@@ -208,11 +327,53 @@ const AudioManager = (() => {
       }
       return false;
     },
+    shoryukenLaunch(cardKey, boosted = false) {
+      const norm = String(cardKey || '').replace(/^gg_/, '');
+      if (norm === 'shoryuken_ryu') {
+        if (isDebounced('ryuShoryuken', 400)) return true;
+        const playedMp3 = playOverride('ryuShoryuken', 1.0);
+        if (playedMp3) {
+          // Rising Ansatsuken dragon wind whoosh under Ryu's Shoryuken shout.
+          noiseBurst(0.28, 0.12, 1400, 0.06);
+          tone(190, 0.30, 'sawtooth', 0.07, 620, 0.05);
+          if (boosted) {
+            noiseBurst(0.18, 0.14, 3000, 0.12);
+          }
+          duckBgm(1.1);
+        } else {
+          noiseBurst(0.28, 0.24, 1400, 0.04);
+          tone(170, 0.34, 'sawtooth', 0.22, 680, 0.04);
+          tone(340, 0.28, 'triangle', 0.16, 880, 0.08);
+        }
+        return true;
+      }
+      if (norm === 'shoryuken_ken') {
+        if (isDebounced('kenShoryuken', 400)) return true;
+        const playedMp3 = playOverride('kenShoryuken', 1.0);
+        if (playedMp3) {
+          // Fiery rising Shoryuken blaze crackle under Ken's brighter shout.
+          noiseBurst(0.20, 0.14, 1100, 0.05);
+          noiseBurst(0.32, 0.12, 2400, 0.10);
+          tone(220, 0.32, 'sawtooth', 0.08, 760, 0.05);
+          if (boosted) {
+            noiseBurst(0.22, 0.15, 3200, 0.14);
+          }
+          duckBgm(1.1);
+        } else {
+          noiseBurst(0.24, 0.28, 1050, 0.03);
+          noiseBurst(0.34, 0.24, 2400, 0.08);
+          tone(210, 0.36, 'sawtooth', 0.24, 780, 0.04);
+        }
+        return true;
+      }
+      return false;
+    },
     strikeHit(dmg, payload = null) {
       const ck = payload && payload.cardKey ? String(payload.cardKey).replace(/^gg_/, '') : '';
+      const boosted = !!(payload && (payload.criticalPaid || payload.isEX));
       const isHadoken = ck === 'hadoken_ryu' || ck === 'hadoken_ken' || ck === 'metsu_hadoken';
       if (isHadoken) {
-        cues.hadokenLaunch(ck, !!(payload && (payload.criticalPaid || payload.isEX)));
+        cues.hadokenLaunch(ck, boosted);
         const impactDelay = ck === 'metsu_hadoken' ? 0.62 : 0.38;
         if (dmg > 0) {
           noiseBurst(ck === 'metsu_hadoken' ? 0.30 : 0.18, ck === 'metsu_hadoken' ? 0.38 : 0.28, ck === 'hadoken_ken' ? 800 : 1050, impactDelay);
@@ -220,6 +381,17 @@ const AudioManager = (() => {
         } else {
           setTimeout(() => cues.guardHeld(), Math.round(impactDelay * 1000));
         }
+        return;
+      }
+      const isShoryuken = ck === 'shoryuken_ryu' || ck === 'shoryuken_ken';
+      if (isShoryuken) {
+        cues.shoryukenLaunch(ck, boosted);
+        if (dmg <= 0) {
+          setTimeout(() => cues.guardHeld(), 65);
+          return;
+        }
+        noiseBurst(0.18, 0.28, ck === 'shoryuken_ken' ? 850 : 950, 0.06);
+        tone(110, 0.26, 'sine', 0.26, 36, 0.06);
         return;
       }
       if (dmg <= 0) { cues.guardHeld(); return; }
@@ -266,6 +438,22 @@ const AudioManager = (() => {
     },
   };
 
+  // Register bundled MP3 voice clips for Ryu & Ken Hadoken/Shoryuken.
+  for (const [cueId, url] of Object.entries(VOICE_ASSETS)) {
+    registerAudioAsset(cueId, url);
+  }
+
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    const unlockOnce = () => {
+      ensureCtx();
+      warmDecodedBuffers();
+      window.removeEventListener('pointerdown', unlockOnce, true);
+      window.removeEventListener('keydown', unlockOnce, true);
+    };
+    window.addEventListener('pointerdown', unlockOnce, true);
+    window.addEventListener('keydown', unlockOnce, true);
+  }
+
   if (typeof EventBus !== 'undefined') {
     EventBus.on('OnCardHoverStart', () => cues.hoverTick());
     EventBus.on('OnTargetLockChanged', (p) => { if (p && p.locked) cues.targetLock(); });
@@ -275,11 +463,23 @@ const AudioManager = (() => {
     EventBus.on('OnStrikeReveal', () => cues.strikeReveal());
     EventBus.on('OnSpeedResolved', (p) => cues.speedResolved(!!(p && p.tie)));
     EventBus.on('OnGuardBreak', () => cues.guardBreak());
+    EventBus.on('OnStrikePhase', (p) => {
+      const step = p && p.step;
+      if (!step || step.phase !== 'range' || step.hitLanded !== false) return;
+      const actorSide = p.strikeInfo && p.strikeInfo.sides && step.actor ? p.strikeInfo.sides[step.actor] : null;
+      const ck = String(step.cardKey || (actorSide && actorSide.cardKey) || '').replace(/^gg_/, '');
+      const boosted = !!((step && (step.criticalPaid || step.isEX)) || (actorSide && (actorSide.criticalPaid || actorSide.isEX)));
+      if (ck === 'hadoken_ryu' || ck === 'hadoken_ken') {
+        cues.hadokenLaunch(ck, boosted);
+      } else if (ck === 'shoryuken_ryu' || ck === 'shoryuken_ken') {
+        cues.shoryukenLaunch(ck, boosted);
+      }
+    });
     EventBus.on('OnStrikeHit', (p) => cues.strikeHit(p ? p.damage : 1, p));
     EventBus.on('OnLethalDetected', () => cues.koFinish());
     EventBus.on('OnFatalityUnlocked', () => cues.finishHim());
     EventBus.on('OnFatalityWin', () => cues.fatalityWin());
   }
 
-  return { registerAudioAsset, setBgmTrack, duckBgm, cues };
+  return { registerAudioAsset, getRegisteredAsset, setBgmTrack, duckBgm, cues };
 })();

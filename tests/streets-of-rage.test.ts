@@ -596,6 +596,48 @@ test('Nora: Galsia / Galsiaaaaa! tokens, Harass aura, Ambush Super Armor revert,
     // Armored Rise defending bonus
     const rise = Engine.createCardInstance('nora', 'nora_armored_rise', () => e.nextUid());
 
+    // Preview upgradeGalsia parity: upgrades unbuffed Galsia CLOSEST to opponent first (matching Engine)
+    const e2 = new Engine('nora', 'ryu', () => 0.5);
+    const n2 = e2.P('p1'), r2 = e2.P('p2');
+    n2.pos = 2; r2.pos = 5;
+    n2.galsias = [{ pos: 0, buffed: false }, { pos: 4, buffed: false }];
+    const riotFarNear = Engine.createCardInstance('nora', 'nora_crack_the_whip', () => e2.nextUid());
+    const prevWhip = SimulateStrikePreview.run(e2.getInformationSet('p1'), riotFarNear, { isInitiator: true });
+    // Verify Engine.upgradeGalsia(1) upgrades closest (pos 4, adj to ryu at 5)
+    e2.upgradeGalsia(n2, 1, 'order check');
+    const engineUpgradedPos = n2.galsias.find(g => g.buffed)?.pos;
+    // Verify preview also upgrades closest Galsia to opponent (pos 4) when upgrading 1 in before()
+    const e3 = new Engine('nora', 'ryu', () => 0.5);
+    const n3 = e3.P('p1'), r3 = e3.P('p2');
+    n3.pos = 2; r3.pos = 5;
+    n3.galsias = [{ pos: 0, buffed: false }, { pos: 4, buffed: false }];
+    const riotSortCheck = Engine.createCardInstance('nora', 'nora_galsiaaaaa_riot', () => e3.nextUid());
+    const prevRiot2 = SimulateStrikePreview.run(e3.getInformationSet('p1'), riotSortCheck, { isInitiator: true });
+    const prevUp1Probe = {
+      ...riotFarNear,
+      hooks: {
+        before(ctx) {
+          ctx.engine.upgradeGalsia(ctx.attacker, 1, 'probe');
+          if (ctx.attacker.galsias.some(g => g.buffed && g.pos === 4) && ctx.attStats) {
+            ctx.attStats.pow = (ctx.attStats.pow || 0) + 5;
+          }
+        },
+      },
+    };
+    const prevProbeRes = SimulateStrikePreview.run(e3.getInformationSet('p1'), prevUp1Probe, { isInitiator: true });
+    const prevUpgradedClosest = prevProbeRes.effectiveStats.pow >= prevUp1Probe.pow + 5;
+    // Classic AI planCandidateActions includes needsGalsiaAction upgrade + targetSpace options
+    const planActs = planCandidateActions(
+      { myPos: 2, oppPos: 5, dist: 3, hand: 5, deck: 20, gauge: 0, life: 30, oppLife: 30, exceeded: false, usedMask: 0, reshuffleUsed: false },
+      { myInRangeFraction: () => 0.5 },
+      n3,
+      false,
+      [],
+      null
+    );
+    const hasUpgradeAct = planActs.some(a => a.type === 'action' && a.galsiaAction === 'upgrade');
+    const hasSpaceAct = planActs.some(a => a.type === 'action' && typeof a.targetSpace === 'number');
+
     return {
       usesGalsias: !!CHARACTERS.nora.usesGalsias,
       countAfter3,
@@ -616,6 +658,12 @@ test('Nora: Galsia / Galsiaaaaa! tokens, Harass aura, Ambush Super Armor revert,
       riotDmgVsBlock,
       riseDefArm: rise.hooks.armBonusIfDefending,
       riseDefGrd: rise.hooks.grdBonusIfDefending,
+      engineUpgradedPos,
+      prevUpgradedClosest,
+      prevWhipHasGalsia: prevWhip.effectiveStats.pow >= riotFarNear.pow + 1,
+      prevRiot2Pow: prevRiot2.effectiveStats.pow,
+      hasUpgradeAct,
+      hasSpaceAct,
     };
   })()`);
 
@@ -638,6 +686,12 @@ test('Nora: Galsia / Galsiaaaaa! tokens, Harass aura, Ambush Super Armor revert,
   assert.equal(res.riotDmgVsBlock, 9);
   assert.equal(res.riseDefArm, 2);
   assert.equal(res.riseDefGrd, 2);
+  assert.equal(res.engineUpgradedPos, 4);
+  assert.equal(res.prevUpgradedClosest, true);
+  assert.equal(res.prevWhipHasGalsia, true);
+  assert.equal(res.prevRiot2Pow, 9);
+  assert.equal(res.hasUpgradeAct, true);
+  assert.equal(res.hasSpaceAct, true);
 });
 
 test('Jet: Strike Retreat grants +1 ARM / +1 GRD, +1 SPD Special in Exceed, automatic Exceed corner vault', () => {

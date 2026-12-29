@@ -4459,9 +4459,34 @@
       "locked": true,
       "backdrop": {
         "mode": "black-matte",
-        "removeInteriorPockets": true,
+        "removeInteriorPockets": false,
         "edgeDecontam": true,
-        "protectRects": [],
+        "protectRects": [
+          {
+            "x": 0.42,
+            "y": 0.5,
+            "w": 0.14,
+            "h": 0.18
+          },
+          {
+            "x": 0.4,
+            "y": 0.69,
+            "w": 0.2,
+            "h": 0.13
+          },
+          {
+            "x": 0.36,
+            "y": 0.82,
+            "w": 0.12,
+            "h": 0.18
+          },
+          {
+            "x": 0.53,
+            "y": 0.82,
+            "w": 0.16,
+            "h": 0.18
+          }
+        ],
         "seedBgPoints": [
           [
             0.04,
@@ -4478,20 +4503,36 @@
           [
             0.96,
             0.96
+          ],
+          [
+            0.22,
+            0.62
+          ],
+          [
+            0.78,
+            0.62
+          ],
+          [
+            0.84,
+            0.42
+          ],
+          [
+            0.14,
+            0.42
           ]
         ],
         "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
-        "x": 316,
-        "y": 6,
+        "x": 328,
+        "y": 176,
         "w": 394,
         "h": 492
       },
       "popout": {
         "enabled": true,
-        "panX": "-1%",
+        "panX": "0%",
         "zoomHeight": "114%",
         "overhangMask": {
           "maxY": 0.88,
@@ -4504,12 +4545,12 @@
           },
           "excludePolys": []
         },
-        "baseHash": "7e72a6d30f0b90c3ac301c08156fd9c43fb0c4bbd3647e35670d7d32c2431f12",
-        "overhangHash": "5c55a87e96dcd428acc10e9879f44d9da5c40cf5878ae063b3901fe4214846ba"
+        "baseHash": "f59109a9fe7a2755e7a88e9748ca9fd796f01111b5162f09b1400bc7934e7f47",
+        "overhangHash": "69a38a502845599012354bebe3d550d3a05b189a30af20c8dfe1c8c40308e71b"
       },
       "notes": "Mortal Kombat season custom fighter: Baraka, ferocious Tarkatan mutant warrior with twin crossed steel forearm blades, spiked pauldrons, and blazing crimson-gold slash arcs",
-      "fullHash": "327007cbde0e0c4482b77ac07003bc36488cb34291d68a55af005baebb645c10",
-      "headshotHash": "62c6d9ea29913f4f098a34247b2f990851fd33798e7fa1b7b3802b6df9513cef"
+      "fullHash": "c5eb9e3dc2dcce3a04a279fe276c4e3e5d50efc0f674beaa6c6265cb9e2ccfed",
+      "headshotHash": "8def0706e88023bbc8ffcb2eb63ed4106954c34acbec43494a5c7fa00738baa3"
     },
     "laura": {
       "sourcePath": "public/assets/portraits/photos/laura.webp",
@@ -6845,26 +6886,54 @@
             0.97
           ],
           [
-            0.14,
-            0.65
+            0.24,
+            0.24
           ],
           [
-            0.76,
-            0.52
+            0.15,
+            0.36
+          ],
+          [
+            0.22,
+            0.72
+          ],
+          [
+            0.34,
+            0.62
+          ],
+          [
+            0.37,
+            0.54
+          ],
+          [
+            0.78,
+            0.14
           ],
           [
             0.88,
-            0.22
+            0.34
+          ],
+          [
+            0.76,
+            0.48
+          ],
+          [
+            0.64,
+            0.6
+          ],
+          [
+            0.83,
+            0.72
           ]
         ],
         "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
-        "x": 310,
-        "y": 15,
-        "w": 440,
-        "h": 550
+        "x": 318,
+        "y": 0,
+        "w": 394,
+        "h": 492
       },
       "popout": {
         "enabled": true,
@@ -6881,12 +6950,12 @@
           },
           "excludePolys": []
         },
-        "baseHash": "dfaf139861defe983a1cf715b5895fb5775fc0397b7261c0724588d52cdd4d04",
-        "overhangHash": "f566e1979e2a54430baa9812ca3de38644aa36b0aa9a6e1c86bb49519e7f6fba"
+        "baseHash": "144cfca9c3f437916f8871f3720171544d9184f82ffff80d05c4eb3998dca709",
+        "overhangHash": "e31e2a23674f061e3d45ef93593e8b2c4605176d659b278c46a3130f5f20714f"
       },
       "notes": "Streets of Rage 4 fighter: Nora Cargo Ship whip dominatrix with Galsia tokens",
-      "fullHash": "501425cb558c3ae57bc7209163460a9e6e4aa7a228f2e7cfbea5427c436f3842",
-      "headshotHash": "4be7b3ddd70899e86f84fb45266c955b4e6fb66d25b673ef6714967b0719e05f"
+      "fullHash": "ae47ba42127dde54196341de7b810837d342be75e176bbdbbc086e31e1e10205",
+      "headshotHash": "9eab987b2e2a1041ff48052fceaed9e003adaf78ab68ed450e4681930cf3b220"
     },
     "jet": {
       "sourcePath": "public/assets/portraits/photos/jet.webp",

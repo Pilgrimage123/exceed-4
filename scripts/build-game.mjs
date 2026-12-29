@@ -24,7 +24,7 @@ function resolvePortraitAssetRev() {
 function resolveStaticAssetRev() {
   const hash = crypto.createHash('sha256');
   let found = false;
-  for (const sub of ['ui', 'standees', 'standees/summons']) {
+  for (const sub of ['ui', 'standees', 'standees/summons', 'audio']) {
     const dir = path.join(ROOT, 'public', 'assets', sub);
     if (!fs.existsSync(dir)) continue;
     const files = fs.readdirSync(dir).sort();
