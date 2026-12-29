@@ -424,6 +424,16 @@ function sampleLegalDefenderAction(
 /**
  * Fast quick-scoring Strike card picker for deep MCTS heavyRollout concrete clashes (~0.07 ms).
  */
+const ROLLOUT_HIT_ADV_CACHE = new WeakMap<object, boolean>();
+function cardHasHitAdvantage(card: Layer2CardInstance): boolean {
+  const hit = ROLLOUT_HIT_ADV_CACHE.get(card);
+  if (hit !== undefined) return hit;
+  const txt = typeof card.text === 'string' ? card.text : '';
+  const has = txt.includes('Advantage') && /Hit:\s*[^\n]*\bAdvantage\b/i.test(txt);
+  ROLLOUT_HIT_ADV_CACHE.set(card, has);
+  return has;
+}
+
 function pickFastRolloutStrikeSelection(
   simEngine: Layer2EngineInstance,
   player: Layer2EnginePlayer,
@@ -521,6 +531,18 @@ function pickFastRolloutStrikeSelection(
       if (c.alwaysMiss && !isInitiator) {
         // Defensive Block/Guard cards are viable only when holding solid ARM/GRD.
         score = Math.max(score, -0.15 + 0.22 * (c.arm || 0) + 0.18 * (c.grd || 0));
+      }
+      if (inRange && !c.alwaysMiss) {
+        if (hooks.beforeOptionalDiscardOwnBoost && player.boostsInPlay.length > 0) {
+          score += 0.35 * (Number(hooks.beforeOptionalDiscardOwnBoost.powBonus) || 2);
+        }
+        if (hooks.ignoreArmor) score += 0.3;
+        if (hooks.ignoreGuard) score += 0.4;
+        const stunPayoff = Number(charDef?.stunGatedPayoff) || 0;
+        if (stunPayoff > 0 && (c.spd || 0) >= 5 && ((c.pow || 0) >= 3 || hooks.ignoreGuard)) {
+          score += 0.4 * (player.exceeded ? 1.35 : 1.0);
+        }
+        if (cardHasHitAdvantage(c)) score += 0.35;
       }
       if (isWasHitCounter) {
         if (isInitiator) score -= 2.2;

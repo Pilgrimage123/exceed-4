@@ -7,10 +7,12 @@ import { fileURLToPath } from 'node:url';
 
 import {
   canCardReachAtDist,
+  computeDiminishingBoostSum,
   computeRange1BrawlerBonus,
   getBoostEffectSummary,
   scoreContinuousBoostCard,
 } from '../src/ai/calibration/features.ts';
+import { buildCardPoolFromRawData } from '../src/ai/layer1/roster-adapter.ts';
 import { resolveStrikeYield } from '../src/ai/layer2/yield-policy.ts';
 import { parseBeforeMoveSpec } from '../src/ai/layer1/types.ts';
 import {
@@ -18,17 +20,19 @@ import {
   computeHandCardMrv,
   enumerateCanonicalNeutralMacros,
   estimateQuickBoostValue,
+  selectCanonicalForce,
 } from '../src/ai/layer3/force-pruner.ts';
 import {
   evaluateSinglePlayerNeutralEquity,
   getPositioningTextFlags,
   scoreNeutralActionQuick,
+  scoreOpponentBoostCounterplay,
 } from '../src/ai/layer3/neutral-evaluator.ts';
 import { chooseModernMulliganKeys } from '../src/ai/layer3/policy.ts';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-function loadHeadlessGlobals(): { Engine: any; CHARACTERS: Record<string, any>; NORMALS: any; GG_NORMALS: any } {
+function loadHeadlessGlobals(): { Engine: any; CHARACTERS: Record<string, any>; NORMALS: any; GG_NORMALS: any; SimulateStrikePreview: any } {
   const sb: Record<string, any> = {
     console,
     Math,
@@ -63,7 +67,7 @@ function loadHeadlessGlobals(): { Engine: any; CHARACTERS: Record<string, any>; 
     vm.runInContext(code, ctx, { filename: mod });
   }
   vm.runInContext(
-    'globalThis.CHARACTERS = CHARACTERS; globalThis.NORMALS = NORMALS; if (typeof GG_NORMALS !== "undefined") globalThis.GG_NORMALS = GG_NORMALS; globalThis.Engine = Engine;',
+    'globalThis.CHARACTERS = CHARACTERS; globalThis.NORMALS = NORMALS; if (typeof GG_NORMALS !== "undefined") globalThis.GG_NORMALS = GG_NORMALS; globalThis.Engine = Engine; if (typeof SimulateStrikePreview !== "undefined") globalThis.SimulateStrikePreview = SimulateStrikePreview;',
     ctx,
   );
   return {
@@ -71,6 +75,7 @@ function loadHeadlessGlobals(): { Engine: any; CHARACTERS: Record<string, any>; 
     CHARACTERS: ctx.CHARACTERS,
     NORMALS: ctx.NORMALS,
     GG_NORMALS: ctx.GG_NORMALS,
+    SimulateStrikePreview: ctx.SimulateStrikePreview,
   };
 }
 
@@ -1158,4 +1163,560 @@ test('Zangief Range-1 efficiency, anti-Zangief spacing, and underperformer AI/ca
     } as any, CHARACTERS);
     assert.equal(revealLow, null, 'Platinum Cleanup must decline reveal on low Cycle-2 deck');
   }
+});
+
+test('14-gauntlet AI improvements: Platinum unknown boosts & reach parity, Millia kit/Cancel discipline, Faust debuff & action', () => {
+  const globals = loadHeadlessGlobals();
+  const { Engine, CHARACTERS, NORMALS, GG_NORMALS } = globals;
+  const blk = NORMALS.find((c: any) => c.key === 'block');
+  const grasp = NORMALS.find((c: any) => c.key === 'grasp');
+  const sweep = NORMALS.find((c: any) => c.key === 'sweep');
+  const cross = NORMALS.find((c: any) => c.key === 'cross');
+  const ggBlk = GG_NORMALS.find((c: any) => c.key === 'gg_block');
+
+  // 1. Platinum boost-reach parity (features.ts & Layer 1 CardPool.canReach vs Engine)
+  {
+    const ch = CHARACTERS.platinum;
+    const pool = buildCardPoolFromRawData(ch, NORMALS);
+    const combos = [
+      ['plat_cure_dot_typhoon'],
+      ['plat_happy_magicka'],
+      ['plat_mystique_momo'],
+      ['plat_cure_dot_typhoon', 'plat_happy_magicka'],
+      ['plat_happy_magicka', 'plat_mystique_momo'],
+    ];
+    for (const boostKeys of combos) {
+      for (const c of [...ch.specials, ...NORMALS]) {
+        if (c.alwaysMiss || !c.range) continue;
+        for (const [pos1, pos2] of [[0, 1], [2, 3], [2, 4], [2, 5], [3, 4], [4, 5], [7, 8]]) {
+          const sim = new Engine('platinum', 'ragna', { silent: false, seed: 7 });
+          const sp1 = sim.P('p1'), sp2 = sim.P('p2');
+          sp1.pos = pos1; sp2.pos = pos2;
+          sp1.boostsInPlay = boostKeys.map((bk) => ({
+            card: Engine.createCardInstance('platinum', bk, () => sim.nextUid()),
+            ownerId: 'p1',
+          }));
+          sp2.boostsInPlay = [];
+          sp1.gauge = makeGauge(NORMALS, 4);
+          sp1.discard = [];
+          const dist = Math.abs(pos1 - pos2);
+          const fReach = canCardReachAtDist(c, dist, sp1, sp2, ch, undefined, true);
+          const desc = pool.cards.find((x: any) => x.key === c.key);
+          const boostMods = {
+            ...sim.activeBoostMods(sp1),
+            grantsBeforePull: sp1.boostsInPlay.reduce((s: number, b: any) => s + (Number(b.card?.boost?.grantsBeforePull) || 0), 0),
+          };
+          const l1Reach = desc ? pool.canReach(desc, dist, {
+            isInitiating: true,
+            oppExceeded: false,
+            oppGaugeCount: 4,
+            attackerPos: pos1,
+            defenderPos: pos2,
+            boostMods,
+            oppBoostCount: boostKeys.length,
+          }) : fReach;
+          const aCard = Engine.createCardInstance('platinum', c.key, () => sim.nextUid());
+          const dCard = Engine.createCardInstance('ragna', 'block', () => sim.nextUid());
+          sim.runStrikeAuto(
+            { initiator: 'p1', attackerSel: { card: aCard, fromWildSwing: false, exBonus: false }, defenderSel: { card: dCard, fromWildSwing: false, exBonus: false } },
+            (req: any) => resolveStrikeYield(sim, req, CHARACTERS),
+          );
+          const rangeEv = sim.lastStrikeInfo?.timeline?.find((t: any) => t.phase === 'range' && t.actor === 'p1');
+          const engineReach = rangeEv ? !!rangeEv.hitLanded : false;
+          assert.equal(fReach, engineReach, `features.ts mismatch: [${boostKeys.join('+')}] ${c.key} @ (${pos1},${pos2})`);
+          assert.equal(l1Reach, engineReach, `L1 CardPool mismatch: [${boostKeys.join('+')}] ${c.key} @ (${pos1},${pos2})`);
+        }
+      }
+    }
+  }
+
+  // 2. Platinum unknown-boost Cleanup (LIFO knownDeckTop, 0% vs high% unknown deck), Mystique Momo rescue, sustain decline, pre-Exceed Gauge preservation, Dream Sally non-trap
+  {
+    const e = new Engine('platinum', 'ragna', { seed: 1, silent: true });
+    const p1 = e.P('p1'), p2 = e.P('p2');
+    p1.pos = 3; p2.pos = 4; // dist 1
+    p1.reshuffleUsed = false;
+
+    // LIFO knownDeckTop: true top is 'cross' (non-continuous) -> decline
+    p1.knownDeckTop = ['plat_dramatic_sammy', 'cross'];
+    p1.deck = [{ ...findCard(CHARACTERS, 'platinum', 'plat_dramatic_sammy'), uid: 'd1' }, { ...cross, uid: 'd2' }];
+    assert.equal(
+      resolveStrikeYield(e, { type: 'named_choice_effect', playerId: 'p1', options: [{ key: 'reveal', label: 'Reveal' }], allowDecline: true } as any, CHARACTERS),
+      null,
+      'Platinum Cleanup must read LIFO top (last element) and decline non-continuous top card',
+    );
+
+    // LIFO knownDeckTop: true top is 'grasp' (continuous) -> reveal
+    p1.knownDeckTop = ['cross', 'grasp'];
+    p1.deck = [{ ...cross, uid: 'd1' }, { ...grasp, uid: 'd2' }];
+    assert.equal(
+      resolveStrikeYield(e, { type: 'named_choice_effect', playerId: 'p1', options: [{ key: 'reveal', label: 'Reveal' }], allowDecline: true } as any, CHARACTERS),
+      'reveal',
+      'Platinum Cleanup must reveal when LIFO top card is a beneficial Continuous Boost',
+    );
+
+    // Unknown deck with 0 Continuous Boosts -> decline
+    p1.knownDeckTop = [];
+    p1.deck = [{ ...cross, uid: 'd1' }, { ...blk, uid: 'd2' }, { ...cross, uid: 'd3' }];
+    assert.equal(
+      resolveStrikeYield(e, { type: 'named_choice_effect', playerId: 'p1', options: [{ key: 'reveal', label: 'Reveal' }], allowDecline: true } as any, CHARACTERS),
+      null,
+      'Platinum Cleanup must decline when 0 Continuous Boosts remain in unknown deck',
+    );
+
+    // Unknown deck with 100% beneficial Continuous Boosts -> reveal
+    p1.deck = [
+      { ...grasp, uid: 'd1' },
+      { ...sweep, uid: 'd2' },
+      { ...findCard(CHARACTERS, 'platinum', 'plat_mystique_momo'), uid: 'd3' },
+    ];
+    assert.equal(
+      resolveStrikeYield(e, { type: 'named_choice_effect', playerId: 'p1', options: [{ key: 'reveal', label: 'Reveal' }], allowDecline: true } as any, CHARACTERS),
+      'reveal',
+      'Platinum Cleanup must reveal when unknown deck has high Continuous Boost ratio',
+    );
+
+    // Mystique Momo discard_own_boost rescues Range-2 attack blocked by Cure Dot Typhoon (+1~2 RNG)
+    p1.pos = 2; p2.pos = 4; // dist 2
+    const typhoon = { ...findCard(CHARACTERS, 'platinum', 'plat_cure_dot_typhoon'), uid: 'ct1' };
+    const momo = { ...findCard(CHARACTERS, 'platinum', 'plat_mystique_momo'), uid: 'mm1' };
+    (e as any)._resolvingCards = { p1: momo };
+    p1.boostsInPlay = [{ card: typhoon, ownerId: 'p1', _sustainOnce: true }];
+    assert.equal(
+      resolveStrikeYield(e, {
+        type: 'named_choice_effect',
+        playerId: 'p1',
+        options: [{ key: 'discard_own_boost_0', label: 'Discard Cure Dot Typhoon (+2 POW)' }],
+        allowDecline: true,
+      } as any, CHARACTERS),
+      'discard_own_boost_0',
+      'Mystique Momo must discard Cure Dot Typhoon to rescue an otherwise whiffing Range-2 attack',
+    );
+    delete (e as any)._resolvingCards;
+
+    // Mystique Momo discards expiring non-sustained Sweep (+2 SPD already locked) for +2 POW
+    p1.boostsInPlay = [{ card: { ...sweep, uid: 'sw1' }, ownerId: 'p1' }];
+    assert.equal(
+      resolveStrikeYield(e, {
+        type: 'named_choice_effect',
+        playerId: 'p1',
+        options: [{ key: 'discard_own_boost_0', label: 'Discard Sweep (+2 POW)' }],
+        allowDecline: true,
+      } as any, CHARACTERS),
+      'discard_own_boost_0',
+      'Mystique Momo should sacrifice expiring non-sustained Sweep for +2 POW',
+    );
+
+    // Exceed sustain declines Cure Dot Typhoon at Range 1 when holding pure Range-1 attacks (Grasp + Assault)
+    const assault = NORMALS.find((c: any) => c.key === 'assault');
+    p1.pos = 3; p2.pos = 4; // dist 1
+    p1.hand = [{ ...grasp, uid: 'g1' }, { ...assault, uid: 'as1' }];
+    p1.boostsInPlay = [{ card: typhoon, ownerId: 'p1' }];
+    assert.equal(
+      resolveStrikeYield(e, {
+        type: 'named_choice_effect',
+        playerId: 'p1',
+        options: [{ key: 'ct1', label: 'Sustain Cure Dot Typhoon' }],
+        allowDecline: true,
+      } as any, CHARACTERS),
+      null,
+      'Platinum must decline sustaining Cure Dot Typhoon when it locks out her Range-1 hand',
+    );
+
+    // Pre-Exceed Gauge preserves Continuous Boost for overdrivePreference: 'continuous_boost'
+    p1.exceeded = false;
+    p1.hand = [{ ...cross, uid: 'hx1' }];
+    p1.gauge = [{ ...grasp, uid: 'gg_cont' }, { ...cross, uid: 'gg_inst' }];
+    const fp = selectCanonicalForce(e, p1, p2, 1, { targetDist: 1, charDef: CHARACTERS.platinum });
+    assert.ok(fp && !fp.forceUids.includes('gg_cont'), 'Platinum pre-Exceed Force selection must protect Continuous Boosts in Gauge');
+
+    // Dream Sally onEndOfStrike (draw 1, no onEndOfStrikeMaxRange) must not trigger opponent damage-trap penalty
+    p2.boostsInPlay = [{ card: findCard(CHARACTERS, 'platinum', 'plat_dream_sally'), ownerId: 'p2' }];
+    assert.equal(scoreOpponentBoostCounterplay(p2, 2, true), 0, 'Dream Sally draw boost is not an opponent damage trap');
+
+    // Platinum continuous boost score checks: Typhoon penalized at R1, Momo distance-aware, Sammy discounted off R2, Jeanne discounted
+    const tyCard = findCard(CHARACTERS, 'platinum', 'plat_cure_dot_typhoon');
+    assert.ok(scoreContinuousBoostCard(tyCard, 1) < scoreContinuousBoostCard(tyCard, 3), 'Cure Dot Typhoon must score lower at R1 than R3');
+    const sammyCard = findCard(CHARACTERS, 'platinum', 'plat_dramatic_sammy');
+    assert.ok(scoreContinuousBoostCard(sammyCard, 2) > scoreContinuousBoostCard(sammyCard, 1), 'Dramatic Sammy boost must score higher at R2 than R1');
+    const momoCard = findCard(CHARACTERS, 'platinum', 'plat_mystique_momo');
+    assert.ok(scoreContinuousBoostCard(momoCard, 3) > scoreContinuousBoostCard(momoCard, 1), 'Mystique Momo boost must score higher at R3 than R1');
+  }
+
+  // 3. Millia improvements: continuous boost scoring, Tandem Top returnsToHand, Cancel chaining cap
+  {
+    const ironSavior = findCard(CHARACTERS, 'millia', 'iron_savior');
+    const winger = findCard(CHARACTERS, 'millia', 'winger');
+    const septem = findCard(CHARACTERS, 'millia', 'septem_voices');
+    const tandem = findCard(CHARACTERS, 'millia', 'tandem_top');
+    assert.ok(scoreContinuousBoostCard(ironSavior, 1) >= 0.75, `Iron Savior boost should credit Hit: Advantage (got ${scoreContinuousBoostCard(ironSavior, 1)})`);
+    assert.ok(scoreContinuousBoostCard(winger, 1) >= 1.1, `Winger boost should credit hitChoice draw_or_advantage (got ${scoreContinuousBoostCard(winger, 1)})`);
+    assert.ok(scoreContinuousBoostCard(septem, 1) >= 1.1, `Septem Voices boost should credit random discard (got ${scoreContinuousBoostCard(septem, 1)})`);
+    assert.equal(getBoostEffectSummary(tandem, 1).returnsToHand, true, 'Tandem Top boost at R1 must report returnsToHand');
+
+    const e = new Engine('millia', 'ragna', { seed: 1, silent: true });
+    const p1 = e.P('p1'), p2 = e.P('p2');
+    p1.pos = 3; p2.pos = 4;
+    p1.gauge = makeGauge(NORMALS, 4);
+    p1.hand = [{ ...ironSavior, uid: 'is1' }, { ...ggBlk, uid: 'b1' }];
+    p1.turnState.canceledThisTurn = true;
+    const macros = enumerateCanonicalNeutralMacros(e, 'p1', globals);
+    assert.equal(macros.some((m) => m.payload.cancel), false, 'Millia must not chain a 2nd Cancel in one turn when opp.life > 8');
+  }
+
+  // 4. Faust improvements: targetPlayer:'opponent' debuff valuation + Character Action Strike scoring
+  {
+    const snip = findCard(CHARACTERS, 'faust', 'faust_snip_snip_snip');
+    const negBoostSum = computeDiminishingBoostSum([{ card: snip }], 2, false);
+    assert.ok(negBoostSum <= -0.7, `Negative opponent debuff boost must keep full 1.0x weight (got ${negBoostSum})`);
+    const e = new Engine('faust', 'ragna', { seed: 1, silent: true });
+    const p1 = e.P('p1'), p2 = e.P('p2');
+    p1.pos = 3; p2.pos = 4;
+    p1.deck = [{ ...ggBlk, uid: 'd1' }, { ...ggBlk, uid: 'd2' }, { ...ggBlk, uid: 'd3' }, { ...ggBlk, uid: 'd4' }];
+    p1.hand = [{ ...findCard(CHARACTERS, 'faust', 'faust_scarecrow'), uid: 'sc1' }, { ...GG_NORMALS.find((c: any) => c.key === 'gg_grasp'), uid: 'g1' }];
+    const snipVal = estimateQuickBoostValue(snip, p1, p2, 1, e, CHARACTERS.faust);
+    assert.ok(snipVal > 1.0, `Faust Snip Snip Snip debuff boost must score strongly positive (got ${snipVal})`);
+    const actScore = scoreNeutralActionQuick(e, 'p1', {
+      actionId: 'action', label: 'Action', payload: { type: 'action' }, forceCost: 0,
+    }, globals);
+    const strikeScore = scoreNeutralActionQuick(e, 'p1', {
+      actionId: 'strike', label: 'Strike', payload: { type: 'strike' }, forceCost: 0,
+    }, globals);
+    assert.ok(actScore > strikeScore, `Faust free-boost Action (${actScore}) should outscore plain Strike (${strikeScore}) with healthy deck`);
+  }
+});
+
+test('Category A fixes: Dream Sally order & publicKnownDeckTop, Miracle Jeanne range-safe revive, activeBoostMods.grantsBeforePull, and Iron Savior Before boost', () => {
+  const globals = loadHeadlessGlobals();
+  const { Engine, CHARACTERS, NORMALS, GG_NORMALS } = globals;
+  const blk = NORMALS.find((c: any) => c.key === 'block');
+  const grasp = NORMALS.find((c: any) => c.key === 'grasp');
+  const cross = NORMALS.find((c: any) => c.key === 'cross');
+  const ggBlk = GG_NORMALS.find((c: any) => c.key === 'gg_block');
+
+  // 1. Dream Sally Boost: draws top of deck FIRST, then returns attack onto deck top and syncs both knownDeckTop & publicKnownDeckTop
+  {
+    const eng = new Engine('platinum', 'ragna', { silent: true, seed: 42 });
+    const p1 = eng.P('p1'), p2 = eng.P('p2');
+    p1.pos = 2; p2.pos = 4; // dist 2
+    const sally = Engine.createCardInstance('platinum', 'plat_dream_sally', () => eng.nextUid());
+    const strikeCard = Engine.createCardInstance('platinum', 'plat_mystique_momo', () => eng.nextUid());
+    const topCard = Engine.createCardInstance('platinum', 'cross', () => eng.nextUid());
+    const defCard = Engine.createCardInstance('ragna', 'block', () => eng.nextUid());
+    p1.hand = [];
+    p1.deck = [Engine.createCardInstance('platinum', 'spike', () => eng.nextUid()), topCard];
+    p1.knownDeckTop = [];
+    p1.publicKnownDeckTop = [];
+    p1.boostsInPlay = [{ card: sally, ownerId: 'p1' }];
+    p2.hand = [defCard];
+    const gen = eng.resolveStrikeSteps({
+      initiator: 'p1',
+      attackerSel: { card: strikeCard, fromWildSwing: false, exBonus: false },
+      defenderSel: { card: defCard, fromWildSwing: false, exBonus: false },
+    });
+    let st = gen.next();
+    while (!st.done) st = gen.next(null); // decline Cleanup reveal so returned attack stays on top
+    assert.deepEqual(p1.hand.map((c: any) => c.key), ['cross'], 'Dream Sally must draw deck top BEFORE returning attack');
+    assert.equal(p1.deck[p1.deck.length - 1]?.key, 'plat_mystique_momo', 'Returned attack must sit on top of deck after Dream Sally draw');
+    assert.equal(p1.knownDeckTop[p1.knownDeckTop.length - 1], 'plat_mystique_momo', 'knownDeckTop must track returned attack');
+    assert.equal(p1.publicKnownDeckTop[p1.publicKnownDeckTop.length - 1], 'plat_mystique_momo', 'publicKnownDeckTop must track returned attack');
+  }
+
+  // 2. Miracle Jeanne: signed scoring (Grasp +2 POW > Mami Circular -1 SPD/+5 GRD) & range-safe revive (skips Cure Dot Typhoon at R2)
+  {
+    const eng = new Engine('platinum', 'ragna', { silent: true, seed: 42 });
+    const p1 = eng.P('p1'), p2 = eng.P('p2');
+    p1.pos = 2; p2.pos = 4; // dist 2
+    const jeanne = Engine.createCardInstance('platinum', 'plat_miracle_jeanne', () => eng.nextUid());
+    const typhoon = Engine.createCardInstance('platinum', 'plat_cure_dot_typhoon', () => eng.nextUid());
+    const mami = Engine.createCardInstance('platinum', 'plat_mami_circular', () => eng.nextUid());
+    const graspInst = Engine.createCardInstance('platinum', 'grasp', () => eng.nextUid());
+    p1.discard = [typhoon, mami, graspInst];
+    p1.gauge = makeGauge(NORMALS, 4);
+    p1.hand = [jeanne];
+    p2.hand = [{ ...blk, uid: 'b1' }];
+    const pv = (globals as any).SimulateStrikePreview.run(eng.getInformationSet('p1'), jeanne, { isEX: false, isInitiator: true });
+    assert.equal(pv.willWhiff, false, 'Strike Preview must show Miracle Jeanne connects at Range 2 without self-whiffing');
+    assert.ok(pv.effectiveStats.pow >= 5, `Strike Preview should reflect revived Grasp (+2 POW) (got ${pv.effectiveStats.pow})`);
+
+    const gen = eng.resolveStrikeSteps({
+      initiator: 'p1',
+      attackerSel: { card: jeanne, fromWildSwing: false, exBonus: false },
+      defenderSel: { card: p2.hand[0], fromWildSwing: false, exBonus: false },
+    });
+    let st = gen.next();
+    while (!st.done) st = gen.next(null);
+    assert.ok(p2.life < 30, 'Miracle Jeanne at Range 2 must HIT instead of reviving Cure Dot Typhoon and self-whiffing');
+    assert.equal(p1.boostsInPlay.some((b: any) => b.card.key === 'plat_cure_dot_typhoon'), false, 'Must skip range-breaking Cure Dot Typhoon');
+    assert.equal(p1.boostsInPlay[0]?.card.key, 'grasp', 'Must revive Grasp (+2 POW) ahead of Mami Circular (-1 SPD, +5 GRD)');
+  }
+
+  // 3. engine.activeBoostMods exposes grantsBeforePull
+  {
+    const eng = new Engine('platinum', 'ragna', { silent: true, seed: 1 });
+    const p1 = eng.P('p1');
+    p1.boostsInPlay = [{ card: Engine.createCardInstance('platinum', 'plat_mystique_momo', () => eng.nextUid()), ownerId: 'p1' }];
+    assert.equal(eng.activeBoostMods(p1).grantsBeforePull, 2, 'activeBoostMods must expose grantsBeforePull: 2 for Mystique Momo');
+  }
+
+  // 4. Millia Iron Savior Boost: continuous Before: Advance or Retreat 1 (mandatory, not on Now:)
+  {
+    const ggGrasp = GG_NORMALS.find((c: any) => c.key === 'gg_grasp');
+    const eng = new Engine('millia', 'ragna', { silent: true, seed: 1 });
+    const p1 = eng.P('p1'), p2 = eng.P('p2');
+    p1.pos = 3; p2.pos = 5; // dist 2
+    const iron = { ...findCard(CHARACTERS, 'millia', 'iron_savior'), uid: 'is1' };
+    p1.hand = [iron, { ...ggGrasp, uid: 'g1' }];
+    eng.playBoost(p1, p2, 'is1', [], null);
+    assert.equal(p1.pos, 3, 'Iron Savior boost must NOT move Millia immediately on play');
+    assert.equal(p1.boostsInPlay.length, 1, 'Iron Savior boost must enter boostsInPlay');
+    p2.hand = [{ ...ggBlk, uid: 'b1' }];
+    const gen = eng.resolveStrikeSteps({
+      initiator: 'p1',
+      attackerSel: { card: p1.hand[0], fromWildSwing: false, exBonus: false },
+      defenderSel: { card: p2.hand[0], fromWildSwing: false, exBonus: false },
+    });
+    const st = gen.next();
+    assert.equal(st.value?.type, 'self_move', 'Iron Savior boost must yield Before self_move');
+    assert.equal(st.value?.mode, 'advance_or_retreat', 'Iron Savior boost mode must be advance_or_retreat');
+    assert.deepEqual(Array.from(st.value?.spaces || []), [2, 4], 'Mandatory Advance or Retreat 1 from space 3 must exclude stay (3)');
+    let done = gen.next(4);
+    while (!done.done) done = gen.next(null);
+    assert.ok(p2.life < 30, 'Iron Savior boost advance to Range 1 must land GG Grasp');
+    assert.equal(done.value?.nextActive, 'p1', 'Iron Savior boost must grant Advantage (p1 keeps next turn after initiating)');
+  }
+});
+
+test('14-gauntlet Boost-in-Play x 72-position reach parity (features.ts & Layer 1 vs Engine)', () => {
+  const { Engine, CHARACTERS, NORMALS } = loadHeadlessGlobals();
+  const G14 = [
+    'ragna', 'ramlethal', 'akuma', 'may', 'tager', 'zangief', 'axl',
+    'guile', 'bang', 'millia', 'hakumen', 'baiken', 'platinum', 'faust',
+  ];
+  const dummyDefCard = () => ({
+    ...Engine.createCardInstance('ragna', 'block'),
+    spd: 0, pow: 0, grd: 0, arm: 0, stun: false, range: null, hooks: {},
+  });
+
+  let checkedBoosts = 0;
+  for (const ck of G14) {
+    const ch = CHARACTERS[ck];
+    const pool = buildCardPoolFromRawData(ch, NORMALS);
+    const modBoosts = ch.specials.filter((c: any) => {
+      const b = c.boost;
+      if (!b || !b.continuous) return false;
+      return !!(
+        b.rangeMinBonus || b.rangeMaxBonus || b.grantsBeforeAdvance || b.grantsBeforeClose ||
+        b.grantsBeforeCloseWithBonus || b.grantsBeforeRetreat || b.grantsBeforePull ||
+        b.grantsBeforeInteractiveMove || b.sharedBeforeAdvance || b.grantsNormalsBeforeAdvance ||
+        b.grantsBeforeAdvanceIfAtEdge || b.wallJumpEdgeBonus
+      );
+    });
+    const norm = ch.normals || NORMALS;
+    for (const mb of modBoosts) {
+      checkedBoosts++;
+      const bMods: any = {
+        rangeMinBonus: mb.boost.rangeMinBonus || 0,
+        rangeMaxBonus: mb.boost.rangeMaxBonus || 0,
+        grantsBeforeAdvance: mb.boost.grantsBeforeAdvance || 0,
+        grantsBeforeClose: mb.boost.grantsBeforeClose || 0,
+        grantsBeforeCloseWithBonus: mb.boost.grantsBeforeCloseWithBonus || 0,
+        grantsBeforeRetreat: mb.boost.grantsBeforeRetreat || 0,
+        grantsBeforePull: mb.boost.grantsBeforePull || 0,
+        grantsNormalsBeforeAdvance: mb.boost.grantsNormalsBeforeAdvance || 0,
+        wallJumpEdgeBonus: !!mb.boost.wallJumpEdgeBonus,
+        grantsBeforeInteractiveMove: mb.boost.grantsBeforeInteractiveMove,
+        sharedBeforeAdvance: mb.boost.sharedBeforeAdvance || 0,
+      };
+      for (const card of [...norm, ...ch.specials]) {
+        if (!card.range || card.alwaysMiss || card.isFatality || card.key === 'faust_what_could_this_be') continue;
+        if (card.hooks && (
+          card.hooks.beforeInteractiveMove || card.hooks.beforeGaugeSpend ||
+          card.hooks.optionalRetreat || card.hooks.beforeOptionalForceSpend ||
+          card.hooks.beforeOptionalDiscardOwnBoost
+        )) continue;
+        const desc = pool.cards.find((c) => c.key === card.key);
+        if (!desc) continue;
+        for (let p1 = 0; p1 <= 8; p1++) {
+          for (let p2 = 0; p2 <= 8; p2++) {
+            if (p1 === p2) continue;
+            const d = Math.abs(p1 - p2);
+            const eng = new Engine(ck, 'ragna', { seed: 42, silent: false });
+            const me = eng.P('p1'), opp = eng.P('p2');
+            me.pos = p1; opp.pos = p2;
+            me.gauge = makeGauge(norm, 8);
+            me.boostsInPlay = [{ card: Engine.createCardInstance(ck, mb.key), sustained: true, ownerId: 'p1' }];
+            const atk = Engine.createCardInstance(ck, card.key);
+            const fReach = canCardReachAtDist(atk, d, me, opp, ch, undefined, true);
+            const l1Reach = pool.canReach(desc, d, {
+              isInitiating: true,
+              boostMods: bMods,
+              attackerPos: p1,
+              defenderPos: p2,
+              ourPos: p2,
+              oppPos: p1,
+              oppBoostCount: 1,
+              oppGaugeCount: 8,
+              oppHandCount: 6,
+              oppExceeded: false,
+            });
+            const runEng = (preferMode?: 'stay' | 'advance' | 'retreat'): boolean => {
+              const e2 = new Engine(ck, 'ragna', { seed: 42, silent: false });
+              const a = e2.P('p1'), b = e2.P('p2');
+              a.pos = p1; b.pos = p2;
+              a.gauge = makeGauge(norm, 8);
+              a.boostsInPlay = [{ card: Engine.createCardInstance(ck, mb.key), sustained: true, ownerId: 'p1' }];
+              const gen = e2.resolveStrikeSteps({
+                initiator: 'p1',
+                attackerSel: { card: Engine.createCardInstance(ck, card.key) },
+                defenderSel: { card: dummyDefCard() },
+                gaugePay: { p1: false, p2: false },
+              });
+              let st = gen.next();
+              let steps = 0;
+              while (!st.done && steps++ < 40) {
+                const v = st.value;
+                let ans: any = null;
+                if (v?.type === 'self_move' && v.mode === 'advance_or_retreat' && preferMode && v.moveBySpace) {
+                  const found = Object.entries(v.moveBySpace).find(([, info]: any) => info.dir === preferMode);
+                  ans = found ? Number(found[0]) : v.defaultSpace;
+                } else {
+                  ans = resolveStrikeYield(e2, v, CHARACTERS);
+                }
+                st = gen.next(ans);
+              }
+              return (e2.lastStrikeInfo?.timeline || []).some(
+                (ev: any) => ev.phase === 'range' && ev.actor === 'p1' && ev.hitLanded === true,
+              );
+            };
+            let engReach = false;
+            if (mb.boost.grantsBeforeInteractiveMove?.kind === 'advance_or_retreat') {
+              const modes: ('stay' | 'advance' | 'retreat')[] = mb.boost.grantsBeforeInteractiveMove.optional === false
+                ? ['advance', 'retreat']
+                : ['stay', 'advance', 'retreat'];
+              for (const m of modes) {
+                if (runEng(m)) { engReach = true; break; }
+              }
+            } else {
+              engReach = runEng();
+            }
+            assert.equal(fReach, engReach, `features.ts mismatch: ${ck}.${mb.key} + ${card.key}@(${p1},${p2})`);
+            assert.equal(l1Reach, engReach, `Layer1 mismatch: ${ck}.${mb.key} + ${card.key}@(${p1},${p2})`);
+          }
+        }
+      }
+    }
+  }
+  assert.ok(checkedBoosts >= 13, `Expected >= 13 continuous modifier boosts, got ${checkedBoosts}`);
+});
+
+test('Hakumen Guren/Yanagi, Bang Shuriken, and Faust Thrust AI fixes', () => {
+  const globals = loadHeadlessGlobals();
+  const { Engine, CHARACTERS, NORMALS } = globals;
+
+  // 1. Hakumen Guren Boost: live beforeOptionalGaugeSpend not pruned, scored > 0.5, smart gauge_spend_scaling yield
+  {
+    const eng = new Engine('hakumen', 'ragna', { seed: 7 });
+    const p1 = eng.P('p1'), p2 = eng.P('p2');
+    eng.draw(p1, 5); eng.draw(p2, 5);
+    p1.pos = 3; p2.pos = 5;
+    const guren = Engine.createCardInstance('hakumen', 'haku_guren');
+    const yanagi = Engine.createCardInstance('hakumen', 'haku_yanagi');
+    p1.hand = [guren, yanagi];
+    p1.gauge = makeGauge(NORMALS, 3);
+    assert.ok(scoreContinuousBoostCard(guren, 2) > 0.5, 'Guren boost must score > 0.5');
+    assert.ok(scoreContinuousBoostCard(yanagi, 2) >= 0.7, 'Yanagi boost must credit "discard a card at random"');
+    const macros = enumerateCanonicalNeutralMacros(eng, 'p1', globals);
+    assert.ok(
+      macros.some((m: any) => m.payload?.type === 'boost' && m.payload?.cardKey === 'haku_guren'),
+      'Guren boost must not be pruned as an empty deferred boost',
+    );
+    const req = { type: 'gauge_spend_scaling', playerId: 'p1', cardName: 'Guren', max: 3, powPerGauge: 1, effect: '+1 POW per Gauge' } as any;
+    assert.equal(resolveStrikeYield(eng, req, CHARACTERS), 0, 'Base Hakumen at 3G vs 30 HP saves Gauge for Exceed');
+    p1.exceeded = true;
+    assert.ok(Number(resolveStrikeYield(eng, req, CHARACTERS)) > 0, 'Exceeded Hakumen spends Gauge for POW on Guren');
+    p1.exceeded = false; p2.life = 8;
+    assert.equal(resolveStrikeYield(eng, req, CHARACTERS), 3, 'Base Hakumen spends max Gauge when opponent is at lethal (8 HP)');
+  }
+
+  // 2. Bang Shuriken Boost (bounce highest opp boost / cleanse own debuff / drawOrAction) & Attack free_boost_<uid> yield
+  {
+    const eng = new Engine('bang', 'ragna', { seed: 7 });
+    const p1 = eng.P('p1'), p2 = eng.P('p2');
+    eng.draw(p1, 5); eng.draw(p2, 5);
+    p1.pos = 3; p2.pos = 5;
+    const shu = Engine.createCardInstance('bang', 'bang_shuriken');
+    const b1 = Engine.createCardInstance('bang', 'bang_palm_thrust');
+    const b2 = Engine.createCardInstance('bang', 'bang_the_ultimate_bang');
+    const ragnaHigh = Engine.createCardInstance('ragna', 'ragna_hells_fang');
+    const ragnaLow = Engine.createCardInstance('ragna', 'ragna_devoured_by_darkness');
+    p1.hand = [shu, b1, b2];
+    p2.boostsInPlay = [{ card: ragnaLow, sustained: true }, { card: ragnaHigh, sustained: true }];
+    assert.ok(estimateQuickBoostValue(shu, p1, p2, 2, eng, CHARACTERS.bang) > 0.5, 'Bang Shuriken boost must value bouncing opp boost');
+    const ch = buildCanonicalBoostChoice(eng, p1, p2, shu, [], globals);
+    assert.equal(ch.targetBoostKey, 'ragna_hells_fang', 'Must bounce highest-scoring opponent boost, not blindly [0]');
+    assert.equal(ch.drawOrActionChoice, 'draw', 'With 3 cards in hand, prefer draw on bounce');
+
+    const pick = resolveStrikeYield(eng, {
+      type: 'named_choice_effect',
+      playerId: 'p1',
+      promptText: 'Bang-Style Shuriken — Before: Play a Boost from hand, ignoring cost?',
+      options: [
+        { key: `free_boost_${b1.uid}`, label: `Boost: ${b1.name}` },
+        { key: `free_boost_${b2.uid}`, label: `Boost: ${b2.name}` },
+      ],
+      allowDecline: true,
+    } as any, CHARACTERS);
+    assert.equal(pick, `free_boost_${b2.uid}`, 'free_boost_<uid> must pick Draw 2 (The Ultimate Bang) over Draw 1 (Palm Thrust)');
+
+    // Self-cleanse own debuff when opponent has no boosts
+    p2.boostsInPlay = [];
+    const debuff = Engine.createCardInstance('faust', 'faust_snip_snip_snip');
+    const goodOwn = Engine.createCardInstance('bang', 'bang_palm_thrust');
+    p1.boostsInPlay = [{ card: goodOwn, sustained: true }, { card: debuff, sustained: true }];
+    const chCleanse = buildCanonicalBoostChoice(eng, p1, p2, shu, [], globals);
+    assert.equal(chCleanse.targetBoostKey, 'faust_snip_snip_snip', 'When opp has no boosts, bounce worst own boost (debuff)');
+  }
+
+  // 3. Faust Thrust Boost: live sharedBeforeAdvance not pruned, midrange > close score
+  {
+    const eng = new Engine('faust', 'ragna', { seed: 7 });
+    const p1 = eng.P('p1'), p2 = eng.P('p2');
+    eng.draw(p1, 5); eng.draw(p2, 5);
+    p1.pos = 2; p2.pos = 6;
+    const thrust = Engine.createCardInstance('faust', 'faust_thrust');
+    p1.hand = [thrust];
+    assert.ok(scoreContinuousBoostCard(thrust, 4) > scoreContinuousBoostCard(thrust, 1), 'Faust Thrust should score higher at Range 4 than Range 1');
+    const macros = enumerateCanonicalNeutralMacros(eng, 'p1', globals);
+    assert.ok(
+      macros.some((m: any) => m.payload?.type === 'boost' && m.payload?.cardKey === 'faust_thrust'),
+      'Faust Thrust boost must not be pruned as an empty deferred boost',
+    );
+  }
+});
+
+test('Category A Strike Preview: Tager King of Tager beforeInteractiveMove self_pull', () => {
+  const { Engine, NORMALS, SimulateStrikePreview } = loadHeadlessGlobals();
+  const check = (p1Pos: number, p2Pos: number, oppMoveImmune: boolean, expectedWhiff: boolean, label: string) => {
+    const eng = new Engine('tager', oppMoveImmune ? 'tager' : 'ragna', { seed: 42 });
+    const p1 = eng.P('p1'), p2 = eng.P('p2');
+    p1.pos = p1Pos;
+    p2.pos = p2Pos;
+    p1.gauge = makeGauge(NORMALS, 4);
+    if (oppMoveImmune) {
+      p2.boostsInPlay = [{
+        card: Engine.createCardInstance('tager', 'tager_spark_bolt'),
+        sustained: true,
+        ownerId: 'p2',
+      }];
+    }
+    const kot = Engine.createCardInstance('tager', 'tager_king_of_tager');
+    const pv = SimulateStrikePreview.run(eng.getInformationSet('p1'), kot, { isEX: false, isInitiator: true });
+    assert.equal(pv.willWhiff, expectedWhiff, label);
+  };
+
+  check(2, 4, false, false, 'Range 2: Pull 1 brings opponent to Range 1 and connects');
+  check(2, 5, false, false, 'Range 3: Pull 2 brings opponent to Range 1 and connects');
+  check(2, 6, false, true, 'Range 4: Max Pull 2 leaves opponent at Range 2 (whiffs)');
+  check(2, 4, true, true, 'Range 2 with opponent movementImmune: Pull blocked (whiffs)');
 });

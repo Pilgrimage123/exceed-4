@@ -52,9 +52,10 @@ Follow this 5-phase cadence for every fighter wave. Never skip the read-only aud
    - **Strike Preview** (`SimulateStrikePreview.run`)
    - `canCardReachAtDist` (`src/ai/calibration/features.ts`)
    - Layer 1 `CardPool.canReach` (`src/ai/layer1/types.ts`)
-2. **Boost sweep:** Run `getBoostEffectSummary(card, dist)` and `estimateQuickBoostValue(card, player, opp, dist, engine, charDef)` across key distances (`dist = 1..8`), edge positions, and empty/full hands. Confirm **zero** fake credit on unimplemented deferred Boosts.
-3. **Baseline smoke matches:** Run a single `Modern Champion` match per fighter (`illegalFallbacks === 0`, clean termination) to spot crashes, loops, or stuck states before editing anything.
-4. **Separate harness artifacts from real bugs:** Before filing a sweep mismatch, check whether end-of-turn state (e.g., `fang_dokunomu` Poison 1-life tick on defending turn end) or a probe argument bug caused it.
+2. **Boost-in-Play × 72-position parity sweep:** For every continuous boost with range or movement modifiers (`rangeMinBonus`, `rangeMaxBonus`, `grantsBeforeAdvance`, `grantsBeforeClose`, `grantsBeforeRetreat`, `grantsBeforePull`, `grantsBeforeInteractiveMove`, `sharedBeforeAdvance`), sweep all 72 non-overlapping `(p1Pos, p2Pos)` pairs with the boost in play and `8` Gauge (to avoid Wild Swing substitution), comparing `Engine` (`{ silent: false }`, checking `timeline` for `phase === 'range' && actor === 'p1' && hitLanded === true`) against `canCardReachAtDist` and Layer 1 `CardPool.canReach`. Exclude random-deck-boost attacks (e.g., `faust_what_could_this_be`).
+3. **Boost sweep:** Run `getBoostEffectSummary(card, dist)` and `estimateQuickBoostValue(card, player, opp, dist, engine, charDef)` across key distances (`dist = 1..8`), edge positions, and empty/full hands. Confirm **zero** fake credit on unimplemented deferred Boosts and **zero** stale pruning on live `beforeOptionalGaugeSpend` / `sharedBeforeAdvance` Boosts.
+4. **Baseline smoke matches:** Run a single `Modern Champion` match per fighter (`illegalFallbacks === 0`, clean termination) to spot crashes, loops, or stuck states before editing anything.
+5. **Separate harness artifacts from real bugs:** Before filing a sweep mismatch, check whether end-of-turn state (e.g., `fang_dokunomu` Poison 1-life tick on defending turn end), Wild Swing substitution from insufficient Gauge, or `SimulateStrikePreview`'s `useOptionalBranch: true` flag (`optionalRetreat`) caused it.
 
 ### Phase 3: Approval Gate (`cards-and-rules-external-audit.md` Rule 1)
 Present concrete, categorized findings **before** modifying any `game/*` file or rules doc:
@@ -116,7 +117,7 @@ Present concrete, categorized findings **before** modifying any `game/*` file or
 - **Opponent-vs-self draw attribution (`juri_shikusen`):** Inside `getBoostEffectSummary`, route `dummyEngine.draw(p, n)` to `oppDraw` when `p === dummyOpp` — ignoring `p` credits `"Opponent draws 1"` as a self draw!
 - **Conditional `ctx.grantTriggersStrike` / `ctx.grantBonusAction`:** Never leave static `triggersStrike: true` or `bonusAction: true` on range-, edge-, hand-size-, or cross-up-gated Boosts (`tao_trick_edge`, `nu_sword_summoner`, `vega.scarlet_terror`, `hc_steady_aim`, `baiken_tatami_gaeshi`). Set the flag dynamically inside `resolve(ctx)`.
 - **Sentinel probes & `optionalForceSpend`:** Count discard-to-**Gauge** via sentinel objects into `discardToGaugeMax` (never fold into static `gainGauge`). Populate `bonusForceUids` in `buildCanonicalBoostChoice` for `optionalForceSpend` Boosts (`hc_gun_down`, `gold_bt_*`, `zato_*`). Track `gainLife`, `gainKunai`, `drawIfCharged`, `placesWhirlwind`, `mayTriggerStrike`, `drawIfOppMoreHand`, and `revivesContinuousBoost` explicitly.
-- **Zero fake credit on deferred Boosts:** Remove phantom heuristic points for unimplemented `// DEFERRED:` stubs (e.g., `cviper.temple_massage`), empty deferred continuous Boosts (`scythe_swing`, `faust_thrust`), and non-executable `spendScalePow` text flags.
+- **Zero fake credit on deferred Boosts:** Remove phantom heuristic points for unimplemented `// DEFERRED:` stubs (e.g., `cviper.temple_massage`), empty deferred continuous Boosts (`scythe_swing`), and non-executable `spendScalePow` text flags. Always verify against `game/engine.js` before pruning a boost as deferred (`hakumen.haku_guren` `beforeOptionalGaugeSpend` and `faust.faust_thrust` `sharedBeforeAdvance` are live).
 
 ### Pattern 4: **Information Set** & Turn-State Hygiene
 - **`shuffleDeck(player)`:** Whenever a card shuffles a deck, call `engine.shuffleDeck(player)` so `knownDeckTop`, `publicKnownDeckTop`, and `knownDeckBottom` are cleared.
@@ -173,6 +174,13 @@ Save time on Windows and avoid false-positive probes:
    - `resolveCharacterPersona(charDef)` — 1 arg (the character definition object), NOT `(key, CHARACTERS)`.
    - `createModernAiPolicy(tier, globals, opts)` — 3 args: `tier` first, `globals` second, `opts` third.
    - `enumerateActorStrikeActions(eng, 'p1', 'p1', globals)` — not `enumerateActorActions`.
+   - `resolveStrikeYield(engine, req, CHARACTERS)` — `engine` first, `req` second, `CHARACTERS` third.
+   - `SimulateStrikePreview.run(eng.getInformationSet('p1'), card, { isEX: false, isInitiator: true, useOptionalBranch })` — pass the **Information Set**, not raw `Engine`.
+   - `new Engine(..., { silent: false })` — `silent: true` suppresses `lastStrikeInfo` (`null`), breaking `timeline`-based reach probes. Check `ev.phase === 'range' && ev.actor === 'p1' && ev.hitLanded === true` with a zero-speed dummy defender card (`spd: 0, pow: 0, stun: false, range: null, hooks: {}`).
+   - `eng.resolveStrikeSteps({ initiator, attackerSel, defenderSel, gaugePay })` — single options object, not positional args.
+   - `pool.canReach(cardDescriptor, dist, opts)` — takes a `CardDescriptor` object (`pool.cards.find(c => c.key === key)`), NOT an index.
+   - `Array.from(...)` when comparing VM arrays with Node-realm `assert.deepEqual`.
+   - `npm.cmd run native:export-roster` exports all **94** fighters to `native/generated/card-dsl.json`.
    - In `payCrit` parity probes, keep `gaugePay` on the tested actor (`{ p1: payCrit, p2: false }`) rather than swapping it on defending tests.
 3. **VM-realm vs. Node-realm `assert.deepEqual`:**
    - `assert.deepEqual([], [])` across VM and Node realms fails under `node:assert/strict` due to prototype mismatch. Assert `.length === 0` instead.

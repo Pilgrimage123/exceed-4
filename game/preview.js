@@ -1264,17 +1264,41 @@ const SimulateStrikePreview = (() => {
       discardOpponentContinuousBoost: () => { effectsSet.add('Discard CPU boost'); },
       reviveBestContinuousBoostFromDiscard: (player, opponent = null, _src = '', reviveOpts = {}) => {
         if (!player || !Array.isArray(player.discard)) return null;
-        const cands = player.discard.filter(c => c && c.boost && c.boost.continuous);
+        let cands = player.discard.filter(c => c && c.boost && c.boost.continuous);
         if (cands.length === 0) return null;
         const score = (c) => {
           const b = c.boost || {};
           const sm = b.statMods || {};
-          return Math.abs(sm.pow || 0) + Math.abs(sm.spd || 0) + Math.abs(sm.arm || 0) + Math.abs(sm.grd || 0) +
+          return (sm.pow || 0) * 1.5 + (sm.spd || 0) * 1.4 + (sm.arm || 0) * 1.1 + (sm.grd || 0) * 0.45 +
             (b.rangeMaxBonus || 0) * 1.5 + (b.ignoreArmor ? 2 : 0) + (b.ignoreGuard ? 2 : 0) +
             (b.stunImmune ? 2 : 0) + (b.grantsBeforeAdvance || b.grantsBeforeClose || b.grantsBeforePull || b.grantsBeforeRetreat ? 1.5 : 0) +
             (typeof b.onHit === 'function' ? 1 : 0) + (typeof b.onEndOfStrike === 'function' ? 1 : 0);
         };
+        if (reviveOpts && reviveOpts.attackCard && Array.isArray(reviveOpts.attackCard.range) && opponent) {
+          const dist = Math.abs(player.pos - opponent.pos);
+          const baseMin = reviveOpts.attackCard.range[0];
+          const baseMax = reviveOpts.attackCard.range[1];
+          let curMinR = baseMin;
+          let curMaxR = baseMax;
+          for (const bp of (player.boostsInPlay || [])) {
+            const bb = bp && bp.card && bp.card.boost;
+            if (!bb) continue;
+            if (bb.rangeMinBonus) curMinR += bb.rangeMinBonus;
+            if (bb.rangeMaxBonus) curMaxR += bb.rangeMaxBonus;
+          }
+          const clampMin = (v) => Math.max(baseMin === 0 ? 0 : 1, v);
+          if (dist >= clampMin(curMinR) && dist <= curMaxR) {
+            cands = cands.filter(c => {
+              const cb = c.boost || {};
+              const newMinR = clampMin(curMinR + (cb.rangeMinBonus || 0));
+              const newMaxR = curMaxR + (cb.rangeMaxBonus || 0);
+              return dist >= newMinR && dist <= newMaxR;
+            });
+          }
+          if (cands.length === 0) return null;
+        }
         const best = cands.reduce((a, b) => (score(b) > score(a) ? b : a));
+        if (reviveOpts && reviveOpts.attackCard && reviveOpts.optional !== false && score(best) <= 0) return null;
         const idx = player.discard.indexOf(best);
         if (idx !== -1) player.discard.splice(idx, 1);
         player.boostsInPlay.push({ card: best });
@@ -1434,9 +1458,10 @@ const SimulateStrikePreview = (() => {
         const oppBlocksPass = Array.isArray(simOpp.boostsInPlay) && simOpp.boostsInPlay.some((ob) => ob && ob.card && ob.card.boost && ob.card.boost.blocksOpponentPassThrough);
         const minR = stats.minRange != null ? stats.minRange : 1;
         const maxR = stats.maxRange != null ? stats.maxRange : 1;
-        let bestDir = 'stay';
+        const dirs = boostMoveSpec.optional === false ? ['advance', 'retreat'] : ['stay', 'advance', 'retreat'];
+        let bestDir = dirs[0];
         let bestScore = -Infinity;
-        for (const dir of ['stay', 'advance', 'retreat']) {
+        for (const dir of dirs) {
           const endPos = dir === 'stay'
             ? simMe.pos
             : Engine.simulateMovementPath(simMe.pos, simOpp.pos, cappedAmt, dir, dir === 'advance' && oppBlocksPass ? { blocksPassThrough: true } : {}).endSpace;
@@ -1599,6 +1624,23 @@ const SimulateStrikePreview = (() => {
           const pushHit = dPush >= minR && dPush <= maxR && !stats.oppRangeImmune.includes(dPush);
           const chosenMode = (!pullHit && pushHit) ? 'push' : 'pull_nopass';
           applyOppHitMove(simOpp, simMe.pos, amt, chosenMode);
+        }
+      } else if (spec.kind === 'self_pull') {
+        const minPull = spec.min != null ? spec.min : 1;
+        const maxPull = spec.max != null ? spec.max : 2;
+        if (!stats.oppMovementImmune && maxPull > 0) {
+          let bestAmt = maxPull;
+          let bestScore = -Infinity;
+          for (let amt = minPull; amt <= maxPull; amt++) {
+            const pullRes = Engine.simulateMovementPath(simOpp.pos, simMe.pos, amt, 'close', {});
+            const d = Math.abs(pullRes.endSpace - simMe.pos);
+            const inBand = d >= minR && d <= maxR && !stats.oppRangeImmune.includes(d);
+            const sc = (inBand ? 10 : -Math.min(Math.abs(d - minR), Math.abs(d - maxR))) - Math.abs(pullRes.endSpace - 4) * 0.1;
+            if (sc > bestScore) { bestScore = sc; bestAmt = amt; }
+          }
+          if (bestAmt > 0) {
+            applyOppHitMove(simOpp, simMe.pos, bestAmt, 'pull_nopass');
+          }
         }
       }
     }

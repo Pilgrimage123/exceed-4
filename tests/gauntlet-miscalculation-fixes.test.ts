@@ -750,7 +750,7 @@ test('All 12 Gauntlet fighters AI calibrations: Ragna, Tager, Bang, Hakumen, Mil
     p2.pos = 4; // dist = 1 (!== 3)
     p1.hand = [guren, zantetsu, Engine.createCardInstance('hakumen', 'grasp')];
     const macros = enumerateCanonicalNeutralMacros(eng, 'p1', globals as any, { maxMacros: 48 });
-    assert.equal(macros.filter((m) => m.cardKey === 'haku_guren' && m.payload.type === 'boost').length, 0, 'Blank deferred haku_guren boost must be pruned');
+    assert.ok(macros.filter((m) => m.cardKey === 'haku_guren' && m.payload.type === 'boost').length >= 1, 'Live beforeOptionalGaugeSpend haku_guren boost must be kept');
     assert.equal(macros.filter((m) => m.cardKey === 'haku_zantetsu' && m.payload.type === 'boost').length, 0, 'Zero-extra haku_zantetsu boost at D=1 must be pruned');
 
     p1.gauge = makeGauge(globals.NORMALS, 4, 'haku_g');

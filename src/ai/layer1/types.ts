@@ -68,6 +68,7 @@ export interface CardDescriptor {
   readonly dynamicRangeMaxIfAnyBoost?: number;
   readonly dynamicRangeMaxIfExceeded?: number;
   readonly noHitWithoutContinuousBoost?: boolean;
+  readonly beforeOptionalDiscardOwnBoost?: boolean;
   readonly boostCancelable?: boolean;
   readonly boostGaugeBattery?: boolean;
   readonly boostIsDefensiveTrap?: boolean;
@@ -84,7 +85,10 @@ export interface ActiveBoostRangeMods {
   readonly wallJumpEdgeBonus?: boolean;
   readonly grantsBeforeClose?: number;
   readonly grantsBeforeCloseWithBonus?: number | { readonly amount?: number };
+  readonly grantsBeforePull?: number;
   readonly grantsBeforeRetreat?: number;
+  readonly grantsBeforeInteractiveMove?: { readonly kind: string; readonly amount: number; readonly optional?: boolean };
+  readonly sharedBeforeAdvance?: number;
   readonly normalsRangeMinBonus?: number;
   readonly normalsRangeBonus?: number;
   readonly rangeMinBonus?: number;
@@ -586,7 +590,7 @@ export class CardPool {
       }
     }
 
-    const effectiveDist =
+    const effectiveDistBase =
       isEddieRemote && opts?.oppEddiePos != null && defPInit != null
         ? Math.abs(opts.oppEddiePos - defPInit)
         : baseDistAfterCharAdv;
@@ -630,6 +634,9 @@ export class CardPool {
       (boostMods?.rangeMaxBonus ?? 0) +
       charNormMax;
 
+    const baseLo = card.range
+      ? Math.max(card.range[0] === 0 ? 0 : 1, card.range[0] + charNormMin)
+      : 99;
     const lo = card.range
       ? Math.max(
           card.range[0] === 0 ? 0 : 1,
@@ -647,223 +654,299 @@ export class CardPool {
       (boostMods?.grantsBeforeAdvance ?? 0) +
       (boostMods?.wallJumpEdgeBonus && (effAtkPos === 0 || effAtkPos === BOARD_SIZE - 1) ? 2 : 0);
     const boostClose = (boostMods?.grantsBeforeClose ?? 0) + boostCloseBonus;
+    const boostPull = boostMods?.grantsBeforePull ?? 0;
     const boostRetreat = boostMods?.grantsBeforeRetreat ?? 0;
+    const activeSelfCap = opts?.oppExceeded ? this.exceededSelfMoveCap : this.innateSelfMoveCap;
+    const capSelfSteps = (steps: number): number =>
+      activeSelfCap && steps >= activeSelfCap.threshold ? activeSelfCap.instead : steps;
+    // Engine runs continuous boost grantsBeforeRetreat / grantsBeforePull BEFORE grantsBeforeInteractiveMove & sharedBeforeAdvance
+    let effDefPos = defPInit;
+    let effectiveDist = effectiveDistBase;
+    if (boostRetreat > 0) {
+      const cappedRet = capSelfSteps(boostRetreat);
+      if (typeof effAtkPos === 'number' && typeof effDefPos === 'number' && Math.abs(effAtkPos - effDefPos) === effectiveDist) {
+        const retStep = effDefPos > effAtkPos ? -1 : 1;
+        effAtkPos = Math.max(0, Math.min(BOARD_SIZE - 1, effAtkPos + retStep * cappedRet));
+        effectiveDist = Math.abs(effAtkPos - effDefPos);
+      } else {
+        effectiveDist = Math.min(BOARD_SIZE - 1, effectiveDist + cappedRet);
+      }
+    }
+    if (boostPull > 0 && effectiveDist > 1) {
+      if (typeof effAtkPos === 'number' && typeof effDefPos === 'number' && Math.abs(effAtkPos - effDefPos) === effectiveDist) {
+        const pullStep = effDefPos > effAtkPos ? -1 : 1;
+        const maxPull = Math.min(boostPull, effectiveDist - 1);
+        effDefPos += pullStep * maxPull;
+        effectiveDist = Math.abs(effAtkPos - effDefPos);
+      } else {
+        effectiveDist = Math.max(1, effectiveDist - boostPull);
+      }
+    }
+    const stepAdvPass = (startP: number, oppP: number, amt: number): number => {
+      const dir = oppP > startP ? 1 : -1;
+      let p = startP;
+      for (let i = 0; i < amt; i++) {
+        let next = p + dir;
+        if (next === oppP) next += dir;
+        if (next < 0 || next >= BOARD_SIZE) break;
+        p = next;
+      }
+      return p;
+    };
+    const sharedBeforeAdv = boostMods?.sharedBeforeAdvance ?? 0;
+    const boostInteractiveMove = boostMods?.grantsBeforeInteractiveMove;
     const oppGauge = opts?.oppGaugeCount;
     const freeGauge = !!(opts?.oppExceeded && this.gaugeCostsFreeWhenExceeded);
     const effCardCost = freeGauge ? 0 : card.gaugeCost;
     const rawSpec = card.beforeMove;
-    const isAtEdge = typeof effAtkPos === 'number' && (effAtkPos === 0 || effAtkPos === BOARD_SIZE - 1);
-    let spec: BeforeMoveSpec | null =
-      (rawSpec && rawSpec.minGaugeExtra && !freeGauge && oppGauge != null && oppGauge < effCardCost + rawSpec.minGaugeExtra) ||
-      (rawSpec && rawSpec.initiatingOnly && !opts?.isInitiating) ||
-      (rawSpec && rawSpec.onlyAtEdge && !isAtEdge)
-        ? null
-        : rawSpec;
-    const activeSelfCap = opts?.oppExceeded ? this.exceededSelfMoveCap : this.innateSelfMoveCap;
-    const capSelfSteps = (steps: number): number =>
-      activeSelfCap && steps >= activeSelfCap.threshold ? activeSelfCap.instead : steps;
-    // Per-gauge spend cards (e.g. Tager Magna Tech Wheel, Chipp Zansei Rouga) scale amount by spare Gauge * perGaugeAmount
-    if (spec && spec.perGaugeSpendMax && oppGauge != null) {
-      const spareGauge = freeGauge ? spec.perGaugeSpendMax : Math.max(0, oppGauge - effCardCost);
-      const countCap = Math.min(spec.perGaugeSpendMax, spareGauge);
-      const perAmt = spec.perGaugeAmount ?? 1;
-      spec = countCap > 0 ? { ...spec, amount: Math.min(BOARD_SIZE, countCap * perAmt) } : null;
-    }
+    const checkFromPos = (curAtkPos: number | undefined, curDefPos: number | undefined, curStartDist: number): boolean => {
+      let cAtkPos = curAtkPos;
+      const cDefPos = curDefPos;
+      let cDist = curStartDist;
+      if (sharedBeforeAdv > 0) {
+        const cappedShared = capSelfSteps(sharedBeforeAdv);
+        if (typeof cAtkPos === 'number' && typeof cDefPos === 'number' && Math.abs(cAtkPos - cDefPos) === cDist) {
+          cAtkPos = stepAdvPass(cAtkPos, cDefPos, cappedShared);
+          cDist = Math.abs(cAtkPos - cDefPos);
+        } else {
+          cDist = cappedShared < cDist ? cDist - cappedShared : Math.min(BOARD_SIZE - 1, Math.max(1, cappedShared - cDist + 1));
+        }
+      }
+      const isAtEdge = typeof cAtkPos === 'number' && (cAtkPos === 0 || cAtkPos === BOARD_SIZE - 1);
+      let spec: BeforeMoveSpec | null =
+        (rawSpec && rawSpec.minGaugeExtra && !freeGauge && oppGauge != null && oppGauge < effCardCost + rawSpec.minGaugeExtra) ||
+        (rawSpec && rawSpec.initiatingOnly && !opts?.isInitiating) ||
+        (rawSpec && rawSpec.onlyAtEdge && !isAtEdge)
+          ? null
+          : rawSpec;
+      // Per-gauge spend cards (e.g. Tager Magna Tech Wheel, Chipp Zansei Rouga) scale amount by spare Gauge * perGaugeAmount
+      if (spec && spec.perGaugeSpendMax && oppGauge != null) {
+        const spareGauge = freeGauge ? spec.perGaugeSpendMax : Math.max(0, oppGauge - effCardCost);
+        const countCap = Math.min(spec.perGaugeSpendMax, spareGauge);
+        const perAmt = spec.perGaugeAmount ?? 1;
+        spec = countCap > 0 ? { ...spec, amount: Math.min(BOARD_SIZE, countCap * perAmt) } : null;
+      }
 
-    const freeCritByRange = !!(this.freeCriticalMinRange && opts?.oppExceeded && dist >= this.freeCriticalMinRange);
-    const hasCritGauge = this.usesCritical && (forceFreeCrit || freeCritByRange || oppGauge == null || oppGauge >= effCardCost + 1);
-    const critLo = hasCritGauge && (card.criticalRangeMinBonus || card.criticalRangeMaxBonus)
-      ? Math.max(card.range && card.range[0] === 0 ? 0 : 1, lo + (card.criticalRangeMinBonus ?? 0))
-      : lo;
-    const critHi = hasCritGauge && (card.criticalRangeMinBonus || card.criticalRangeMaxBonus)
-      ? hi + (card.criticalRangeMaxBonus ?? 0)
-      : hi;
-    const hasRangeBoost = (boostMods?.rangeMaxBonus ?? 0) > 0 || (boostMods?.rangeMinBonus ?? 0) !== 0;
-    const rangeExclude = !hasRangeBoost && card.rangeExclude && card.rangeExclude.length > 0 ? card.rangeExclude : null;
-    const inBand = (d: number): boolean =>
-      !(rangeExclude && rangeExclude.includes(d)) && ((d >= lo && d <= hi) || (d >= critLo && d <= critHi));
-    const rawExceedPull = opts?.oppExceeded ? this.beforeOptionalForceSpendForPull : 0;
-    const hasSpareForceForPull =
-      rawExceedPull > 0 &&
-      (freeGauge ||
-        (oppGauge != null && oppGauge >= effCardCost + 1) ||
-        opts?.oppHandCount == null ||
-        opts.oppHandCount >= 2);
-    const exceedPull = hasSpareForceForPull ? rawExceedPull : 0;
-    const inBandWithExceedPull = (d: number): boolean =>
-      inBand(d) || (exceedPull > 0 && d > 1 && inBand(Math.max(1, d - exceedPull)));
+      const freeCritByRange = !!(this.freeCriticalMinRange && opts?.oppExceeded && dist >= this.freeCriticalMinRange);
+      const hasCritGauge = this.usesCritical && (forceFreeCrit || freeCritByRange || oppGauge == null || oppGauge >= effCardCost + 1);
+      const critLo = hasCritGauge && (card.criticalRangeMinBonus || card.criticalRangeMaxBonus)
+        ? Math.max(card.range && card.range[0] === 0 ? 0 : 1, lo + (card.criticalRangeMinBonus ?? 0))
+        : lo;
+      const critHi = hasCritGauge && (card.criticalRangeMinBonus || card.criticalRangeMaxBonus)
+        ? hi + (card.criticalRangeMaxBonus ?? 0)
+        : hi;
+      const hasRangeBoost = (boostMods?.rangeMaxBonus ?? 0) > 0 || (boostMods?.rangeMinBonus ?? 0) !== 0;
+      const rangeExclude = !hasRangeBoost && card.rangeExclude && card.rangeExclude.length > 0 ? card.rangeExclude : null;
+      const canDiscardBlockingMinBoost = !!(card.beforeOptionalDiscardOwnBoost && (boostMods?.rangeMinBonus ?? 0) > 0 && boostCount > 0);
+      const inBand = (d: number): boolean =>
+        (!(rangeExclude && rangeExclude.includes(d)) && ((d >= lo && d <= hi) || (d >= critLo && d <= critHi))) ||
+        (canDiscardBlockingMinBoost && d >= baseLo && d <= hi);
+      const rawExceedPull = opts?.oppExceeded ? this.beforeOptionalForceSpendForPull : 0;
+      const hasSpareForceForPull =
+        rawExceedPull > 0 &&
+        (freeGauge ||
+          (oppGauge != null && oppGauge >= effCardCost + 1) ||
+          opts?.oppHandCount == null ||
+          opts.oppHandCount >= 2);
+      const exceedPull = hasSpareForceForPull ? rawExceedPull : 0;
+      const inBandWithExceedPull = (d: number): boolean =>
+        inBand(d) || (exceedPull > 0 && d > 1 && inBand(Math.max(1, d - exceedPull)));
 
-    const critSpec =
-      !skipCritBeforeMove && hasCritGauge && card.criticalBeforeMove
-        ? card.criticalBeforeMove
-        : null;
-    if (critSpec) {
-      const critKind = critSpec.kind === 'advance' ? 'advance' : 'close';
-      if (!spec || spec.kind === critKind) {
-        // Optional Critical: can hit either without critSpec or with critSpec folded into spec (preserving Tailwind + 1D sim)
-        if (this.canReachCore(card, dist, opts, false, forceFreeCrit, true)) return true;
-        spec = spec
-          ? { ...spec, amount: Math.min(BOARD_SIZE, spec.amount + critSpec.amount), minAmount: (spec.minAmount ?? spec.amount) + critSpec.amount }
-          : { kind: critKind, amount: critSpec.amount, upTo: critSpec.upTo };
-      } else {
-        const baseAmt = spec && (spec.kind === 'close' || spec.kind === 'advance') ? spec.amount : 0;
-        const maxCritTotal = critSpec.amount + (spec && spec.kind === critKind ? baseAmt : 0);
-        for (let a = 0; a <= maxCritTotal; a++) {
-          const landedBase = distanceAfterFreeMove(effectiveDist, a, critKind);
-          const landed = boostRetreat > 0 ? Math.min(BOARD_SIZE - 1, landedBase + boostRetreat) : landedBase;
+      const critSpec =
+        !skipCritBeforeMove && hasCritGauge && card.criticalBeforeMove
+          ? card.criticalBeforeMove
+          : null;
+      if (critSpec) {
+        const critKind = critSpec.kind === 'advance' ? 'advance' : 'close';
+        if (!spec || spec.kind === critKind) {
+          // Optional Critical: can hit either without critSpec or with critSpec folded into spec (preserving Tailwind + 1D sim)
+          if (this.canReachCore(card, dist, opts, false, forceFreeCrit, true)) return true;
+          spec = spec
+            ? { ...spec, amount: Math.min(BOARD_SIZE, spec.amount + critSpec.amount), minAmount: (spec.minAmount ?? spec.amount) + critSpec.amount }
+            : { kind: critKind, amount: critSpec.amount, upTo: critSpec.upTo };
+        } else {
+          const baseAmt = spec && (spec.kind === 'close' || spec.kind === 'advance') ? spec.amount : 0;
+          const maxCritTotal = critSpec.amount + (spec && spec.kind === critKind ? baseAmt : 0);
+          for (let a = 0; a <= maxCritTotal; a++) {
+            const landed = distanceAfterFreeMove(cDist, a, critKind);
+            if (inBandWithExceedPull(landed)) return true;
+          }
+        }
+      }
+
+      if (spec?.kind === 'teleport') {
+        const minLanded = Math.max(1, cDist - spec.amount);
+        const maxLanded = Math.min(BOARD_SIZE - 1, cDist + spec.amount);
+        return maxLanded >= lo && minLanded <= hi;
+      }
+
+      if (spec?.kind === 'adjacent') {
+        return inBandWithExceedPull(1);
+      }
+
+      if (spec?.kind === 'advance_retreat') {
+        const advLanded = Math.min(BOARD_SIZE - 1, distanceAfterFreeMove(cDist, spec.amount + boostAdvance, 'advance'));
+        const retLanded = Math.min(BOARD_SIZE - 1, cDist + spec.amount);
+        return inBandWithExceedPull(advLanded) || inBandWithExceedPull(retLanded);
+      }
+
+      const atkNum = typeof cAtkPos === 'number' ? cAtkPos : null;
+      const defNum = typeof cDefPos === 'number' ? cDefPos : null;
+
+      if (card.beforeMoveAsFar && atkNum !== null && defNum !== null && atkNum !== defNum) {
+        const step = defNum > atkNum ? 1 : -1;
+        let pos = atkNum;
+        for (let i = 0; i < BOARD_SIZE; i++) {
+          let next = pos + step;
+          if (next === defNum) next += step;
+          if (next < 0 || next >= BOARD_SIZE) break;
+          pos = next;
+        }
+        const swapped = (atkNum < defNum) !== (pos < defNum);
+        if (card.missOnSideSwap && swapped) return false;
+        const baseDist = Math.abs(pos - defNum);
+        const landed = card.beforeMoveThenClose ? Math.max(1, baseDist - card.beforeMoveThenClose) : baseDist;
+        if ((this.sideSwapRangeInclude || card.rangeIncludeIfSideSwapped) && swapped) return true;
+        return inBandWithExceedPull(landed);
+      }
+
+      if (spec?.kind === 'push_or_pull') {
+        const startDist = boostAdvance > 0 ? distanceAfterFreeMove(cDist, boostAdvance, 'advance') : cDist;
+        const pullLanded = Math.max(1, startDist - spec.amount);
+        const hasCoords = atkNum !== null && defNum !== null && atkNum !== defNum;
+        const pushDir = atkNum !== null && defNum !== null && atkNum <= defNum ? 1 : -1;
+        const pushEnd = hasCoords && defNum !== null
+          ? Math.max(0, Math.min(BOARD_SIZE - 1, defNum + pushDir * spec.amount))
+          : Math.min(BOARD_SIZE - 1, startDist + spec.amount);
+        const pushLanded = hasCoords && atkNum !== null ? Math.abs(pushEnd - atkNum) : pushEnd;
+        return inBandWithExceedPull(pullLanded) || inBandWithExceedPull(pushLanded);
+      }
+
+      if (spec?.kind === 'retreat') {
+        const maxRetreatDist = atkNum !== null && defNum !== null && atkNum !== defNum
+          ? (atkNum < defNum ? defNum : BOARD_SIZE - 1 - defNum)
+          : BOARD_SIZE - 1;
+        const closeStartDist = boostClose > 0 ? Math.max(1, cDist - boostClose) : cDist;
+        const startAmt = spec.upTo ? 0 : (spec.minAmount ?? spec.amount);
+        for (let a = startAmt; a <= spec.amount; a++) {
+          const landed = Math.min(maxRetreatDist, closeStartDist + capSelfSteps(a));
           if (inBandWithExceedPull(landed)) return true;
         }
+        return false;
       }
-    }
 
-    if (spec?.kind === 'teleport') {
-      const minLanded = Math.max(1, effectiveDist - spec.amount);
-      const maxLanded = Math.min(BOARD_SIZE - 1, effectiveDist + spec.amount + boostRetreat);
-      return maxLanded >= lo && minLanded <= hi;
-    }
-
-    if (spec?.kind === 'adjacent') {
-      const landed = Math.min(BOARD_SIZE - 1, 1 + boostRetreat);
-      return inBandWithExceedPull(landed);
-    }
-
-    if (spec?.kind === 'advance_retreat') {
-      const advLanded = Math.min(BOARD_SIZE - 1, distanceAfterFreeMove(effectiveDist, spec.amount + boostAdvance, 'advance') + boostRetreat);
-      const retLanded = Math.min(BOARD_SIZE - 1, effectiveDist + spec.amount + boostRetreat);
-      return inBandWithExceedPull(advLanded) || inBandWithExceedPull(retLanded);
-    }
-
-    const atkNum = typeof effAtkPos === 'number' ? effAtkPos : null;
-    const defNum = typeof defPInit === 'number' ? defPInit : null;
-
-    if (card.beforeMoveAsFar && atkNum !== null && defNum !== null && atkNum !== defNum) {
-      const step = defNum > atkNum ? 1 : -1;
-      let pos = atkNum;
-      for (let i = 0; i < BOARD_SIZE; i++) {
-        let next = pos + step;
-        if (next === defNum) next += step;
-        if (next < 0 || next >= BOARD_SIZE) break;
-        pos = next;
+      if (!spec && boostAdvance === 0 && boostClose === 0) {
+        return inBandWithExceedPull(cDist);
       }
-      const swapped = (atkNum < defNum) !== (pos < defNum);
-      if (card.missOnSideSwap && swapped) return false;
-      const baseDist = Math.abs(pos - defNum);
-      const afterThenClose = card.beforeMoveThenClose ? Math.max(1, baseDist - card.beforeMoveThenClose) : baseDist;
-      const landed = boostRetreat > 0 ? Math.min(BOARD_SIZE - 1, afterThenClose + boostRetreat) : afterThenClose;
-      if ((this.sideSwapRangeInclude || card.rangeIncludeIfSideSwapped) && swapped) return true;
-      return inBandWithExceedPull(landed);
-    }
 
-    if (spec?.kind === 'push_or_pull') {
-      const startDist = boostAdvance > 0 ? distanceAfterFreeMove(effectiveDist, boostAdvance, 'advance') : effectiveDist;
-      const pullLanded = Math.min(BOARD_SIZE - 1, Math.max(1, startDist - spec.amount) + boostRetreat);
-      const hasCoords = atkNum !== null && defNum !== null && atkNum !== defNum;
-      const pushDir = atkNum !== null && defNum !== null && atkNum <= defNum ? 1 : -1;
-      const pushEnd = hasCoords && defNum !== null
-        ? Math.max(0, Math.min(BOARD_SIZE - 1, defNum + pushDir * spec.amount))
-        : Math.min(BOARD_SIZE - 1, startDist + spec.amount);
-      const pushBaseDist = hasCoords && atkNum !== null ? Math.abs(pushEnd - atkNum) : pushEnd;
-      const pushLanded = Math.min(BOARD_SIZE - 1, pushBaseDist + boostRetreat);
-      return inBandWithExceedPull(pullLanded) || inBandWithExceedPull(pushLanded);
-    }
+      const kind = spec ? spec.kind : (boostAdvance > 0 ? 'advance' : 'close');
+      const preClose = spec && spec.kind === 'advance' ? boostClose : 0;
+      const preEffDist = preClose > 0 ? Math.max(1, cDist - preClose) : cDist;
+      const amount = Math.min(BOARD_SIZE, (spec ? spec.amount : 0) + (kind === 'advance' ? boostAdvance : kind === 'close' ? boostClose : 0));
+      const optional = spec ? spec.upTo : false;
+      const hasWhirlwind = !!(this.usesWhirlwind && opts?.oppWhirlwindPos != null);
+      const wPos = hasWhirlwind ? Number(opts!.oppWhirlwindPos) : -1;
 
-    if (spec?.kind === 'retreat') {
-      const maxRetreatDist = atkNum !== null && defNum !== null && atkNum !== defNum
-        ? (atkNum < defNum ? defNum : BOARD_SIZE - 1 - defNum)
-        : BOARD_SIZE - 1;
-      const closeStartDist = boostClose > 0 ? Math.max(1, effectiveDist - boostClose) : effectiveDist;
-      const startAmt = spec.upTo ? 0 : (spec.minAmount ?? spec.amount);
-      for (let a = startAmt; a <= spec.amount; a++) {
-        const landed = Math.min(maxRetreatDist, closeStartDist + capSelfSteps(a + boostRetreat));
-        if (inBandWithExceedPull(landed)) return true;
+      if (optional && inBandWithExceedPull(preEffDist)) {
+        return true;
       }
-      return false;
-    }
-
-    if (!spec && boostAdvance === 0 && boostClose === 0 && boostRetreat === 0) {
-      return inBandWithExceedPull(effectiveDist);
-    }
-
-    if (!spec && boostAdvance === 0 && boostClose === 0 && boostRetreat > 0) {
-      const maxRetreatDist = atkNum !== null && defNum !== null && atkNum !== defNum
-        ? (atkNum < defNum ? defNum : BOARD_SIZE - 1 - defNum)
-        : BOARD_SIZE - 1;
-      const retreatedDist = Math.min(maxRetreatDist, effectiveDist + boostRetreat);
-      return inBandWithExceedPull(retreatedDist);
-    }
-
-    const kind = spec ? spec.kind : (boostAdvance > 0 ? 'advance' : 'close');
-    const preClose = spec && spec.kind === 'advance' ? boostClose : 0;
-    const preEffDist = preClose > 0 ? Math.max(1, effectiveDist - preClose) : effectiveDist;
-    const amount = Math.min(BOARD_SIZE, (spec ? spec.amount : 0) + (kind === 'advance' ? boostAdvance : kind === 'close' ? boostClose : 0));
-    const optional = spec ? spec.upTo : false;
-    const hasWhirlwind = !!(this.usesWhirlwind && opts?.oppWhirlwindPos != null);
-    const wPos = hasWhirlwind ? Number(opts!.oppWhirlwindPos) : -1;
-
-    if (optional && inBandWithExceedPull(preEffDist)) {
-      return true;
-    }
-    const startAmt = optional
-      ? 1
-      : (spec && spec.minAmount != null && spec.minAmount > 0 && spec.kind === kind
-          ? Math.min(amount, spec.minAmount + (kind === 'advance' ? boostAdvance : kind === 'close' ? boostClose : 0))
-          : amount);
-    const computeWWAdj = (pos: number, defPos: number, aSteps: number, allowPass: boolean): number => {
-      if (!hasWhirlwind || aSteps <= 0) return aSteps;
-      const dir = defPos > pos ? 1 : -1;
-      let cur = pos;
-      let entered = false;
-      for (let i = 0; i < aSteps; i++) {
-        const prev = cur;
-        let next = cur + dir;
-        if (next === defPos) {
-          if (allowPass) next += dir;
-          else break;
+      const startAmt = optional
+        ? 1
+        : (spec && spec.minAmount != null && spec.minAmount > 0 && spec.kind === kind
+            ? Math.min(amount, spec.minAmount + (kind === 'advance' ? boostAdvance : kind === 'close' ? boostClose : 0))
+            : amount);
+      const computeWWAdj = (pos: number, defPos: number, aSteps: number, allowPass: boolean): number => {
+        if (!hasWhirlwind || aSteps <= 0) return aSteps;
+        const dir = defPos > pos ? 1 : -1;
+        let cur = pos;
+        let entered = false;
+        for (let i = 0; i < aSteps; i++) {
+          const prev = cur;
+          let next = cur + dir;
+          if (next === defPos) {
+            if (allowPass) next += dir;
+            else break;
+          }
+          if (next < 0 || next >= BOARD_SIZE) break;
+          cur = next;
+          if (cur === wPos || (prev < wPos && wPos < cur) || (cur < wPos && wPos < prev)) entered = true;
         }
-        if (next < 0 || next >= BOARD_SIZE) break;
-        cur = next;
-        if (cur === wPos || (prev < wPos && wPos < cur) || (cur < wPos && wPos < prev)) entered = true;
-      }
-      return entered ? aSteps + 1 : aSteps;
-    };
+        return entered ? aSteps + 1 : aSteps;
+      };
 
-    for (let a = startAmt; a <= amount; a++) {
-      let landedBase: number;
-      let swapped: boolean;
-      if (atkNum !== null && defNum !== null && atkNum !== defNum && kind === 'advance') {
-        const dir = atkNum < defNum ? 1 : -1;
-        let pos = atkNum;
-        if (preClose > 0) {
-          for (let cs = 0; cs < preClose; cs++) {
-            const next = pos + dir;
+      for (let a = startAmt; a <= amount; a++) {
+        let landedBase: number;
+        let swapped: boolean;
+        if (atkNum !== null && defNum !== null && atkNum !== defNum && kind === 'advance') {
+          const dir = atkNum < defNum ? 1 : -1;
+          let pos = atkNum;
+          if (preClose > 0) {
+            for (let cs = 0; cs < preClose; cs++) {
+              const next = pos + dir;
+              if (next < 0 || next >= BOARD_SIZE || next === defNum) break;
+              pos = next;
+            }
+          }
+          const effA = computeWWAdj(pos, defNum, capSelfSteps(a), true);
+          swapped = false;
+          for (let step = 0; step < effA; step++) {
+            let next = pos + dir;
+            if (next === defNum) { next += dir; if (next >= 0 && next < BOARD_SIZE) swapped = true; }
             if (next < 0 || next >= BOARD_SIZE || next === defNum) break;
             pos = next;
           }
+          landedBase = Math.abs(pos - defNum);
+        } else if (atkNum !== null && defNum !== null && atkNum !== defNum && kind === 'close') {
+          const effA = computeWWAdj(atkNum, defNum, a, false);
+          landedBase = Math.max(1, preEffDist - effA);
+          swapped = false;
+        } else {
+          const effStep = kind === 'advance' ? capSelfSteps(a) : a;
+          landedBase = distanceAfterFreeMove(preEffDist, effStep, kind);
+          swapped = kind === 'advance' && effStep > 0 && effStep >= preEffDist;
         }
-        const effA = computeWWAdj(pos, defNum, capSelfSteps(a), true);
-        swapped = false;
-        for (let step = 0; step < effA; step++) {
-          let next = pos + dir;
-          if (next === defNum) { next += dir; if (next >= 0 && next < BOARD_SIZE) swapped = true; }
-          if (next < 0 || next >= BOARD_SIZE || next === defNum) break;
-          pos = next;
-        }
-        landedBase = Math.abs(pos - defNum);
-      } else if (atkNum !== null && defNum !== null && atkNum !== defNum && kind === 'close') {
-        const effA = computeWWAdj(atkNum, defNum, a, false);
-        landedBase = Math.max(1, preEffDist - effA);
-        swapped = false;
-      } else {
-        const effStep = kind === 'advance' ? capSelfSteps(a) : a;
-        landedBase = distanceAfterFreeMove(preEffDist, effStep, kind);
-        swapped = kind === 'advance' && effStep > 0 && effStep >= preEffDist;
+        const landed = landedBase;
+        if (card.missOnSideSwap && swapped) continue;
+        if ((this.sideSwapRangeInclude || card.rangeIncludeIfSideSwapped) && swapped) return true;
+        if (inBandWithExceedPull(landed)) return true;
       }
-      const landed = boostRetreat > 0 ? Math.min(BOARD_SIZE - 1, landedBase + boostRetreat) : landedBase;
-      if (card.missOnSideSwap && swapped) continue;
-      if ((this.sideSwapRangeInclude || card.rangeIncludeIfSideSwapped) && swapped) return true;
-      if (inBandWithExceedPull(landed)) return true;
+      return false;
+    };
+
+    if (boostInteractiveMove && boostInteractiveMove.kind === 'advance_or_retreat') {
+      const cappedAmt = capSelfSteps(Number(boostInteractiveMove.amount) || 2);
+      const isOptional = boostInteractiveMove.optional !== false;
+      if (cappedAmt <= 0) {
+        return checkFromPos(effAtkPos, effDefPos, effectiveDist);
+      }
+      if (typeof effAtkPos === 'number' && typeof effDefPos === 'number' && Math.abs(effAtkPos - effDefPos) === effectiveDist) {
+        const advPos = stepAdvPass(effAtkPos, effDefPos, cappedAmt);
+        const retDir = effDefPos > effAtkPos ? -1 : 1;
+        const retPos = Math.max(0, Math.min(BOARD_SIZE - 1, effAtkPos + retDir * cappedAmt));
+        let testedAny = false;
+        if (isOptional) {
+          testedAny = true;
+          if (checkFromPos(effAtkPos, effDefPos, effectiveDist)) return true;
+        }
+        if (advPos !== effAtkPos) {
+          testedAny = true;
+          if (checkFromPos(advPos, effDefPos, Math.abs(advPos - effDefPos))) return true;
+        }
+        if (retPos !== effAtkPos && retPos !== advPos) {
+          testedAny = true;
+          if (checkFromPos(retPos, effDefPos, Math.abs(retPos - effDefPos))) return true;
+        }
+        if (!testedAny) {
+          return checkFromPos(effAtkPos, effDefPos, effectiveDist);
+        }
+        return false;
+      }
+      if (isOptional && checkFromPos(effAtkPos, effDefPos, effectiveDist)) return true;
+      const advDist = cappedAmt < effectiveDist ? effectiveDist - cappedAmt : Math.min(BOARD_SIZE - 1, Math.max(1, cappedAmt - effectiveDist + 1));
+      if (checkFromPos(effAtkPos, effDefPos, advDist)) return true;
+      return checkFromPos(effAtkPos, effDefPos, Math.min(BOARD_SIZE - 1, effectiveDist + cappedAmt));
     }
-    return false;
+    return checkFromPos(effAtkPos, effDefPos, effectiveDist);
   }
 
   /**

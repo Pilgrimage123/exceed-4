@@ -110,6 +110,7 @@ interface MrvTextFlags {
   readonly gaugeScaleSpd: boolean;
   readonly discardScalePow: boolean;
   readonly spendScalePow: boolean;
+  readonly hitAdvantage: boolean;
 }
 
 const MRV_TEXT_FLAGS_CACHE = new WeakMap<object, MrvTextFlags>();
@@ -117,6 +118,7 @@ const NO_MRV_TEXT_FLAGS: MrvTextFlags = {
   gaugeScaleSpd: false,
   discardScalePow: false,
   spendScalePow: false,
+  hitAdvantage: false,
 };
 
 function getMrvTextFlags(card: Layer2CardInstance): MrvTextFlags {
@@ -138,10 +140,11 @@ function getMrvTextFlags(card: Layer2CardInstance): MrvTextFlags {
     (text.includes('spend') || text.includes('Spend')) &&
     /spend\s+up\s+to\s+[\{\[]\d+[\}\]][^\n]*\+\d+\s*POW/i.test(text) &&
     !!(card.hooks && (card.hooks.beforeGaugeSpend || card.hooks.optionalForceSpendForPow || card.hooks.beforeOptionalForceSpendForPow));
+  const hitAdvantage = text.includes('Advantage') && /Hit:\s*[^\n]*\bAdvantage\b/i.test(text);
   const flags: MrvTextFlags =
-    !gaugeScaleSpd && !discardScalePow && !spendScalePow
+    !gaugeScaleSpd && !discardScalePow && !spendScalePow && !hitAdvantage
       ? NO_MRV_TEXT_FLAGS
-      : { gaugeScaleSpd, discardScalePow, spendScalePow };
+      : { gaugeScaleSpd, discardScalePow, spendScalePow, hitAdvantage };
   MRV_TEXT_FLAGS_CACHE.set(card, flags);
   return flags;
 }
@@ -156,8 +159,7 @@ function hasBoostGatedCharPassive(charDef: Record<string, any> | undefined): boo
     charDef.gaugeIsBoostArmory ||
     charDef.mayStrikeAfterContinuousBoost ||
     charDef.attackRangeBonus ||
-    charDef.pushPullBoostLifeLoss ||
-    (typeof charDef.onStrikeCleanup === 'function' && /boostsInPlay/.test(String(charDef.onStrikeCleanup))),
+    charDef.pushPullBoostLifeLoss,
   );
   if (!result && typeof charDef.attackStatMods === 'function') {
     const sample = { type: 'special', pow: 4, spd: 4, arm: 0, grd: 0, alwaysMiss: false };
@@ -197,7 +199,8 @@ export function estimateQuickBoostValue(
   const bSum = getBoostEffectSummary(card, dist);
   const btFlags = getBoostTextFlags(card);
   const staticCont = scoreContinuousBoostCard(card, dist);
-  let v = staticCont;
+  const effStaticCont = (b as Record<string, any>).targetPlayer === 'opponent' ? -staticCont : staticCont;
+  let v = effStaticCont;
   const hasDiscardToHandEffect = !!(
     typeof b.resolve === 'function' &&
     btFlags.discardToHand &&
@@ -207,7 +210,7 @@ export function estimateQuickBoostValue(
       : player.discard.length > 0)
   );
   const hasRealBoostEffect =
-    staticCont !== 0 ||
+    effStaticCont !== 0 ||
     bSum.draw > 0 ||
     bSum.advance > 0 ||
     bSum.close > 0 ||
@@ -226,6 +229,8 @@ export function estimateQuickBoostValue(
     !!bSum.revivesContinuousBoost ||
     (bSum.discardToGaugeMax || 0) > 0 ||
     !!b.grantsBeforeInteractiveMove ||
+    !!b.beforeOptionalGaugeSpend ||
+    !!b.sharedBeforeAdvance ||
     !!b.optionalForceSpend ||
     !!b.choice ||
     hasDiscardToHandEffect ||
@@ -283,6 +288,16 @@ export function estimateQuickBoostValue(
     if ((((b.statMods && b.statMods.pow) || b.pow || 0) > 0) && (hasSpdThresholdInPlay || hasDoublePowInPlay)) {
       v += 0.45;
     }
+    if (b.continuous && (b as Record<string, any>).targetPlayer !== 'opponent' && ((b.rangeMinBonus || 0) > 0 || (b.grantsBeforeRetreat || 0) > 0)) {
+      const fitWithout = handRangeFitAtDist(player, opp, dist, charDef, card.uid, false, engine);
+      const simPlayerWithBoost: Layer2EnginePlayer = { ...player, boostsInPlay: [...player.boostsInPlay, { card }] };
+      const fitWith = handRangeFitAtDist(simPlayerWithBoost, opp, dist, charDef, card.uid, false, engine);
+      if (fitWithout > 0 && fitWith === 0) v -= 1.25;
+      else if (fitWith < fitWithout) v -= 0.45 * (fitWithout - fitWith);
+    }
+    if (b.beforeOptionalGaugeSpend && gaugeNow === 0 && !(charDef && typeof charDef.gaugeCostsFree === 'function' && charDef.gaugeCostsFree(player))) {
+      v = Math.max(0.05, v - 0.35);
+    }
     if (b.toGaugeIfHitThisStrike && !player.exceeded && gaugeNow < excCostNow) {
       v += 0.3;
     }
@@ -311,6 +326,9 @@ export function estimateQuickBoostValue(
     }
   } else if (drawAmt < 0 && bSum.resetHandTarget) {
     v += 0.45 * drawAmt;
+  }
+  if (bSum.returnsToHand && bSum.draw > 0 && !(player.reshuffleUsed && player.deck.length <= 3)) {
+    v += 0.5;
   }
   if (
     bSum.drawIfOppMoreHand &&
@@ -581,6 +599,22 @@ export function estimateQuickBoostValue(
   if (bSum.revivesContinuousBoost && player.discard.some((dc) => dc && dc.boost && dc.boost.continuous)) {
     v += 0.65;
   }
+  if (b.choice && b.choice.kind === 'boost_target_bounce') {
+    let bestOppBoost = -Infinity;
+    for (const be of opp.boostsInPlay) {
+      const sv = scoreContinuousBoostCard(be.card, dist);
+      if (sv > bestOppBoost) bestOppBoost = sv;
+    }
+    if (opp.boostsInPlay.length > 0) {
+      v += Math.max(0.35, Math.min(1.5, bestOppBoost * 0.75));
+    } else if (player.boostsInPlay.some((be) => scoreContinuousBoostCard(be.card, dist) < -0.1)) {
+      v += 0.65;
+    }
+    if ((b.choice as Record<string, any>).drawOrAction) {
+      const deckDanger = !!(player.reshuffleUsed && player.deck.length <= 2 && player.hand.length <= 3);
+      v += deckDanger ? 0.35 : 0.45;
+    }
+  }
   if (b.choice && (b.choice.kind === 'card_name' || b.choice.kind === 'range_name') && opp.hand.length > 0) {
     v += 0.45;
     if (typeof (card as Record<string, any>).boostText === 'string' && /discarded this way,\s*Strike/i.test((card as Record<string, any>).boostText)) {
@@ -715,6 +749,10 @@ export function computeHandCardMrv(card: Layer2CardInstance, ctx: ForceMrvContex
 
   const mrvFlags = getMrvTextFlags(card);
   let scalingTerm = 0;
+  if (affordable && mrvFlags.hitAdvantage) scalingTerm += 0.3;
+  if (card.boost && (card.boost.force || 0) === 0 && card.boost.bonusAction && getBoostEffectSummary(card, ctx.targetDist).draw >= 1) {
+    scalingTerm += 0.3;
+  }
   if (affordable && ctx.gaugeCount >= 2 && mrvFlags.gaugeScaleSpd) {
     scalingTerm += 0.18 * Math.min(4, ctx.gaugeCount);
   }
@@ -837,6 +875,7 @@ export function selectCanonicalForce(
     const lowHandDiscount = player.hand.length <= 2 ? 0.9 : 0;
     const hasGuileCcBonus = !!(opts.isChangeCards && opts.charDef && typeof opts.charDef.changeCardsForceBonus === 'function');
     const preserveArmory = !!(opts.charDef && opts.charDef.gaugeIsBoostArmory);
+    const preserveOdCont = !!(opts.charDef && !player.exceeded && opts.charDef.overdrivePreference === 'continuous_boost');
     const guileReadyForGaugeCc = hasGuileCcBonus && (player.exceeded || gaugeCount > exceedCost);
     const conservePreExceedGauge = !guileReadyForGaugeCc && needForExceed && player.hand.length >= 3;
     if (hasGuileCcBonus) {
@@ -859,8 +898,10 @@ export function selectCanonicalForce(
       if (!c || excludeSet.has(c.uid) || c.isFatality || c.type === 'fatality') continue;
       const fVal = typeof engine.forceValueOfCard === 'function' ? engine.forceValueOfCard(c) : (c.type === 'ultra' ? 2 : 1);
       if (fVal <= 0) continue;
-      // Protect Continuous Boosts in Gauge for armory characters (e.g., Jack-O)
-      const armoryGuard = preserveArmory && c.boost && c.boost.continuous ? 1.5 : 0;
+      // Protect Continuous Boosts in Gauge for armory characters (e.g., Jack-O) and continuous_boost Overdrive (e.g., Platinum)
+      const armoryGuard = c.boost && c.boost.continuous
+        ? (preserveArmory ? 1.5 : preserveOdCont ? 1.15 : 0)
+        : 0;
       const gEntry: ForcePaymentEntry = {
         key: c.key,
         zone: 'gauge',
@@ -1401,14 +1442,34 @@ export function buildCanonicalBoostChoice(
         choice.targetBoostKey = contInDiscard[contInDiscard.length - 1].key;
       }
     } else if (choiceKind === 'discard_continuous_boost' || choiceKind === 'boost_target_bounce') {
-      const targetList = opp.boostsInPlay.length > 0 ? opp.boostsInPlay : player.boostsInPlay;
-      if (targetList.length > 0) {
-        const best = targetList[0];
+      if (opp.boostsInPlay.length > 0) {
+        let best = opp.boostsInPlay[0];
+        let bestVal = -Infinity;
+        for (const be of opp.boostsInPlay) {
+          const sv = scoreContinuousBoostCard(be.card, dist);
+          if (sv > bestVal) {
+            bestVal = sv;
+            best = be;
+          }
+        }
         choice.targetBoostUid = best.card.uid;
         choice.targetBoostKey = best.card.key;
+      } else if (player.boostsInPlay.length > 0) {
+        let worst = player.boostsInPlay[0];
+        let worstVal = Infinity;
+        for (const be of player.boostsInPlay) {
+          const sv = scoreContinuousBoostCard(be.card, dist);
+          if (sv < worstVal) {
+            worstVal = sv;
+            worst = be;
+          }
+        }
+        choice.targetBoostUid = worst.card.uid;
+        choice.targetBoostKey = worst.card.key;
       }
       if (choiceKind === 'boost_target_bounce' && (b.choice as Record<string, any>)?.drawOrAction) {
-        choice.drawOrActionChoice = player.hand.length <= 3 ? 'draw' : 'action';
+        const deckDanger = !!(player.reshuffleUsed && player.deck.length <= 2);
+        choice.drawOrActionChoice = player.hand.length <= 3 && !deckDanger ? 'draw' : 'action';
       }
     } else if (choiceKind === 'draw_or_strike') {
       const inRangeNow = handRangeFitAtDist(player, opp, Math.max(1, dist - 1), charDef, card.uid, false, engine);
@@ -1551,13 +1612,15 @@ export function enumerateCanonicalNeutralMacros(
     cancelInfo.powBonus > 0 ||
     (!!(charDef && charDef.multiCancelBurst) && player.boostsInPlay.length > 0);
   const reserveFloor = (charDef && charDef.preferredExceedReserveGauge) || 0;
+  const alreadyCanceledThisTurn = !!(player.turnState && player.turnState.canceledThisTurn);
   const canConsiderCancel =
-    player.exceeded ||
-    exceedCost === 0 ||
-    gaugeCount > exceedCost + reserveFloor ||
-    opp.life <= 10 ||
-    hasCancelSynergy ||
-    (cancelInfo.hasMove && curFit > 0);
+    !(alreadyCanceledThisTurn && !(charDef && charDef.multiCancelBurst) && opp.life > 8) &&
+    (player.exceeded ||
+      exceedCost === 0 ||
+      gaugeCount > exceedCost + reserveFloor ||
+      opp.life <= 10 ||
+      hasCancelSynergy ||
+      (cancelInfo.hasMove && curFit > 0));
 
   const pushMacro = (m: NeutralMacroAction) => {
     if (seenIds.has(m.actionId)) return;
@@ -1889,6 +1952,8 @@ export function enumerateCanonicalNeutralMacros(
           bSum.pull > 0 ||
           bSum.gainGauge > 0 ||
           !!card.boost.grantsBeforeInteractiveMove ||
+          !!card.boost.beforeOptionalGaugeSpend ||
+          !!card.boost.sharedBeforeAdvance ||
           !!card.boost.triggersStrike ||
           !!card.boost.mayTriggerStrike ||
           !!card.boost.conditionalMayTriggerStrike ||
@@ -1897,7 +1962,7 @@ export function enumerateCanonicalNeutralMacros(
           !!card.boost.choice ||
           hasBoostGatedCharPassive(charDef);
         if (!hasAnyContCapability) {
-          continue; // Deferred empty Continuous Boost with no active stats/hooks (e.g., Hakumen Guren boost)
+          continue; // Deferred empty Continuous Boost with no active stats/hooks
         }
       } else {
         const hasNonStrikeEffect =

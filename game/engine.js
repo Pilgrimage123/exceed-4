@@ -2369,17 +2369,42 @@ class Engine {
   // identical effect does), so this bypasses playBoost entirely and pushes
   // straight into boostsInPlay.
   reviveBestContinuousBoostFromDiscard(player, opponent = null, sourceName = 'Sky High Claw', opts = {}) {
-    const candidates = player.discard.filter(c => c.boost && c.boost.continuous);
+    let candidates = player.discard.filter(c => c.boost && c.boost.continuous);
     if (candidates.length === 0) return null;
     const score = (c) => {
       const b = c.boost || {};
       const sm = b.statMods || {};
-      return Math.abs(sm.pow || 0) + Math.abs(sm.spd || 0) + Math.abs(sm.arm || 0) + Math.abs(sm.grd || 0) +
+      return (sm.pow || 0) * 1.5 + (sm.spd || 0) * 1.4 + (sm.arm || 0) * 1.1 + (sm.grd || 0) * 0.45 +
         (b.rangeMaxBonus || 0) * 1.5 + (b.ignoreArmor ? 2 : 0) + (b.ignoreGuard ? 2 : 0) +
         (b.stunImmune ? 2 : 0) + (b.grantsBeforeAdvance || b.grantsBeforeClose || b.grantsBeforePull || b.grantsBeforeRetreat ? 1.5 : 0) +
         (typeof b.onHit === 'function' ? 1 : 0) + (typeof b.onEndOfStrike === 'function' ? 1 : 0);
     };
+    if (opts.attackCard && Array.isArray(opts.attackCard.range) && opponent) {
+      const dist = this.range(player, opponent);
+      const baseMin = opts.attackCard.range[0];
+      const baseMax = opts.attackCard.range[1];
+      let curMinR = baseMin;
+      let curMaxR = baseMax;
+      for (const bp of (player.boostsInPlay || [])) {
+        const bb = bp && bp.card && bp.card.boost;
+        if (!bb) continue;
+        if (bb.rangeMinBonus) curMinR += bb.rangeMinBonus;
+        if (bb.rangeMaxBonus) curMaxR += bb.rangeMaxBonus;
+      }
+      const clampMin = (v) => Math.max(baseMin === 0 ? 0 : 1, v);
+      const currentlyInRange = dist >= clampMin(curMinR) && dist <= curMaxR;
+      if (currentlyInRange) {
+        candidates = candidates.filter(c => {
+          const cb = c.boost || {};
+          const newMinR = clampMin(curMinR + (cb.rangeMinBonus || 0));
+          const newMaxR = curMaxR + (cb.rangeMaxBonus || 0);
+          return dist >= newMinR && dist <= newMaxR;
+        });
+      }
+      if (candidates.length === 0) return null;
+    }
     const best = candidates.reduce((a, b) => (score(b) > score(a) ? b : a));
+    if (opts.attackCard && opts.optional !== false && score(best) <= 0) return null;
     const idx = player.discard.findIndex(c => c.uid === best.uid);
     player.discard.splice(idx, 1);
     this.putContinuousBoostIntoPlay(player, best,
@@ -4004,6 +4029,7 @@ class Engine {
       }
       if (b.card.boost.grantsBeforeAdvance) mods.grantsBeforeAdvance = (mods.grantsBeforeAdvance || 0) + b.card.boost.grantsBeforeAdvance;
       if (b.card.boost.grantsNormalsBeforeAdvance) mods.grantsNormalsBeforeAdvance = (mods.grantsNormalsBeforeAdvance || 0) + b.card.boost.grantsNormalsBeforeAdvance;
+      if (b.card.boost.grantsBeforePull) mods.grantsBeforePull = (mods.grantsBeforePull || 0) + b.card.boost.grantsBeforePull;
       if (b.card.boost.grantsBeforeRetreat) mods.grantsBeforeRetreat = (mods.grantsBeforeRetreat || 0) + b.card.boost.grantsBeforeRetreat;
       if (b.card.boost.rangeMaxBonus) mods.rangeMaxBonus = (mods.rangeMaxBonus || 0) + b.card.boost.rangeMaxBonus;
       if (b.card.boost.rangeMinBonus) mods.rangeMinBonus = (mods.rangeMinBonus || 0) + b.card.boost.rangeMinBonus;
@@ -5386,18 +5412,21 @@ class Engine {
             const blocksPass = engine.opponentBlocksPassThrough(defender);
             const adv = Engine.simulateMovementPath(attacker.pos, defender.pos, cappedAmt, 'advance', { blocksPassThrough: blocksPass });
             const ret = Engine.simulateMovementPath(attacker.pos, defender.pos, cappedAmt, 'retreat');
-            const moveBySpace = { [attacker.pos]: { dir: 'stay', steps: 0 } };
-            const spaces = [attacker.pos];
+            const isOptional = boostMoveSpec.optional !== false;
+            const moveBySpace = {};
+            const spaces = [];
             const addOpt = (pos, dir) => {
               if (!moveBySpace[pos]) {
-                moveBySpace[pos] = { dir, steps: cappedAmt };
+                moveBySpace[pos] = { dir, steps: dir === 'stay' ? 0 : cappedAmt };
                 spaces.push(pos);
               }
             };
-            addOpt(adv.endSpace, 'advance');
-            addOpt(ret.endSpace, 'retreat');
+            if (isOptional) addOpt(attacker.pos, 'stay');
+            if (adv.endSpace !== attacker.pos || isOptional) addOpt(adv.endSpace, 'advance');
+            if (ret.endSpace !== attacker.pos || isOptional) addOpt(ret.endSpace, 'retreat');
+            if (spaces.length === 0) addOpt(attacker.pos, 'stay');
             spaces.sort((a, b2) => a - b2);
-            if (spaces.length > 1) {
+            if (spaces.length > 1 || (spaces.length === 1 && spaces[0] !== attacker.pos)) {
               const effMoveBand = getEffectiveRangeBand(attacker, defender, attCard, attCriticalPaid, attacker.id === initiator, whoTag === 'A' ? attackerSel : defenderSel);
               const effRangeArr = effMoveBand.minR != null ? [effMoveBand.minR, effMoveBand.maxR] : null;
               const defaultSpace = engine.chooseDefaultTeleportSpace(attacker, defender, spaces, attCard);
@@ -7267,6 +7296,8 @@ class Engine {
         player.deck.push(baseCard);
         if (!Array.isArray(player.knownDeckTop)) player.knownDeckTop = [];
         player.knownDeckTop.push(baseCard.key);
+        if (!Array.isArray(player.publicKnownDeckTop)) player.publicKnownDeckTop = [];
+        player.publicKnownDeckTop.push(baseCard.key);
         engine.logMsg(`${player.name}'s ${card.name} returns to top of deck.`, 'deck', player.id);
         recordDest('deck');
         return;
@@ -7301,6 +7332,8 @@ class Engine {
           player.deck.push(baseCard);
           if (!Array.isArray(player.knownDeckTop)) player.knownDeckTop = [];
           player.knownDeckTop.push(baseCard.key);
+          if (!Array.isArray(player.publicKnownDeckTop)) player.publicKnownDeckTop = [];
+          player.publicKnownDeckTop.push(baseCard.key);
           engine.logMsg(`${player.name}'s ${card.name} returns to top of deck.`, 'deck', player.id);
           recordDest('deck');
           return;
@@ -7341,16 +7374,6 @@ class Engine {
         recordDest('discard');
       }
     }
-    yield* cleanupOne(first, firstCtx, first === 'A' ? aCard : dCard);
-    if (secondHappens) yield* cleanupOne(second, secondCtx, second === 'A' ? aCard : dCard);
-    else {
-      const secondCard = second === 'A' ? aCard : dCard;
-      const secondPlayer = second === 'A' ? A : D;
-      if (this.isFatalityCard(secondCard) && secondPlayer.fatalityState !== 'removed') {
-        this.removeFatalityFromGame(secondPlayer, secondCard._baseCard || secondCard, 'Strike ended');
-      }
-    }
-
     // Zangief's Spinning Piledriver / Ultimate Atomic Buster boosts: "After: If you
     // were hit this Strike, add this card to your Gauge" (`toGaugeIfWasHitThisStrike`),
     // distinct from "Hit: Add this card to your Gauge" (`toGaugeIfHitThisStrike`),
@@ -7359,14 +7382,10 @@ class Engine {
       (secondCtx && secondCtx.hitLanded && secondCtx.defender.id === player.id);
     const didHit = (player) => (firstCtx && firstCtx.hitLanded && firstCtx.attacker.id === player.id) ||
       (secondCtx && secondCtx.hitLanded && secondCtx.attacker.id === player.id);
-    // Axl Bomber's boost: "After: If the opponent is stunned, draw 1" — unlike
-    // Sickle Storm above (a card's OWN after-effect, conditioned on ITS causing a
-    // stun), this is a continuous BOOST that cares whether the opponent got
-    // stunned by ANYTHING this Strike, regardless of which cards were actually
-    // set — so it's checked generically here in cleanupBoosts, the same place
-    // toGaugeIfHitThisStrike already is, rather than tied to one card's hooks.
-    // End-of-Strike continuous boost triggers (Blanka's Overcharge, F.A.N.G's Ryobenda Toxic Barrier).
-    if (!this.gameOver) {
+    // Run end-of-Strike continuous boost triggers BEFORE attack cleanupOne so
+    // effects like Dream Sally ("After: Draw 1, then return your attack to the top
+    // of your deck") draw from the deck before placing the attack card on top.
+    if (!koWinnerId && !this.gameOver && A.life > 0 && D.life > 0) {
       for (const [owner, opp] of [[A, D], [D, A]]) {
         if (owner.life <= 0 || opp.life <= 0 || this.gameOver) continue;
         for (const b of owner.boostsInPlay) {
@@ -7384,6 +7403,22 @@ class Engine {
         if (this.triggerMineAt(D, D.pos, 'ended Strike on Mine') && D.life <= 0 && !koWinnerId) koWinnerId = A.id;
       }
     }
+    yield* cleanupOne(first, firstCtx, first === 'A' ? aCard : dCard);
+    if (secondHappens) yield* cleanupOne(second, secondCtx, second === 'A' ? aCard : dCard);
+    else {
+      const secondCard = second === 'A' ? aCard : dCard;
+      const secondPlayer = second === 'A' ? A : D;
+      if (this.isFatalityCard(secondCard) && secondPlayer.fatalityState !== 'removed') {
+        this.removeFatalityFromGame(secondPlayer, secondCard._baseCard || secondCard, 'Strike ended');
+      }
+    }
+
+    // Axl Bomber's boost: "After: If the opponent is stunned, draw 1" — unlike
+    // Sickle Storm above (a card's OWN after-effect, conditioned on ITS causing a
+    // stun), this is a continuous BOOST that cares whether the opponent got
+    // stunned by ANYTHING this Strike, regardless of which cards were actually
+    // set — so it's checked generically here in cleanupBoosts, the same place
+    // toGaugeIfHitThisStrike already is, rather than tied to one card's hooks.
     if (!koWinnerId && !this.gameOver && A.life > 0 && D.life > 0) {
       yield* this.cleanupBoosts(A, aCard ? aCard.type : null, wasHit(A), stunnedPlayerId === D.id, stunnedPlayerId === A.id, didHit(A));
       yield* this.cleanupBoosts(D, dCard ? dCard.type : null, wasHit(D), stunnedPlayerId === A.id, stunnedPlayerId === D.id, didHit(D));

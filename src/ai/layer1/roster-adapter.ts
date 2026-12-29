@@ -242,6 +242,7 @@ function toCardDescriptorWithoutIndex(
       (typeof raw.text === 'string' && /place\s+Eddie\s+in\s+your\s+space/i.test(raw.text))
     ),
     noHitWithoutContinuousBoost: !!(raw as Record<string, any>).noHitWithoutContinuousBoost,
+    beforeOptionalDiscardOwnBoost: !!(raw.hooks && (raw.hooks as Record<string, any>).beforeOptionalDiscardOwnBoost),
     ...(() => {
       const fn = (raw.hooks as Record<string, any> | undefined)?.dynamicRangeMaxBonus;
       if (typeof fn !== 'function') return {};
@@ -720,8 +721,49 @@ export function buildOpponentBeliefForTier(
       typeof oppCharAny?.normalsRangeMinBonus === 'function' ? Number(oppCharAny.normalsRangeMinBonus(infoSet.opponent)) || 0 : 0;
     const charNormalsMaxBonus =
       typeof oppCharAny?.normalsRangeBonus === 'function' ? Number(oppCharAny.normalsRangeBonus(infoSet.opponent)) || 0 : 0;
+    let derivedGrantsBeforePull = Number(rawOppBoostMods.grantsBeforePull) || 0;
+    let derivedInteractiveMove = rawOppBoostMods.grantsBeforeInteractiveMove as
+      | { readonly kind: string; readonly amount: number; readonly optional?: boolean }
+      | undefined;
+    let derivedSharedBeforeAdvance = Number(rawOppBoostMods.sharedBeforeAdvance) || 0;
+    if (oppCharAny && Array.isArray(infoSet.opponent.boostKeys) && infoSet.opponent.boostKeys.length > 0) {
+      const oppKitCards = [...(oppCharAny.specials || []), ...(oppCharAny.normals || globals.NORMALS || [])];
+      for (const bk of infoSet.opponent.boostKeys) {
+        const bDef = oppKitCards.find((c: any) => c && c.key === bk);
+        const bb = bDef && bDef.boost;
+        if (!bb) continue;
+        if (!rawOppBoostMods.grantsBeforePull && bb.grantsBeforePull) {
+          derivedGrantsBeforePull += Number(bb.grantsBeforePull) || 0;
+        }
+        if (!derivedInteractiveMove && bb.grantsBeforeInteractiveMove && bb.grantsBeforeInteractiveMove.kind === 'advance_or_retreat') {
+          derivedInteractiveMove = bb.grantsBeforeInteractiveMove;
+        }
+        if (!rawOppBoostMods.sharedBeforeAdvance && bb.sharedBeforeAdvance) {
+          derivedSharedBeforeAdvance += Number(bb.sharedBeforeAdvance) || 0;
+        }
+      }
+    }
+    const actorAny = infoSet.actor as Record<string, any>;
+    const selfCharAny = globals.CHARACTERS[infoSet.actor.characterKey] as Record<string, any> | undefined;
+    const selfBoostKeys: string[] = Array.isArray(actorAny.boostKeys)
+      ? actorAny.boostKeys
+      : Array.isArray(actorAny.boostsInPlay)
+        ? actorAny.boostsInPlay.map((be: any) => be && be.card && be.card.key).filter(Boolean)
+        : [];
+    if (!rawOppBoostMods.sharedBeforeAdvance && selfCharAny && selfBoostKeys.length > 0) {
+      const selfKitCards = [...(selfCharAny.specials || []), ...(selfCharAny.normals || globals.NORMALS || [])];
+      for (const bk of selfBoostKeys) {
+        const bDef = selfKitCards.find((c: any) => c && c.key === bk);
+        if (bDef && bDef.boost && bDef.boost.sharedBeforeAdvance) {
+          derivedSharedBeforeAdvance += Number(bDef.boost.sharedBeforeAdvance) || 0;
+        }
+      }
+    }
     const oppBoostMods = {
       ...rawOppBoostMods,
+      ...(derivedGrantsBeforePull > 0 ? { grantsBeforePull: derivedGrantsBeforePull } : {}),
+      ...(derivedInteractiveMove ? { grantsBeforeInteractiveMove: derivedInteractiveMove } : {}),
+      ...(derivedSharedBeforeAdvance > 0 ? { sharedBeforeAdvance: derivedSharedBeforeAdvance } : {}),
       normalsRangeMinBonus: (Number(rawOppBoostMods.normalsRangeMinBonus) || 0) + charNormalsMinBonus,
       normalsRangeBonus: (Number(rawOppBoostMods.normalsRangeBonus) || 0) + charNormalsMaxBonus,
     };

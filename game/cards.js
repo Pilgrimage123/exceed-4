@@ -8897,11 +8897,8 @@ const MILLIA = [
         if (opponentWasStunned) ctx.engine.randomDiscardFromHand(ctx.defender, 1);
       },
     },
-    boost: { cancelable: true, force: 0, continuous: true, choice: { kind: 'direction', amount: 1 },
-      resolve(ctx) {
-        if (ctx.moveDirection === 'advance') ctx.engine.advanceSelf(ctx.player, ctx.opponent, 1, true);
-        else ctx.engine.retreatSelf(ctx.player, ctx.opponent, 1);
-      },
+    boost: { cancelable: true, force: 0, continuous: true,
+      grantsBeforeInteractiveMove: { kind: 'advance_or_retreat', amount: 1, optional: false },
       onHit(ctx) { ctx.engine.grantAdvantage(ctx.player, 'Iron Savior boost'); }
     }
   },
@@ -11420,8 +11417,8 @@ const PLATINUM = [
       // reviveBestContinuousBoostFromDiscard already exists (built for another card's
       // "play a Continuous Boost from your discard"); called twice for "up to 2".
       before(ctx) {
-        ctx.engine.reviveBestContinuousBoostFromDiscard(ctx.attacker, ctx.defender, 'Miracle Jeanne', { runImmediate: true });
-        ctx.engine.reviveBestContinuousBoostFromDiscard(ctx.attacker, ctx.defender, 'Miracle Jeanne', { runImmediate: true });
+        ctx.engine.reviveBestContinuousBoostFromDiscard(ctx.attacker, ctx.defender, 'Miracle Jeanne', { runImmediate: true, attackCard: ctx.attackerCard });
+        ctx.engine.reviveBestContinuousBoostFromDiscard(ctx.attacker, ctx.defender, 'Miracle Jeanne', { runImmediate: true, attackCard: ctx.attackerCard });
       },
       after(ctx) {
         for (const b of ctx.attacker.boostsInPlay) b._sustainOnce = true;

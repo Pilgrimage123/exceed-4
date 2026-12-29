@@ -842,12 +842,12 @@ test('Wave 3 (A1–A16): Official Guilty Gear Strive mechanical fixes', () => {
 test('Wave 3 (B1–B10): GGST AI, personas, fake-credit cleanup, and parity', () => {
   const { Engine, CHARACTERS, GG_NORMALS } = loadHeadlessGlobals();
 
-  // B6: Empty deferred continuous boosts score 0 in estimateQuickBoostValue
+  // B6: Empty deferred continuous boosts score 0; live sharedBeforeAdvance boost (faust_thrust) scores > 0 at midrange
   {
     const engT = new Engine('testament', 'ryu', { silent: true, seed: 1 });
     assert.equal(estimateQuickBoostValue(findCard(CHARACTERS, 'testament', 'scythe_swing'), engT.P('p1'), engT.P('p2'), 3, engT, CHARACTERS.testament), 0);
     const engF = new Engine('faust', 'ryu', { silent: true, seed: 1 });
-    assert.equal(estimateQuickBoostValue(findCard(CHARACTERS, 'faust', 'faust_thrust'), engF.P('p1'), engF.P('p2'), 3, engF, CHARACTERS.faust), 0);
+    assert.ok(estimateQuickBoostValue(findCard(CHARACTERS, 'faust', 'faust_thrust'), engF.P('p1'), engF.P('p2'), 3, engF, CHARACTERS.faust) > 0);
   }
 
   // B10: Explicit personas on all 9 previously unannotated GGST fighters

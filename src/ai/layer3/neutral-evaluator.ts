@@ -1605,9 +1605,9 @@ export function scoreOpponentBoostCounterplay(
     if (b.forcesOpponentWildSwingOnInitiate && isInitiatingStrike) {
       penalty -= 1.45;
     }
-    if (typeof b.onEndOfStrike === 'function') {
+    if (typeof b.onEndOfStrike === 'function' && typeof b.onEndOfStrikeMaxRange === 'number') {
       const minR = typeof b.onEndOfStrikeMinRange === 'number' ? b.onEndOfStrikeMinRange : 1;
-      const maxR = typeof b.onEndOfStrikeMaxRange === 'number' ? b.onEndOfStrikeMaxRange : 8;
+      const maxR = b.onEndOfStrikeMaxRange;
       if (dist >= minR && dist <= maxR) {
         penalty -= isInitiatingStrike ? 0.8 : 0.55;
       }
@@ -1916,6 +1916,21 @@ export function scoreNeutralActionQuick(
     if (hasLiveFatality) score += 3.2;
     if (player.boostsInPlay.length > 0) score += 0.95;
     if (player.reshuffleUsed && player.deck.length <= 2) score += 1.5; // Strikes don't draw EoT!
+    else if (player.reshuffleUsed && player.deck.length <= 5) score += 0.55;
+    if (
+      charDef &&
+      typeof charDef.onStrikeCleanup === 'function' &&
+      Array.isArray(player.deck) &&
+      player.deck.length > 0 &&
+      (!player.reshuffleUsed || player.deck.length >= 5)
+    ) {
+      let contInDeck = 0;
+      for (let di = 0; di < player.deck.length; di++) {
+        const dc = player.deck[di];
+        if (dc && dc.boost && dc.boost.continuous) contInDeck++;
+      }
+      if (contInDeck / player.deck.length >= 0.4) score += 0.4;
+    }
     if (mustStrikeToKeepExceed) score += 0.9;
     if (opp.chargedCard && dist >= 4) score += dist >= 5 ? 0.75 : 0.45; // Force locked Charged Card whiff at Range 4+
     if (!(hasLiveFatality || curReach.maxPow >= opp.life)) {
@@ -1945,6 +1960,19 @@ export function scoreNeutralActionQuick(
       if (opp.life <= fThresh) score += 2.2;
     }
     if (charDef && (charDef.gaugeIsBoostArmory || charDef.usesEddie || charDef.overdrive)) score += 0.55;
+    if (charDef && charDef.overdrivePreference === 'continuous_boost') {
+      let contGauge = 0;
+      for (let gi = 0; gi < player.gauge.length; gi++) {
+        const gc = player.gauge[gi];
+        if (gc && gc.boost && gc.boost.continuous) contGauge++;
+      }
+      if (contGauge >= Math.min(2, exceedCost)) score += 0.4;
+      else if (contGauge === 0) score -= 0.35;
+    }
+    if (charDef && Number(charDef.stunGatedPayoff) > 0) score += 0.45;
+    if (charDef && typeof charDef.extraCriticalStatsIfOpponentAtRange1 === 'function' && dist <= 3 && gauge > exceedCost) {
+      score += 0.35;
+    }
     if (
       charDef &&
       (charDef.attackRangeBonus ||
@@ -2057,6 +2085,7 @@ export function scoreNeutralActionQuick(
 
     const boostSummary = card ? getBoostEffectSummary(card, dist) : null;
     const isContinuous = !!(boostObj && boostObj.continuous);
+    const isOppTargetCont = !!(isContinuous && boostObj && boostObj.targetPlayer === 'opponent');
     const excluded = buildExcludedSet(card ? card.uid : undefined);
     let postDist = applyBoostDistDelta(dist, card, macro.payload.boostChoice);
     if (macro.payload.retreatAfterBoost && charDef && charDef.mayRetreatAfterBoost) {
@@ -2066,7 +2095,7 @@ export function scoreNeutralActionQuick(
       if (macro.payload.moveAfterContinuousBoost === 'advance') postDist = Math.max(1, postDist - 1);
       else if (macro.payload.moveAfterContinuousBoost === 'retreat') postDist = Math.min(8, postDist + 1);
     }
-    if (isContinuous && charDef && charDef.opponentStatModsIfOwnContinuousBoost && player.boostsInPlay.length === 0) {
+    if (isContinuous && !isOppTargetCont && charDef && charDef.opponentStatModsIfOwnContinuousBoost && player.boostsInPlay.length === 0) {
       score += player.exceeded ? 0.65 : 0.45; // Activates -1 opp SPD chill (+1 ARM in Exceed)
     }
     if (boostObj && boostObj.choice && (boostObj.choice.kind === 'teleport_space' || boostObj.choice.kind === 'teleport_adjacent')) {
@@ -2076,7 +2105,14 @@ export function scoreNeutralActionQuick(
         score += 1.15;
       }
     }
-    const simBoostParam = isContinuous && card ? card : false;
+    const simBoostParam = isContinuous && !isOppTargetCont && card ? card : false;
+    if (isContinuous && !isOppTargetCont && boostObj && ((boostObj.rangeMinBonus || 0) > 0 || (boostObj.grantsBeforeRetreat || 0) > 0)) {
+      const reachWithoutSelf = liveReach(dist, excluded);
+      const reachWithSelf = liveReach(dist, excluded, simBoostParam);
+      if (reachWithoutSelf.count > 0 && reachWithSelf.count === 0) {
+        score -= 1.65;
+      }
+    }
 
     const mayFollowupStrike = !!(
       (charDef && charDef.mayStrikeAfterContinuousBoost && isContinuous) ||
@@ -2148,6 +2184,9 @@ export function scoreNeutralActionQuick(
         score -= phantomDraw;
       } else if (crossed) {
         score += player.hand.length < maxHand ? 0.75 : 0.25;
+        if (boostSummary && boostSummary.returnsToHand && player.hand.length < maxHand && !(player.reshuffleUsed && player.deck.length <= 4)) {
+          score += 0.55;
+        }
       } else {
         score -= phantomDraw + 0.25;
       }
@@ -2198,14 +2237,24 @@ export function scoreNeutralActionQuick(
         score += cancelReach.count > 0 ? 1.0 : 0.65;
         if (cancelInfo.draws > 0) score += 0.35 * cancelInfo.draws;
         if (cancelInfo.powBonus > 0 && cancelReach.count > 0) score += 0.45 * cancelInfo.powBonus;
-      } else if (cancelInfo.hasMove && cancelReach.count > curReach.count) {
-        score += 0.55;
-      } else if (breaksExceed) {
-        score -= 0.85;
-      } else if (cancelReach.count > 0) {
-        score -= 0.15;
       } else {
-        score -= 0.65;
+        if (player.turnState?.canceledThisTurn && !(charDef && charDef.multiCancelBurst)) {
+          score -= 1.25;
+        }
+        if (isContinuous && !isOppTargetCont && player.boostsInPlay.length >= 1 && opp.life > 10) {
+          score -= 0.95;
+        }
+        if (cancelInfo.hasMove && cancelReach.count > curReach.count) {
+          score += 0.55;
+        } else if (breaksExceed && opp.life > 8) {
+          score -= 1.35;
+        } else if (breaksExceed) {
+          score -= 0.85;
+        } else if (cancelReach.count > 0) {
+          score -= 0.15;
+        } else {
+          score -= 0.65;
+        }
       }
     }
 
@@ -2216,8 +2265,22 @@ export function scoreNeutralActionQuick(
       (mayFollowupStrike && macro.payload.followUpStrike)
     );
 
+    // Free 0-Force cantrip boost (bonusAction + draw >= 1, e.g., Low Kick, Shining Layered Force)
+    if (
+      macro.forceCost === 0 &&
+      boostObj &&
+      boostObj.bonusAction &&
+      boostSummary &&
+      (boostSummary.draw || 0) >= 1 &&
+      player.hand.length < maxHand &&
+      !(player.reshuffleUsed && player.deck.length <= (boostSummary.draw || 1) + 2) &&
+      !isOppLethalAt(postDist)
+    ) {
+      score += 0.55;
+    }
+
     // Anti-stacking & out-of-range discipline for non-strike continuous boosts
-    if (isContinuous && !keepsTurnOrStrikes) {
+    if (isContinuous && !isOppTargetCont && !keepsTurnOrStrikes) {
       const postReach = liveReach(postDist, excluded, simBoostParam);
       const hasPowSpdEngineInPlay = player.boostsInPlay.some(
         (be) => be && be.card && be.card.boost && (be.card.boost.spdBonusIfBonusPowAtLeast || be.card.boost.doublePositivePowBonuses),
@@ -2287,11 +2350,21 @@ export function scoreNeutralActionQuick(
         postDist >= Number(charDef.persona.preferredRanges[0])
       );
       const isDisruptBoost = !!(boostObj && (boostObj.discardsOppBoost || boostObj.discardsAllContinuousBoosts || boostObj.choice?.kind === 'opp_hand_discard'));
+      const isCrossUpReturn = !!(
+        boostSummary &&
+        boostSummary.returnsToHand &&
+        (macro.payload.boostChoice as Record<string, any> | undefined)?.moveDirection === 'advance' &&
+        typeof (engine as Record<string, any>).simulateAdvance === 'function' &&
+        (player.pos < opp.pos) !== ((engine as Record<string, any>).simulateAdvance(player.pos, opp.pos, Number(boostObj?.choice?.amount) || 2, player).pos < opp.pos)
+      );
       if (escapesR1Brawler) score += 0.55;
       if (zonerDisengage) score += 0.4;
-      if (!escapesLethal && !escapesR1Brawler && !zonerDisengage && !isDisruptBoost && postReach.maxPow <= curReach.maxPow && !(boostSummary && boostSummary.gainGauge > 0 && !player.exceeded && gauge < exceedCost)) {
+      if (!escapesLethal && !escapesR1Brawler && !zonerDisengage && !isDisruptBoost && !isCrossUpReturn && postReach.maxPow <= curReach.maxPow && !(boostSummary && boostSummary.gainGauge > 0 && !player.exceeded && gauge < exceedCost)) {
         score -= 0.55;
       }
+    }
+    if (player.reshuffleUsed && player.deck.length <= 5 && curReach.count > 0 && !keepsTurnOrStrikes) {
+      score -= 0.45;
     }
     if (
       !keepsTurnOrStrikes &&
@@ -2551,8 +2624,13 @@ export function scoreNeutralActionQuick(
       }
       if (selfIsR1Brawler && dist > 1 && nextDist === 1 && nextReach.count > 0) {
         score += 0.75; // Reward Range-1 brawlers closing into their optimal threat range
+      } else if (selfIsR1Brawler && dist > 2 && nextDist < dist && nextDist <= 3 && !isOppLethalAt(nextDist)) {
+        score += 0.25; // Help Range-1 brawlers close smoothly toward zoners
       } else if (selfIsR1Brawler && dist === 1 && nextDist > 1) {
         score -= 0.65;
+      }
+      if (player.reshuffleUsed && player.deck.length <= 5 && curReach.count > 0) {
+        score -= 0.45;
       }
       if (
         nextDist === 1 &&
@@ -2815,9 +2893,9 @@ export function scoreNeutralActionQuick(
           if (Array.isArray(player.boostsInPlay) && player.boostsInPlay.length > 0) {
             for (let i = 0; i < player.boostsInPlay.length; i++) {
               const b = player.boostsInPlay[i] && player.boostsInPlay[i].card && (player.boostsInPlay[i].card.boost as Record<string, any> | undefined);
-              if (b && typeof b.onEndOfStrike === 'function') {
+              if (b && typeof b.onEndOfStrike === 'function' && typeof b.onEndOfStrikeMaxRange === 'number') {
                 const minR = typeof b.onEndOfStrikeMinRange === 'number' ? b.onEndOfStrikeMinRange : 1;
-                const maxR = typeof b.onEndOfStrikeMaxRange === 'number' ? b.onEndOfStrikeMaxRange : 8;
+                const maxR = b.onEndOfStrikeMaxRange;
                 const wasIn = dist >= minR && dist <= maxR;
                 const nowIn = postDist >= minR && postDist <= maxR;
                 if (nowIn && !wasIn) score += 0.45;
@@ -2840,6 +2918,26 @@ export function scoreNeutralActionQuick(
           score += thinBonus + (curReach.count === 0 ? 0.45 : 0);
           if (isOppLethalAt(dist)) score -= 1.75;
           if (curReach.maxPow >= opp.life) score -= 2.0;
+        }
+      } else if (planning.alwaysStrikes && planning.needsDeck) {
+        if (player.deck.length === 0 || (player.reshuffleUsed && player.deck.length <= 2)) {
+          return -2.5;
+        }
+        if (curReach.count === 0) {
+          return -2.0;
+        }
+        const deckCaution = player.reshuffleUsed && player.deck.length <= 4 ? 0.15 : (player.exceeded ? 0.65 : 0.4);
+        score =
+          1.25 +
+          Math.min(1.6, curReach.count * 0.4) +
+          (curReach.hasEx ? 0.9 : 0) +
+          curReach.initBonus +
+          (curReach.maxPow >= opp.life ? 2.8 : 0) +
+          (player.boostsInPlay.length > 0 ? 0.95 : 0) +
+          deckCaution -
+          macro.forceCost * 0.4;
+        if (curReach.maxPow < opp.life) {
+          score += scoreOpponentBoostCounterplay(opp, dist, true);
         }
       } else if (planning.alwaysStrikes && curReach.count === 0) {
         score -= 1.5;

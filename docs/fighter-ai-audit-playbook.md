@@ -288,3 +288,34 @@ Never check `(c.gaugeCost || 0) <= gaugeCount` directly in Layer 1 (`CardPool.is
    - Verify `resolveCharacterPersona(charDef).style` matches the declared style (e.g., `'midrange'` silently fell back to `'rushdown'`). In `getCancelBehaviorInfo`, subtract uncanceled `attackStatMods` from canceled `attackStatMods` so Exceed-only bonuses (`makoto`) do not get false Cancel credit.
 5. **Back-wall clamp on `grantsBeforeRetreat`, `teleport_adjacent` distance polarity, & `beforeOptionalForceSpendForPull`:**
    - Clamp `grantsBeforeRetreat` to the actual back wall (`oppPos` / `ARENA_MAX_POS - oppPos`), score gap-closing `teleport_adjacent` higher at `dist >= 3` than `dist <= 2`, and simulate Scorpion Exceed Pull both before and after `Before:` movement (and in Layer 1 `CardPool.canReach`).
+
+---
+
+## 8. Additional Failure Classes from 14-Fighter Balance Gauntlet Deep Audit (Unknown Boosts & Boost-in-Play Parity)
+
+1. **Boost-in-Play × 72-Position Parity (`grantsBeforeInteractiveMove`, `sharedBeforeAdvance`, `grantsBeforePull`):**
+   - Standard boost-free 72-position sweeps miss continuous boosts that alter reach *during* combat (`bang.bang_fatal_eruption` 44 mismatches, `millia.iron_savior` 28 mismatches, `faust.faust_thrust` 14 mismatches, Platinum boosts 67+ mismatches).
+   - Always simulate `grantsBeforeRetreat` / `grantsBeforePull` → `grantsBeforeInteractiveMove` (respecting `optional: true` vs `optional: false` and `blocksOpponentPassThrough`) → `sharedBeforeAdvance` (checked on **both** `player.boostsInPlay` and `opponent.boostsInPlay`) sequentially BEFORE card `Before:` moves in `features.ts` (`canCardReachCore`), Layer 1 (`CardPool.canReachCore`), and `roster-adapter.ts` (`oppBoostMods` derivation from public `boostKeys`). Use zero-allocation inner closures on the hot path so `Phi_post < 2 us` and `V_leaf < 5 us` stay intact.
+2. **Unknown-Boost & Information-Set Isolation Patterns (`platinum`, `ADR-0004`):**
+   - Read `player.knownDeckTop` LIFO (`length - 1`, never `[0]`) and add a fallback lookup across `deck`/`discard`/`hand`/`gauge` when `charDef.normals` is `undefined` (shared `NORMALS` fighters).
+   - When the top card is unknown, compute **order-independent** EV over the player's unordered `player.deck` (`0%` Continuous → decline; scale mill risk when `reshuffleUsed`; discount stacking at 2+ boosts in play).
+   - Pair `scoreContinuousBoostCard` with `scoreBoostReachImpact` on `sustain_boost_*`, `discard_own_boost_*`, and Exceed UID sustain; rescue range-blocked attacks on `beforeOptionalDiscardOwnBoost` (`+6.0`) and value expiring non-sustained boosts (`!entry._sustainOnce && !entry.sustainedForever`) by remaining combat value rather than full sustained value.
+   - Curate Gauge into Overdrive via `overdrivePreference: 'continuous_boost'` and protect pre-Exceed Continuous Boosts in Gauge from unnecessary Force spending.
+3. **Opponent-Targeted Debuff Boosts (`faust.faust_snip_snip_snip`):**
+   - In `computeDiminishingBoostSum`, accumulate negative boosts separately in `negSum` at full `1.0x` weight instead of folding them into the `0.15x` `rest` bucket.
+   - Flip the sign of `staticCont` in `estimateQuickBoostValue` when `boost.targetPlayer === 'opponent'`, and route `simBoostParam` onto `opp` in `neutral-evaluator.ts`.
+4. **Stale Deferral Pruners, Yield Fallbacks, & False-Positive Hooks:**
+   - Check live `game/engine.js` execution before trusting dead-boost comments: `hakumen.haku_guren` (`beforeOptionalGaugeSpend`) and `faust.faust_thrust` (`sharedBeforeAdvance`) were silently pruned as empty Continuous Boosts in `force-pruner.ts` and scored `0.00` in `scoreContinuousBoostCard`.
+   - `case 'gauge_spend_scaling'` in `yield-policy.ts` returned `0` whenever `req.cardKey` / `cardRange` was absent (breaking pure-POW boost prompts like `haku_guren`). Add a pure-POW branch that preserves Gauge before Exceed unless pushing lethal or spending spare Gauge above `exceedCost` (or already Exceeded).
+   - `case 'named_choice_effect'` fell through to the Boost-UID sustain `else` branch for `free_boost_<uid>` (`bang.bang_shuriken`), blindly picking `options[0]`. Score `free_boost_<uid>` explicitly (accounting for `suppressBonusActionAndStrike: true`, draw/mill risk, burn cost, and self-harm).
+   - Remove `onStrikeCleanup` from `hasBoostGatedCharPassive` (it disabled `isRedundantPassiveCont` for Platinum) and gate `onEndOfStrike` damage-trap logic in `neutral-evaluator.ts` on `typeof b.onEndOfStrikeMaxRange === 'number'` so non-trap boosts (`plat_dream_sally`) are not misclassified.
+5. **Boost-Text Regex Drift, Bounce Selection, & Tempo Discipline:**
+   - Generalize discard-on-hit regexes to cover both `"discard a random card"` (`millia.septem_voices`) and `"discard a card at random"` (`hakumen.haku_yanagi`).
+   - For `boost_target_bounce` (`bang.bang_shuriken`), pick the **highest-scoring** opponent continuous boost (or lowest-scoring own boost / debuff when `opp.boostsInPlay` is empty) instead of blindly picking `[0]`, and credit `drawOrAction` (`draw` at `<= 3` hand when deck is safe, else `action`).
+   - Cap 2nd-Cancel chaining in neutral/Force logic (`canceledThisTurn && !multiCancelBurst && opp.life > 8`), and score `alwaysStrikes && needsDeck` Character Actions (`faust`) as Strike-like.
+6. **Category A Engine & Strike Preview Lessons:**
+   - Run end-of-Strike continuous boost triggers (`onEndOfStrike`, `afterPoisonIfNotHit`, `triggerMineAt`) **before** `cleanupOne` so `plat_dream_sally` draws 1 before returning the attack to deck top; always mirror `knownDeckTop` updates to `publicKnownDeckTop`.
+   - Score `reviveBestContinuousBoostFromDiscard` with signed stat weights (never `Math.abs`) and filter against `opts.attackCard` so reviving a `rangeMinBonus` boost never causes a self-whiff (`plat_miracle_jeanne` skipping `plat_cure_dot_typhoon` at Range 2).
+   - Support mandatory `grantsBeforeInteractiveMove.optional === false` (`millia.iron_savior` *Turbo Fall*), excluding `stay` when legal move spaces exist.
+   - Mirror every `beforeInteractiveMove.kind` used by the roster in `game/preview.js`: added `self_pull` (mirroring `game/engine.js:5923` for `tager.tager_king_of_tager`, respecting `oppMovementImmune` and `oppRangeImmune`) so Strike Preview no longer reports false whiffs at Ranges 2–3.
+   - External Rule 2 check (`hakumen.haku_guren` Boost while Exceeded): Hakumen's Exceed (`gaugeCostsFree`) applies to required Gauge Costs (Ultras, mandatory `"You must spend [1]"`), NOT voluntary `"Spend up to [3]"` variable scaling; `game/engine.js:5669` confirmed accurate and left unchanged.

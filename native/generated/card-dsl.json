@@ -3594,9 +3594,10 @@
             "cancelable": true,
             "force": 0,
             "continuous": true,
-            "choice": {
-              "kind": "direction",
-              "amount": 1
+            "grantsBeforeInteractiveMove": {
+              "kind": "advance_or_retreat",
+              "amount": 1,
+              "optional": false
             }
           },
           "beforeMove": {
