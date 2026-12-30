@@ -255,6 +255,88 @@ Turning static full-body standee illustrations (`ryu_standee.jpg`, `ken_standee.
 - **What to Avoid Next Time**:
   - Never substitute `src.includes(...)` for behavioral `Engine` execution tests on Strike telemetry.
 
+### Pitfall 26: `drainPendingFx()` Firing Premature Explosions & CPU Turns Mid-Strike (`pauseAfterStrike = false`)
+- **What Happened**: Live browser auditing of Ryu vs. Tyris revealed `MAXIMUM IMPACT!!`, `ULTRA FINISH!!`, `ARMOR CRUSH`, and `STUNNED!!` exploding at `t = 0` during `reveal`—before Superfreeze, swings, projectiles, or dragon summons—and CPU turns starting while the previous Strike was still animating. `drainPendingFx()` (`game/ui.js`) only deferred `HitParticleEngine.triggerFromFx()` when `this.mode === 'strike_result'`, but default `pauseAfterStrike: false` transitions immediately to `awaiting_action` while `StrikePlaybackController.isPlaying()` is true. Similarly, `drainPendingFx()` fired `this._pendingAiCallback()` unconditionally when the FX queue drained.
+- **What We Learned to Do**:
+  - Gate `deferToStrikeTimeline` on `this.mode === 'strike_result' || StrikePlaybackController.isPlaying()` so `triggerFromFx` never double-fires or explodes early during live Strike playback.
+  - Gate `this._pendingAiCallback()` on `!StrikePlaybackController.isPlaying()` so the CPU never starts its next turn over an in-flight Strike animation.
+- **What to Avoid Next Time**:
+  - Never key animation deferral purely on `this.mode === 'strike_result'`; always check `StrikePlaybackController.isPlaying()`.
+
+### Pitfall 27: Disconnected Strike Clocks, Premature `Hit: Push` Knockback & Unfrozen Superfreeze VFX
+- **What Happened**:
+  1. `StrikePlaybackController` used hardcoded phase timeouts (`440–1360 ms`) disconnected from `StandeeStage`'s durations (~1.9× default smooth pacing), cutting off long attacks or stalling on idle frames.
+  2. Because `engine.js` runs `hooks.hit(ctx)` (`Push`, `Pull`, `Grasp` throw) *before* pushing the `hit` timeline snapshot, `step.p1Pos`/`p2Pos` already contain post-push spaces—sliding victims away before the attack or dragon breath landed.
+  3. `sfFrozen` in `tick()` paused `stepFighter()` during Superfreeze, yet `renderVfxLayer(dt, activeList)` kept advancing projectiles, summons, `stageVfx`, `Impact Frame`, and battle scars underneath the cut-in banner.
+  4. `fireContactOnce()` released `def.pendingHitMove` but not `att.pendingHitMove` (`hitSelfMove`), launching `pendingHitMove` didn't update `f.space = pm.targetSpace`, and `releaseAtSec <= 0` projectiles could skip emitting `OnStrikeCast`.
+- **What We Learned to Do**:
+  - Drive `StrikePlaybackController` step timing from `StandeeStage.estimateStepDurationMs(...)` (keeping `reducedHitStop` at `1.0×` and fallback timeouts when Standees are inactive).
+  - Defer `hit`-phase space transitions in `pendingHitMove` until `fireContactOnce()` completes (`readyAfterHitstop = true`) for both `def` and `att`, and sync `f.space = pm.targetSpace` on launch.
+  - Pass `sfFrozen ? 0 : dt` (plus `rawDt` for `superfreezeSeq`) into `renderVfxLayer`, tag newly spawned Ultra summons/VFX/projectiles with `waitForSuperfreeze`, and emit `OnStrikeCast` before the `if (!p.released)` check.
+- **What to Avoid Next Time**:
+  - Never assume `hit` timeline snapshots contain pre-push positions, and never pause only fighters during Superfreeze while letting VFX timers keep running.
+
+### Pitfall 28: Blind `reachBridge` Overshoot/Shortfall, `ga_weapon_slash` Tip Overshoot & Missing Body Clearance
+- **What Happened**:
+  1. Tyris's `tyris_strike_extend` (`1024×576` **Breakout Frame**) already projects `weaponTip` ~`187 px` forward, so adding blind `reachBridge` lunge plunged her blade past Ryu's back at Range 1–2, while Ryu's Range 3 `Spike` stopped short under the `210 px` cap.
+  2. `ga_weapon_slash` centered its `rx = 115..280 px` ellipse at `tipPt.x`, projecting the glowing slash arc far past Tyris's extended sword tip (past Ryu's back on hits and through Ryu on whiffs).
+  3. Switching to **Socket-Targeted Lunge** fixed reach, but short-socket + high-spine-lean moves (`Ryu Spike` at Range 3) overlapped torsos without a minimum body-clearance floor.
+- **What We Learned to Do**:
+  - Solve melee lunge from `StandeeRigMath.computeSocketForwardPx(...)` (`resolveStrikeSocketName`), clamp connected lunges with `minBodyClearance = Math.max(64, victimHalf * 1.65)` and pass `overshoot: 0` into `computeAsymmetricAttackCurve` (the default `+10%` overshoot otherwise pushes `peakLunge` right into torso overlap!), and enforce strict **Whiff Clearance** on `range` misses.
+  - Anchor `ga_weapon_slash`'s **leading edge** at `tipPt.x` (`cx = tipPt.x - v.facingSign * rx * 0.82`) with `rx` bounded by `v.width * 0.44`.
+- **What to Avoid Next Time**:
+  - Never center a slash ellipse directly on `weaponTip` with a full-width radius, and never omit a minimum torso-clearance floor when solving lunge from a short socket.
+
+### Pitfall 29: Stage Overlays Over Game-Over, False `STUNNED / SKIPPED` Pill & Spell Callout Labels
+- **What Happened**:
+  1. On `G.mode === 'game_over'`, `syncDomMetrics()` deactivated `fighters.p1`/`p2` without clearing `superfreezeSeq`, `impactFrameTimer`, `activeSummons`, `projectiles`, `stageVfx`, `afterimages`, `stageParticles`, or `dimmerAlpha`, letting lingering VFX render over the Game-Over screen.
+  2. `timelineBarHTML()` checked `tl.some(s => s.phase === 'stunned')` without verifying `s.actor === secondId`, falsely displaying `STUNNED / SKIPPED` for the slower attacker when the slower attacker stunned the faster attacker.
+  3. `HitParticleEngine.classifyHitTier()` labeled 5+ damage `tyris_magic_potion` and `tyris_flame_ward` hits `'HEAVY SLASH!!'`.
+- **What We Learned to Do**:
+  - Clear all transient stage overlays and dimmer state whenever `!isPlaying || !boardEl` in `syncDomMetrics()`.
+  - Filter `timelineBarHTML`'s stun check by `s.actor === secondId`, and classify `tyris_magic_potion` (`'ARCANE SURGE!!'`) and `tyris_flame_ward`/`tyris_ember_bolt` (`'FLAME IMPACT!!'`) separately from physical sword slashes.
+- **What to Avoid Next Time**:
+  - Never assume only `secondId` can have a `stunned` timeline step, and always wipe persistent stage VFX buffers on match end.
+
+### Pitfall 30: Inventing Generic VFX Instead of Auditing Source Footage & Washing Out Smoke/Props in `'lighter'` Mode
+- **What Happened**:
+  1. Initial *Golden Axe* Ultras relied on generic fighting-game flourishes (spinning floating axe rings on Gilius's `Thunderhead's Wrath`, a full-body vector/red dragon for Tyris's `Dragon's Breath`, defender-only lightning bolts, missing blue Magic Pots) instead of matching the 1989 Arcade reference footage (`0:00`–`1:37`).
+  2. Inside `stageVfx`'s `renderVfxLayer` loop, `globalCompositeOperation` defaults to `'lighter'`. Drawing opaque 1989 Arcade grey-white mushroom smoke crowns, lightning steam plumes, or painted blue Magic Pots without switching modes washed them out into blown-out translucent white blobs.
+- **What We Learned to Do**:
+  - Scrub canonical source footage timestamp-by-timestamp **before** coding Ultra choreography: identify shared cast motifs (raised-arm `spell_channel` pose + `Gauge`-count hovering blue Magic Pots), caster-vs-target targeting (Gilius channels lightning through himself), visual-scale escalation (`2G` volcano caldera vs. `3G` full-stage fissure), and exact iconic silhouettes (Arcade Lv6 colossal silver-grey dragon head entering from the caster's upper sky corner, replacing full-body red dragon + obsolete vector fallback).
+  - Explicitly isolate painted props (`drawGoldenAxeMagicPots`) and billowy Arcade smoke/steam clouds (`drawArcadeSmokePlume`) inside `c.save(); c.globalCompositeOperation = 'source-over'; ... c.restore();`, reserving `'lighter'` strictly for additive energy flares and pop flashes.
+- **What to Avoid Next Time**:
+  - Never improvise signature franchise Ultras without auditing the canonical source clip first, and never draw painted icons or opaque smoke clouds under an inherited `'lighter'` composite mode.
+
+### Pitfall 31: Assuming `image-generator` Writes Workspace PNGs & Re-Encoding Unrelated Standees
+- **What Happened**:
+  - The `image-generator` subagent always saves `.jpg` files inside the conversation artifact directory and has no shell/file-copy tools to write `.png` directly into `public/assets/standees/`.
+  - Running `node scripts/prematte-standees.mjs` with no filter re-encodes every `.webp` in `public/assets/standees/`, needlessly churning already-calibrated assets.
+- **What We Learned to Do**:
+  - Let `image-generator` return the artifact `.jpg` paths, copy them into `public/assets/standees/` (or `summons/`), and run `node scripts/prematte-standees.mjs --files "summons/tyris_dragon_head.jpg,axbattler_spell_channel.jpg,gilius_spell_channel.jpg" --out-json <scratch.json>` (it natively reads `.jpg`, converts to VP8X alpha-WebP, deletes the source `.jpg`, and outputs exact calibration JSON).
+  - Visually inspect every final matted `.webp` with `read_file` before entering `uvSockets` (`mouth`, `leadHand`, `weaponTip`, `head`), since raised-arm `spell_channel` poses put `headTopRatio` at the fingertips while the head sits lower (`h ≈ 0.70–0.79`).
+- **What to Avoid Next Time**:
+  - Never ask `image-generator` to save `.png` directly into repo paths, never run `prematte-standees.mjs` globally when only adding a few frames, and never assume `headTopRatio` equals the character's `head` socket on raised-arm cast frames.
+
+### Pitfall 32: Single-Fighter Preloads & Early-Return Summon Guards Suppressing Shared Cast VFX
+- **What Happened**:
+  1. `StandeeAssets.preloadForMatch()` originally preloaded `'tyris_magic_potion'` only when `k === 'tyris'`, so `axbattler` and `gilius` would miss the painted blue Magic Pot texture on their first Ultra cast unless preloaded for all three heroes.
+  2. In `ga_dragons_breath`, an early-return check (`if (hasPaintedDragonHead) { ... continue; }`) skips duplicate procedural breath rendering once the painted `Stage Summon` is loaded—putting `drawGoldenAxeMagicPots(c, v, t)` *after* that guard would silently suppress Tyris's 4 hovering blue Magic Pots.
+- **What We Learned to Do**:
+  - Preload shared **Stage Summons** (`'tyris_magic_potion'`) for every fighter key that references them in `preloadForMatch()` (and replace `'tyris_fire_dragon'` with `'tyris_dragon_head'` in `tyris`'s preload list).
+  - Always invoke shared cast-startup VFX (`drawGoldenAxeMagicPots(c, v, t)`) **before** any painted-summon early-return guard.
+- **What to Avoid Next Time**:
+  - Never gate a shared **Stage Summon** preload on its original owner's fighter key, and never place an early `continue` for a body summon above shared cast-startup overlays.
+
+### Pitfall 33: `npx.ps1` ExecutionPolicy Failure Masking `$LASTEXITCODE` in Windows PowerShell 5.1
+- **What Happened**:
+  - Running `npx tsx --test ...; $t = $LASTEXITCODE` in Windows PowerShell 5.1 failed to load `C:\Program Files\nodejs\npx.ps1` due to `PSSecurityException` (disabled script execution policy). Because PowerShell blocked the script before launching a native process, `$LASTEXITCODE` remained `0` from the preceding `node scripts/build-game.mjs` call, printing `TEST_EXIT=0` even though zero tests ran!
+- **What We Learned to Do**:
+  - Invoke local test binaries directly via `.\node_modules\.bin\tsx.cmd --test ...` (or `npx.cmd`) rather than `npx`.
+  - Check both `$?` and `$LASTEXITCODE` when chaining PowerShell commands so script-loading errors never pass silently with a stale exit code.
+- **What to Avoid Next Time**:
+  - Never call bare `npx` or trust `$LASTEXITCODE` alone in Windows PowerShell 5.1 after a `.ps1` shim invocation.
+
 ---
 
 ## 3. Quick Reference Checklist for Future Standee Additions
@@ -278,4 +360,12 @@ Turning static full-body standee illustrations (`ryu_standee.jpg`, `ken_standee.
 | **Set `dynamicLunge: false` on planted Caster spells (`isCaster: true`, `lungePx <= 0`)** and verify `computeDynamicLungeOffset` returns `<= 0`. | Relying on `lungePx: 0` when spreading from `attackBase` with `dynamicLunge: true`. |
 | **Wire every helper (`computeAsymmetricAttackCurve`, `shadowScale`, `sfFrozen`, `microTremorPx`, `cardStats`) live in `standee-stage.js` and enforce perpendicular minimum width on weapon ribbons.** | Leaving tested helpers uncalled ("dead wires") or assuming horizontal sword thrusts sweep tall quad ribbons. |
 | **Test `Engine` telemetry (`stunned`, `repositioned`, `wallSlammed`) with real `resolveStrikeSteps` runs** and recurse into `summons/` in asset tests. | Relying on `src.includes(...)` grep checks or flat `readdirSync` loops that fail on `public/assets/standees/summons/`. |
+| **Gate `drainPendingFx()` deferral & `_pendingAiCallback()` on `StrikePlaybackController.isPlaying()`** and drive step delays via `StandeeStage.estimateStepDurationMs()`. | Checking only `this.mode === 'strike_result'` (breaks under default `pauseAfterStrike: false`) or hardcoding phase timeouts. |
+| **Freeze `renderVfxLayer` (`sfFrozen ? 0 : dt`) during Superfreeze**, defer `hit`-phase knockback (`pendingHitMove` for both `att` and `def`, syncing `f.space`), and emit `OnStrikeCast` even when `releaseAtSec <= 0`. | Letting VFX/projectiles advance under the Superfreeze banner or sliding victims away before visual contact. |
+| **Use Socket-Targeted Lunge (`computeSocketForwardPx`) with a `minBodyClearance` floor**, enforce Whiff Clearance, and anchor `ga_weapon_slash` leading edge at `tipPt.x`. | Using blind `reachBridge` caps, centering huge slash arcs directly on `weaponTip`, or overlapping torsos on Range 3 `Spike`. |
+| **Clear stage overlays on `!isPlaying || !boardEl`**, check `s.actor === secondId` in `timelineBarHTML`, and label magical spells distinctly (`ARCANE SURGE!!`, `FLAME IMPACT!!`). | Leaving Superfreeze/VFX over Game-Over modals or showing `STUNNED / SKIPPED` on the wrong fighter. |
+| **Audit canonical source footage before coding franchise Ultras** and switch to `'source-over'` inside `c.save()`/`c.restore()` for painted props and billowy Arcade smoke/steam plumes. | Improvising non-canon flourishes (floating axe rings) or drawing opaque smoke/pots under `stageVfx`'s inherited `'lighter'` composite mode. |
+| **Copy `image-generator` `.jpg` outputs from the artifact dir, run `prematte-standees.mjs --files "..." --out-json ...`**, and visually inspect final `.webp`s to measure `uvSockets` (especially `head` below raised hands). | Asking `image-generator` to save repo `.png`s directly, running global `prematte-standees.mjs`, or assuming `headTopRatio` matches `uvSockets.head`. |
+| **Preload shared **Stage Summons** (`tyris_magic_potion`) for every consuming fighter key** and draw shared cast-startup VFX before any painted-summon early-return `continue`. | Preloading shared summons only under their original fighter or placing `if (hasPaintedSummon) continue` ahead of startup overlays. |
+| **Use `.\node_modules\.bin\tsx.cmd` (or `npx.cmd`) in Windows PowerShell 5.1** and verify `$?` alongside `$LASTEXITCODE`. | Calling bare `npx` (`npx.ps1`), where a `PSSecurityException` leaves a stale `$LASTEXITCODE = 0` from the previous native command. |
 

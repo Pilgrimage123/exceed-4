@@ -314,6 +314,19 @@ const FIGHTER_STANDEES = {
           head: { normX: 0.56, h: 0.89 },
         },
       },
+      spell_channel: {
+        src: '/assets/standees/axbattler_spell_channel.webp',
+        calibration: {"width":480,"height":640,"anchorXRatio":0.488,"footBottomRatio":0.9672,"headTopRatio":0.0359,"muzzleRel":{"dx":0.232,"h":0.56},"impactRel":{"dx":0.032,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.78, h: 0.89 },
+          rearHand: { normX: 0.32, h: 0.42 },
+          weaponTip: { normX: 0.05, h: 0.16 },
+          leadFoot: { normX: 0.76, h: 0.06 },
+          rearFoot: { normX: 0.25, h: 0.05 },
+          chest: { normX: 0.54, h: 0.66 },
+          head: { normX: 0.54, h: 0.79 },
+        },
+      },
     },
   },
   tyris: {
@@ -437,6 +450,19 @@ const FIGHTER_STANDEES = {
           rearFoot: { normX: 0.16, h: 0.06 },
           chest: { normX: 0.48, h: 0.63 },
           head: { normX: 0.53, h: 0.84 },
+        },
+      },
+      spell_channel: {
+        src: '/assets/standees/gilius_spell_channel.webp',
+        calibration: {"width":480,"height":640,"anchorXRatio":0.4464,"footBottomRatio":0.9672,"headTopRatio":0.0359,"muzzleRel":{"dx":0.2736,"h":0.56},"impactRel":{"dx":0.0736,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.77, h: 0.88 },
+          rearHand: { normX: 0.26, h: 0.37 },
+          weaponTip: { normX: 0.49, h: 0.25 },
+          leadFoot: { normX: 0.77, h: 0.07 },
+          rearFoot: { normX: 0.28, h: 0.06 },
+          chest: { normX: 0.50, h: 0.56 },
+          head: { normX: 0.52, h: 0.70 },
         },
       },
     },
@@ -856,14 +882,14 @@ function calibrateStandeeRgba(data, width, height, opts = {}) {
 }
 
 const STAGE_SUMMONS = {
-  tyris_fire_dragon: {
-    key: 'tyris_fire_dragon',
-    src: '/assets/standees/summons/tyris_fire_dragon.webp',
-    widthScale: 1.95,
-    uvSockets: { mouth: { normX: 0.71, h: 0.56 } },
-    calibration: {"width":1024,"height":576,"anchorXRatio":0.5068,"footBottomRatio":0.9566,"headTopRatio":0.0434,"muzzleRel":{"dx":0.2132,"h":0.56},"impactRel":{"dx":0.0132,"h":0.54}},
-    entryCurve: 'sky_descent',
-    holdWindow: [0.16, 0.74],
+  tyris_dragon_head: {
+    key: 'tyris_dragon_head',
+    src: '/assets/standees/summons/tyris_dragon_head.webp',
+    widthScale: 2.15,
+    uvSockets: { mouth: { normX: 0.74, h: 0.34 } },
+    calibration: {"width":1024,"height":576,"anchorXRatio":0.5576,"footBottomRatio":0.9549,"headTopRatio":0,"muzzleRel":{"dx":0.1624,"h":0.56},"impactRel":{"dx":-0.0376,"h":0.54}},
+    entryCurve: 'sky_corner_head',
+    holdWindow: [0.14, 0.78],
     dimmerTarget: 0.68,
     mirrorWithFacing: true,
   },
@@ -1267,8 +1293,11 @@ const StandeeAssets = (() => {
           }
         }
       }
+      if (k === 'axbattler' || k === 'gilius') {
+        ensureSummonLoaded('tyris_magic_potion');
+      }
       if (k === 'tyris') {
-        ensureSummonLoaded('tyris_fire_dragon');
+        ensureSummonLoaded('tyris_dragon_head');
         ensureSummonLoaded('tyris_red_dragon_mount');
         ensureSummonLoaded('tyris_magic_potion');
       }
@@ -1765,6 +1794,23 @@ const StandeeRigMath = (() => {
     return p;
   }
 
+  // Computes how far forward (in px) an attacking Standee Socket extends past anchorXRatio
+  // on the specified Action Frame, enabling Socket-Targeted Lunge contact solving.
+  function computeSocketForwardPx(characterKey, frameKey, socketName, standeeHeight, fallbackAspect = 896 / 1200) {
+    const sz = resolveFrameRenderSize(characterKey, frameKey, standeeHeight, fallbackAspect);
+    const fSpec = (typeof getStandeeFrameSpec === 'function') ? getStandeeFrameSpec(characterKey, frameKey) : null;
+    const cal = (fSpec && fSpec.calibration) ? fSpec.calibration : null;
+    const anchorRatio = (cal && typeof cal.anchorXRatio === 'number') ? cal.anchorXRatio : 0.5;
+    const uvSockets = fSpec && fSpec.uvSockets ? fSpec.uvSockets : null;
+    const sock = (uvSockets && socketName && uvSockets[socketName])
+      ? uvSockets[socketName]
+      : (uvSockets && (uvSockets.weaponTip || uvSockets.leadFoot || uvSockets.leadHand));
+    if (sock && typeof sock.normX === 'number') {
+      return Math.max(16, (sock.normX - anchorRatio) * sz.width);
+    }
+    return Math.max(16, sz.width * 0.34);
+  }
+
   // Dynamic "Lunge-and-Return" root motion envelope for variable-range melee attacks.
   // Given distanceToTargetPx > 0, computes the forward lunge translation so the fighter's
   // attacking limb closes the physical gap across Range 1..3 during Startup->Active,
@@ -1781,7 +1827,12 @@ const StandeeRigMath = (() => {
     if (!isProjectile && slideReach && slideReach.enabled) {
       const fighterW = Math.max(84, slideReach.fighterWidthPx || 148);
       const clearanceRatio = slideReach.clearanceRatio != null ? slideReach.clearanceRatio : 0.58;
-      const clearancePx = Math.max(62, fighterW * clearanceRatio);
+      const hasSockFwd = slideReach.socketForwardPx != null && Number.isFinite(Number(slideReach.socketForwardPx));
+      const sockFwd = hasSockFwd ? Math.max(16, Number(slideReach.socketForwardPx)) : 0;
+      const victimHalf = Math.max(24, Number(slideReach.victimHalfBodyPx) || 42);
+      const clearancePx = hasSockFwd
+        ? Math.max(54, sockFwd + 14)
+        : Math.max(62, fighterW * clearanceRatio);
       const spacePx = Math.max(76, slideReach.spaceWidthPx || 145);
       const maxContactPx = Math.max(520, spacePx * 3.45);
       let peakLunge = Math.max(0, base);
@@ -1789,10 +1840,18 @@ const StandeeRigMath = (() => {
         const contactGap = Math.max(0, distanceToTargetPx - clearancePx);
         if (isWhiff) {
           const whiffMaxSpaces = slideReach.whiffMaxSpaces != null ? slideReach.whiffMaxSpaces : 2.55;
-          const safeShortGap = Math.max(0, distanceToTargetPx - fighterW * 0.92);
-          peakLunge = Math.max(peakLunge, Math.min(safeShortGap, spacePx * whiffMaxSpaces));
+          if (hasSockFwd) {
+            const whiffMargin = Math.max(22, Number(slideReach.whiffMarginPx) || 26);
+            const safeShortGap = Math.max(0, distanceToTargetPx - victimHalf - whiffMargin - sockFwd);
+            peakLunge = Math.min(safeShortGap, spacePx * whiffMaxSpaces);
+          } else {
+            const safeShortGap = Math.max(0, distanceToTargetPx - fighterW * 0.92);
+            peakLunge = Math.max(peakLunge, Math.min(safeShortGap, spacePx * whiffMaxSpaces));
+          }
         } else {
-          peakLunge = Math.max(peakLunge, Math.min(maxContactPx, contactGap));
+          peakLunge = hasSockFwd
+            ? Math.min(maxContactPx, contactGap)
+            : Math.max(peakLunge, Math.min(maxContactPx, contactGap));
         }
       }
       const peakU = clamp(slideReach.peakU != null ? slideReach.peakU : 0.18, 0.08, 0.40);
@@ -1815,13 +1874,36 @@ const StandeeRigMath = (() => {
 
     let peakLunge = base;
     if (!isProjectile && distanceToTargetPx > 0) {
-      const contactGap = Math.max(0, distanceToTargetPx - 64);
-      const reachBridge = isWhiff ? Math.min(86, contactGap * 0.45) : Math.min(210, contactGap * 0.76);
-      peakLunge = Math.max(base, base * 0.55 + reachBridge);
+      if (curveOpts && curveOpts.socketForwardPx != null && Number.isFinite(Number(curveOpts.socketForwardPx))) {
+        const sockFwd = Math.max(12, Number(curveOpts.socketForwardPx) || 40);
+        const victimHalf = Math.max(24, Number(curveOpts.victimHalfBodyPx) || 42);
+        const spacePx = Math.max(76, Number(curveOpts.spaceWidthPx) || 140);
+        const maxContactPx = Math.max(540, spacePx * 3.6);
+        if (isWhiff) {
+          const whiffMargin = Math.max(22, Number(curveOpts.whiffMarginPx) || 26);
+          const safeMaxLunge = Math.max(0, distanceToTargetPx - victimHalf - whiffMargin - sockFwd);
+          peakLunge = Math.min(safeMaxLunge, Math.max(base, spacePx * 1.15));
+        } else {
+          const desiredPenetration = Math.min(26, victimHalf * 0.45);
+          const minBodyClearance = Math.max(64, victimHalf * 1.65);
+          const maxNonOverlapLunge = Math.max(0, distanceToTargetPx - minBodyClearance);
+          const requiredLunge = Math.min(distanceToTargetPx - sockFwd - desiredPenetration, maxNonOverlapLunge);
+          if (requiredLunge <= 0) {
+            peakLunge = Math.max(0, Math.min(8, distanceToTargetPx - sockFwd + 12));
+          } else {
+            peakLunge = Math.min(maxContactPx, requiredLunge);
+          }
+        }
+      } else {
+        const contactGap = Math.max(0, distanceToTargetPx - 64);
+        const reachBridge = isWhiff ? Math.min(86, contactGap * 0.45) : Math.min(210, contactGap * 0.76);
+        peakLunge = Math.max(base, base * 0.55 + reachBridge);
+      }
     }
     // Asymmetric 4-beat fighting-game timing curve (slow-coil -> exponential snap -> hold -> overshoot settle)
     if (!isProjectile && base > 0) {
-      return peakLunge * computeAsymmetricAttackCurve(t, curveOpts);
+      const hasSocketTarget = !!(curveOpts && curveOpts.socketForwardPx != null && Number.isFinite(Number(curveOpts.socketForwardPx)));
+      return peakLunge * computeAsymmetricAttackCurve(t, hasSocketTarget ? { ...curveOpts, overshoot: 0 } : curveOpts);
     }
     if (t < 0.24) {
       return peakLunge * quinticEase(t / 0.24);
@@ -1907,6 +1989,7 @@ const StandeeRigMath = (() => {
     stepVerletStrip,
     resolveFrameRenderSize,
     resolveFrameRenderWidth,
+    computeSocketForwardPx,
     computeDynamicLungeOffset,
     computeIkReachPx,
     computeClipEnvelope,
@@ -1916,6 +1999,46 @@ const StandeeRigMath = (() => {
 
 function resolveActiveFrameKey(choreo, u = 0) {
   return StandeeRigMath.resolveActiveFrameKey(choreo, u);
+}
+
+// Resolves which anatomical/weapon Standee Socket makes contact with the opponent for a given move.
+function resolveStrikeSocketName(characterKey, cardKey) {
+  const charKey = String(characterKey || '');
+  const cKey = String(cardKey || '').replace(/^gg_/, '');
+  if (charKey === 'tyris') {
+    if (cKey === 'grasp') return 'leadHand';
+    return 'weaponTip';
+  }
+  if (charKey === 'axbattler' || charKey === 'gilius' || charKey === 'deathadder') {
+    if (cKey === 'grasp') return 'leadHand';
+    return 'weaponTip';
+  }
+  if (charKey === 'ryu' || charKey === 'ken') {
+    if (
+      cKey === 'sweep' ||
+      cKey === 'spike' ||
+      cKey === 'donkey_kick' ||
+      cKey === 'axe_kick' ||
+      cKey === 'tatsumaki_ryu' ||
+      cKey === 'tatsumaki_ken' ||
+      cKey === 'guren_senpukyaku' ||
+      cKey === 'dive'
+    ) {
+      return 'leadFoot';
+    }
+    return 'leadHand';
+  }
+  if (
+    cKey === 'sweep' ||
+    cKey === 'dive' ||
+    cKey === 'spike' ||
+    cKey === 'cannon_spike' ||
+    cKey === 'dive_kick' ||
+    cKey === 'razors_edge_slicer'
+  ) {
+    return 'leadFoot';
+  }
+  return 'leadHand';
 }
 
 // ============================================================
@@ -1940,34 +2063,51 @@ function applyStatKeywordModifiers(choreo, ctx = {}) {
   const isAtk = choreo.phase === 'hit_attack' || choreo.phase === 'reveal';
   if (!isAtk && choreo.phase !== 'cleanup' && choreo.phase !== 'hit_defend') return choreo;
 
-  if (stats && choreo.phase === 'hit_attack') {
-    const spd = Number(stats.spd);
-    if (Number.isFinite(spd)) {
-      if (spd >= 6) {
-        choreo.speedBand = 'fast';
-        if (choreo.hitstopTriggerU == null) choreo.hitstopTriggerU = 0.09;
-        choreo.microTremorPx = 0;
-      } else if (spd <= 2) {
-        choreo.speedBand = 'heavy';
-        if (choreo.hitstopTriggerU == null) choreo.hitstopTriggerU = 0.24;
-        choreo.microTremorPx = reduced ? 0 : 1.8;
-      } else {
-        choreo.speedBand = 'mid';
-        if (choreo.hitstopTriggerU == null) choreo.hitstopTriggerU = 0.16;
-        choreo.microTremorPx = reduced ? 0 : 0.6;
+  if (choreo.phase === 'hit_attack' || (choreo.phase === 'range' && choreo.clipMode === 'whiff_3clip')) {
+    choreo.strikeSocket = choreo.strikeSocket || resolveStrikeSocketName(choreo.characterKey, choreo.cardKey);
+  }
+
+  if (choreo.phase === 'hit_attack') {
+    const cKeyNorm = String(choreo.cardKey || '').replace(/^gg_/, '');
+    if (choreo.isCaster && !choreo.projectile && choreo.contactTriggerU == null) {
+      if (cKeyNorm === 'tyris_dragons_breath') choreo.contactTriggerU = 0.28;
+      else if (cKeyNorm === 'tyris_fire_pillars') choreo.contactTriggerU = 0.22;
+      else if (cKeyNorm === 'tyris_flame_ward') choreo.contactTriggerU = 0.26;
+      else if (cKeyNorm === 'tyris_magic_potion') choreo.contactTriggerU = 0.26;
+      else choreo.contactTriggerU = 0.24;
+    }
+    if (stats) {
+      const spd = Number(stats.spd);
+      if (Number.isFinite(spd)) {
+        if (spd >= 6) {
+          choreo.speedBand = 'fast';
+          if (choreo.hitstopTriggerU == null) choreo.hitstopTriggerU = 0.11;
+          choreo.microTremorPx = 0;
+        } else if (spd <= 2) {
+          choreo.speedBand = 'heavy';
+          if (choreo.hitstopTriggerU == null) choreo.hitstopTriggerU = 0.24;
+          choreo.microTremorPx = reduced ? 0 : 1.8;
+        } else {
+          choreo.speedBand = 'mid';
+          if (choreo.hitstopTriggerU == null) choreo.hitstopTriggerU = 0.17;
+          choreo.microTremorPx = reduced ? 0 : 0.6;
+        }
       }
+      const maxRange = Array.isArray(stats.range) ? Number(stats.range[1]) : Number(stats.range);
+      if (Number.isFinite(maxRange) && maxRange >= 4 && !choreo.slideReach && (choreo.isCaster || !!choreo.projectile) && (choreo.lungePx || 0) > 20) {
+        choreo.lungePx = 18;
+      }
+      if (stats.ignoreArmor) choreo.keywordIgnoreArmor = true;
+      if (stats.ignoreGuard) choreo.keywordIgnoreGuard = true;
+      if (stats.movementImmune) {
+        choreo.movementImmune = true;
+        if (!choreo.vfx) choreo.vfx = { type: 'anchor_root_sparks', color: '#cbd5e1', accent: '#ffffff' };
+      }
+      if (stats.gainAdvantage) choreo.keywordGainAdvantage = true;
     }
-    const maxRange = Array.isArray(stats.range) ? Number(stats.range[1]) : Number(stats.range);
-    if (Number.isFinite(maxRange) && maxRange >= 4 && !choreo.slideReach && (choreo.lungePx || 0) > 20) {
-      choreo.lungePx = 18;
+    if (choreo.hitstopTriggerU == null) {
+      choreo.hitstopTriggerU = 0.17;
     }
-    if (stats.ignoreArmor) choreo.keywordIgnoreArmor = true;
-    if (stats.ignoreGuard) choreo.keywordIgnoreGuard = true;
-    if (stats.movementImmune) {
-      choreo.movementImmune = true;
-      if (!choreo.vfx) choreo.vfx = { type: 'anchor_root_sparks', color: '#cbd5e1', accent: '#ffffff' };
-    }
-    if (stats.gainAdvantage) choreo.keywordGainAdvantage = true;
   }
 
   if (choreo.phase === 'hit_defend') {
@@ -2145,6 +2285,14 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
           poseKind: isTyris
             ? 'tyris_amazon_backvault'
             : (isAx ? 'ax_barbarian_backstep' : (isGilius ? 'gilius_iron_stepback' : 'deathadder_tyrant_stepback')),
+          frameKey: isTyris ? 'recoil_guard' : 'idle',
+          frameSequence: isTyris
+            ? [
+              { at: 0.0, frameKey: 'coil_low' },
+              { at: 0.14, frameKey: 'recoil_guard' },
+              { at: 0.86, frameKey: 'idle' },
+            ]
+            : null,
           durationSec: agileBack ? 0.42 : 0.40,
           hopHeight: agileBack ? 38 : (isAx ? 22 : (isGilius ? 10 : 8)),
           airWindow: [0.12, 0.86],
@@ -2386,6 +2534,13 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
       ...base,
       track: 1,
       poseKind,
+      frameKey: isTyris ? 'spell_channel' : 'idle',
+      frameSequence: isTyris
+        ? [
+          { at: 0.0, frameKey: 'spell_channel' },
+          { at: 0.84, frameKey: 'idle' },
+        ]
+        : null,
       durationSec: 0.44,
       pelvis: { dx: 0, dy: 6, rotRad: -0.03, scaleX: isHeavyBoost ? 1.10 : 1.05 },
       waist: { dx: 4, dy: 3, rotRad: -0.08, scaleX: isHeavyBoost ? 1.14 : 1.08 },
@@ -2528,17 +2683,28 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
       };
     }
 
+    const isTyrisSpellReveal = isTyris && (
+      cKey === 'tyris_ember_bolt' ||
+      cKey === 'tyris_flame_ward' ||
+      cKey === 'tyris_magic_potion' ||
+      cKey === 'tyris_fire_pillars' ||
+      cKey === 'tyris_dragons_breath'
+    );
+    const tyrisRevealFrame = isTyris
+      ? (isTyrisSpellReveal ? 'spell_channel' : (cKey === 'block' ? 'recoil_guard' : 'coil_low'))
+      : null;
+
     return {
       ...base,
       poseKind: fromWildSwing
         ? 'wild_swing_gamble'
         : (isZangiefIronWallCard ? 'zangief_iron_wall_lock' : (isZangief && criticalPaid ? 'zangief_red_armor_coil' : 'windup')),
-      frameKey: isRyuOrKenSweep ? 'sweep_windup' : (isRyuOrKenCross ? 'cross_windup' : 'idle'),
+      frameKey: isRyuOrKenSweep ? 'sweep_windup' : (isRyuOrKenCross ? 'cross_windup' : (tyrisRevealFrame || 'idle')),
       frameSequence: isRyuOrKenSweep
         ? [{ at: 0.0, frameKey: 'sweep_windup' }]
         : (isRyuOrKenCross
           ? [{ at: 0.0, frameKey: 'cross_windup' }]
-          : null),
+          : (tyrisRevealFrame ? [{ at: 0.0, frameKey: tyrisRevealFrame }] : null)),
       durationSec: 0.44,
       ironWallChains: isZangiefIronWallCard,
       pelvis: { dx: isFaster ? -5 : -3, dy: isRyuOrKenSweep ? 11 : (isFaster ? 9 : 6), rotRad: fromWildSwing ? 0.08 : -0.05, scaleX: isZangief ? 1.07 : 1.03 },
@@ -2768,6 +2934,8 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
         ...base,
         track: 0,
         poseKind: isDragonMount ? 'tyris_dragon_mount_rush' : 'tyris_saber_lunge',
+        frameKey: 'coil_low',
+        frameSequence: [{ at: 0.0, frameKey: 'coil_low' }],
         durationSec: 0.34,
         hopHeight: isDragonMount ? 42 : 16,
         airWindow: [0.06, 0.94],
@@ -2871,6 +3039,8 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
           ...base,
           track: 0,
           poseKind: isAx ? 'ax_broadsword_lunge' : (isTyris ? 'tyris_acrobatic_vault' : (isGilius ? 'gilius_axe_hop' : 'deathadder_crashing_slam_hop')),
+          frameKey: isTyris ? 'coil_low' : 'idle',
+          frameSequence: isTyris ? [{ at: 0.0, frameKey: 'coil_low' }] : null,
           durationSec: isDeathAdder ? 0.42 : (isTyris ? 0.32 : (isGilius ? 0.36 : 0.35)),
           hopHeight: isDeathAdder ? 30 : (isTyris ? 50 : (isGilius ? 26 : 36)),
           airWindow: [0.08, 0.90],
@@ -2970,6 +3140,8 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
           ...base,
           track: 0,
           poseKind: isAx ? 'ax_broadsword_charge' : (isTyris ? 'tyris_saber_dash' : (isGilius ? 'gilius_shoulder_rush' : 'deathadder_menacing_march')),
+          frameKey: isTyris ? 'coil_low' : 'idle',
+          frameSequence: isTyris ? [{ at: 0.0, frameKey: 'coil_low' }] : null,
           durationSec: isDeathAdder ? 0.38 : (isTyris ? 0.30 : 0.34),
           hopHeight: isDeathAdder ? 4 : (isGilius ? 8 : (isTyris ? 16 : 12)),
           airWindow: [0.10, 0.90],
@@ -3054,8 +3226,15 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
           ...base,
           clipMode: 'whiff_3clip',
           poseKind: isShockwave ? 'deathadder_shockwave_whiff' : 'tyris_ember_bolt_whiff',
+          ...(isShockwave ? {} : {
+            isCaster: true,
+            dynamicLunge: false,
+            frameKey: 'spell_channel',
+            frameSequence: [{ at: 0.0, frameKey: 'spell_channel' }, { at: 0.80, frameKey: 'idle' }],
+            torsoTorqueRad: -0.10,
+          }),
           durationSec: 0.58,
-          lungePx: isShockwave ? 20 : 14,
+          lungePx: isShockwave ? 20 : 0,
           pelvis: { dx: 8, dy: 6, rotRad: 0.08, scaleX: 1.06 },
           waist: { dx: 18, dy: 4, rotRad: 0.16, scaleX: 1.10 },
           head: { dx: 18, dy: 3, rotRad: 0.10, scaleX: 1 },
@@ -3161,8 +3340,35 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
         },
       };
     }
+    const isTyrisCasterWhiff = isTyris && (
+      cKey === 'tyris_flame_ward' ||
+      cKey === 'tyris_magic_potion' ||
+      cKey === 'tyris_fire_pillars' ||
+      cKey === 'tyris_dragons_breath'
+    );
+    if (isTyrisCasterWhiff) {
+      return {
+        ...base,
+        clipMode: 'whiff_3clip',
+        poseKind: 'tyris_spell_whiff',
+        isCaster: true,
+        frameKey: 'spell_channel',
+        frameSequence: [
+          { at: 0.0, frameKey: 'spell_channel' },
+          { at: 0.80, frameKey: 'idle' },
+        ],
+        durationSec: 0.56,
+        lungePx: 0,
+        pelvis: { dx: -2, dy: 4, rotRad: -0.04, scaleX: 1.04 },
+        waist: { dx: -2, dy: 0, rotRad: -0.08, scaleX: 1.06 },
+        head: { dx: 0, dy: -2, rotRad: -0.08, scaleX: 1 },
+        springPreset: { scaleX: 0.94, scaleY: 1.08, stiffness: 360, damping: 20 },
+        vfx: { type: 'whiff_dust', color: cKey === 'tyris_magic_potion' ? '#38bdf8' : '#fb923c' },
+      };
+    }
     const isRyuOrKenSweepWhiff = (isRyu || isKen) && cKey === 'sweep';
     const isRyuOrKenCrossWhiff = (isRyu || isKen) && cKey === 'cross';
+    const isTyrisMeleeWhiff = isTyris && !isProjectile;
     const sweepWhiffSlide = isRyuOrKenSweepWhiff
       ? {
         enabled: true,
@@ -3179,7 +3385,7 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
       ...base,
       clipMode: 'whiff_3clip',
       poseKind: 'whiff_overextend',
-      frameKey: isRyuOrKenSweepWhiff ? 'sweep_active' : (isRyuOrKenCrossWhiff ? 'cross_strike' : 'idle'),
+      frameKey: isRyuOrKenSweepWhiff ? 'sweep_active' : (isRyuOrKenCrossWhiff ? 'cross_strike' : (isTyrisMeleeWhiff ? 'strike_extend' : 'idle')),
       frameSequence: isRyuOrKenSweepWhiff
         ? (isKen
           ? [
@@ -3202,7 +3408,14 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
             { at: 0.62, frameKey: 'cross_windup' },
             { at: 0.86, frameKey: 'idle' },
           ]
-          : null),
+          : (isTyrisMeleeWhiff
+            ? [
+              { at: 0.0, frameKey: 'coil_low' },
+              { at: 0.16, frameKey: 'strike_extend' },
+              { at: 0.78, frameKey: 'idle' },
+            ]
+            : null)),
+      weaponTrail: isTyrisMeleeWhiff,
       durationSec: isRyuOrKenSweepWhiff ? (isKen ? 0.76 : 0.70) : (isRyuOrKenCrossWhiff ? 0.58 : 0.44),
       lungePx: isRyuOrKenSweepWhiff ? 44 : 38,
       dynamicLunge: true,
@@ -3261,17 +3474,23 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
 
     // --- AX BATTLER (Two-Handed Broadsword + Earth/Volcano Magic) ---
     if (cKey === 'ax_volcano_eruption') {
-      // ULTRA: Raises broadsword skyward as roaring molten volcanic geysers & lava boulders erupt across the arena
+      // ULTRA (2G — Arcade Lv4 volcano caster stance beneath 2 hovering blue Magic Pots)
       return {
         ...attackBase,
         poseKind: 'ax_volcano_eruption_cast',
-        durationSec: 0.92,
-        hopHeight: 16,
-        lungePx: 18,
-        pelvis: { dx: 6, dy: 6, rotRad: -0.06, scaleX: 1.12 },
-        waist: { dx: 12, dy: -4, rotRad: -0.16, scaleX: 1.16 },
-        head: { dx: 8, dy: -6, rotRad: -0.18, scaleX: 1.04 },
-        springPreset: { scaleX: 0.88, scaleY: 1.18, stiffness: 380, damping: 18 },
+        dynamicLunge: false,
+        frameKey: 'spell_channel',
+        frameSequence: [{ at: 0.0, frameKey: 'spell_channel' }, { at: 0.86, frameKey: 'idle' }],
+        impactZone: 'projectile',
+        isCaster: true,
+        torsoTorqueRad: -0.10,
+        durationSec: 0.96,
+        hopHeight: 8,
+        lungePx: -6,
+        pelvis: { dx: -2, dy: 2, rotRad: -0.05, scaleX: 1.04 },
+        waist: { dx: -2, dy: -2, rotRad: -0.09, scaleX: 1.08 },
+        head: { dx: 0, dy: -4, rotRad: -0.10, scaleX: 1.02 },
+        springPreset: { scaleX: 0.92, scaleY: 1.12, stiffness: 390, damping: 18 },
         flashWhiteMs: reduced ? 0 : 85,
         flashColorHex: '#f97316',
         afterimage: { count: 4, spacingMs: 24, alpha: 0.40, color: '#f97316' },
@@ -3281,8 +3500,9 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
           accent: '#fde047',
           isUltra: true,
           isExceeded,
+          magicPotCount: 2,
           reachPx: smearReach,
-          durationSec: 0.96,
+          durationSec: 0.98,
         },
         hitstopSec: hitstop,
         shake: reduced ? 'none' : 'ultra',
@@ -3290,18 +3510,23 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
     }
 
     if (cKey === 'ax_earthshaker') {
-      // ULTRA: Overhead two-handed broadsword ground-slam splitting the courtyard into glowing tectonic basalt spires
+      // ULTRA (3G — Escalated full-stage seismic cataclysm beneath 3 hovering blue Magic Pots)
       return {
         ...attackBase,
         poseKind: 'ax_earthshaker_slam',
-        durationSec: 0.96,
-        hopHeight: 34,
-        airWindow: [0.06, 0.56],
-        lungePx: 30,
-        pelvis: { dx: 14, dy: 12, rotRad: 0.14, scaleX: 1.20 },
-        waist: { dx: 26 + ikReach * 0.4, dy: 10, rotRad: 0.28, scaleX: 1.24 },
-        head: { dx: 24, dy: 10, rotRad: 0.20, scaleX: 1.04 },
-        springPreset: { scaleX: 1.26, scaleY: 0.76, stiffness: 360, damping: 16 },
+        dynamicLunge: false,
+        frameKey: 'spell_channel',
+        frameSequence: [{ at: 0.0, frameKey: 'spell_channel' }, { at: 0.86, frameKey: 'idle' }],
+        impactZone: 'projectile',
+        isCaster: true,
+        torsoTorqueRad: -0.12,
+        durationSec: 1.04,
+        hopHeight: 10,
+        lungePx: -6,
+        pelvis: { dx: -3, dy: 2, rotRad: -0.06, scaleX: 1.06 },
+        waist: { dx: -3, dy: -3, rotRad: -0.12, scaleX: 1.10 },
+        head: { dx: 0, dy: -5, rotRad: -0.14, scaleX: 1.04 },
+        springPreset: { scaleX: 0.90, scaleY: 1.15, stiffness: 380, damping: 17 },
         flashWhiteMs: reduced ? 0 : 90,
         flashColorHex: '#fbbf24',
         afterimage: { count: 5, spacingMs: 22, alpha: 0.44, color: '#f97316' },
@@ -3311,8 +3536,9 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
           accent: '#fde047',
           isUltra: true,
           isExceeded,
+          magicPotCount: 3,
           reachPx: smearReach,
-          durationSec: 0.98,
+          durationSec: 1.06,
         },
         hitstopSec: hitstop,
         shake: reduced ? 'none' : 'ultra',
@@ -3405,7 +3631,7 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
         torsoTorqueRad: -0.14,
         superfreeze: { cardName: 'FIRE PILLARS', accent: '#fde047' },
         battleScar: { kind: 'scorch', color: '#ff4d2e' },
-        durationSec: 0.90,
+        durationSec: 1.00,
         hopHeight: 8,
         lungePx: -6,
         pelvis: { dx: -2, dy: 2, rotRad: -0.06, scaleX: 1.04 },
@@ -3421,8 +3647,9 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
           accent: '#fde047',
           isUltra: true,
           isExceeded,
+          magicPotCount: 2,
           reachPx: smearReach,
-          durationSec: 0.96,
+          durationSec: 1.02,
         },
         hitstopSec: hitstop,
         shake: reduced ? 'none' : 'ultra',
@@ -3430,7 +3657,7 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
     }
 
     if (cKey === 'tyris_dragons_breath') {
-      // ULTRA (Caster stance: lungePx <= 0 + painted Great Fire Dragon Stage Summon)
+      // ULTRA (4G — Caster stance + colossal silver-grey Arcade Lv6 Dragon Head Stage Summon beneath 4 blue Magic Pots)
       return {
         ...attackBase,
         poseKind: 'tyris_dragons_breath_summon',
@@ -3440,7 +3667,7 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
         impactZone: 'projectile',
         isCaster: true,
         torsoTorqueRad: -0.16,
-        stageSummon: 'tyris_fire_dragon',
+        stageSummon: 'tyris_dragon_head',
         superfreeze: { cardName: "DRAGON'S BREATH", accent: '#fde047' },
         battleScar: { kind: 'scorch', color: '#ff3b1f' },
         durationSec: 1.02,
@@ -3460,6 +3687,7 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
           accent: '#fde047',
           isUltra: true,
           isExceeded,
+          magicPotCount: 4,
           reachPx: smearReach,
           durationSec: 1.05,
         },
@@ -3587,17 +3815,23 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
 
     // --- GILIUS THUNDERHEAD (Double-Headed Battle-Axe + Armored Counter + Thunder Magic) ---
     if (cKey === 'gilius_thunder_bolt') {
-      // ULTRA: Raises battle-axe skyward calling down a blinding forked cyan-white thunderbolt straight onto the target
+      // ULTRA (1G — Arcade Lv1/Lv2 self-channeled lightning + target steam plume beneath 1 hovering blue Magic Pot)
       return {
         ...attackBase,
         poseKind: 'gilius_thunder_bolt_call',
-        durationSec: 0.88,
-        hopHeight: 12,
-        lungePx: 16,
-        pelvis: { dx: 6, dy: 6, rotRad: -0.05, scaleX: 1.14 },
-        waist: { dx: 12, dy: -2, rotRad: -0.14, scaleX: 1.18 },
-        head: { dx: 8, dy: -4, rotRad: -0.16, scaleX: 1.04 },
-        springPreset: { scaleX: 1.16, scaleY: 0.88, stiffness: 380, damping: 18 },
+        dynamicLunge: false,
+        frameKey: 'spell_channel',
+        frameSequence: [{ at: 0.0, frameKey: 'spell_channel' }, { at: 0.86, frameKey: 'idle' }],
+        impactZone: 'projectile',
+        isCaster: true,
+        torsoTorqueRad: -0.10,
+        durationSec: 0.92,
+        hopHeight: 8,
+        lungePx: -6,
+        pelvis: { dx: -2, dy: 2, rotRad: -0.04, scaleX: 1.06 },
+        waist: { dx: -2, dy: -2, rotRad: -0.08, scaleX: 1.10 },
+        head: { dx: 0, dy: -4, rotRad: -0.10, scaleX: 1.04 },
+        springPreset: { scaleX: 1.04, scaleY: 0.98, stiffness: 390, damping: 18 },
         flashWhiteMs: reduced ? 0 : 90,
         flashColorHex: '#38bdf8',
         afterimage: { count: 4, spacingMs: 22, alpha: 0.42, color: '#38bdf8' },
@@ -3607,8 +3841,9 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
           accent: '#ffffff',
           isUltra: true,
           isExceeded,
+          magicPotCount: 1,
           reachPx: smearReach,
-          durationSec: 0.92,
+          durationSec: 0.96,
         },
         hitstopSec: hitstop,
         shake: reduced ? 'none' : 'ultra',
@@ -3616,21 +3851,23 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
     }
 
     if (cKey === 'gilius_thunderheads_wrath') {
-      // ULTRA: Raging dwarven thunderstorm barrage + electrified double-axe whirlwind smash
+      // ULTRA (2G — Arcade Lv3 3-bolt full-arena forked lightning cage beneath 2 hovering blue Magic Pots)
       return {
         ...attackBase,
         poseKind: 'gilius_thunderheads_wrath_storm',
-        durationSec: 0.98,
-        hopHeight: 28,
-        airWindow: [0.08, 0.72],
-        lungePx: 28,
-        wholeSpinRad: reduced ? 0 : Math.PI * 2,
-        spinPlane: 'horizontal_flare',
-        spinWindow: [0.10, 0.64],
-        pelvis: { dx: 12, dy: 6, rotRad: 0.10, scaleX: 1.20 },
-        waist: { dx: 24 + ikReach * 0.4, dy: 4, rotRad: 0.22, scaleX: 1.26 },
-        head: { dx: 20, dy: 4, rotRad: 0.16, scaleX: 1.06 },
-        springPreset: { scaleX: 1.24, scaleY: 0.78, stiffness: 370, damping: 16 },
+        dynamicLunge: false,
+        frameKey: 'spell_channel',
+        frameSequence: [{ at: 0.0, frameKey: 'spell_channel' }, { at: 0.88, frameKey: 'idle' }],
+        impactZone: 'projectile',
+        isCaster: true,
+        torsoTorqueRad: -0.12,
+        durationSec: 1.04,
+        hopHeight: 10,
+        lungePx: -6,
+        pelvis: { dx: -3, dy: 2, rotRad: -0.05, scaleX: 1.08 },
+        waist: { dx: -3, dy: -3, rotRad: -0.10, scaleX: 1.12 },
+        head: { dx: 0, dy: -5, rotRad: -0.12, scaleX: 1.04 },
+        springPreset: { scaleX: 0.94, scaleY: 1.10, stiffness: 380, damping: 17 },
         flashWhiteMs: reduced ? 0 : 95,
         flashColorHex: '#e0f2fe',
         afterimage: { count: 5, spacingMs: 20, alpha: 0.46, color: '#38bdf8' },
@@ -3640,8 +3877,9 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
           accent: '#e0f2fe',
           isUltra: true,
           isExceeded,
+          magicPotCount: 2,
           reachPx: smearReach,
-          durationSec: 1.02,
+          durationSec: 1.06,
         },
         hitstopSec: hitstop,
         shake: reduced ? 'none' : 'ultra',
@@ -4407,6 +4645,7 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
         dynamicLunge: false,
         ikReachPx: 8,
         poseKind: 'hadoken_cast',
+        torsoTorqueRad: 0.12,
         frameKey: hasHadokenFrames ? 'hadoken_cast' : 'idle',
         frameSequence: hasHadokenFrames
           ? [
@@ -4468,6 +4707,7 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
       return {
         ...attackBase,
         poseKind: 'shoryuken_rise',
+        torsoTorqueRad: isRyu ? (isUltra ? 0.22 : 0.18) : 0,
         impactZone: 'uppercut',
         superfreeze: ryuUltraSf,
         battleScar: ryuUltraScar,
@@ -4499,6 +4739,7 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
       return {
         ...attackBase,
         poseKind: 'tatsumaki_strike',
+        torsoTorqueRad: isRyu ? 0.14 : 0,
         durationSec: isGuren ? 0.5 : 0.4,
         hopHeight: isGuren ? 36 : (isKen ? 30 : 24),
         airWindow: [0.05, 0.92],
@@ -4646,6 +4887,7 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
       return {
         ...attackBase,
         poseKind: 'ryu_cr_hk_sweep',
+        torsoTorqueRad: 0.16,
         frameKey: 'sweep_active',
         frameSequence: [
           { at: 0.0, frameKey: 'sweep_windup' },
@@ -4763,11 +5005,13 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
       return {
         ...attackBase,
         poseKind: isKen ? 'ken_backfist_tag' : 'ryu_cr_mk_poke',
+        torsoTorqueRad: isRyu ? 0.14 : 0,
         frameKey: 'cross_strike',
         frameSequence: [
           { at: 0.0, frameKey: 'cross_windup' },
           { at: 0.15, frameKey: 'cross_strike' },
           { at: 0.76, frameKey: 'cross_windup' },
+          { at: 0.88, frameKey: 'idle' },
         ],
         hitstopTriggerU: 0.17,
         durationSec: isKen ? 0.58 : 0.56,
@@ -4844,6 +5088,9 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
           poseKind: isAx
             ? 'ax_hilt_check_toss'
             : (isTyris ? 'tyris_pommel_trip_throw' : (isGilius ? 'gilius_horned_tussle_throw' : 'deathadder_tyrant_collar_toss')),
+          frameKey: isTyris ? 'strike_extend' : 'idle',
+          frameSequence: isTyris ? [{ at: 0.0, frameKey: 'coil_low' }, { at: 0.14, frameKey: 'strike_extend' }, { at: 0.80, frameKey: 'idle' }] : null,
+          torsoTorqueRad: isTyris ? 0.16 : 0,
           durationSec: 0.40,
           hopHeight: isDeathAdder ? 12 : 6,
           lungePx: 28,
@@ -4859,6 +5106,7 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
       return {
         ...attackBase,
         poseKind: isKen ? 'ken_knee_throw' : 'ryu_seoi_nage',
+        torsoTorqueRad: isRyu ? 0.18 : 0,
         isThrowAttack: true,
         clearanceRatio: 0.32,
         durationSec: 0.36,
@@ -4942,6 +5190,7 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
       return {
         ...attackBase,
         poseKind: isKen ? 'thunder_kick_chop' : 'collarbone_breaker',
+        torsoTorqueRad: isRyu ? 0.14 : 0,
         durationSec: 0.34,
         hopHeight: isKen ? 16 : 6,
         lungePx: 26,
@@ -4997,6 +5246,10 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
           poseKind: isAx
             ? 'ax_leaping_broadsword_drop'
             : (isTyris ? 'tyris_leaping_longsword_dive' : (isGilius ? 'gilius_leaping_axe_drop' : 'deathadder_leaping_golden_cleave')),
+          frameKey: isTyris ? 'strike_extend' : 'idle',
+          frameSequence: isTyris ? [{ at: 0.0, frameKey: 'coil_low' }, { at: 0.14, frameKey: 'strike_extend' }, { at: 0.82, frameKey: 'idle' }] : null,
+          weaponTrail: isTyris,
+          torsoTorqueRad: isTyris ? 0.20 : 0,
           durationSec: 0.38,
           hopHeight: isTyris ? 34 : 24,
           lungePx: 30,
@@ -5019,6 +5272,7 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
       return {
         ...attackBase,
         poseKind: 'dive_impact',
+        torsoTorqueRad: isRyu ? 0.12 : 0,
         durationSec: 0.34,
         hopHeight: 20,
         lungePx: 28,
@@ -5102,6 +5356,7 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
       return {
         ...attackBase,
         poseKind: isKen ? 'ken_roundhouse' : 'ryu_side_kick',
+        torsoTorqueRad: isRyu ? 0.18 : 0,
         durationSec: 0.34,
         lungePx: 24,
         pelvis: { dx: 8 + ikReach * 0.5, dy: 2, rotRad: isKen ? 0.12 : -0.06, scaleX: 1.08 },
@@ -5156,6 +5411,10 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
           poseKind: isAx
             ? 'ax_broadsword_focus_counter'
             : (isTyris ? 'tyris_longsword_focus_riposte' : (isGilius ? 'gilius_iron_axe_counter' : 'deathadder_tyrant_focus_cleave')),
+          frameKey: isTyris ? 'strike_extend' : 'idle',
+          frameSequence: isTyris ? [{ at: 0.0, frameKey: 'coil_low' }, { at: 0.16, frameKey: 'strike_extend' }, { at: 0.84, frameKey: 'idle' }] : null,
+          weaponTrail: isTyris,
+          torsoTorqueRad: isTyris ? 0.22 : 0,
           durationSec: 0.42,
           lungePx: 28,
           pelvis: { dx: 10, dy: 8, rotRad: 0.08, scaleX: isDeathAdder || isGilius ? 1.16 : 1.10 },
@@ -5179,6 +5438,7 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
       return {
         ...attackBase,
         poseKind: isKen ? 'focus_backfist' : 'focus_palm',
+        torsoTorqueRad: isRyu ? 0.14 : 0,
         durationSec: 0.4,
         lungePx: 28,
         pelvis: { dx: 10, dy: 8, rotRad: 0.04, scaleX: 1.1 },
@@ -5195,6 +5455,7 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
       return {
         ...attackBase,
         poseKind: 'one_inch_punch',
+        torsoTorqueRad: 0.18,
         durationSec: 0.38,
         lungePx: 20,
         pelvis: { dx: 10, dy: 8, rotRad: 0.05, scaleX: 1.12 },
@@ -5211,6 +5472,7 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
       return {
         ...attackBase,
         poseKind: cKey,
+        torsoTorqueRad: isRyu ? 0.20 : 0,
         durationSec: 0.36,
         hopHeight: cKey === 'axe_kick' ? 18 : 10,
         lungePx: 28,
@@ -5258,6 +5520,7 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
           poseKind: isAx
             ? 'ax_broadsword_guard'
             : (isTyris ? 'tyris_longsword_parry' : (isGilius ? 'gilius_axe_iron_guard' : 'deathadder_golden_axe_guard')),
+          frameKey: isTyris ? 'recoil_guard' : 'idle',
           durationSec: 0.34,
           pelvis: { dx: -2, dy: 7, rotRad: -0.04, scaleX: isDeathAdder || isGilius ? 1.12 : 1.06 },
           waist: { dx: -4, dy: 6, rotRad: -0.07, scaleX: isDeathAdder || isGilius ? 1.16 : 1.08 },
@@ -5369,6 +5632,7 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
     return {
       ...base,
       track: 2,
+      frameKey: isTyris ? 'recoil_guard' : 'idle',
       poseKind: 'super_armor_grit',
       durationSec: 0.28,
       lungePx: armorAbsorbed ? 0 : -4,
@@ -5466,6 +5730,7 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
   if (phase === 'stunned') {
     return {
       ...base,
+      frameKey: isTyris ? 'recoil_guard' : 'idle',
       poseKind: 'stunned',
       durationSec: 0.48,
       lungePx: -16,

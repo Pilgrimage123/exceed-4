@@ -186,6 +186,22 @@ In *Exceed*, **Gauge → Exceed / Ultras** captures that exact *Golden Axe* asym
 | **Normal-Safe Passive (`Focus`/`Sweep`/`Dive` Safe)** | Yes ✅ | Yes ✅ | Yes ✅ | Yes ✅ |
 | **Lacking Archetype Covered** | `footsies` ✅ | `setup` ✅ | `counter` ✅ | `grappler` ✅ |
 
+### Arcade-Faithful Ultra Animation Choreography (`0:00`–`1:37` Reference)
+Modeled after the 1989 *Golden Axe* Arcade chapter of [`Golden Axe Series All Magic Attacks`](https://www.youtube.com/watch?v=Z5mgEOdZVRE) (`0:00`–`1:37`; Death Adder does not appear in that clip and remains unchanged):
+
+- **Shared Cast Startup (`axbattler`, `gilius`, `tyris`):**
+  - Crisp-cut into a raised-arm `spell_channel` **Action Frame** (`tyris_spell_channel.webp`, `axbattler_spell_channel.webp`, `gilius_spell_channel.webp` — all VFX-free per ADR-0023/0024).
+  - Preloaded `tyris_magic_potion.webp` hovers in a horizontal row above the caster's head matching each **Ultra**'s **Gauge** cost (`1`–`4` blue Magic Pots), rising during post-**Superfreeze** windup (`u = 0.00–0.28`) and popping in a cyan-white flash as the spell erupts.
+- **Ax Battler:**
+  - **`Volcano Eruption` (`2G`, 2 pots):** Arcade Lv4 caldera — bubbling yellow-gold magma ring, vertical red-orange-white central magma core pillar, symmetrical giant billowy grey-white mushroom smoke crown (`source-over`), and high-arcing jagged volcanic boulders.
+  - **`Earthshaker` (`3G`, 3 pots):** Escalated full-stage cataclysm — blazing magma floor fissure, 5 jagged basalt spires, dense Arcade Lv3–4 ground fireballs, multiple towering mushroom smoke plumes, raining boulders, and twin seismic rings.
+- **Tyris Flare:**
+  - **`Fire Pillars` (`2G`, 2 pots):** 4 tall conical spiraling crimson-orange-yellow fire pillars sweeping rapidly from Tyris across the arena floor (Arcade Lv2/Lv4 cadence), adding Arcade Lv3–4's faint translucent crimson winged dragon silhouette behind Tyris strictly when **Exceeded** (per **VFX Escalation Law**).
+  - **`Dragon's Breath` (`4G`, 4 pots):** Colossal painted silver-grey dragon head **Stage Summon** (`tyris_dragon_head.webp`, `entryCurve: 'sky_corner_head'`, calibrated `mouth` socket, zero baked-in fire) descending from the caster's upper sky corner and breathing a diagonal gold-orange-crimson fire torrent that curls upward into a huge ground fireball splash.
+- **Gilius Thunderhead:**
+  - **`Thunder Bolt` (`1G`, 1 pot):** Arcade Lv1/Lv2 fusion — vertical jagged cyan-white bolt channeling directly through Gilius in a crackling electric cage paired with a target strike erupting in thick billowy white ground steam plumes (`source-over`).
+  - **`Thunderhead's Wrath` (`2G`, 2 pots):** Arcade Lv3 3-bolt full-arena forked lightning cage (caster center + wide left/right flanking forked bolts) with massive billowy white ground steam plumes and shockwave rings (no non-arcade spinning axe rings).
+
 ### Future Engine Implementation Notes (Built on Existing Declarative Hooks)
 - **`game/engine.js`:**
   - **Ax Battler:** Add a lightweight `pushDrawCards: 1` check in `pushAway` (mirroring `pushPullBoostLifeLossTriggered`, once per Strike when `this._inStrike && amount > 0`) + `attackStatMods` (`range >= 2 && range <= 4` in Exceed) + `onExceed` (`pushAway(1)` + `draw(1)`).

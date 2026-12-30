@@ -99,6 +99,7 @@ function loadAudioSandbox(opts: { muted?: boolean; volume?: number; staticAssetR
       cues: {
         hadokenLaunch: (cardKey: string, boosted?: boolean) => boolean;
         shoryukenLaunch: (cardKey: string, boosted?: boolean) => boolean;
+        tyrisSpellLaunch: (cardKey: string, boosted?: boolean) => boolean;
       };
     },
     EventBus: sandbox.__EventBus as {
@@ -190,4 +191,67 @@ test('other fighters moves do not trigger Ryu or Ken MP3 clips', () => {
   EventBus.emit('OnStrikeHit', { playerId: 'p1', actor: 'p1', damage: 4, cardKey: 'gohadoken' });
   EventBus.emit('OnStrikeHit', { playerId: 'p1', actor: 'p1', damage: 4, cardKey: 'cross' });
   assert.equal(plays.length, 0);
+});
+
+test('metsu_shoryuken plays ryu_shoryuken.mp3 on hit, cast, and whiff with debouncing', () => {
+  let t = 1000;
+  const hitCtx = loadAudioSandbox({ volume: 0.78, now: () => t });
+  hitCtx.EventBus.emit('OnStrikeHit', { playerId: 'p1', actor: 'p1', damage: 6, cardKey: 'metsu_shoryuken' });
+  assert.equal(hitCtx.plays.length, 1);
+  assert.equal(hitCtx.plays[0].src, '/assets/audio/ryu_shoryuken.mp3');
+  assert.equal(hitCtx.plays[0].volume, 0.78);
+  t = 1100;
+  hitCtx.EventBus.emit('OnStrikeHit', { playerId: 'p1', actor: 'p1', damage: 6, cardKey: 'metsu_shoryuken' });
+  assert.equal(hitCtx.plays.length, 1, 'duplicate metsu_shoryuken within cooldown must be debounced');
+  t = 1500;
+  hitCtx.EventBus.emit('OnStrikeCast', { playerId: 'p1', actor: 'p1', cardKey: 'metsu_shoryuken' });
+  assert.equal(hitCtx.plays.length, 2);
+  assert.equal(hitCtx.plays[1].src, '/assets/audio/ryu_shoryuken.mp3');
+
+  const whiffCtx = loadAudioSandbox({ volume: 0.6 });
+  whiffCtx.EventBus.emit('OnStrikePhase', {
+    phase: 'range',
+    step: { phase: 'range', actor: 'p2', hitLanded: false, cardKey: 'metsu_shoryuken' },
+    strikeInfo: { sides: { p2: { cardKey: 'metsu_shoryuken' } } },
+  });
+  assert.equal(whiffCtx.plays.length, 1);
+  assert.equal(whiffCtx.plays[0].src, '/assets/audio/ryu_shoryuken.mp3');
+  assert.equal(whiffCtx.plays[0].volume, 0.6);
+});
+
+test('metsu_hadoken whiff triggers cleanly via OnStrikePhase without throwing', () => {
+  const { EventBus, plays } = loadAudioSandbox({ volume: 0.7 });
+  assert.doesNotThrow(() => {
+    EventBus.emit('OnStrikePhase', {
+      phase: 'range',
+      step: { phase: 'range', actor: 'p1', hitLanded: false, cardKey: 'metsu_hadoken' },
+      strikeInfo: { sides: { p1: { cardKey: 'metsu_hadoken' } } },
+    });
+  });
+  assert.equal(plays.length, 0, 'metsu_hadoken uses synth fallback without Ryu/Ken MP3 overrides');
+});
+
+test('Tyris spell and dragon cues fire procedurally without triggering Ryu/Ken MP3 clips', () => {
+  const tyrisCards = [
+    'tyris_ember_bolt',
+    'tyris_flame_ward',
+    'tyris_magic_potion',
+    'tyris_fire_pillars',
+    'tyris_dragons_breath',
+  ];
+  const { AudioManager, EventBus, plays } = loadAudioSandbox({ volume: 0.75 });
+  for (const cardKey of tyrisCards) {
+    assert.equal(AudioManager.cues.tyrisSpellLaunch(cardKey), true, `${cardKey} returns true from tyrisSpellLaunch`);
+    assert.doesNotThrow(() => {
+      EventBus.emit('OnStrikeCast', { playerId: 'p1', actor: 'p1', cardKey });
+      EventBus.emit('OnStrikeContact', { playerId: 'p1', actor: 'p1', damage: 5, cardKey });
+      EventBus.emit('OnStrikeHit', { playerId: 'p1', actor: 'p1', damage: 5, cardKey });
+      EventBus.emit('OnStrikePhase', {
+        phase: 'range',
+        step: { phase: 'range', actor: 'p1', hitLanded: false, cardKey },
+        strikeInfo: { sides: { p1: { cardKey } } },
+      });
+    });
+  }
+  assert.equal(plays.length, 0, 'Tyris procedural cues must not trigger Ryu/Ken MP3 clips');
 });

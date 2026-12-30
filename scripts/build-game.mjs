@@ -259,7 +259,7 @@ export function buildGame() {
     'standee-stage.js',
     'render.js',
     'fighter-preview.js',
-    'portrait-tester.js',
+    'standee-lab.js',
   ];
 
   const portraitRev = resolvePortraitAssetRev();

@@ -69,6 +69,94 @@ const StandeeStage = (() => {
   const stageParticles = []; // live physics particles for Hadoken/Metsu charge, flight, muzzle, and detonation
   const MAX_STAGE_PARTICLES = 420;
 
+  const COMBAT_TIME_SCALE = 1.9;
+  function getCombatTimeScale() {
+    return isReducedMotion() ? 1.0 : COMBAT_TIME_SCALE;
+  }
+
+  // Standee Lab host redirection, time control & diagnostic overlays
+  let labContext = null; // { scopeEl, getPlayers, zIndex }
+  let labTimeSpeed = 1;
+  let labPaused = false;
+  let labFps = 60;
+  const labOverlays = { sockets: false, guides: false, mesh: false };
+
+  function resetTransientStageState() {
+    superfreezeSeq = null;
+    superfreezeFiredThisStrike.p1 = false;
+    superfreezeFiredThisStrike.p2 = false;
+    impactFrameTimer = 0;
+    activeSummons.length = 0;
+    projectiles.length = 0;
+    stageVfx.length = 0;
+    afterimages.length = 0;
+    stageParticles.length = 0;
+    exceedSequence = null;
+    dimmerTarget = 0;
+    dimmerAlpha = 0;
+    cameraZoomCur = 0;
+    cameraZoomTarget = 0;
+    cameraTiltCur = 0;
+    cameraTiltTarget = 0;
+    cameraPanXCur = 0;
+    cameraPanXTarget = 0;
+    inStrikePlayback = false;
+    strikeSpaces = { p1: null, p2: null };
+    for (const pid of ['p1', 'p2']) {
+      const f = fighters[pid];
+      if (!f) continue;
+      f.choreo = null;
+      f.additiveChoreo = null;
+      f.initialized = false;
+      f.moving = false;
+      f.flipping = false;
+      f.pendingCast = null;
+      f.hitstopRemaining = 0;
+      f.shudderRemaining = 0;
+    }
+  }
+
+  function setLabContext(ctx) {
+    labContext = ctx || null;
+    resetTransientStageState();
+    clearBattleScars();
+    if (rootEl && rootEl.style) {
+      rootEl.style.zIndex = labContext ? String(labContext.zIndex || 1095) : '';
+    }
+    if (!labContext) {
+      labPaused = false;
+      labTimeSpeed = 1;
+      labOverlays.sockets = false;
+      labOverlays.guides = false;
+      labOverlays.mesh = false;
+    }
+    syncAfterRender();
+  }
+
+  function resetLabStage() {
+    resetTransientStageState();
+    clearBattleScars();
+    domMetricsDirty = true;
+    syncDomMetrics(true);
+  }
+
+  function setLabTimeControl(opts) {
+    if (!opts) return;
+    if (opts.speed != null && Number.isFinite(Number(opts.speed))) {
+      labTimeSpeed = Math.max(0.05, Math.min(4, Number(opts.speed)));
+    }
+    if (opts.paused != null) {
+      labPaused = !!opts.paused;
+    }
+  }
+
+  function setLabOverlays(opts) {
+    if (!opts) return;
+    if (opts.sockets != null) labOverlays.sockets = !!opts.sockets;
+    if (opts.guides != null) labOverlays.guides = !!opts.guides;
+    if (opts.mesh != null) labOverlays.mesh = !!opts.mesh;
+  }
+
   // 3-layer Finisher & Stage Summon state (strictly inside #standee-stage-root z-index 50)
   let superfreezeSeq = null; // { pid, charKey, cardName, accent, elapsed, duration, freezeRemaining }
   const superfreezeFiredThisStrike = { p1: false, p2: false };
@@ -145,6 +233,7 @@ const StandeeStage = (() => {
     if (typeof StandeeAssets !== 'undefined' && StandeeAssets.ensureSummonLoaded) {
       StandeeAssets.ensureSummonLoaded(summonKey);
     }
+    const scale = getCombatTimeScale();
     activeSummons.push({
       summonKey,
       spec,
@@ -156,7 +245,8 @@ const StandeeStage = (() => {
       height: att.height,
       facingSign: att.facingSign,
       elapsed: 0,
-      duration: Math.max(0.45, durationSec),
+      duration: Math.max(0.45, durationSec * scale),
+      waitForSuperfreeze: !!(superfreezeSeq && superfreezeSeq.freezeRemaining > 0 && !isReducedMotion()),
     });
   }
 
@@ -238,6 +328,10 @@ const StandeeStage = (() => {
       hitstopRemaining: 0,
       pendingHitstopSec: 0,
       hitstopTriggerU: 0.16,
+      pendingContact: null,
+      pendingCast: null,
+      pendingHitMove: null,
+      holdStunnedUntilBeat: false,
       flashRemaining: 0,
       flashDuration: 0.065,
       flashColorRgb: [1, 1, 1],
@@ -629,7 +723,7 @@ const StandeeStage = (() => {
     f.flipStartSign = f.facingSign;
     f.flipTargetSign = targetSign;
     f.flipElapsed = 0;
-    f.flipDuration = 0.13;
+    f.flipDuration = 0.13 * Math.min(1.6, getCombatTimeScale() * 0.85);
     f.flipHopHeight = hopHeight;
     f.flipping = true;
   }
@@ -643,7 +737,8 @@ const StandeeStage = (() => {
 
   function stepCameraEffects(dt) {
     if (typeof document === 'undefined') return;
-    const frameEl = document.querySelector('.arena-board-frame');
+    const queryRoot = (labContext && labContext.scopeEl) ? labContext.scopeEl : document;
+    const frameEl = queryRoot.querySelector('.arena-board-frame');
     if (!frameEl || !frameEl.style) return;
     if (isReducedMotion()) {
       if (cameraZoomCur !== 0 || cameraTiltCur !== 0 || cameraPanXCur !== 0) {
@@ -672,14 +767,16 @@ const StandeeStage = (() => {
   function startChoreography(f, choreo, opts = {}) {
     if (!choreo) return;
     const distPx = opts.distanceToTargetPx != null ? opts.distanceToTargetPx : 0;
+    const isIdlePose = choreo.phase === 'idle' || choreo.poseKind === 'idle' || choreo.poseKind === 'exceed_idle';
+    const timeScale = isIdlePose ? 1.0 : getCombatTimeScale();
     // Track 2 additive hit-flinch / super-armor grit layers on top of Track 1 windup
     if (choreo.track === 2 && f.choreo && f.choreo.track !== 2) {
       f.additiveChoreo = choreo;
       f.additiveElapsed = 0;
-      f.additiveDuration = Math.max(0.14, choreo.durationSec || 0.28);
+      f.additiveDuration = Math.max(0.14, (choreo.durationSec || 0.28) * timeScale);
     } else {
       f.choreo = choreo;
-      f.choreoDuration = Math.max(0.14, choreo.durationSec || 0.32);
+      f.choreoDuration = Math.max(0.14, (choreo.durationSec || 0.32) * timeScale);
       f.choreoElapsed = (choreo.holdAtU != null) ? (choreo.holdAtU * f.choreoDuration) : 0;
       f.choreoTargetDistPx = distPx;
       f.wildSwingHazard = !!choreo.wildSwingHazard;
@@ -699,11 +796,14 @@ const StandeeStage = (() => {
       );
     }
     if (choreo.hitstopSec > 0 && !isReducedMotion()) {
-      if (choreo.phase === 'hit_attack' && Array.isArray(choreo.frameSequence) && choreo.frameSequence.length > 0 && choreo.holdAtU == null) {
-        // Defer hitstop freeze until exact contact frame (hitstopTriggerU) so startup snaps forward
-        // cleanly and u advances strictly monotonically without rewinding backwards after hitstop!
+      if (choreo.phase === 'hit_attack' && !choreo.isCaster && !choreo.projectile && choreo.holdAtU == null) {
+        // Defer hitstop freeze until exact contact frame (hitstopTriggerU) for ALL melee attacks
+        // so startup snaps forward cleanly and u advances strictly monotonically without rewinding!
         f.pendingHitstopSec = choreo.hitstopSec;
-        f.hitstopTriggerU = choreo.hitstopTriggerU != null ? choreo.hitstopTriggerU : 0.16;
+        f.hitstopTriggerU = choreo.hitstopTriggerU != null ? choreo.hitstopTriggerU : 0.17;
+      } else if (choreo.phase === 'hit_attack' && Array.isArray(choreo.frameSequence) && choreo.frameSequence.length > 0 && choreo.holdAtU == null) {
+        f.pendingHitstopSec = choreo.hitstopSec;
+        f.hitstopTriggerU = choreo.hitstopTriggerU != null ? choreo.hitstopTriggerU : 0.17;
       } else if (choreo.phase === 'hit_defend' && choreo.holdAtU == null) {
         // Snap defender cleanly into peak recoil and freeze there, then continue monotonically forward
         f.pendingHitstopSec = 0;
@@ -730,7 +830,7 @@ const StandeeStage = (() => {
     }
     if (choreo.shudderHz > 0 && !isReducedMotion()) {
       f.shudderHz = choreo.shudderHz;
-      f.shudderRemaining = choreo.durationSec || 0.45;
+      f.shudderRemaining = (choreo.durationSec || 0.45) * timeScale;
     }
     if (choreo.cameraPunch > 0 || choreo.cameraTiltDeg) {
       triggerCameraEffect(choreo.cameraPunch || 0, choreo.cameraTiltDeg || 0, 0);
@@ -745,14 +845,17 @@ const StandeeStage = (() => {
       f.auraFlare = Math.max(f.auraFlare || 0, choreo.phase === 'reveal' ? 1.15 : 0.95);
     }
     if (choreo.ironWallChains && !isReducedMotion()) {
-      f.ironWallChainsTimer = Math.max(f.ironWallChainsTimer || 0, Math.max(0.72, (choreo.durationSec || 0.42) + 0.35));
+      f.ironWallChainsTimer = Math.max(f.ironWallChainsTimer || 0, Math.max(0.72, (choreo.durationSec || 0.42) * timeScale + 0.35));
     }
     if (choreo.cammyCrossUpHeelFlash && !isReducedMotion()) {
       f.cammyCrossUpFlashTimer = Math.max(f.cammyCrossUpFlashTimer || 0, 0.78);
     }
     f.desaturateAmount = choreo.desaturate || f.desaturateAmount || 0;
     if (choreo.afterimage && !isReducedMotion()) {
-      f.afterimageCfg = choreo.afterimage;
+      f.afterimageCfg = {
+        ...choreo.afterimage,
+        spacingMs: Math.round((choreo.afterimage.spacingMs || 28) * Math.max(1, timeScale * 0.85)),
+      };
       f.afterimageLeft = choreo.afterimage.count || 3;
       f.afterimageCooldown = 0;
     } else if (choreo.track !== 2) {
@@ -871,11 +974,12 @@ const StandeeStage = (() => {
     };
   }
 
-  function spawnProjectile(attPid, defPid, cardKey, choreo, onImpactCb = null) {
+  function spawnProjectile(attPid, defPid, cardKey, choreo, onImpactCb = null, castPayload = null) {
     const att = fighters[attPid];
     const def = fighters[defPid];
     if (!att || !att.active) return;
     const spec = choreo.projectile || {};
+    const timeScale = getCombatTimeScale();
     const castFrameKey = (att.charKey === 'ryu' || att.charKey === 'ken') ? 'hadoken_cast' : null;
     const isGroundWave = spec.style === 'ga_golden_shockwave';
     const isWeaponTipProj = spec.style === 'ga_ember_bolt' || spec.sourceSocket === 'weaponTip';
@@ -892,10 +996,10 @@ const StandeeStage = (() => {
     const whiffDist = Math.min(340, Math.max(150, travelDist * 0.72));
     const endX = spec.whiff ? (startX + att.facingSign * whiffDist) : defImpactX;
     const endY = spec.whiff ? startY : (isGroundWave ? defImpactY : (startY * 0.35 + defImpactY * 0.65));
-    const releaseAtSec = spec.releaseAtSec != null ? spec.releaseAtSec : 0;
-    const travelDuration = spec.travelDuration != null
+    const releaseAtSec = (spec.releaseAtSec != null ? spec.releaseAtSec : 0) * timeScale;
+    const travelDuration = (spec.travelDuration != null
       ? spec.travelDuration
-      : (spec.whiff ? 0.40 : (spec.style === 'metsu_denjin' ? 0.52 : 0.36));
+      : (spec.whiff ? 0.40 : (spec.style === 'metsu_denjin' ? 0.52 : 0.36))) * timeScale;
     const seed = Math.random() * 100 + stageClockSec;
 
     if (spec.style === 'metsu_denjin' && !isReducedMotion()) {
@@ -934,8 +1038,11 @@ const StandeeStage = (() => {
       duration: travelDuration,
       whiff: !!spec.whiff,
       released: releaseAtSec <= 0,
+      castEmitted: false,
+      castPayload: castPayload || null,
       impacted: false,
       onImpactCb: typeof onImpactCb === 'function' ? onImpactCb : null,
+      waitForSuperfreeze: !!(superfreezeSeq && superfreezeSeq.freezeRemaining > 0 && !isReducedMotion()),
       seed,
     });
   }
@@ -964,7 +1071,8 @@ const StandeeStage = (() => {
       vfxSpec.type === 'ken_hadoken_impact' ||
       vfxSpec.type === 'ryu_metsu_impact'
     );
-    const vfxDuration = vfxSpec.durationSec != null
+    const timeScale = getCombatTimeScale();
+    const baseVfxDuration = vfxSpec.durationSec != null
       ? vfxSpec.durationSec
       : (vfxSpec.type === 'ryu_metsu_muzzle'
         ? 0.92
@@ -978,10 +1086,16 @@ const StandeeStage = (() => {
                 ? 0.48
                 : (vfxSpec.isUltra
                   ? 0.68
-                  : (isSweepSlideVfx ? Math.max(0.62, (f.choreoDuration || 0.72) * 0.90) : 0.54)))))));
+                  : (isSweepSlideVfx ? Math.max(0.62, ((f.choreoDuration || (0.72 * timeScale)) / Math.max(1, timeScale)) * 0.90) : 0.54)))))));
+    const vfxDuration = baseVfxDuration * (isHadokenImpact ? Math.min(1.4, timeScale * 0.75) : timeScale);
     if (vfxSpec.isUltra && String(vfxSpec.type || '').startsWith('ga_') && !isReducedMotion()) {
       dimmerTarget = Math.max(dimmerTarget, 0.54);
     }
+    const isRevealChargeVfx = (
+      vfxSpec.type === 'ryu_metsu_charge' ||
+      vfxSpec.type === 'ryu_hadoken_charge' ||
+      vfxSpec.type === 'ken_hadoken_charge'
+    );
     stageVfx.push({
       type: vfxSpec.type,
       charKey: f.charKey,
@@ -990,12 +1104,14 @@ const StandeeStage = (() => {
       style: vfxSpec.style || null,
       isUltra: !!vfxSpec.isUltra,
       isExceeded: !!vfxSpec.isExceeded,
+      magicPotCount: vfxSpec.magicPotCount || 0,
       innateElemental: !!vfxSpec.innateElemental,
       visualIntensity: vfxSpec.visualIntensity != null ? vfxSpec.visualIntensity : (vfxSpec.isExceeded ? 1.0 : 0.45),
       criticalPaid: !!vfxSpec.criticalPaid,
       denjinCharged: !!vfxSpec.denjinCharged,
       blazeCharged: !!vfxSpec.blazeCharged,
-      releaseAtSec: vfxSpec.releaseAtSec || 0,
+      releaseAtSec: (vfxSpec.releaseAtSec || 0) * timeScale,
+      waitForSuperfreeze: !!(!isRevealChargeVfx && superfreezeSeq && superfreezeSeq.freezeRemaining > 0 && !isReducedMotion()),
       reachPx: vfxSpec.reachPx != null ? vfxSpec.reachPx : defaultReach,
       followPid: (
         isSweepSlideVfx ||
@@ -1722,7 +1838,7 @@ const StandeeStage = (() => {
       tint: hexToRgbNorm(tintHex || '#4de6d1'),
       tintHex: tintHex || '#4de6d1',
       elapsed: 0,
-      duration: 0.22,
+      duration: 0.22 * getCombatTimeScale(),
       knots: f.spineKnots.map(k => ({ ...k })),
       shearPx: StandeeRigMath.stepHorizontalVelocityShear(f.vx, 1),
       vx: f.vx,
@@ -1788,19 +1904,29 @@ const StandeeStage = (() => {
     }
     domMetricsDirty = false;
     lastDomSyncMs = now;
-    const isPlaying = typeof G !== 'undefined' && G && G.mode !== 'game_over' &&
-      (!document.body || !document.body.dataset || document.body.dataset.state === 'playing');
+    const queryRoot = (labContext && labContext.scopeEl) ? labContext.scopeEl : document;
+    const isPlaying = !!labContext || (typeof G !== 'undefined' && G && G.mode !== 'game_over' &&
+      (!document.body || !document.body.dataset || document.body.dataset.state === 'playing'));
 
-    const boardEl = document.querySelector('.arena-board-frame .board');
+    const boardEl = queryRoot.querySelector('.arena-board-frame .board');
     if (!isPlaying || !boardEl) {
       boardBounds = null;
       fighters.p1.active = false;
       fighters.p2.active = false;
+      superfreezeSeq = null;
+      impactFrameTimer = 0;
+      activeSummons.length = 0;
+      projectiles.length = 0;
+      stageVfx.length = 0;
+      afterimages.length = 0;
+      stageParticles.length = 0;
+      dimmerTarget = 0;
+      dimmerAlpha = 0;
       return;
     }
     boardBounds = boardEl.getBoundingClientRect();
 
-    const cells = document.querySelectorAll('.arena-board-frame .board .cell[data-space]');
+    const cells = queryRoot.querySelectorAll('.arena-board-frame .board .cell[data-space]');
     for (const c of cells) {
       const sp = Number(c.getAttribute('data-space'));
       if (!Number.isFinite(sp)) continue;
@@ -1815,12 +1941,20 @@ const StandeeStage = (() => {
       };
     }
 
-    const engine = G && G.engine;
-    const p1 = engine && engine.P ? engine.P('p1') : null;
-    const p2 = engine && engine.P ? engine.P('p2') : null;
+    let p1 = null;
+    let p2 = null;
+    if (labContext && typeof labContext.getPlayers === 'function') {
+      const lp = labContext.getPlayers();
+      p1 = lp && lp.p1 ? lp.p1 : null;
+      p2 = lp && lp.p2 ? lp.p2 : null;
+    } else {
+      const engine = (typeof G !== 'undefined' && G) ? G.engine : null;
+      p1 = engine && engine.P ? engine.P('p1') : null;
+      p2 = engine && engine.P ? engine.P('p2') : null;
+    }
 
     const seenPids = new Set();
-    const tokens = document.querySelectorAll('.arena-board-frame .token.has-standee[data-pid]');
+    const tokens = queryRoot.querySelectorAll('.arena-board-frame .token.has-standee[data-pid]');
     for (const tok of tokens) {
       const pid = tok.getAttribute('data-pid');
       const f = fighters[pid];
@@ -1977,11 +2111,11 @@ const StandeeStage = (() => {
         exceeded: f.exceeded,
         reducedHitStop: isReducedMotion(),
       });
-      f.moveDuration = choreo.durationSec || 0.32;
+      f.moveDuration = (choreo.durationSec || 0.32) * getCombatTimeScale();
       startChoreography(f, choreo);
       if (choreo.vfx) spawnStageVfx(f.pid, choreo.vfx);
     } else {
-      f.moveDuration = 0.32;
+      f.moveDuration = 0.32 * getCombatTimeScale();
     }
     f.moving = true;
 
@@ -2074,6 +2208,8 @@ const StandeeStage = (() => {
         if (swapped) stepSwapped = true;
 
         let anyMoving = false;
+        const moveScale = getCombatTimeScale();
+        let deferredAnyHitMove = false;
         for (const pid of ['p1', 'p2']) {
           const f = fighters[pid];
           if (!f || !f.active) continue;
@@ -2083,18 +2219,30 @@ const StandeeStage = (() => {
           const nextX = spaceToX(pid, curSpace, strikeSpaces.p1, strikeSpaces.p2);
           if (nextX != null && movedSpace) {
             const repKind = (step.repositioned && step.repositioned.targetId === pid) ? step.repositioned.kind : null;
-            f.startX = f.x;
-            f.targetX = nextX;
-            f.moveElapsed = 0;
-            f.moveDuration = repKind === 'throw' ? 0.42 : (step.phase === 'after' ? 0.38 : 0.32);
-            f.moving = true;
-            f.moveKind = repKind || (step.phase === 'after' ? 'retreat' : 'advance');
-            anyMoving = true;
+            if (step.phase === 'hit' && !isReducedMotion() && fighters[step.actor] && fighters[step.actor].active) {
+              // Defer Hit: Push / Pull / Throw knockback until Contact-Locked Impact + hitstop finishes
+              f.pendingHitMove = {
+                targetX: nextX,
+                moveDuration: (repKind === 'throw' ? 0.42 : 0.34) * moveScale,
+                moveKind: repKind || 'push',
+                targetSpace: curSpace,
+                readyAfterHitstop: false,
+              };
+              deferredAnyHitMove = true;
+            } else {
+              f.startX = f.x;
+              f.targetX = nextX;
+              f.moveElapsed = 0;
+              f.moveDuration = (repKind === 'throw' ? 0.42 : (step.phase === 'after' ? 0.38 : 0.32)) * moveScale;
+              f.moving = true;
+              f.moveKind = repKind || (step.phase === 'after' ? 'retreat' : 'advance');
+              anyMoving = true;
+            }
           }
         }
         // Only flip immediately when no fighter is actively translating across the opponent;
         // during cross-up motion, stepFighter flips BOTH fighters cleanly at the exact X-crossover midpoint!
-        if (!swapped || !anyMoving || isReducedMotion()) {
+        if (!deferredAnyHitMove && (!swapped || !anyMoving || isReducedMotion())) {
           for (const pid of ['p1', 'p2']) {
             const f = fighters[pid];
             if (!f || !f.active) continue;
@@ -2200,7 +2348,7 @@ const StandeeStage = (() => {
         // or actually moved spaces; otherwise let active Sweep / Strike follow-through finish fluently!
         if (attMovedOnAfter || (choreo && choreo.poseKind && choreo.poseKind !== 'recovery')) {
           if (att.moving && choreo && choreo.durationSec) {
-            att.moveDuration = Math.max(0.42, choreo.durationSec * 0.90);
+            att.moveDuration = Math.max(0.42 * getCombatTimeScale(), choreo.durationSec * getCombatTimeScale() * 0.90);
           }
           startChoreography(att, choreo);
           if (choreo.vfx) spawnStageVfx(actorId, choreo.vfx);
@@ -2219,6 +2367,15 @@ const StandeeStage = (() => {
             f.choreo = null;
             f.choreoElapsed = 0;
           }
+          f.holdStunnedUntilBeat = false;
+          if (f.pendingContact && !f.pendingContact.fired) {
+            f.pendingContact.fired = true;
+            f.pendingContact.fireFn();
+          }
+          f.pendingContact = null;
+          if (f.pendingHitMove) {
+            f.pendingHitMove.readyAfterHitstop = true;
+          }
           f.zPriority = 2;
           f.desaturateAmount = 0;
           f.wildSwingHazard = false;
@@ -2233,18 +2390,22 @@ const StandeeStage = (() => {
       const defId = payload.defenderId || (attId === 'p1' ? 'p2' : 'p1');
       const att = fighters[attId];
       const def = fighters[defId];
+      if (att && att.pendingContact && !att.pendingContact.fired) {
+        att.pendingContact.fired = true;
+        att.pendingContact.fireFn();
+        att.pendingContact = null;
+      }
       const si = (typeof G !== 'undefined' && G && G.engine) ? G.engine.lastStrikeInfo : null;
       const attSide = si && si.sides && si.sides[attId];
       const defSide = si && si.sides && si.sides[defId];
       const distSpaces = Math.max(1, Math.abs((strikeSpaces.p1 || (att ? att.space : 2)) - (strikeSpaces.p2 || (def ? def.space : 6))));
       const distPx = (att && def && att.active && def.active) ? Math.abs(def.x - att.x) : (distSpaces * 92);
+      const defStunned = payload.stunned !== undefined ? !!payload.stunned : !!payload.guardBroken;
 
-      let deferDefendUntilProjectile = false;
       const triggerDefendRecoil = () => {
         if (!def || !def.active) return;
         def.zPriority = 3;
         const attIz = (typeof inferImpactZone === 'function') ? inferImpactZone(attSide && attSide.cardKey) : 'mid';
-        const defStunned = payload.stunned !== undefined ? !!payload.stunned : !!payload.guardBroken;
         const defChoreo = resolveStandeeChoreography(def.charKey, defSide && defSide.cardKey, 'hit_defend', {
           damageDealt: payload.damage || 0,
           effectiveArmor: (payload.effectiveArmor != null) ? payload.effectiveArmor : (defSide && defSide.live ? (defSide.live.arm || 0) : 0),
@@ -2262,13 +2423,58 @@ const StandeeStage = (() => {
           reducedHitStop: isReducedMotion(),
         });
         def.hitstopDirX = (att && att.active && def.x < att.x) ? -1 : 1;
+        if (defStunned) {
+          def.holdStunnedUntilBeat = true;
+        }
         startChoreography(def, defChoreo);
         if (defChoreo.vfx) spawnStageVfx(defId, defChoreo.vfx);
       };
 
+      let contactFired = false;
+      let attChoreo = null;
+      const fireContactOnce = () => {
+        if (contactFired) return;
+        contactFired = true;
+        triggerDefendRecoil();
+        if (def && def.pendingHitMove) {
+          def.pendingHitMove.readyAfterHitstop = true;
+        }
+        if (att && att.pendingHitMove) {
+          att.pendingHitMove.readyAfterHitstop = true;
+        }
+        if (attChoreo && attChoreo.battleScar && def && def.active) {
+          addBattleScar(def.x, def.groundY, attChoreo.battleScar.kind || 'scorch', attChoreo.battleScar.color || '#ff4d2e', 112);
+        }
+        if (!isReducedMotion() && (payload.confirmedLethal || (attSide && attSide.cardType === 'ultra'))) {
+          impactFrameTimer = 0.032;
+          impactFrameColor = (attChoreo && attChoreo.superfreeze && attChoreo.superfreeze.accent) || '#ffffff';
+        }
+        if (typeof EventBus !== 'undefined') {
+          EventBus.emit('OnStrikeContact', {
+            ...payload,
+            actor: attId,
+            playerId: attId,
+            defenderId: defId,
+            contactX: (def && def.active) ? def.x : undefined,
+          });
+        }
+      };
+
+      const castPayload = {
+        playerId: attId,
+        actor: attId,
+        defenderId: defId,
+        cardKey: payload.cardKey || (attSide && attSide.cardKey) || '',
+        cardName: payload.cardName || (attSide && attSide.cardName) || '',
+        cardType: payload.cardType || (attSide && attSide.cardType) || 'normal',
+        isEX: !!payload.isEX,
+        criticalPaid: !!payload.criticalPaid,
+      };
+
+      let deferContact = false;
       if (att && att.active) {
         att.zPriority = 4;
-        const attChoreo = resolveStandeeChoreography(att.charKey, attSide && attSide.cardKey, 'hit_attack', {
+        attChoreo = resolveStandeeChoreography(att.charKey, attSide && attSide.cardKey, 'hit_attack', {
           damageDealt: payload.damage || 0,
           guardBroken: !!payload.guardBroken,
           isEX: !!payload.isEX,
@@ -2283,15 +2489,9 @@ const StandeeStage = (() => {
         if (attChoreo.superfreeze && !superfreezeFiredThisStrike[attId]) {
           triggerSuperfreeze(attId, att.charKey, attChoreo.superfreeze);
         }
+        const sfNow = !!(superfreezeSeq && superfreezeSeq.freezeRemaining > 0 && !isReducedMotion());
         if (attChoreo.stageSummon) {
           spawnStageSummon(attId, defId, attChoreo.stageSummon, attChoreo.durationSec || 0.92);
-        }
-        if (attChoreo.battleScar && def && def.active) {
-          addBattleScar(def.x, def.groundY, attChoreo.battleScar.kind || 'scorch', attChoreo.battleScar.color || '#ff4d2e', 112);
-        }
-        if (!isReducedMotion() && (payload.confirmedLethal || (attSide && attSide.cardType === 'ultra'))) {
-          impactFrameTimer = 0.032;
-          impactFrameColor = (attChoreo.superfreeze && attChoreo.superfreeze.accent) || '#ffffff';
         }
         if (payload.criticalPaid && !isReducedMotion()) {
           att.critRingTimer = 0.24;
@@ -2299,13 +2499,28 @@ const StandeeStage = (() => {
         }
         startChoreography(att, attChoreo, { distanceToTargetPx: distPx });
         if (attChoreo.projectile) {
-          deferDefendUntilProjectile = !isReducedMotion() && !attChoreo.projectile.whiff;
-          spawnProjectile(attId, defId, attSide && attSide.cardKey, attChoreo, deferDefendUntilProjectile ? triggerDefendRecoil : null);
+          deferContact = !isReducedMotion() && !attChoreo.projectile.whiff;
+          spawnProjectile(attId, defId, attSide && attSide.cardKey, attChoreo, deferContact ? fireContactOnce : null, castPayload);
+        } else if (sfNow) {
+          att.pendingCast = { payload: castPayload };
+        } else if (typeof EventBus !== 'undefined') {
+          EventBus.emit('OnStrikeCast', castPayload);
+        }
+        if (!isReducedMotion() && !attChoreo.projectile) {
+          deferContact = true;
+          const trigU = attChoreo.isCaster
+            ? (attChoreo.contactTriggerU != null ? attChoreo.contactTriggerU : 0.26)
+            : (att.hitstopTriggerU != null ? att.hitstopTriggerU : (attChoreo.hitstopTriggerU != null ? attChoreo.hitstopTriggerU : 0.17));
+          att.pendingContact = {
+            fired: false,
+            triggerU: trigU,
+            fireFn: fireContactOnce,
+          };
         }
         if (attChoreo.vfx) spawnStageVfx(attId, attChoreo.vfx);
       }
-      if (!deferDefendUntilProjectile) {
-        triggerDefendRecoil();
+      if (!deferContact) {
+        fireContactOnce();
       }
     });
 
@@ -2313,10 +2528,16 @@ const StandeeStage = (() => {
       const pid = payload && (payload.playerId || payload.stunnedPlayerId);
       const f = fighters[pid];
       if (!f || !f.active) return;
+      const wasCrumpled = !!(f.choreo && f.choreo.poseKind === 'heavy_crumple_reel');
+      f.holdStunnedUntilBeat = false;
       const choreo = resolveStandeeChoreography(f.charKey, null, 'stunned', {
         exceeded: f.exceeded,
         reducedHitStop: isReducedMotion(),
       });
+      if (wasCrumpled && choreo) {
+        choreo.hitstopSec = 0;
+        choreo.flashWhiteMs = 0;
+      }
       startChoreography(f, choreo);
     });
 
@@ -2418,6 +2639,21 @@ const StandeeStage = (() => {
       for (const pid of ['p1', 'p2']) {
         const f = fighters[pid];
         if (!f) continue;
+        f.holdStunnedUntilBeat = false;
+        if (payload && payload.skipped) {
+          f.pendingContact = null;
+          f.pendingCast = null;
+          f.pendingHitMove = null;
+        } else {
+          if (f.pendingContact && !f.pendingContact.fired) {
+            f.pendingContact.fired = true;
+            f.pendingContact.fireFn();
+          }
+          f.pendingContact = null;
+          if (f.pendingHitMove) {
+            f.pendingHitMove.readyAfterHitstop = true;
+          }
+        }
         if (f.choreo && f.choreo.phase === 'reveal') {
           f.choreo = null;
           f.choreoElapsed = 0;
@@ -2458,6 +2694,19 @@ const StandeeStage = (() => {
       for (let s = 0; s < springSteps; s++) {
         StandeeRigMath.stepSpring(f.spring, subDt, f.springStiffness, f.springDamping, f.hitstopRemaining);
       }
+    }
+
+    // Release deferred Hit: Push / Pull / Throw knockback once contact & hitstop complete
+    if (f.pendingHitMove && f.pendingHitMove.readyAfterHitstop && f.hitstopRemaining <= 0) {
+      const pm = f.pendingHitMove;
+      f.pendingHitMove = null;
+      if (pm.targetSpace != null) f.space = pm.targetSpace;
+      f.startX = f.x;
+      f.targetX = pm.targetX;
+      f.moveElapsed = 0;
+      f.moveDuration = pm.moveDuration;
+      f.moving = true;
+      f.moveKind = pm.moveKind;
     }
 
     // Horizontal translation (monotone cubic Hermite / quintic ease) + Midpoint X-Crossover Flip
@@ -2534,6 +2783,15 @@ const StandeeStage = (() => {
       } else {
         const prevElapsed = f.choreoElapsed;
         f.choreoElapsed += dt;
+        // Contact-locked impact trigger: fire defender recoil, hit sparks, battle scar, Impact Frame & audio at exact visual contact!
+        if (f.pendingContact && !f.pendingContact.fired && f.choreoDuration > 0) {
+          const contactElapsed = f.pendingContact.triggerU * f.choreoDuration;
+          if (f.choreoElapsed >= contactElapsed) {
+            f.pendingContact.fired = true;
+            f.pendingContact.fireFn();
+            f.pendingContact = null;
+          }
+        }
         // Contact-triggered hitstop: when startup crosses hitstopTriggerU, lock right at peak contact
         // and fire the freeze frame without ever rewinding u backwards!
         if (f.pendingHitstopSec > 0 && f.choreoDuration > 0) {
@@ -2545,7 +2803,12 @@ const StandeeStage = (() => {
           }
         }
         if (f.choreoElapsed >= f.choreoDuration) {
-          if (inStrikePlayback && f.choreo.phase === 'reveal') {
+          if (f.pendingContact && !f.pendingContact.fired) {
+            f.pendingContact.fired = true;
+            f.pendingContact.fireFn();
+            f.pendingContact = null;
+          }
+          if ((inStrikePlayback && f.choreo.phase === 'reveal') || (f.holdStunnedUntilBeat && f.choreo.poseKind === 'heavy_crumple_reel')) {
             f.choreoElapsed = f.choreoDuration;
           } else {
             f.choreo = null;
@@ -2735,22 +2998,45 @@ const StandeeStage = (() => {
     if (f.choreo.dynamicLunge && typeof StandeeRigMath !== 'undefined' && StandeeRigMath.computeDynamicLungeOffset) {
       const isProj = !!f.choreo.projectile;
       const isWhiff = f.choreo.clipMode === 'whiff_3clip';
+      const sp0 = spaceRects[1] || spaceRects[0];
+      const sp1 = spaceRects[2] || spaceRects[1];
+      const liveSpaceW = (sp0 && sp1 && Math.abs(sp1.cx - sp0.cx) > 30)
+        ? Math.abs(sp1.cx - sp0.cx)
+        : (sp0 && sp0.width > 30 ? sp0.width : 145);
+      const spec = (typeof getStandeeSpec === 'function') ? getStandeeSpec(f.charKey) : null;
+      const opp = fighters[f.pid === 'p1' ? 'p2' : 'p1'];
+      const victimHalfBodyPx = (opp && opp.active) ? (opp.width * 0.28) : 42;
+      const strikeSocket = f.choreo.strikeSocket || ((typeof resolveStrikeSocketName === 'function') ? resolveStrikeSocketName(f.charKey, f.choreo.cardKey) : 'leadHand');
+      const peakFrameKey = f.choreo.frameKey || 'idle';
+      const socketForwardPx = StandeeRigMath.computeSocketForwardPx
+        ? StandeeRigMath.computeSocketForwardPx(f.charKey, peakFrameKey, strikeSocket, f.height, spec && spec.aspectRatio)
+        : null;
       let slideReach = f.choreo.slideReach || null;
       if (slideReach && slideReach.enabled) {
-        const sp0 = spaceRects[1] || spaceRects[0];
-        const sp1 = spaceRects[2] || spaceRects[1];
-        const liveSpaceW = (sp0 && sp1 && Math.abs(sp1.cx - sp0.cx) > 30)
-          ? Math.abs(sp1.cx - sp0.cx)
-          : (sp0 && sp0.width > 30 ? sp0.width : 145);
         const activeFk = getFighterActiveFrameKey(f);
         const realW = resolveActiveFrameSize(f, activeFk, _sizeOut).width || f.width || 148;
         slideReach = {
           ...slideReach,
           fighterWidthPx: realW,
           spaceWidthPx: liveSpaceW,
+          socketForwardPx,
+          victimHalfBodyPx,
         };
       }
-      const dist = StandeeRigMath.computeDynamicLungeOffset(u, f.choreo.lungePx || 0, f.choreoTargetDistPx || 0, isProj, isWhiff, slideReach, { hitstopTriggerU: f.choreo.hitstopTriggerU });
+      const dist = StandeeRigMath.computeDynamicLungeOffset(
+        u,
+        f.choreo.lungePx || 0,
+        f.choreoTargetDistPx || 0,
+        isProj,
+        isWhiff,
+        slideReach,
+        {
+          hitstopTriggerU: f.choreo.hitstopTriggerU,
+          socketForwardPx,
+          victimHalfBodyPx,
+          spaceWidthPx: liveSpaceW,
+        }
+      );
       return dist * f.facingSign;
     }
     if (f.choreo.lungePx) {
@@ -3144,14 +3430,151 @@ const StandeeStage = (() => {
     c.stroke();
   }
 
-  function renderVfxLayer(dt, activeList) {
+  // Shared 1989 Golden Axe Arcade hovering blue Magic Pots above the caster's head during Ultra startup
+  function drawGoldenAxeMagicPots(c, v, t) {
+    const count = v.magicPotCount || 0;
+    if (count <= 0 || t >= 0.34) return;
+    const potImg = (typeof StandeeAssets !== 'undefined' && StandeeAssets.getSummonSurface)
+      ? StandeeAssets.getSummonSurface('tyris_magic_potion')
+      : null;
+    const potH = 34;
+    const potW = potH * 0.75;
+    const spacing = 28;
+    const totalW = (count - 1) * spacing;
+    const rise = t < 0.12 ? (1 - Math.pow(1 - t / 0.12, 3)) : 1;
+    const popU = t > 0.24 ? Math.min(1, (t - 0.24) / 0.10) : 0;
+    const baseAlpha = t < 0.12 ? (t / 0.12) : (popU > 0 ? Math.max(0, 1 - popU) : 1);
+    const baseY = (v.groundY - v.height * 1.15) + (1 - rise) * 26;
+
+    c.save();
+    for (let p = 0; p < count; p++) {
+      const px = v.x - totalW * 0.5 + p * spacing;
+      const bob = Math.sin(stageClockSec * 10 + p * 1.3 + v.seed) * 3.5;
+      const py = baseY + bob;
+      const s = 1 + popU * 0.36;
+      if (potImg && baseAlpha > 0.01) {
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = baseAlpha * 0.96;
+        c.drawImage(potImg, px - potW * 0.5 * s, py - potH * 0.5 * s, potW * s, potH * s);
+      } else if (baseAlpha > 0.01) {
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = baseAlpha * 0.95;
+        c.fillStyle = '#2563eb';
+        c.strokeStyle = '#fbbf24';
+        c.lineWidth = 2;
+        c.beginPath();
+        c.arc(px, py, 10 * s, 0, Math.PI * 2);
+        c.fill();
+        c.stroke();
+      }
+      if (popU > 0) {
+        const flashA = Math.sin(popU * Math.PI);
+        const fGrad = c.createRadialGradient(px, py, 2, px, py, 28 + popU * 14);
+        fGrad.addColorStop(0, '#ffffff');
+        fGrad.addColorStop(0.45, 'rgba(56, 189, 248, 0.85)');
+        fGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        c.globalCompositeOperation = 'lighter';
+        c.globalAlpha = flashA * 0.95;
+        c.fillStyle = fGrad;
+        c.beginPath();
+        c.arc(px, py, 28 + popU * 14, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+    c.restore();
+  }
+
+  // Thick billowy 1989 Arcade grey-white mushroom smoke / steam cloud (source-over so it reads boldly)
+  function drawArcadeSmokePlume(c, cx, cy, scale, alpha, warmUnderGlow) {
+    if (alpha <= 0.01 || scale <= 0.01) return;
+    const puffs = [
+      { ox: -36, oy: 4, r: 26 },
+      { ox: 36, oy: 4, r: 26 },
+      { ox: -18, oy: -12, r: 30 },
+      { ox: 18, oy: -12, r: 30 },
+      { ox: 0, oy: -20, r: 34 },
+      { ox: 0, oy: 6, r: 28 },
+    ];
+    c.save();
+    c.globalCompositeOperation = 'source-over';
+    c.globalAlpha = alpha;
+    for (let i = 0; i < puffs.length; i++) {
+      const pf = puffs[i];
+      const px = cx + pf.ox * scale;
+      const py = cy + pf.oy * scale;
+      const pr = pf.r * scale;
+      const g = c.createRadialGradient(px, py - pr * 0.28, pr * 0.12, px, py, pr);
+      g.addColorStop(0, '#f8fafc');
+      g.addColorStop(0.58, warmUnderGlow ? '#cbd5e1' : '#e2e8f0');
+      g.addColorStop(0.88, warmUnderGlow ? '#78716c' : '#94a3b8');
+      g.addColorStop(1, 'rgba(71, 85, 105, 0)');
+      c.fillStyle = g;
+      c.beginPath();
+      c.arc(px, py, pr, 0, Math.PI * 2);
+      c.fill();
+    }
+    c.restore();
+  }
+
+  // Translucent crimson winged dragon spirit silhouette behind Tyris (Arcade Lv3-4 Escalation when Exceeded)
+  function drawCrimsonDragonSpirit(c, cx, cy, dir, scale, alpha) {
+    if (alpha <= 0.01) return;
+    c.save();
+    c.translate(cx, cy);
+    c.scale(dir * scale, scale);
+    c.globalCompositeOperation = 'lighter';
+    c.globalAlpha = alpha;
+    const g = c.createRadialGradient(0, -10, 12, 0, -10, 118);
+    g.addColorStop(0, 'rgba(254, 202, 202, 0.75)');
+    g.addColorStop(0.45, 'rgba(220, 38, 38, 0.55)');
+    g.addColorStop(1, 'rgba(127, 29, 29, 0)');
+    c.fillStyle = g;
+    c.beginPath();
+    c.arc(0, -10, 118, 0, Math.PI * 2);
+    c.fill();
+
+    c.fillStyle = 'rgba(220, 38, 38, 0.42)';
+    c.strokeStyle = 'rgba(254, 202, 202, 0.55)';
+    c.lineWidth = 2;
+    // Left & right sweeping wings
+    c.beginPath();
+    c.moveTo(-8, 12);
+    c.quadraticCurveTo(-56, -54, -108, -42);
+    c.quadraticCurveTo(-82, -16, -88, 6);
+    c.quadraticCurveTo(-54, -4, -36, 20);
+    c.lineTo(14, 18);
+    c.quadraticCurveTo(38, -14, 72, -30);
+    c.quadraticCurveTo(54, -8, 60, 8);
+    c.quadraticCurveTo(32, 4, 18, 22);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    // Rising horned dragon neck & roaring head
+    c.beginPath();
+    c.moveTo(-16, 24);
+    c.quadraticCurveTo(-18, -28, 2, -58);
+    c.lineTo(-10, -76);
+    c.lineTo(12, -64);
+    c.lineTo(38, -56);
+    c.lineTo(28, -42);
+    c.lineTo(40, -34);
+    c.lineTo(16, -30);
+    c.quadraticCurveTo(4, -6, 12, 24);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    c.restore();
+  }
+
+  function renderVfxLayer(dt, activeList, rawDt = dt) {
     if (!vfxCtx) return;
     const c = vfxCtx;
+    const isFrozen = rawDt > 0 && dt === 0;
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.clearRect(0, 0, viewportW, viewportH);
 
     // Spotlight backdrop dimmer behind standees during Strike Reveal / Resolution / Exceed Awakening
-    dimmerAlpha += (dimmerTarget - dimmerAlpha) * Math.min(1, dt * 10);
+    dimmerAlpha += (dimmerTarget - dimmerAlpha) * Math.min(1, rawDt * 10);
     if (dimmerAlpha > 0.01 && boardBounds) {
       const grad = c.createRadialGradient(
         boardBounds.left + boardBounds.width * 0.5,
@@ -3191,6 +3614,8 @@ const StandeeStage = (() => {
     // Layer B: Painted Stage Summons (e.g. Tyris Great Fire Dragon, Red Dragon Mount, Magic Potion)
     for (let si = activeSummons.length - 1; si >= 0; si--) {
       const sm = activeSummons[si];
+      if (isFrozen && sm.waitForSuperfreeze) continue;
+      if (!isFrozen) sm.waitForSuperfreeze = false;
       sm.elapsed += dt;
       if (sm.elapsed >= sm.duration) { activeSummons.splice(si, 1); continue; }
       const u = Math.min(1, sm.elapsed / sm.duration);
@@ -3205,7 +3630,14 @@ const StandeeStage = (() => {
       const drawH = drawW / aspect;
       let sx = sm.startX;
       let sy = sm.groundY - drawH * 0.55;
-      if (spec.entryCurve === 'sky_descent') {
+      if (spec.entryCurve === 'sky_corner_head') {
+        const drop = u < 0.22 ? (1 - Math.pow(1 - u / 0.22, 3)) : 1.0;
+        const arenaTop = boardBounds ? (boardBounds.top + 6) : Math.max(0, sm.groundY - 360);
+        const minX = boardBounds ? (boardBounds.left + drawW * 0.26) : (drawW * 0.26);
+        const maxX = boardBounds ? (boardBounds.right - drawW * 0.26) : (viewportW - drawW * 0.26);
+        sx = Math.max(minX, Math.min(maxX, sm.startX - sm.facingSign * drawW * 0.18));
+        sy = Math.max(arenaTop + drawH * 0.38, sm.groundY - sm.height * 1.48 + drop * sm.height * 0.18);
+      } else if (spec.entryCurve === 'sky_descent') {
         const drop = u < 0.24 ? (1 - Math.pow(1 - u / 0.24, 3)) : 1.0;
         const arenaTop = boardBounds ? (boardBounds.top + 8) : Math.max(0, sm.groundY - 360);
         sx = sm.startX - sm.facingSign * drawW * 0.08;
@@ -3225,13 +3657,13 @@ const StandeeStage = (() => {
         c.drawImage(img, -drawW * 0.5, -drawH * 0.5, drawW, drawH);
         c.restore();
       }
-      // Sinuous multi-layered inferno torrent + spiral eddies + impact cloud streaming from dragon mouth socket
-      if (sm.summonKey === 'tyris_fire_dragon' && u >= 0.14 && u <= 0.80) {
-        const mouthUv = (spec.uvSockets && spec.uvSockets.mouth) ? spec.uvSockets.mouth : { normX: 0.71, h: 0.56 };
+      // Sinuous multi-layered inferno torrent + spiral eddies + curling floor fireball splash streaming from dragon head mouth socket
+      if (sm.summonKey === 'tyris_dragon_head' && u >= 0.14 && u <= 0.80) {
+        const mouthUv = (spec.uvSockets && spec.uvSockets.mouth) ? spec.uvSockets.mouth : { normX: 0.74, h: 0.34 };
         const mx = sx + (mouthUv.normX - 0.5) * drawW * (spec.mirrorWithFacing ? sm.facingSign : 1);
         const my = sy + ((1 - mouthUv.h) - 0.5) * drawH;
         const tx = sm.targetX;
-        const ty = sm.groundY - sm.height * 0.38;
+        const ty = sm.groundY - sm.height * 0.28;
         const reach = Math.min(1, (u - 0.14) / 0.18);
         const ex = mx + (tx - mx) * reach;
         const ey = my + (ty - my) * reach;
@@ -3292,26 +3724,46 @@ const StandeeStage = (() => {
         }
         c.restore();
 
-        // Defender multi-lobe inferno impact cloud
+        // Huge curling upward Arcade Lv6 fireball splash + fiery floor sea + rising embers
         c.save();
         c.globalCompositeOperation = 'lighter';
-        c.globalAlpha = Math.max(0, beamAlpha * 0.85);
-        const blastR = 60 + grow * 88;
-        const lobes = [
-          { ox: 0, oy: 0, r: blastR },
-          { ox: -34, oy: -22, r: blastR * 0.66 },
-          { ox: 36, oy: -18, r: blastR * 0.70 },
-          { ox: 10, oy: -42, r: blastR * 0.62 },
+        c.globalAlpha = Math.max(0, beamAlpha * 0.90);
+        const dir = sm.facingSign;
+        const blastR = 68 + grow * 96;
+        const curlingLobes = [
+          { ox: 0, oy: 6, r: blastR },
+          { ox: dir * 48, oy: -24, r: blastR * 0.78 },
+          { ox: dir * 72, oy: -76, r: blastR * 0.62 },
+          { ox: dir * 32, oy: -102, r: blastR * 0.52 },
+          { ox: -dir * 38, oy: -18, r: blastR * 0.64 },
         ];
-        for (const lb of lobes) {
+        for (const lb of curlingLobes) {
           const expGrad = c.createRadialGradient(tx + lb.ox, ty + lb.oy, 4, tx + lb.ox, ty + lb.oy, lb.r);
           expGrad.addColorStop(0, '#fffbeb');
           expGrad.addColorStop(0.30, '#fde047');
-          expGrad.addColorStop(0.68, 'rgba(249, 115, 22, 0.62)');
+          expGrad.addColorStop(0.66, 'rgba(249, 115, 22, 0.72)');
           expGrad.addColorStop(1, 'rgba(185, 28, 28, 0)');
           c.fillStyle = expGrad;
           c.beginPath();
           c.arc(tx + lb.ox, ty + lb.oy, lb.r, 0, Math.PI * 2);
+          c.fill();
+        }
+        // Scorching ground inferno sea
+        const seaGrad = c.createRadialGradient(tx + dir * 24, sm.groundY - 4, 8, tx + dir * 24, sm.groundY - 4, 175 * grow);
+        seaGrad.addColorStop(0, '#fde047');
+        seaGrad.addColorStop(0.45, 'rgba(255, 77, 46, 0.76)');
+        seaGrad.addColorStop(1, 'rgba(185, 28, 28, 0)');
+        c.fillStyle = seaGrad;
+        c.beginPath();
+        c.ellipse(tx + dir * 24, sm.groundY - 4, 175 * grow, 28, 0, 0, Math.PI * 2);
+        c.fill();
+        // Rising dragon embers
+        for (let em = 0; em < 16; em++) {
+          const ex = tx + Math.cos(em * 2.1 + sm.startX) * (30 + u * 145);
+          const ey = sm.groundY - 12 - ((u * 210 + em * 21) % 215);
+          c.fillStyle = em % 3 === 0 ? '#ffffff' : (em % 2 === 0 ? '#fde047' : '#ff4d2e');
+          c.beginPath();
+          c.arc(ex, ey, Math.max(1.8, 4.6 * beamAlpha), 0, Math.PI * 2);
           c.fill();
         }
         c.restore();
@@ -4399,6 +4851,8 @@ const StandeeStage = (() => {
     // ============================================================
     for (let i = projectiles.length - 1; i >= 0; i--) {
       const p = projectiles[i];
+      if (isFrozen && p.waitForSuperfreeze) continue;
+      if (!isFrozen) p.waitForSuperfreeze = false;
       if (p.holdAtT != null) {
         p.elapsed = p.releaseAtSec + p.holdAtT * p.duration;
       } else {
@@ -4408,6 +4862,10 @@ const StandeeStage = (() => {
       // Wait until the cast frame snaps forward before launching projectile
       if (p.elapsed < p.releaseAtSec) {
         continue;
+      }
+      if (!p.castEmitted && p.castPayload && typeof EventBus !== 'undefined') {
+        p.castEmitted = true;
+        EventBus.emit('OnStrikeCast', p.castPayload);
       }
       if (!p.released) {
         p.released = true;
@@ -4979,6 +5437,8 @@ const StandeeStage = (() => {
     // Active character VFX (Shoryuken, Tatsumaki, Spiral Arrow Vortex, Zangief Ground Crater / SPD Card Shatter / Green Hand, etc.)
     for (let i = stageVfx.length - 1; i >= 0; i--) {
       const v = stageVfx[i];
+      if (isFrozen && v.waitForSuperfreeze) continue;
+      if (!isFrozen) v.waitForSuperfreeze = false;
       if (v.holdAtT != null) {
         v.elapsed = v.holdAtT * v.duration;
       } else {
@@ -5847,17 +6307,19 @@ const StandeeStage = (() => {
         // ============================================================
         const fade = Math.max(0, 1 - t * 0.92);
         const intensity = v.visualIntensity != null ? v.visualIntensity : (v.isExceeded ? 1.0 : 0.65);
-        const reachRadius = Math.max(v.width * 0.72, Math.min(280, (v.reachPx || 120) * 0.88));
         const isLow = v.style === 'low_weapon_sweep';
         const isOverhead = v.style === 'axe_overhead' || v.style === 'golden_axe_cleave';
         const isLunge = v.style === 'longsword_lunge' || v.style === 'longsword_cast';
         const ff = v.followPid ? fighters[v.followPid] : null;
         const tipPt = (ff && ff.active) ? getFighterSocketPoint(ff, 'weaponTip', null, null) : null;
-        const cx = tipPt ? (tipPt.x - v.facingSign * 14) : (v.x + v.facingSign * (isLunge ? 34 : 20));
+        const reachRadius = tipPt
+          ? Math.min(v.width * 0.44, Math.max(36, (v.reachPx || 90) * 0.30))
+          : Math.max(v.width * 0.55, Math.min(180, (v.reachPx || 120) * 0.55));
+        const rx = reachRadius * (0.82 + 0.18 * Math.min(1, t * 3.5));
+        const cx = tipPt ? (tipPt.x - v.facingSign * rx * 0.82) : (v.x + v.facingSign * (isLunge ? 34 : 20));
         const cy = isLow
           ? (v.groundY - 22)
           : (tipPt ? tipPt.y : (isOverhead ? (v.groundY - v.height * 0.62) : (v.groundY - v.height * 0.52)));
-        const rx = reachRadius * (0.76 + 0.30 * Math.min(1, t * 3.5));
         const ry = isLow ? 26 : (isOverhead ? v.height * 0.52 : (isLunge ? v.height * 0.24 : v.height * 0.42));
         const a0 = v.facingSign > 0
           ? (isOverhead ? -1.45 : -0.95)
@@ -5925,13 +6387,19 @@ const StandeeStage = (() => {
           c.stroke();
         }
       } else if (v.type === 'ga_flame_ward' || v.type === 'ga_magic_potion') {
-        // TYRIS SPECIALS: Protective Crimson Flame Ward OR Iconic Blue/Gold Magic Potion Surge
+        // TYRIS SPECIALS: Protective aura around Tyris + target-reaching flame wave / arcane beam connecting with the victim
         const isPotion = v.type === 'ga_magic_potion';
         const fade = Math.max(0, 1 - t * 0.88);
         const cy = v.groundY - v.height * 0.50;
+        const tx = v.targetX != null ? v.targetX : (v.x + v.facingSign * 220);
+        const tgy = v.targetGroundY != null ? v.targetGroundY : v.groundY;
+        const ty = tgy - (v.targetHeight || v.height) * 0.50;
+        const primary = isPotion ? '#38bdf8' : '#ff4d2e';
+        const accent = isPotion ? '#e0f2fe' : '#fde047';
+
         for (let r = 0; r < 3; r++) {
           const rt = (t + r * 0.16) % 1.0;
-          c.strokeStyle = r % 2 === 0 ? (isPotion ? '#38bdf8' : '#ff4d2e') : '#fde047';
+          c.strokeStyle = r % 2 === 0 ? primary : '#fde047';
           c.lineWidth = (4.2 - r * 0.9) * fade;
           c.globalAlpha = fade * 0.88;
           c.beginPath();
@@ -5947,163 +6415,277 @@ const StandeeStage = (() => {
           c.arc(px, py, Math.max(1.8, 4.4 * fade), 0, Math.PI * 2);
           c.fill();
         }
+
+        // Target-reaching spell wave / arcane beam from Tyris to victim
+        if (t >= 0.05 && t <= 0.86) {
+          const travelU = Math.max(0, Math.min(1, (t - 0.06) / 0.32));
+          const waveAlpha = t < 0.45 ? Math.min(1, (t - 0.05) / 0.10) : Math.max(0, 1 - (t - 0.45) / 0.41);
+          const headX = v.x + (tx - v.x) * travelU;
+          const headY = cy + (ty - cy) * travelU;
+
+          c.strokeStyle = primary;
+          c.lineWidth = (isPotion ? 8.5 : 10.5) * waveAlpha;
+          c.lineCap = 'round';
+          c.globalAlpha = waveAlpha * 0.82;
+          c.beginPath();
+          c.moveTo(v.x + v.facingSign * 16, isPotion ? cy : (v.groundY - 14));
+          if (isPotion) {
+            c.quadraticCurveTo((v.x + headX) * 0.5, Math.min(cy, headY) - 26, headX, headY);
+          } else {
+            c.quadraticCurveTo((v.x + headX) * 0.5, v.groundY - 34, headX, tgy - 16);
+          }
+          c.stroke();
+
+          c.strokeStyle = accent;
+          c.lineWidth = (isPotion ? 3.2 : 4.0) * waveAlpha;
+          c.stroke();
+        }
+
+        // Impact detonation ring around victim on arrival
+        if (t >= 0.22 && t <= 0.94) {
+          const hitU = Math.max(0, Math.min(1, (t - 0.22) / 0.72));
+          const hitFade = Math.max(0, 1 - hitU);
+          c.strokeStyle = primary;
+          c.lineWidth = 5.5 * hitFade;
+          c.globalAlpha = hitFade * 0.92;
+          c.beginPath();
+          c.ellipse(tx, isPotion ? ty : (tgy - 16), 24 + hitU * 62, isPotion ? (24 + hitU * 52) : (12 + hitU * 22), 0, 0, Math.PI * 2);
+          c.stroke();
+          c.strokeStyle = '#ffffff';
+          c.lineWidth = 2.4 * hitFade;
+          c.beginPath();
+          c.arc(tx, ty, Math.max(4, (1 - hitU * 0.4) * 34), 0, Math.PI * 2);
+          c.stroke();
+        }
       } else if (v.type === 'ga_volcano_eruption') {
         // ============================================================
-        // AX BATTLER ULTRA: VOLCANO ERUPTION — Roaring Magma Geyser Columns + Lava Boulders
+        // AX BATTLER ULTRA (2G): VOLCANO ERUPTION — Arcade Lv4 Caldera, Core Pillar, Mushroom Smoke Crown & Boulders
         // ============================================================
+        drawGoldenAxeMagicPots(c, v, t);
         const fade = t > 0.78 ? Math.max(0, (1 - t) / 0.22) : 1;
-        const grow = Math.min(1, t * 3.4);
+        const eruptT = Math.max(0, Math.min(1, (t - 0.14) / 0.86));
+        const grow = Math.min(1, eruptT * 3.2);
         const tx = v.targetX != null ? v.targetX : (v.x + v.facingSign * 220);
         const gy = v.targetGroundY != null ? v.targetGroundY : v.groundY;
 
-        // 3 erupting volcanic magma columns rising across the strike zone
-        const cols = [
-          { x: v.x + (tx - v.x) * 0.42, w: 34, h: 175, delay: 0.0 },
-          { x: tx, w: 58, h: 270, delay: 0.08 },
-          { x: tx + v.facingSign * 56, w: 38, h: 195, delay: 0.14 },
-        ];
-        for (let ci = 0; ci < cols.length; ci++) {
-          const col = cols[ci];
-          const ct = Math.max(0, Math.min(1, (t - col.delay) / 0.72));
-          if (ct <= 0) continue;
-          const ch = col.h * Math.sin(Math.min(1, ct * 1.45) * Math.PI * 0.5) * (0.90 + 0.10 * Math.sin(stageClockSec * 28 + ci));
-          const cw = col.w * (0.78 + 0.34 * grow);
-
-          // Scorching volcanic ground vent glow
-          const vent = c.createRadialGradient(col.x, gy - 2, 6, col.x, gy - 2, cw * 1.75);
+        if (eruptT > 0) {
+          // 1. Wide bubbling yellow-gold caldera magma ring on the arena floor
+          const vent = c.createRadialGradient(tx, gy - 2, 10, tx, gy - 2, 132 * grow);
           vent.addColorStop(0, '#ffffff');
           vent.addColorStop(0.32, '#fde047');
-          vent.addColorStop(0.68, 'rgba(234, 88, 12, 0.85)');
+          vent.addColorStop(0.66, 'rgba(234, 88, 12, 0.88)');
           vent.addColorStop(1, 'rgba(153, 27, 27, 0)');
           c.fillStyle = vent;
-          c.globalAlpha = fade * 0.92;
+          c.globalAlpha = fade * 0.94;
           c.beginPath();
-          c.ellipse(col.x, gy - 2, cw * 1.75, 20, 0, 0, Math.PI * 2);
+          c.ellipse(tx, gy - 2, 132 * grow, 26, 0, 0, Math.PI * 2);
           c.fill();
+          c.strokeStyle = '#fde047';
+          c.lineWidth = 4.5 * fade;
+          c.beginPath();
+          c.ellipse(tx, gy - 3, 96 * grow, 19, 0, 0, Math.PI * 2);
+          c.stroke();
 
-          // Roaring magma pillar body
-          const mGrad = c.createLinearGradient(col.x, gy, col.x, gy - ch);
+          // 2. Vertical red-orange-white central magma core pillar
+          const ch = 265 * Math.sin(Math.min(1, eruptT * 1.65) * Math.PI * 0.5) * (0.93 + 0.07 * Math.sin(stageClockSec * 28));
+          const cw = 54 * (0.76 + 0.34 * grow);
+          const mGrad = c.createLinearGradient(tx, gy, tx, gy - ch);
           mGrad.addColorStop(0, '#ffffff');
           mGrad.addColorStop(0.24, '#fde047');
-          mGrad.addColorStop(0.60, 'rgba(249, 115, 22, 0.92)');
-          mGrad.addColorStop(0.88, 'rgba(185, 28, 28, 0.76)');
+          mGrad.addColorStop(0.60, 'rgba(249, 115, 22, 0.94)');
+          mGrad.addColorStop(0.88, 'rgba(185, 28, 28, 0.82)');
           mGrad.addColorStop(1, 'rgba(127, 29, 29, 0)');
           c.fillStyle = mGrad;
           c.beginPath();
-          c.moveTo(col.x - cw, gy);
-          c.quadraticCurveTo(col.x - cw * 0.65, gy - ch * 0.55, col.x - cw * 0.36, gy - ch);
-          c.quadraticCurveTo(col.x, gy - ch * 1.12, col.x + cw * 0.36, gy - ch);
-          c.quadraticCurveTo(col.x + cw * 0.65, gy - ch * 0.55, col.x + cw, gy);
+          c.moveTo(tx - cw, gy);
+          c.quadraticCurveTo(tx - cw * 0.62, gy - ch * 0.55, tx - cw * 0.38, gy - ch);
+          c.quadraticCurveTo(tx, gy - ch * 1.08, tx + cw * 0.38, gy - ch);
+          c.quadraticCurveTo(tx + cw * 0.62, gy - ch * 0.55, tx + cw, gy);
           c.closePath();
           c.fill();
-
-          // White-hot incandescent magma core
-          c.fillStyle = 'rgba(255, 251, 235, 0.88)';
+          c.fillStyle = 'rgba(255, 251, 235, 0.90)';
           c.beginPath();
-          c.ellipse(col.x, gy - ch * 0.42, cw * 0.30, ch * 0.42, 0, 0, Math.PI * 2);
+          c.ellipse(tx, gy - ch * 0.44, cw * 0.32, ch * 0.44, 0, 0, Math.PI * 2);
           c.fill();
-        }
 
-        // Arcing molten lava boulders & pyroclastic embers raining outward
-        for (let b = 0; b < 14; b++) {
-          const ang = -Math.PI * 0.12 - (b / 13) * Math.PI * 0.76;
-          const speed = 110 + (b % 4) * 48;
-          const bx = tx + Math.cos(ang) * speed * t;
-          const by = gy - 40 + Math.sin(ang) * speed * t + 210 * t * t;
-          const br = Math.max(2.5, (7.5 - (b % 3) * 1.6) * fade);
-          c.fillStyle = b % 3 === 0 ? '#ffffff' : (b % 2 === 0 ? '#fde047' : '#f97316');
-          c.globalAlpha = fade * 0.95;
-          c.beginPath();
-          c.arc(bx, by, br, 0, Math.PI * 2);
-          c.fill();
+          // 3. Symmetrical giant billowy grey-white mushroom smoke crown (source-over)
+          const crownScale = (0.75 + 0.68 * Math.min(1, eruptT * 1.6)) * (0.96 + 0.04 * Math.sin(stageClockSec * 12));
+          drawArcadeSmokePlume(c, tx, gy - ch * 0.88, crownScale, fade * 0.92, true);
+          drawArcadeSmokePlume(c, tx - 54 * grow, gy - 22, 0.70 * grow, fade * 0.74, true);
+          drawArcadeSmokePlume(c, tx + 54 * grow, gy - 22, 0.70 * grow, fade * 0.74, true);
+
+          // 4. High-arcing jagged volcanic boulders raining outward
+          for (let b = 0; b < 12; b++) {
+            const ang = -Math.PI * 0.14 - (b / 11) * Math.PI * 0.72;
+            const speed = 135 + (b % 4) * 46;
+            const bx = tx + Math.cos(ang) * speed * eruptT;
+            const by = gy - 55 + Math.sin(ang) * speed * eruptT + 250 * eruptT * eruptT;
+            const br = Math.max(4.5, (10.5 - (b % 3) * 1.8) * fade);
+            c.save();
+            c.globalCompositeOperation = 'source-over';
+            c.globalAlpha = fade * 0.96;
+            c.fillStyle = b % 2 === 0 ? '#57534e' : '#7c2d12';
+            c.strokeStyle = '#f97316';
+            c.lineWidth = 1.6;
+            c.beginPath();
+            c.moveTo(bx - br, by);
+            c.lineTo(bx - br * 0.3, by - br * 0.9);
+            c.lineTo(bx + br * 0.8, by - br * 0.4);
+            c.lineTo(bx + br, by + br * 0.6);
+            c.lineTo(bx - br * 0.5, by + br * 0.8);
+            c.closePath();
+            c.fill();
+            c.stroke();
+            c.restore();
+          }
         }
       } else if (v.type === 'ga_earthshaker') {
         // ============================================================
-        // AX BATTLER ULTRA: EARTHSHAKER — Tectonic Magma Fissure + Jagged Erupting Basalt Pillars
+        // AX BATTLER ULTRA (3G): EARTHSHAKER — Full-Stage Magma Fissure, Basalt Spires, Fireballs & Mushroom Smoke Plumes
         // ============================================================
+        drawGoldenAxeMagicPots(c, v, t);
         const fade = t > 0.78 ? Math.max(0, (1 - t) / 0.22) : 1;
-        const grow = Math.min(1, t * 3.0);
+        const eruptT = Math.max(0, Math.min(1, (t - 0.12) / 0.88));
+        const grow = Math.min(1, eruptT * 2.8);
         const tx = v.targetX != null ? v.targetX : (v.x + v.facingSign * 220);
         const gy = v.targetGroundY != null ? v.targetGroundY : v.groundY;
 
-        // Blazing magma floor fissure tearing from Ax Battler through opponent
-        const endX = tx + v.facingSign * 70;
-        c.globalAlpha = fade;
-        c.strokeStyle = '#ea580c';
-        c.lineWidth = 14 * fade;
-        drawLightningArc(c, v.x, gy - 3, endX, gy - 3, 9, 10, v.seed * 3.3);
-        c.strokeStyle = '#fde047';
-        c.lineWidth = 5.5 * fade;
-        drawLightningArc(c, v.x, gy - 3, endX, gy - 3, 9, 10, v.seed * 3.3);
-
-        // 5 colossal jagged basalt rock spires bursting upward with molten cracks
-        for (let sp = 0; sp < 5; sp++) {
-          const frac = (sp + 0.6) / 5;
-          const sx = v.x + (endX - v.x) * frac;
-          const spH = (115 + (sp === 3 ? 115 : (sp % 2) * 58)) * grow;
-          const spW = 24 + (sp === 3 ? 16 : 6);
-          const tilt = (sp - 2) * 7;
-
-          // Molten orange backlight halo behind spire
-          const hGrad = c.createRadialGradient(sx, gy - spH * 0.4, 4, sx, gy - spH * 0.4, spH * 0.85);
-          hGrad.addColorStop(0, 'rgba(253, 224, 71, 0.70)');
-          hGrad.addColorStop(0.55, 'rgba(234, 88, 12, 0.48)');
-          hGrad.addColorStop(1, 'rgba(185, 28, 28, 0)');
-          c.fillStyle = hGrad;
-          c.beginPath();
-          c.arc(sx, gy - spH * 0.4, spH * 0.85, 0, Math.PI * 2);
-          c.fill();
-
-          // Dark jagged bedrock spire with blazing gold-orange rim
-          c.save();
-          c.globalCompositeOperation = 'source-over';
-          c.globalAlpha = fade * 0.94;
-          const rGrad = c.createLinearGradient(sx, gy, sx + tilt, gy - spH);
-          rGrad.addColorStop(0, '#451a03');
-          rGrad.addColorStop(0.55, '#78350f');
-          rGrad.addColorStop(1, '#f97316');
-          c.fillStyle = rGrad;
+        if (eruptT > 0) {
+          // 1. Full-stage blazing magma floor fissure tearing from caster through & past defender
+          const endX = tx + v.facingSign * 115;
+          c.globalAlpha = fade;
+          c.strokeStyle = '#ea580c';
+          c.lineWidth = 18 * fade;
+          drawLightningArc(c, v.x, gy - 3, endX, gy - 3, 11, 12, v.seed * 3.3);
           c.strokeStyle = '#fde047';
-          c.lineWidth = 2.6;
-          c.beginPath();
-          c.moveTo(sx - spW, gy + 2);
-          c.lineTo(sx - spW * 0.48 + tilt * 0.4, gy - spH * 0.66);
-          c.lineTo(sx + tilt, gy - spH);
-          c.lineTo(sx + spW * 0.55 + tilt * 0.5, gy - spH * 0.58);
-          c.lineTo(sx + spW, gy + 2);
-          c.closePath();
-          c.fill();
-          c.stroke();
-          c.restore();
-        }
+          c.lineWidth = 7 * fade;
+          drawLightningArc(c, v.x, gy - 3, endX, gy - 3, 11, 12, v.seed * 3.3);
 
-        // Expanding twin seismic ground shock rings centered on opponent
-        for (let sr = 0; sr < 2; sr++) {
-          c.strokeStyle = sr === 0 ? '#fde047' : '#f97316';
-          c.lineWidth = (7.5 - sr * 2.5) * fade;
-          c.beginPath();
-          c.ellipse(tx, gy - 3, 36 + t * (165 + sr * 48), 14 + t * 24, 0, 0, Math.PI * 2);
-          c.stroke();
+          // 2. Dense Arcade Lv3-4 yellow-orange-red ground fireballs across the arena floor
+          for (let fb = 0; fb < 6; fb++) {
+            const fx = v.x + (endX - v.x) * ((fb + 0.35) / 6);
+            const fr = (30 + (fb % 2) * 14) * Math.min(1, eruptT * 2.4);
+            const fGrad = c.createRadialGradient(fx, gy - fr * 0.55, 4, fx, gy - fr * 0.55, fr);
+            fGrad.addColorStop(0, '#ffffff');
+            fGrad.addColorStop(0.32, '#fde047');
+            fGrad.addColorStop(0.68, 'rgba(249, 115, 22, 0.88)');
+            fGrad.addColorStop(1, 'rgba(185, 28, 28, 0)');
+            c.fillStyle = fGrad;
+            c.globalAlpha = fade * 0.90;
+            c.beginPath();
+            c.arc(fx, gy - fr * 0.55, fr, 0, Math.PI * 2);
+            c.fill();
+          }
+
+          // 3. 5 colossal jagged basalt rock spires bursting upward with molten rims
+          for (let sp = 0; sp < 5; sp++) {
+            const frac = (sp + 0.5) / 5;
+            const sx = v.x + (endX - v.x) * frac;
+            const spH = (135 + (sp === 3 ? 130 : (sp % 2) * 65)) * grow;
+            const spW = 28 + (sp === 3 ? 18 : 8);
+            const tilt = (sp - 2) * 8;
+
+            const hGrad = c.createRadialGradient(sx, gy - spH * 0.4, 4, sx, gy - spH * 0.4, spH * 0.90);
+            hGrad.addColorStop(0, 'rgba(253, 224, 71, 0.72)');
+            hGrad.addColorStop(0.55, 'rgba(234, 88, 12, 0.50)');
+            hGrad.addColorStop(1, 'rgba(185, 28, 28, 0)');
+            c.fillStyle = hGrad;
+            c.beginPath();
+            c.arc(sx, gy - spH * 0.4, spH * 0.90, 0, Math.PI * 2);
+            c.fill();
+
+            c.save();
+            c.globalCompositeOperation = 'source-over';
+            c.globalAlpha = fade * 0.96;
+            const rGrad = c.createLinearGradient(sx, gy, sx + tilt, gy - spH);
+            rGrad.addColorStop(0, '#451a03');
+            rGrad.addColorStop(0.55, '#78350f');
+            rGrad.addColorStop(1, '#f97316');
+            c.fillStyle = rGrad;
+            c.strokeStyle = '#fde047';
+            c.lineWidth = 2.8;
+            c.beginPath();
+            c.moveTo(sx - spW, gy + 2);
+            c.lineTo(sx - spW * 0.48 + tilt * 0.4, gy - spH * 0.66);
+            c.lineTo(sx + tilt, gy - spH);
+            c.lineTo(sx + spW * 0.55 + tilt * 0.5, gy - spH * 0.58);
+            c.lineTo(sx + spW, gy + 2);
+            c.closePath();
+            c.fill();
+            c.stroke();
+            c.restore();
+          }
+
+          // 4. Multiple towering billowy grey-white mushroom smoke plumes across the fissure
+          drawArcadeSmokePlume(c, tx - v.facingSign * 50, gy - 110 * grow, 0.98 * grow, fade * 0.84, true);
+          drawArcadeSmokePlume(c, tx + v.facingSign * 30, gy - 185 * grow, 1.38 * grow, fade * 0.92, true);
+          drawArcadeSmokePlume(c, tx + v.facingSign * 105, gy - 95 * grow, 0.88 * grow, fade * 0.80, true);
+
+          // 5. Heavy raining volcanic boulders across the arena
+          for (let b = 0; b < 18; b++) {
+            const ang = -Math.PI * 0.08 - (b / 17) * Math.PI * 0.84;
+            const speed = 130 + (b % 5) * 52;
+            const bx = tx + Math.cos(ang) * speed * eruptT;
+            const by = gy - 70 + Math.sin(ang) * speed * eruptT + 275 * eruptT * eruptT;
+            const br = Math.max(4.5, (12 - (b % 3) * 2) * fade);
+            c.save();
+            c.globalCompositeOperation = 'source-over';
+            c.globalAlpha = fade * 0.95;
+            c.fillStyle = b % 2 === 0 ? '#44403c' : '#7c2d12';
+            c.strokeStyle = '#fde047';
+            c.lineWidth = 1.6;
+            c.beginPath();
+            c.moveTo(bx - br, by);
+            c.lineTo(bx - br * 0.25, by - br * 0.95);
+            c.lineTo(bx + br * 0.85, by - br * 0.35);
+            c.lineTo(bx + br, by + br * 0.65);
+            c.lineTo(bx - br * 0.45, by + br * 0.82);
+            c.closePath();
+            c.fill();
+            c.stroke();
+            c.restore();
+          }
+
+          // 6. Twin wide seismic ground shock rings centered on opponent
+          for (let sr = 0; sr < 2; sr++) {
+            c.strokeStyle = sr === 0 ? '#fde047' : '#f97316';
+            c.lineWidth = (8.5 - sr * 2.5) * fade;
+            c.beginPath();
+            c.ellipse(tx, gy - 3, 44 + eruptT * (210 + sr * 56), 16 + eruptT * 28, 0, 0, Math.PI * 2);
+            c.stroke();
+          }
         }
       } else if (v.type === 'ga_fire_pillars') {
         // ============================================================
-        // TYRIS FLARE ULTRA: FIRE PILLARS — Three Towering Spiraling Crimson-Gold Columns of Fire
+        // TYRIS FLARE ULTRA (2G): FIRE PILLARS — 4 Sweeping Conical Spiraling Fire Columns (+ Exceeded Dragon Spirit)
         // ============================================================
+        drawGoldenAxeMagicPots(c, v, t);
         const fade = t > 0.78 ? Math.max(0, (1 - t) / 0.22) : 1;
         const tx = v.targetX != null ? v.targetX : (v.x + v.facingSign * 220);
         const gy = v.targetGroundY != null ? v.targetGroundY : v.groundY;
+        const dir = v.facingSign;
+
+        // VFX Escalation Law: Arcade Lv3-4 translucent crimson dragon spirit ONLY when Exceeded
+        if (v.isExceeded) {
+          const dAlpha = fade * Math.min(1, t * 3.0) * 0.68;
+          drawCrimsonDragonSpirit(c, v.x - dir * 12, v.groundY - v.height * 0.82, dir, 1.15, dAlpha);
+        }
+
+        // 4 tall conical spiraling fire pillars sweeping rapidly from Tyris toward & past defender
+        const span = tx - v.x;
         const pillars = [
-          { x: tx - v.facingSign * 78, w: 42, h: 255, delay: 0.0 },
-          { x: tx, w: 62, h: 325, delay: 0.08 },
-          { x: tx + v.facingSign * 74, w: 44, h: 265, delay: 0.15 },
+          { x: v.x + span * 0.34, w: 38, h: 245, delay: 0.00 },
+          { x: v.x + span * 0.68, w: 46, h: 280, delay: 0.07 },
+          { x: tx, w: 62, h: 330, delay: 0.14 },
+          { x: tx + dir * 74, w: 48, h: 270, delay: 0.21 },
         ];
 
         for (let pi = 0; pi < pillars.length; pi++) {
           const p = pillars[pi];
-          const pt = Math.max(0, Math.min(1, (t - p.delay) / 0.74));
+          const pt = Math.max(0, Math.min(1, (t - p.delay) / 0.72));
           if (pt <= 0) continue;
-          const ph = p.h * Math.min(1, pt * 2.6);
-          const pw = p.w * (0.85 + 0.18 * Math.sin(stageClockSec * 22 + pi));
+          const ph = p.h * Math.min(1, pt * 2.8);
+          const pw = p.w * (0.85 + 0.16 * Math.sin(stageClockSec * 22 + pi));
 
           // Blazing floor scorch ring
           c.strokeStyle = '#fde047';
@@ -6113,18 +6695,21 @@ const StandeeStage = (() => {
           c.ellipse(p.x, gy - 3, pw * (1.2 + pt * 0.5), 14 + pt * 8, 0, 0, Math.PI * 2);
           c.stroke();
 
-          // Outer crimson-orange flame column
-          const fGrad = c.createLinearGradient(p.x - pw, gy, p.x + pw, gy);
-          fGrad.addColorStop(0, 'rgba(185, 28, 28, 0)');
-          fGrad.addColorStop(0.22, 'rgba(239, 68, 68, 0.85)');
-          fGrad.addColorStop(0.45, '#fde047');
-          fGrad.addColorStop(0.50, '#ffffff');
-          fGrad.addColorStop(0.55, '#fde047');
-          fGrad.addColorStop(0.78, 'rgba(239, 68, 68, 0.85)');
+          // Conical crimson-orange-yellow flame column tapering skyward
+          const fGrad = c.createLinearGradient(p.x, gy, p.x, gy - ph);
+          fGrad.addColorStop(0, '#ffffff');
+          fGrad.addColorStop(0.22, '#fde047');
+          fGrad.addColorStop(0.62, 'rgba(249, 115, 22, 0.90)');
           fGrad.addColorStop(1, 'rgba(185, 28, 28, 0)');
           c.fillStyle = fGrad;
           c.globalAlpha = fade * 0.94;
-          c.fillRect(p.x - pw, gy - ph, pw * 2, ph + 4);
+          c.beginPath();
+          c.moveTo(p.x - pw, gy + 2);
+          c.quadraticCurveTo(p.x - pw * 0.58, gy - ph * 0.55, p.x - pw * 0.16, gy - ph);
+          c.quadraticCurveTo(p.x, gy - ph * 1.06, p.x + pw * 0.16, gy - ph);
+          c.quadraticCurveTo(p.x + pw * 0.58, gy - ph * 0.55, p.x + pw, gy + 2);
+          c.closePath();
+          c.fill();
 
           // Spiraling flame vortex ribbons wrapping upward around each pillar
           for (let h = 0; h < 2; h++) {
@@ -6133,7 +6718,7 @@ const StandeeStage = (() => {
             c.beginPath();
             for (let s = 0; s <= 12; s++) {
               const sf = s / 12;
-              const sx = p.x + Math.sin(stageClockSec * 18 + sf * 9 + pi * 2 + h * Math.PI) * pw * (0.85 - sf * 0.18);
+              const sx = p.x + Math.sin(stageClockSec * 18 + sf * 9 + pi * 2 + h * Math.PI) * pw * (0.90 - sf * 0.55);
               const sy = gy - sf * ph;
               if (s === 0) c.moveTo(sx, sy);
               else c.lineTo(sx, sy);
@@ -6142,162 +6727,27 @@ const StandeeStage = (() => {
           }
         }
       } else if (v.type === 'ga_dragons_breath') {
-        // When painted tyris_fire_dragon.webp Stage Summon is loaded, skip legacy vector dragon silhouette
-        const hasPaintedDragon = typeof StandeeAssets !== 'undefined' && StandeeAssets.getSummonSurface && !!StandeeAssets.getSummonSurface('tyris_fire_dragon');
-        if (hasPaintedDragon) {
+        // Draw the 4 hovering blue Magic Pots above Tyris before checking painted summon
+        drawGoldenAxeMagicPots(c, v, t);
+        const hasPaintedDragonHead = typeof StandeeAssets !== 'undefined' && StandeeAssets.getSummonSurface && !!StandeeAssets.getSummonSurface('tyris_dragon_head');
+        if (hasPaintedDragonHead) {
           c.restore();
           if (t >= 1) stageVfx.splice(i, 1);
           continue;
         }
-        // ============================================================
-        // TYRIS FLARE ULTRA (4G): DRAGON'S BREATH — Mythic 1989 9-Potion Fire Dragon + Full-Stage Inferno
-        // ============================================================
+        // Lightweight procedural diagonal fire-torrent fallback ONLY if tyris_dragon_head.webp is not loaded yet
         const fade = t > 0.80 ? Math.max(0, (1 - t) / 0.20) : 1;
         const grow = Math.min(1, t * 2.8);
         const tx = v.targetX != null ? v.targetX : (v.x + v.facingSign * 260);
         const gy = v.targetGroundY != null ? v.targetGroundY : v.groundY;
         const dir = v.facingSign;
         const arenaTop = boardBounds ? (boardBounds.top + 10) : Math.max(0, gy - 360);
-
-        // 1. Mythic Translucent Fire Dragon hovering cleanly inside the upper arena canopy
-        const dragonX = v.x + dir * (22 + t * 34);
-        const dragonY = Math.max(arenaTop + 92, v.groundY - v.height * 1.04 - Math.sin(t * Math.PI) * 18);
-        const flap = Math.sin(stageClockSec * 12 + v.seed) * 14;
-
-        c.save();
-        c.translate(dragonX, dragonY);
-        c.scale(dir, 1);
-        c.globalAlpha = fade * 0.96;
-
-        // Radiant solar fire halo framing the mythic Fire Dragon
-        const dAura = c.createRadialGradient(12, -8, 12, 12, -8, 152 * grow);
-        dAura.addColorStop(0, 'rgba(255, 251, 235, 0.72)');
-        dAura.addColorStop(0.36, 'rgba(253, 224, 71, 0.54)');
-        dAura.addColorStop(0.70, 'rgba(234, 88, 12, 0.34)');
-        dAura.addColorStop(1, 'rgba(185, 28, 28, 0)');
-        c.fillStyle = dAura;
-        c.beginPath();
-        c.arc(12, -8, 152 * grow, 0, Math.PI * 2);
-        c.fill();
-
-        // Far-side scalloped dragon wing (deeper crimson behind neck)
-        const farWingGrad = c.createLinearGradient(-40, -96, 55, 10);
-        farWingGrad.addColorStop(0, 'rgba(153, 27, 27, 0.35)');
-        farWingGrad.addColorStop(0.65, 'rgba(220, 38, 38, 0.78)');
-        farWingGrad.addColorStop(1, 'rgba(249, 115, 22, 0.85)');
-        c.fillStyle = farWingGrad;
-        c.beginPath();
-        c.moveTo(4, -6);
-        c.quadraticCurveTo(22, -74 - flap * 0.6, 76, -82 - flap * 0.5);
-        c.quadraticCurveTo(54, -46 - flap * 0.3, 62, -30 - flap * 0.2);
-        c.quadraticCurveTo(36, -34, 18, 4);
-        c.closePath();
-        c.fill();
-
-        // Near-side sweeping bat-like dragon wing with scalloped membrane & golden bone ribs
-        const wingGrad = c.createLinearGradient(-158, -94, 18, 36);
-        wingGrad.addColorStop(0, 'rgba(185, 28, 28, 0.28)');
-        wingGrad.addColorStop(0.45, 'rgba(239, 68, 68, 0.90)');
-        wingGrad.addColorStop(0.84, '#f97316');
-        wingGrad.addColorStop(1, '#fde047');
-        c.fillStyle = wingGrad;
-        c.strokeStyle = '#fde047';
-        c.lineWidth = 2.6;
-        c.beginPath();
-        c.moveTo(-12, 12);
-        // Sweeping wing-arm to outer apex claw
-        c.quadraticCurveTo(-68, -78 + flap, -156, -68 + flap);
-        // Scalloped bat-membrane trailing bays
-        c.quadraticCurveTo(-124, -36 + flap * 0.8, -138, -14 + flap * 0.6);
-        c.quadraticCurveTo(-102, -16 + flap * 0.5, -110, 14 + flap * 0.4);
-        c.quadraticCurveTo(-74, 4 + flap * 0.2, -76, 32 + flap * 0.2);
-        c.quadraticCurveTo(-42, 18, -12, 34);
-        c.closePath();
-        c.fill();
-        c.stroke();
-
-        // Glowing golden bone-rib struts inside the near wing
-        c.strokeStyle = 'rgba(255, 251, 235, 0.72)';
-        c.lineWidth = 2.0;
-        const wingElbowX = -78, wingElbowY = -44 + flap * 0.65;
-        for (const tip of [[-154, -66 + flap], [-136, -14 + flap * 0.6], [-108, 14 + flap * 0.4], [-74, 30 + flap * 0.2]]) {
-          c.beginPath();
-          c.moveTo(wingElbowX, wingElbowY);
-          c.lineTo(tip[0], tip[1]);
-          c.stroke();
-        }
-
-        // Muscular S-curved Dragon Neck, Jagged Dorsal Spines & Fierce Horned Roaring Skull
-        const bodyGrad = c.createLinearGradient(-46, 56, 84, -30);
-        bodyGrad.addColorStop(0, 'rgba(185, 28, 28, 0.65)');
-        bodyGrad.addColorStop(0.45, '#ef4444');
-        bodyGrad.addColorStop(0.82, '#f97316');
-        bodyGrad.addColorStop(1, '#fde047');
-        c.fillStyle = bodyGrad;
-        c.strokeStyle = '#fef08a';
-        c.lineWidth = 2.8;
-        c.beginPath();
-        // Lower chest & curved neck base
-        c.moveTo(-42, 58);
-        c.quadraticCurveTo(-30, 14, -8, -14);
-        // Jagged dorsal neck crest spines
-        c.lineTo(-18, -28);
-        c.lineTo(4, -24);
-        c.lineTo(-2, -40);
-        c.lineTo(18, -32);
-        // Twin swept-back dragon crown horns
-        c.lineTo(-14, -68);
-        c.lineTo(32, -40);
-        c.lineTo(18, -64);
-        c.lineTo(48, -34);
-        // Brow ridge & fierce angular upper snout with fangs
-        c.lineTo(86, -24);
-        c.lineTo(96, -12);
-        c.lineTo(78, -6);
-        c.lineTo(74, 2);
-        c.lineTo(68, -6);
-        c.lineTo(46, -2);
-        // Wide open roaring lower jaw with lower fang & chin spikes
-        c.lineTo(80, 16);
-        c.lineTo(68, 26);
-        c.lineTo(36, 22);
-        c.lineTo(26, 32);
-        c.lineTo(18, 22);
-        // Muscular throat sweeping back down
-        c.quadraticCurveTo(-4, 34, -14, 62);
-        c.closePath();
-        c.fill();
-        c.stroke();
-
-        // Incandescent white-hot fire throat glow inside open jaws
-        const jawGlow = c.createRadialGradient(64, 4, 2, 64, 4, 28);
-        jawGlow.addColorStop(0, '#ffffff');
-        jawGlow.addColorStop(0.5, '#fde047');
-        jawGlow.addColorStop(1, 'rgba(249, 115, 22, 0)');
-        c.fillStyle = jawGlow;
-        c.beginPath();
-        c.arc(64, 4, 28, 0, Math.PI * 2);
-        c.fill();
-
-        // Blazing narrowed predator eye
-        c.fillStyle = '#ffffff';
-        c.beginPath();
-        c.moveTo(42, -20);
-        c.lineTo(56, -24);
-        c.lineTo(50, -16);
-        c.closePath();
-        c.fill();
-        c.restore();
-
-        // 2. Massive Roiling Dragon's Breath Inferno Stream (sinuous flame torrent — zero flat cutoff!)
-        const mouthX = dragonX + dir * 74;
-        const mouthY = dragonY + 5;
-        const targetHitY = gy - (v.targetHeight || 160) * 0.42;
+        const mouthX = v.x - dir * 32;
+        const mouthY = Math.max(arenaTop + 64, v.groundY - v.height * 1.18);
+        const targetHitY = gy - (v.targetHeight || 160) * 0.28;
         const reach = Math.min(1, t * 2.5);
-        const endX = mouthX + (tx - mouthX) * reach;
-        const endY = mouthY + (targetHitY - mouthY) * reach;
-        const dx = endX - mouthX;
-        const dy = endY - mouthY;
+        const dx = (tx - mouthX) * reach;
+        const dy = (targetHitY - mouthY) * reach;
         const dist = Math.max(40, Math.hypot(dx, dy));
         const ang = Math.atan2(dy, dx);
 
@@ -6305,166 +6755,129 @@ const StandeeStage = (() => {
         c.translate(mouthX, mouthY);
         c.rotate(ang);
         c.globalAlpha = fade * 0.94;
-
-        // Outer roaring crimson-orange undulating flame torrent
         const bGrad = c.createLinearGradient(0, 0, dist, 0);
         bGrad.addColorStop(0, '#ffffff');
         bGrad.addColorStop(0.20, '#fde047');
         bGrad.addColorStop(0.55, 'rgba(249, 115, 22, 0.92)');
-        bGrad.addColorStop(0.88, 'rgba(220, 38, 38, 0.78)');
         bGrad.addColorStop(1, 'rgba(185, 28, 28, 0)');
         c.fillStyle = bGrad;
         c.beginPath();
         c.moveTo(0, -10);
-        c.bezierCurveTo(dist * 0.32, -24 - Math.sin(stageClockSec * 20) * 8, dist * 0.68, -62 * grow, dist, -48 * grow);
-        c.quadraticCurveTo(dist + 44 * grow, 0, dist, 48 * grow);
-        c.bezierCurveTo(dist * 0.68, 62 * grow, dist * 0.32, 24 + Math.cos(stageClockSec * 20) * 8, 0, 10);
+        c.quadraticCurveTo(dist * 0.55, -52 * grow, dist, -44 * grow);
+        c.quadraticCurveTo(dist + 38 * grow, 0, dist, 44 * grow);
+        c.quadraticCurveTo(dist * 0.55, 52 * grow, 0, 10);
         c.closePath();
         c.fill();
-
-        // Inner swirling incandescent white-gold core jet
-        const coreGrad = c.createLinearGradient(0, 0, dist * 0.92, 0);
-        coreGrad.addColorStop(0, '#ffffff');
-        coreGrad.addColorStop(0.45, '#fef08a');
-        coreGrad.addColorStop(1, 'rgba(253, 224, 71, 0)');
-        c.fillStyle = coreGrad;
-        c.beginPath();
-        c.moveTo(0, -5);
-        c.quadraticCurveTo(dist * 0.45, -20 * grow, dist * 0.94, -14 * grow);
-        c.quadraticCurveTo(dist * 1.02, 0, dist * 0.94, 14 * grow);
-        c.quadraticCurveTo(dist * 0.45, 20 * grow, 0, 5);
-        c.closePath();
-        c.fill();
-
-        // Billowing spiral flame eddies rolling along the breath stream
-        for (let w = 0; w < 5; w++) {
-          const frac = ((w / 5) + (t * 0.85)) % 1;
-          const wx = frac * dist;
-          const wr = (14 + frac * 42) * grow;
-          const eGrad = c.createRadialGradient(wx, 0, 2, wx, 0, wr);
-          eGrad.addColorStop(0, 'rgba(255, 251, 235, 0.78)');
-          eGrad.addColorStop(0.45, 'rgba(253, 224, 71, 0.62)');
-          eGrad.addColorStop(0.80, 'rgba(239, 68, 68, 0.34)');
-          eGrad.addColorStop(1, 'rgba(185, 28, 28, 0)');
-          c.fillStyle = eGrad;
-          c.beginPath();
-          c.arc(wx, Math.sin(w * 2.3 + stageClockSec * 18) * 10, wr, 0, Math.PI * 2);
-          c.fill();
-        }
         c.restore();
 
-        // 3. Full-Stage Billowing Inferno Cloud & Lava Sea engulfing the defender
-        const blastR = 72 + grow * 112;
-        const lobes = [
-          { ox: 0, oy: 0, r: blastR },
-          { ox: -dir * 42, oy: -28, r: blastR * 0.68 },
-          { ox: dir * 48, oy: -22, r: blastR * 0.72 },
-          { ox: dir * 14, oy: -54, r: blastR * 0.64 },
-        ];
-        for (const lb of lobes) {
-          const expGrad = c.createRadialGradient(tx + lb.ox, targetHitY + lb.oy, 6, tx + lb.ox, targetHitY + lb.oy, lb.r);
-          expGrad.addColorStop(0, '#ffffff');
-          expGrad.addColorStop(0.28, '#fde047');
-          expGrad.addColorStop(0.60, 'rgba(249, 115, 22, 0.82)');
-          expGrad.addColorStop(0.84, 'rgba(220, 38, 38, 0.45)');
-          expGrad.addColorStop(1, 'rgba(185, 28, 28, 0)');
-          c.fillStyle = expGrad;
-          c.globalAlpha = fade * 0.92;
-          c.beginPath();
-          c.arc(tx + lb.ox, targetHitY + lb.oy, lb.r, 0, Math.PI * 2);
-          c.fill();
-        }
-
-        // Scorching ground inferno sea & rising dragon embers
-        const seaGrad = c.createRadialGradient(tx, gy - 4, 8, tx, gy - 4, 165 * grow);
-        seaGrad.addColorStop(0, '#fde047');
-        seaGrad.addColorStop(0.45, 'rgba(255, 77, 46, 0.78)');
-        seaGrad.addColorStop(1, 'rgba(185, 28, 28, 0)');
-        c.fillStyle = seaGrad;
+        const blastR = 66 + grow * 96;
+        const expGrad = c.createRadialGradient(tx, targetHitY, 6, tx, targetHitY, blastR);
+        expGrad.addColorStop(0, '#ffffff');
+        expGrad.addColorStop(0.30, '#fde047');
+        expGrad.addColorStop(0.66, 'rgba(249, 115, 22, 0.80)');
+        expGrad.addColorStop(1, 'rgba(185, 28, 28, 0)');
+        c.fillStyle = expGrad;
+        c.globalAlpha = fade * 0.92;
         c.beginPath();
-        c.ellipse(tx, gy - 4, 165 * grow, 26, 0, 0, Math.PI * 2);
+        c.arc(tx, targetHitY, blastR, 0, Math.PI * 2);
         c.fill();
-
-        for (let em = 0; em < 20; em++) {
-          const ex = tx + Math.cos(em * 2.1 + v.seed) * (34 + t * 155);
-          const ey = Math.max(arenaTop + 12, gy - 12 - ((t * 195 + em * 19) % 210));
-          c.fillStyle = em % 3 === 0 ? '#ffffff' : (em % 2 === 0 ? '#fde047' : '#ff4d2e');
-          c.beginPath();
-          c.arc(ex, ey, Math.max(1.8, 4.8 * fade), 0, Math.PI * 2);
-          c.fill();
-        }
       } else if (v.type === 'ga_thunder_bolt' || v.type === 'ga_thunderheads_wrath') {
         // ============================================================
-        // GILIUS THUNDERHEAD ULTRAS: THUNDER BOLT & THUNDERHEAD'S WRATH (Sky-to-Ground Storm)
+        // GILIUS THUNDERHEAD ULTRAS: Self-Channeled Lightning Cage & Billowy White Steam Plumes (Arcade Lv1-3)
         // ============================================================
+        drawGoldenAxeMagicPots(c, v, t);
         const isWrath = v.type === 'ga_thunderheads_wrath';
         const fade = t > 0.78 ? Math.max(0, (1 - t) / 0.22) : 1;
+        const strikeT = Math.max(0, Math.min(1, (t - 0.14) / 0.86));
         const tx = v.targetX != null ? v.targetX : (v.x + v.facingSign * 210);
         const gy = v.targetGroundY != null ? v.targetGroundY : v.groundY;
         const skyY = boardBounds ? (boardBounds.top + 8) : Math.max(0, gy - 320);
 
-        const bolts = isWrath
-          ? [tx - 95, tx - 44, tx, tx + 48, tx + 96]
-          : [tx - 24, tx, tx + 24];
+        if (strikeT > 0) {
+          // 1G (Arcade Lv1+Lv2 fusion): bolt through Gilius + bolt on target
+          // 2G (Arcade Lv3): 3 massive forked bolts (caster electric cage + wide left & right arena strikes)
+          const bolts = isWrath
+            ? [
+                { x: v.x, gy: v.groundY, isMain: true, label: 'caster' },
+                { x: tx - 72, gy, isMain: false, label: 'left' },
+                { x: tx + 64, gy, isMain: true, label: 'right' },
+              ]
+            : [
+                { x: v.x, gy: v.groundY, isMain: true, label: 'caster' },
+                { x: tx, gy, isMain: true, label: 'target' },
+              ];
 
-        for (let bi = 0; bi < bolts.length; bi++) {
-          const bx = bolts[bi];
-          const isMain = bi === Math.floor(bolts.length / 2);
-          const seed = Math.floor(stageClockSec * 24) + bi * 13.7 + v.seed;
+          for (let bi = 0; bi < bolts.length; bi++) {
+            const b = bolts[bi];
+            const bx = b.x;
+            const bgy = b.gy;
+            const seed = Math.floor(stageClockSec * 24) + bi * 13.7 + v.seed;
 
-          // Sky storm flash halo
-          const skyHalo = c.createRadialGradient(bx, skyY + 30, 8, bx, skyY + 30, isMain ? 120 : 72);
-          skyHalo.addColorStop(0, 'rgba(224, 242, 254, 0.85)');
-          skyHalo.addColorStop(0.55, 'rgba(56, 189, 248, 0.42)');
-          skyHalo.addColorStop(1, 'rgba(2, 132, 199, 0)');
-          c.fillStyle = skyHalo;
-          c.globalAlpha = fade;
+            // Sky storm flash halo
+            const skyHalo = c.createRadialGradient(bx, skyY + 26, 8, bx, skyY + 26, b.isMain ? 115 : 78);
+            skyHalo.addColorStop(0, 'rgba(224, 242, 254, 0.85)');
+            skyHalo.addColorStop(0.55, 'rgba(56, 189, 248, 0.42)');
+            skyHalo.addColorStop(1, 'rgba(2, 132, 199, 0)');
+            c.fillStyle = skyHalo;
+            c.globalAlpha = fade;
+            c.beginPath();
+            c.arc(bx, skyY + 26, b.isMain ? 115 : 78, 0, Math.PI * 2);
+            c.fill();
+
+            // Outer electric cyan plasma bolt
+            c.strokeStyle = '#38bdf8';
+            c.lineWidth = (b.isMain ? 17 : 12) * fade;
+            c.globalAlpha = fade * 0.90;
+            drawLightningArc(c, bx + (bi - 1) * 14, skyY, bx, bgy - 4, 10, b.isMain ? 24 : 18, seed);
+
+            // Inner blinding white lightning core
+            c.strokeStyle = '#ffffff';
+            c.lineWidth = (b.isMain ? 6.0 : 4.0) * fade;
+            c.globalAlpha = fade;
+            drawLightningArc(c, bx + (bi - 1) * 14, skyY, bx, bgy - 4, 10, b.isMain ? 24 : 18, seed);
+
+            // Forked side branches for Arcade Lv3 drama
+            if (isWrath) {
+              c.strokeStyle = '#7dd3fc';
+              c.lineWidth = 4.2 * fade;
+              drawLightningArc(c, bx, skyY + (bgy - skyY) * 0.36, bx - 52, bgy - 16, 6, 15, seed + 5.1);
+              drawLightningArc(c, bx, skyY + (bgy - skyY) * 0.48, bx + 54, bgy - 18, 6, 15, seed + 9.3);
+            }
+
+            // Crackling electric cage wrapping Gilius himself
+            if (b.label === 'caster') {
+              const cageH = v.height * 0.98;
+              for (let ca = 0; ca < 4; ca++) {
+                const ang = stageClockSec * 16 + ca * (Math.PI * 0.5);
+                const ox = Math.cos(ang) * 42;
+                c.strokeStyle = ca % 2 === 0 ? '#ffffff' : '#38bdf8';
+                c.lineWidth = 3.2 * fade;
+                drawLightningArc(c, bx + ox * 0.5, bgy - cageH, bx + ox, bgy - 6, 6, 12, seed + ca * 4.7);
+              }
+            }
+
+            // Thick billowy off-white ground steam/smoke plumes at each strike impact point (source-over)
+            drawArcadeSmokePlume(c, bx, bgy - 18, (isWrath ? 1.18 : 0.92) * Math.min(1, strikeT * 2.5), fade * 0.88, false);
+          }
+
+          // Ground electro-crater flash & shockwave rings at target feet
+          const blastR = (isWrath ? 128 : 92) * Math.min(1, strikeT * 2.8);
+          const bGrad = c.createRadialGradient(tx, gy - 20, 8, tx, gy - 20, blastR);
+          bGrad.addColorStop(0, '#ffffff');
+          bGrad.addColorStop(0.32, '#e0f2fe');
+          bGrad.addColorStop(0.68, 'rgba(56, 189, 248, 0.78)');
+          bGrad.addColorStop(1, 'rgba(2, 132, 199, 0)');
+          c.fillStyle = bGrad;
+          c.globalAlpha = fade * 0.90;
           c.beginPath();
-          c.arc(bx, skyY + 30, isMain ? 120 : 72, 0, Math.PI * 2);
+          c.arc(tx, gy - 20, blastR, 0, Math.PI * 2);
           c.fill();
 
-          // Outer electric cyan plasma bolt
-          c.strokeStyle = '#38bdf8';
-          c.lineWidth = (isMain ? 16 : 9) * fade;
-          c.globalAlpha = fade * 0.88;
-          drawLightningArc(c, bx + (bi - 1) * 18, skyY, bx, gy - 4, 10, isMain ? 24 : 16, seed);
-
-          // Inner blinding white lightning core
-          c.strokeStyle = '#ffffff';
-          c.lineWidth = (isMain ? 5.8 : 3.2) * fade;
-          c.globalAlpha = fade;
-          drawLightningArc(c, bx + (bi - 1) * 18, skyY, bx, gy - 4, 10, isMain ? 24 : 16, seed);
-        }
-
-        // Ground electro-crater blast & crackling discharge rings at target feet
-        const blastR = (isWrath ? 125 : 88) * Math.min(1, t * 2.8);
-        const bGrad = c.createRadialGradient(tx, gy - 20, 8, tx, gy - 20, blastR);
-        bGrad.addColorStop(0, '#ffffff');
-        bGrad.addColorStop(0.32, '#e0f2fe');
-        bGrad.addColorStop(0.68, 'rgba(56, 189, 248, 0.80)');
-        bGrad.addColorStop(1, 'rgba(2, 132, 199, 0)');
-        c.fillStyle = bGrad;
-        c.globalAlpha = fade;
-        c.beginPath();
-        c.arc(tx, gy - 20, blastR, 0, Math.PI * 2);
-        c.fill();
-
-        for (let sr = 0; sr < (isWrath ? 3 : 2); sr++) {
-          c.strokeStyle = sr === 0 ? '#ffffff' : '#38bdf8';
-          c.lineWidth = (6.5 - sr * 1.8) * fade;
-          c.beginPath();
-          c.ellipse(tx, gy - 3, 30 + t * (145 + sr * 40), 12 + t * 22, 0, 0, Math.PI * 2);
-          c.stroke();
-        }
-
-        // Wrath extra: spinning electrified double-axe whirlwind rings enveloping the strike
-        if (isWrath) {
-          for (let wh = 0; wh < 3; wh++) {
-            const wy = gy - 42 - wh * 48;
-            c.strokeStyle = wh % 2 === 0 ? '#e0f2fe' : '#38bdf8';
-            c.lineWidth = 4.6 * fade;
+          for (let sr = 0; sr < (isWrath ? 3 : 2); sr++) {
+            c.strokeStyle = sr === 0 ? '#ffffff' : '#38bdf8';
+            c.lineWidth = (6.5 - sr * 1.8) * fade;
             c.beginPath();
-            c.ellipse(tx, wy, 72 + wh * 18, 18, Math.sin(stageClockSec * 16 + wh) * 0.2, 0, Math.PI * 2);
+            c.ellipse(tx, gy - 3, 30 + strikeT * (155 + sr * 44), 12 + strikeT * 24, 0, 0, Math.PI * 2);
             c.stroke();
           }
         }
@@ -6765,8 +7178,8 @@ const StandeeStage = (() => {
 
     // Layer D: 3-Layer Superfreeze Pop-out Cut-In Banner (strictly on #standee-stage-root z-index 50)
     if (superfreezeSeq) {
-      superfreezeSeq.elapsed += dt;
-      if (superfreezeSeq.freezeRemaining > 0) superfreezeSeq.freezeRemaining = Math.max(0, superfreezeSeq.freezeRemaining - dt);
+      superfreezeSeq.elapsed += rawDt;
+      if (superfreezeSeq.freezeRemaining > 0) superfreezeSeq.freezeRemaining = Math.max(0, superfreezeSeq.freezeRemaining - rawDt);
       if (superfreezeSeq.elapsed >= superfreezeSeq.duration) {
         superfreezeSeq = null;
       } else {
@@ -6811,25 +7224,194 @@ const StandeeStage = (() => {
       c.fillRect(0, 0, viewportW, viewportH);
       c.restore();
     }
+
+    // Layer F: Standee Lab diagnostic overlays (guides, deformable mesh wireframe, sockets)
+    if (labContext && (labOverlays.guides || labOverlays.mesh || labOverlays.sockets)) {
+      renderLabDiagnostics(c, activeList);
+    }
   }
 
-  function tick(nowMs) {
-    rafId = requestAnimationFrame(tick);
-    if (!mounted) return;
-    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
-      lastTimeMs = nowMs;
-      return;
+  function renderLabDiagnostics(c, activeList) {
+    c.save();
+
+    if (labOverlays.guides) {
+      // Arena Space centerlines
+      if (boardBounds && spaceRects.length) {
+        c.strokeStyle = 'rgba(77, 230, 209, 0.28)';
+        c.lineWidth = 1;
+        c.setLineDash([4, 4]);
+        for (let sp = 0; sp < spaceRects.length; sp++) {
+          const sr = spaceRects[sp];
+          if (!sr) continue;
+          c.beginPath();
+          c.moveTo(sr.cx, boardBounds.top - 120);
+          c.lineTo(sr.cx, sr.bottom);
+          c.stroke();
+        }
+        c.setLineDash([]);
+      }
+
+      // Per-fighter anchorX plumb line, foot sole line, and head top line
+      for (let i = 0; i < activeList.length; i++) {
+        const f = activeList[i];
+        const frameKey = getFighterActiveFrameKey(f);
+        const cal = (typeof StandeeAssets !== 'undefined')
+          ? (StandeeAssets.getFrameCalibration
+            ? StandeeAssets.getFrameCalibration(f.charKey, frameKey)
+            : (StandeeAssets.getCalibration ? StandeeAssets.getCalibration(f.charKey) : null))
+          : null;
+        const lungeX = computeFighterLungeOffsetX(f);
+        const ax = f.x + lungeX;
+        const sz = resolveActiveFrameSize(f, frameKey, _sizeOut);
+        const headTopRatio = (cal && cal.headTopRatio != null) ? cal.headTopRatio : 0.04;
+        const footRatio = (cal && cal.footBottomRatio != null) ? cal.footBottomRatio : 0.98;
+        const topY = f.groundY - sz.height * Math.max(0.2, footRatio - headTopRatio);
+
+        // Anchor X plumb line
+        c.strokeStyle = '#fbbf24';
+        c.lineWidth = 1.5;
+        c.setLineDash([5, 3]);
+        c.beginPath();
+        c.moveTo(ax, topY - 14);
+        c.lineTo(ax, f.groundY + 12);
+        c.stroke();
+
+        // Foot sole line
+        c.strokeStyle = '#22c55e';
+        c.setLineDash([]);
+        c.beginPath();
+        c.moveTo(ax - sz.width * 0.48, f.groundY);
+        c.lineTo(ax + sz.width * 0.48, f.groundY);
+        c.stroke();
+
+        // Head crown line
+        c.strokeStyle = '#38bdf8';
+        c.setLineDash([3, 3]);
+        c.beginPath();
+        c.moveTo(ax - sz.width * 0.35, topY);
+        c.lineTo(ax + sz.width * 0.35, topY);
+        c.stroke();
+        c.setLineDash([]);
+
+        c.fillStyle = '#fbbf24';
+        c.font = '700 10px ui-monospace, SFMono-Regular, monospace';
+        c.textAlign = 'center';
+        c.fillText(`${f.pid.toUpperCase()} anchor (sp ${f.space + 1})`, ax, topY - 18);
+      }
     }
 
-    const rawDt = lastTimeMs > 0 ? Math.max(0.001, (nowMs - lastTimeMs) / 1000) : (1 / 60);
-    const dt = Math.min(0.16, rawDt);
-    lastTimeMs = nowMs;
+    if (labOverlays.mesh && vertexBuf) {
+      c.strokeStyle = 'rgba(56, 189, 248, 0.48)';
+      c.lineWidth = 1;
+      for (let i = 0; i < activeList.length; i++) {
+        const f = activeList[i];
+        populateMeshVertices(f, false);
+        c.beginPath();
+        // Horizontal grid lines
+        for (let r = 0; r < VERTEX_ROWS; r++) {
+          for (let col = 0; col < VERTEX_COLS; col++) {
+            const idx = (r * VERTEX_COLS + col) * FLOATS_PER_VERTEX;
+            const x = vertexBuf[idx];
+            const y = vertexBuf[idx + 1];
+            if (col === 0) c.moveTo(x, y);
+            else c.lineTo(x, y);
+          }
+        }
+        // Vertical grid lines
+        for (let col = 0; col < VERTEX_COLS; col++) {
+          for (let r = 0; r < VERTEX_ROWS; r++) {
+            const idx = (r * VERTEX_COLS + col) * FLOATS_PER_VERTEX;
+            const x = vertexBuf[idx];
+            const y = vertexBuf[idx + 1];
+            if (r === 0) c.moveTo(x, y);
+            else c.lineTo(x, y);
+          }
+        }
+        c.stroke();
+      }
+    }
+
+    if (labOverlays.sockets) {
+      const sockColors = {
+        leadHand: '#f97316',
+        rearHand: '#fb923c',
+        leadFoot: '#22c55e',
+        rearFoot: '#4ade80',
+        chest: '#38bdf8',
+        head: '#e879f9',
+        muzzle: '#facc15',
+        impact: '#ef4444',
+      };
+      c.font = '700 10px ui-monospace, SFMono-Regular, monospace';
+      c.textAlign = 'left';
+      for (let i = 0; i < activeList.length; i++) {
+        const f = activeList[i];
+        const frameKey = getFighterActiveFrameKey(f);
+        const frameSpec = (typeof getStandeeFrameSpec === 'function')
+          ? getStandeeFrameSpec(f.charKey, frameKey)
+          : null;
+        const uvSockets = (frameSpec && frameSpec.uvSockets) ? frameSpec.uvSockets : {};
+        const names = Object.keys(uvSockets);
+        for (let ni = 0; ni < names.length; ni++) {
+          const name = names[ni];
+          const pt = getFighterSocketPoint(f, name, frameKey, null);
+          if (!pt) continue;
+          const color = sockColors[name] || '#4de6d1';
+          drawSocketCrosshair(c, pt.x, pt.y, color, name);
+        }
+        const mPt = getFighterHitPoint(f.pid, 'muzzle');
+        if (mPt) drawSocketCrosshair(c, mPt.x, mPt.y, sockColors.muzzle, 'muzzle');
+        const iPt = getFighterHitPoint(f.pid, 'impact');
+        if (iPt) drawSocketCrosshair(c, iPt.x, iPt.y, sockColors.impact, 'impact');
+      }
+    }
+
+    c.restore();
+  }
+
+  function drawSocketCrosshair(c, x, y, color, label) {
+    c.strokeStyle = 'rgba(0, 0, 0, 0.78)';
+    c.lineWidth = 3;
+    c.beginPath();
+    c.moveTo(x - 6, y); c.lineTo(x + 6, y);
+    c.moveTo(x, y - 6); c.lineTo(x, y + 6);
+    c.stroke();
+
+    c.strokeStyle = color;
+    c.lineWidth = 1.5;
+    c.beginPath();
+    c.arc(x, y, 4, 0, Math.PI * 2);
+    c.moveTo(x - 7, y); c.lineTo(x + 7, y);
+    c.moveTo(x, y - 7); c.lineTo(x, y + 7);
+    c.stroke();
+
+    const tx = x + 9;
+    const ty = y + 3;
+    c.fillStyle = 'rgba(7, 10, 18, 0.86)';
+    const tw = c.measureText(label).width + 6;
+    c.fillRect(tx - 2, ty - 9, tw, 12);
+    c.fillStyle = color;
+    c.fillText(label, tx + 1, ty);
+  }
+
+  function advanceAndRender(dt) {
+    if (!mounted) return;
     stageClockSec += dt;
 
     syncDomMetrics(false);
 
     const sfFrozen = !!(superfreezeSeq && superfreezeSeq.freezeRemaining > 0 && !isReducedMotion());
-    if (!sfFrozen) {
+    if (!sfFrozen && dt > 0) {
+      // Flush any voice cast cues held during Superfreeze
+      for (const pid of ['p1', 'p2']) {
+        const ff = fighters[pid];
+        if (ff && ff.pendingCast && typeof EventBus !== 'undefined') {
+          const cp = ff.pendingCast.payload;
+          ff.pendingCast = null;
+          EventBus.emit('OnStrikeCast', cp);
+        }
+      }
+
       // Update decaying afterimages
       for (let i = afterimages.length - 1; i >= 0; i--) {
         const ai = afterimages[i];
@@ -6856,7 +7438,35 @@ const StandeeStage = (() => {
     } else {
       renderCanvas2DFallback(activeList);
     }
-    renderVfxLayer(dt, activeList);
+    renderVfxLayer(sfFrozen ? 0 : dt, activeList, dt);
+  }
+
+  function stepLabFrame(dtSec = 1 / 60) {
+    const dt = Math.max(0.001, Math.min(0.1, Number(dtSec) || (1 / 60)));
+    advanceAndRender(dt);
+    if (typeof HitParticleEngine !== 'undefined' && HitParticleEngine.stepFrame) {
+      HitParticleEngine.stepFrame(dt * 1000);
+    }
+  }
+
+  function tick(nowMs) {
+    rafId = requestAnimationFrame(tick);
+    if (!mounted) return;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+      lastTimeMs = nowMs;
+      return;
+    }
+
+    const rawDt = lastTimeMs > 0 ? Math.max(0.001, (nowMs - lastTimeMs) / 1000) : (1 / 60);
+    if (rawDt > 0.001 && rawDt < 0.5) {
+      const instFps = 1 / rawDt;
+      labFps = labFps * 0.88 + instFps * 0.12;
+    }
+    const clampedDt = Math.min(0.16, rawDt);
+    lastTimeMs = nowMs;
+
+    const dt = labContext ? (labPaused ? 0 : clampedDt * labTimeSpeed) : clampedDt;
+    advanceAndRender(dt);
   }
 
   function startLoop() {
@@ -6940,6 +7550,77 @@ const StandeeStage = (() => {
     }
   }
 
+  function estimateStepDurationMs(step, strikeInfo, prevStep = null, superfreezeSeen = null) {
+    if (isReducedMotion() || !step) return null;
+    const anyActive = (fighters.p1 && fighters.p1.active) || (fighters.p2 && fighters.p2.active);
+    if (!anyActive || typeof resolveStandeeChoreography !== 'function') return null;
+
+    const scale = getCombatTimeScale();
+    const actorId = step.actor;
+    const att = actorId ? fighters[actorId] : null;
+    const actorSide = strikeInfo && strikeInfo.sides && actorId ? strikeInfo.sides[actorId] : null;
+    const cardKey = String(step.cardKey || (actorSide && actorSide.cardKey) || '').replace(/^gg_/, '');
+    const cardType = String(step.cardType || (actorSide && actorSide.cardType) || '').toLowerCase();
+    const p1CardKey = String((strikeInfo && strikeInfo.sides && strikeInfo.sides.p1 && strikeInfo.sides.p1.cardKey) || '').replace(/^gg_/, '');
+    const p2CardKey = String((strikeInfo && strikeInfo.sides && strikeInfo.sides.p2 && strikeInfo.sides.p2.cardKey) || '').replace(/^gg_/, '');
+    const moved = !!(prevStep && (prevStep.p1Pos !== step.p1Pos || prevStep.p2Pos !== step.p2Pos));
+    const stepDist = (step.p1Pos != null && step.p2Pos != null) ? Math.abs(step.p1Pos - step.p2Pos) : 1;
+    const sfExtra = (cardType === 'ultra' && actorId && (!superfreezeSeen || !superfreezeSeen[actorId]) &&
+      (step.phase === 'before' || step.phase === 'range' || step.phase === 'hit'))
+      ? 260
+      : 0;
+
+    if (step.phase === 'reveal') {
+      const baseSec = (p1CardKey === 'metsu_hadoken' || p2CardKey === 'metsu_hadoken') ? 0.58 : 0.44;
+      return Math.round(baseSec * scale * 1000 + 160);
+    }
+    if (step.phase === 'before') {
+      if (!moved) return 220;
+      const ch = att && att.active ? resolveStandeeChoreography(att.charKey, cardKey, 'before', { rangeSpaces: stepDist }) : null;
+      const sec = Math.max(0.32, (ch && ch.durationSec) || 0.36);
+      return Math.round(sec * scale * 1000 + sfExtra + 140);
+    }
+    if (step.phase === 'after') {
+      if (!moved) return 260;
+      const ch = att && att.active ? resolveStandeeChoreography(att.charKey, cardKey, 'after', { rangeSpaces: stepDist }) : null;
+      const sec = Math.max(0.38, (ch && ch.durationSec) || 0.42);
+      return Math.round(sec * scale * 1000 + 180);
+    }
+    if (step.phase === 'range') {
+      if (step.hitLanded !== false) return 180;
+      const ch = att && att.active ? resolveStandeeChoreography(att.charKey, cardKey, 'range', { hitLanded: false, rangeSpaces: stepDist }) : null;
+      const animSec = ((ch && ch.durationSec) || 0.50) * scale;
+      const projSec = (ch && ch.projectile)
+        ? (((ch.projectile.releaseAtSec || 0) + (ch.projectile.travelDuration || 0.38)) * scale)
+        : 0;
+      return Math.round(Math.max(animSec, projSec) * 1000 + sfExtra + 160);
+    }
+    if (step.phase === 'hit') {
+      const ch = att && att.active
+        ? resolveStandeeChoreography(att.charKey, cardKey, 'hit_attack', {
+          damageDealt: step.damageDealt || 0,
+          rangeSpaces: stepDist,
+          isEX: !!step.isEX,
+          criticalPaid: !!step.criticalPaid,
+          guardBroken: !!step.guardBroken,
+        })
+        : null;
+      const animMs = ((ch && ch.durationSec) || 0.42) * scale * 1000;
+      const hitstopMs = ((ch && ch.hitstopSec) || 0.14) * 1000;
+      let projMs = 0;
+      if (ch && ch.projectile) {
+        projMs = ((ch.projectile.releaseAtSec || 0) + (ch.projectile.travelDuration || 0.38)) * scale * 1000 + 260;
+      }
+      const knockbackMs = moved ? (360 * scale) : 0;
+      const totalMs = Math.max(animMs + hitstopMs, projMs + hitstopMs) + knockbackMs + sfExtra + 180;
+      return Math.round(totalMs);
+    }
+    if (step.phase === 'stunned') {
+      return Math.round(0.48 * scale * 1000 + 140);
+    }
+    return 320;
+  }
+
   const api = {
     mount,
     syncAfterRender,
@@ -6947,10 +7628,23 @@ const StandeeStage = (() => {
     isFighterActive,
     getFighterHitPoint,
     triggerChoreography,
+    estimateStepDurationMs,
+    getCombatTimeScale,
+    setLabContext,
+    resetLabStage,
+    setLabTimeControl,
+    stepLabFrame,
+    setLabOverlays,
     getStateSnapshot: () => ({
       mounted,
       useWebGL2,
       inStrikePlayback,
+      stageClockSec,
+      fps: Math.round(labFps),
+      labPaused,
+      labTimeSpeed,
+      stageParticles: stageParticles.length,
+      stageVfx: stageVfx.length,
       p1: {
         active: fighters.p1.active,
         charKey: fighters.p1.charKey,
@@ -6958,6 +7652,10 @@ const StandeeStage = (() => {
         exceeded: fighters.p1.exceeded,
         activeBoostCount: fighters.p1.activeBoostCount,
         auraFlare: fighters.p1.auraFlare,
+        space: fighters.p1.space,
+        facingSign: fighters.p1.facingSign,
+        width: fighters.p1.width,
+        height: fighters.p1.height,
         x: fighters.p1.x,
         lungeOffsetX: computeFighterLungeOffsetX(fighters.p1),
         groundY: fighters.p1.groundY,
@@ -6971,6 +7669,10 @@ const StandeeStage = (() => {
         exceeded: fighters.p2.exceeded,
         activeBoostCount: fighters.p2.activeBoostCount,
         auraFlare: fighters.p2.auraFlare,
+        space: fighters.p2.space,
+        facingSign: fighters.p2.facingSign,
+        width: fighters.p2.width,
+        height: fighters.p2.height,
         x: fighters.p2.x,
         lungeOffsetX: computeFighterLungeOffsetX(fighters.p2),
         groundY: fighters.p2.groundY,

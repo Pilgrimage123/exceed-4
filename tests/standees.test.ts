@@ -1208,6 +1208,24 @@ test('Golden Axe Quartet standees enforce Zero Baked-In VFX policy, calibrated w
     assert.equal(u.shake, 'ultra', `${k} triggers ultra screen shake`);
     assert.ok(u.hitstopSec >= 0.22, `${k} triggers full Ultra hitstop`);
   }
+
+  // Arcade-faithful hero Ultra startup: spell_channel Action Frame + hovering blue Magic Pots matching Gauge cost
+  const expectedHeroPots: Record<string, number> = {
+    giliusBolt: 1,
+    axVolcano: 2,
+    tyrisPillars: 2,
+    giliusWrath: 2,
+    axEarthshaker: 3,
+    tyrisDragon: 4,
+  };
+  for (const [k, potCount] of Object.entries(expectedHeroPots)) {
+    const u = res.ultras[k];
+    assert.equal(u.frameKey, 'spell_channel', `${k} uses raised-arm spell_channel Action Frame`);
+    assert.equal(u.isCaster, true, `${k} uses caster stance`);
+    assert.ok(u.lungePx <= 0, `${k} stays planted as caster (lungePx <= 0)`);
+    assert.equal(u.vfx.magicPotCount, potCount, `${k} displays ${potCount} hovering blue Magic Pot(s)`);
+    assert.equal(u.wholeSpinRad || 0, 0, `${k} has no non-arcade axe spin`);
+  }
 });
 
 
@@ -1492,11 +1510,25 @@ test('Next-gen standee rework invariants: 8x10 mesh, breakout frames, rigid weap
   assert.equal(res.a120.reflectionAlpha, 0, 'reflectionAlpha is 0 at alt >= 110');
   assert.ok(res.fastTriggerU < res.heavyTriggerU, 'spd 7 hitstopTriggerU < spd 2');
   assert.ok(res.dbCh.lungePx <= 0 && res.fpCh.lungePx <= 0 && res.ebCh.lungePx <= 0 && res.fwCh.lungePx <= 0 && res.mpCh.lungePx <= 0, 'Tyris Caster moves enforce lungePx <= 0');
-  assert.equal(res.dbCh.stageSummon, 'tyris_fire_dragon');
+  assert.equal(res.dbCh.stageSummon, 'tyris_dragon_head');
   assert.equal(res.dbCh.sf, true);
   assert.equal(res.fpCh.sf, true);
   assert.equal(res.mpCh.stageSummon, 'tyris_magic_potion');
   assert.equal(res.rdmCh.stageSummon, 'tyris_red_dragon_mount');
+
+  // Verify newly added spell_channel frames and tyris_dragon_head Stage Summon specs
+  const gaAssets = vm.runInContext(`({
+    axSpell: FIGHTER_STANDEES.axbattler.frames.spell_channel,
+    giliusSpell: FIGHTER_STANDEES.gilius.frames.spell_channel,
+    dragonHead: STAGE_SUMMONS.tyris_dragon_head,
+  })`, ctx);
+  assert.ok(gaAssets.axSpell && gaAssets.axSpell.calibration && gaAssets.axSpell.uvSockets.head, 'axbattler spell_channel calibrated');
+  assert.equal(gaAssets.axSpell.src, '/assets/standees/axbattler_spell_channel.webp');
+  assert.ok(gaAssets.giliusSpell && gaAssets.giliusSpell.calibration && gaAssets.giliusSpell.uvSockets.head, 'gilius spell_channel calibrated');
+  assert.equal(gaAssets.giliusSpell.src, '/assets/standees/gilius_spell_channel.webp');
+  assert.ok(gaAssets.dragonHead && gaAssets.dragonHead.uvSockets && gaAssets.dragonHead.uvSockets.mouth, 'tyris_dragon_head has calibrated mouth socket');
+  assert.equal(gaAssets.dragonHead.entryCurve, 'sky_corner_head');
+  assert.equal(gaAssets.dragonHead.src, '/assets/standees/summons/tyris_dragon_head.webp');
   assert.ok(res.rdmCh.lungePx > 0, 'Tyris Striker Red Dragon Mount lunges forward');
   assert.equal(res.stunImmPose, 'super_armor_grit', 'stunImmune keeps Track 2 grit even when guardBroken is true');
   assert.ok(res.izLowDy > 0, 'low impactZone pitches torso forward');
@@ -1597,4 +1629,305 @@ test('Live Engine telemetry (stunned, repositioned throw/push, wallSlammed) and 
   assert.ok(res.hit2 && res.hit2.rep && res.hit2.rep.kind === 'throw' && res.hit2.rep.spacesMoved >= 1, `Grasp must emit repositioned.kind='throw' (got ${JSON.stringify(res.hit2)})`);
   assert.ok(res.hit3 && res.hit3.rep && res.hit3.rep.kind === 'push', `Donkey Kick must emit repositioned.kind='push' (got ${JSON.stringify(res.hit3)})`);
   assert.ok(res.hit3 && res.hit3.wall && res.hit3.wall.edgeSpace === 8 && res.hit3.wall.excessSpaces === 1, `Corner Donkey Kick Push 2 from 7 must emit wallSlammed at edge 8 excess 1 (got ${JSON.stringify(res.hit3)})`);
+});
+
+test('Contact-locked impact, Superfreeze gating, ~2x pacing, socket-targeted lunge, whiff clearance, and Ryu/Tyris frame wiring', () => {
+  const ctx = loadGameSandbox();
+  const stageSrc = fs.readFileSync(path.join(ROOT, 'game', 'standee-stage.js'), 'utf8');
+  const playbackSrc = fs.readFileSync(path.join(ROOT, 'game', 'playback.js'), 'utf8');
+  const audioSrc = fs.readFileSync(path.join(ROOT, 'game', 'audio.js'), 'utf8');
+
+  // Architectural / wiring invariants
+  assert.ok(stageSrc.includes('const COMBAT_TIME_SCALE = 1.9;'), 'COMBAT_TIME_SCALE is 1.9 (~2x slower default)');
+  assert.ok(stageSrc.includes('renderVfxLayer(sfFrozen ? 0 : dt, activeList, dt)'), 'Superfreeze freezes renderVfxLayer simulation');
+  assert.ok(stageSrc.includes('pendingContact'), 'StandeeStage defers contact recoil/VFX/audio via pendingContact');
+  assert.ok(stageSrc.includes('pendingHitMove'), 'StandeeStage defers Hit Push/Pull/Throw knockback via pendingHitMove');
+  assert.ok(stageSrc.includes('holdStunnedUntilBeat'), 'StandeeStage preserves crumple pose smoothly into stunned beat');
+  assert.ok(stageSrc.includes('estimateStepDurationMs'), 'StandeeStage exposes estimateStepDurationMs');
+  assert.ok(stageSrc.includes('const travelU = Math.max(0, Math.min(1, (t - 0.06) / 0.32));'), 'Tyris Flame Ward & Magic Potion visually travel to victim');
+  assert.ok(playbackSrc.includes('StandeeStage.estimateStepDurationMs'), 'StrikePlaybackController uses stage-paced step durations');
+  assert.ok(playbackSrc.includes("EventBus.on('OnStrikeContact'"), 'HitParticleEngine listens to OnStrikeContact');
+  assert.ok(playbackSrc.includes('compactStun: true'), 'OnGuardBreak uses compactStun when StandeeStage is active');
+  assert.ok(!playbackSrc.includes('superfreezeSeq'), 'playback.js never references superfreezeSeq');
+  assert.ok(audioSrc.includes("EventBus.on('OnStrikeCast'") && audioSrc.includes("EventBus.on('OnStrikeContact'"), 'audio.js listens to OnStrikeCast and OnStrikeContact');
+
+  const res = vm.runInContext(`(() => {
+    const knownCast = EventBus.isKnownEvent('OnStrikeCast');
+    const knownContact = EventBus.isKnownEvent('OnStrikeContact');
+    const timeScale = StandeeStage.getCombatTimeScale();
+
+    // 1. Socket-targeted lunge: Tyris strike_extend (weaponTip) across Range 1, 2, 3
+    const tyrisSpec = getStandeeSpec('tyris');
+    const ryuSpec = getStandeeSpec('ryu');
+    const victimHalf = 42;
+    const h = 180;
+    const tyrisTipFwd = StandeeRigMath.computeSocketForwardPx('tyris', 'strike_extend', 'weaponTip', h, tyrisSpec.aspectRatio);
+    const tyrisSaber = resolveStandeeChoreography('tyris', 'tyris_amazon_saber', 'hit_attack', { rangeSpaces: 1, distanceToTargetPx: 130 });
+    const tyrisContacts = [130, 260, 390].map(dist => {
+      const lunge = StandeeRigMath.computeDynamicLungeOffset(tyrisSaber.hitstopTriggerU, tyrisSaber.lungePx, dist, false, false, null, {
+        hitstopTriggerU: tyrisSaber.hitstopTriggerU,
+        socketForwardPx: tyrisTipFwd,
+        victimHalfBodyPx: victimHalf,
+        spaceWidthPx: 130,
+      });
+      return { dist, lunge, tipX: lunge + tyrisTipFwd };
+    });
+
+    // 2. Ryu Spike (Range 2-3), Cross (Range 1-2), Sweep (Range 1-3 with socketForwardPx)
+    const ryuFootFwd = StandeeRigMath.computeSocketForwardPx('ryu', 'idle', 'leadFoot', h, ryuSpec.aspectRatio);
+    const ryuSweepFootFwd = StandeeRigMath.computeSocketForwardPx('ryu', 'sweep_active', 'leadFoot', h, ryuSpec.aspectRatio);
+    const ryuHandFwd = StandeeRigMath.computeSocketForwardPx('ryu', 'cross_strike', 'leadHand', h, ryuSpec.aspectRatio);
+    const ryuSpike = resolveStandeeChoreography('ryu', 'spike', 'hit_attack', { rangeSpaces: 3, distanceToTargetPx: 390 });
+    const ryuSpikeLunge = StandeeRigMath.computeDynamicLungeOffset(ryuSpike.hitstopTriggerU, ryuSpike.lungePx, 390, false, false, null, {
+      hitstopTriggerU: ryuSpike.hitstopTriggerU,
+      socketForwardPx: ryuFootFwd,
+      victimHalfBodyPx: victimHalf,
+      spaceWidthPx: 130,
+    });
+    const ryuSweep = resolveStandeeChoreography('ryu', 'sweep', 'hit_attack', { rangeSpaces: 3, distanceToTargetPx: 390 });
+    const ryuSweepLunge = StandeeRigMath.computeDynamicLungeOffset(ryuSweep.slideReach.peakU, ryuSweep.lungePx, 390, false, false, {
+      ...ryuSweep.slideReach,
+      fighterWidthPx: 261,
+      spaceWidthPx: 130,
+      socketForwardPx: ryuSweepFootFwd,
+      victimHalfBodyPx: victimHalf,
+    });
+    const ryuCross = resolveStandeeChoreography('ryu', 'cross', 'hit_attack', { rangeSpaces: 2, distanceToTargetPx: 260 });
+    const ryuCrossLunge = StandeeRigMath.computeDynamicLungeOffset(ryuCross.hitstopTriggerU, ryuCross.lungePx, 260, false, false, null, {
+      hitstopTriggerU: ryuCross.hitstopTriggerU,
+      socketForwardPx: ryuHandFwd,
+      victimHalfBodyPx: victimHalf,
+      spaceWidthPx: 130,
+    });
+
+    // 3. Whiff Clearance Invariant
+    const tyrisWhiffDist = 260;
+    const tyrisWhiff = resolveStandeeChoreography('tyris', 'tyris_amazon_saber', 'range', { hitLanded: false, rangeSpaces: 2, distanceToTargetPx: tyrisWhiffDist });
+    const tyrisWhiffLunge = StandeeRigMath.computeDynamicLungeOffset(0.17, tyrisWhiff.lungePx, tyrisWhiffDist, false, true, null, {
+      hitstopTriggerU: 0.17,
+      socketForwardPx: tyrisTipFwd,
+      victimHalfBodyPx: victimHalf,
+      spaceWidthPx: 130,
+    });
+    const ryuWhiffDist = 390;
+    const ryuWhiff = resolveStandeeChoreography('ryu', 'spike', 'range', { hitLanded: false, rangeSpaces: 3, distanceToTargetPx: ryuWhiffDist });
+    const ryuWhiffLunge = StandeeRigMath.computeDynamicLungeOffset(0.17, ryuWhiff.lungePx, ryuWhiffDist, false, true, null, {
+      hitstopTriggerU: 0.17,
+      socketForwardPx: ryuFootFwd,
+      victimHalfBodyPx: victimHalf,
+      spaceWidthPx: 130,
+    });
+
+    // 4. Ryu & Tyris Action Frame wiring
+    const tRevSpell = resolveStandeeChoreography('tyris', 'tyris_ember_bolt', 'reveal', {});
+    const tRevBlock = resolveStandeeChoreography('tyris', 'block', 'reveal', {});
+    const tRevMelee = resolveStandeeChoreography('tyris', 'tyris_amazon_saber', 'reveal', {});
+    const tGrasp = resolveStandeeChoreography('tyris', 'grasp', 'hit_attack', {});
+    const tDive = resolveStandeeChoreography('tyris', 'dive', 'hit_attack', {});
+    const tFocus = resolveStandeeChoreography('tyris', 'focus', 'hit_attack', {});
+    const tGrit = resolveStandeeChoreography('tyris', 'tyris_amazon_saber', 'hit_defend', { damageDealt: 2, effectiveGuard: 4, stunned: false });
+    const tStun = resolveStandeeChoreography('tyris', 'tyris_amazon_saber', 'stunned', {});
+    const rCrossEnd = StandeeRigMath.resolveActiveFrameKey(ryuCross, 0.92);
+    const tCasterWhiff = resolveStandeeChoreography('tyris', 'tyris_flame_ward', 'range', { hitLanded: false });
+
+    // 5. Caster contactTriggerU & compactStun particle spec
+    const dbCh = resolveStandeeChoreography('tyris', 'tyris_dragons_breath', 'hit_attack', {});
+    const fwCh = resolveStandeeChoreography('tyris', 'tyris_flame_ward', 'hit_attack', {});
+    const compactStunSpec = HitParticleEngine.classifyHitTier({ kind: 'stun', compactStun: true });
+
+    // 6. Reduced motion resets combat time scale to 1.0
+    UXSettings.set('reducedHitStop', true);
+    const reducedScale = StandeeStage.getCombatTimeScale();
+    const reducedEst = StandeeStage.estimateStepDurationMs({ phase: 'reveal', p1Pos: 2, p2Pos: 6 }, { sides: { p1: { cardKey: 'sweep' }, p2: { cardKey: 'cross' } } });
+    UXSettings.set('reducedHitStop', false);
+
+    return {
+      knownCast, knownContact, timeScale, reducedScale, reducedEst,
+      tyrisTipFwd, tyrisContacts,
+      ryuSpikeTipX: ryuSpikeLunge + ryuFootFwd,
+      ryuSweepTipX: ryuSweepLunge + ryuSweepFootFwd,
+      ryuCrossTipX: ryuCrossLunge + ryuHandFwd,
+      tyrisWhiffTipX: tyrisWhiffLunge + tyrisTipFwd,
+      ryuWhiffTipX: ryuWhiffLunge + ryuFootFwd,
+      tRevSpell: tRevSpell.frameKey,
+      tRevBlock: tRevBlock.frameKey,
+      tRevMelee: tRevMelee.frameKey,
+      tGraspMid: StandeeRigMath.resolveActiveFrameKey(tGrasp, 0.35),
+      tDiveMid: StandeeRigMath.resolveActiveFrameKey(tDive, 0.35),
+      tFocusMid: StandeeRigMath.resolveActiveFrameKey(tFocus, 0.35),
+      tGritFrame: tGrit.frameKey,
+      tStunFrame: tStun.frameKey,
+      rCrossEnd,
+      tCasterWhiff: { frameKey: tCasterWhiff.frameKey, isCaster: !!tCasterWhiff.isCaster, lungePx: tCasterWhiff.lungePx },
+      dbContactU: dbCh.contactTriggerU,
+      fwContactU: fwCh.contactTriggerU,
+      compactStunSpec: { particleCount: compactStunSpec.particleCount, shakeLevel: compactStunSpec.shakeLevel, headline: compactStunSpec.headline },
+    };
+  })()`, ctx);
+
+  assert.equal(res.knownCast, true);
+  assert.equal(res.knownContact, true);
+  assert.equal(res.timeScale, 1.9);
+  assert.equal(res.reducedScale, 1.0);
+  assert.equal(res.reducedEst, null, 'reducedHitStop bypasses stage-paced slow durations');
+
+  for (const c of res.tyrisContacts) {
+    assert.ok(c.tipX >= c.dist - 42 && c.tipX <= c.dist + 42, `Tyris weaponTip at dist ${c.dist} lands inside victim hurtbox (tipX=${c.tipX.toFixed(1)})`);
+  }
+  assert.ok(res.ryuSpikeTipX >= 390 - 42 && res.ryuSpikeTipX <= 390 + 42, `Ryu Range 3 Spike reaches victim hurtbox (tipX=${res.ryuSpikeTipX.toFixed(1)})`);
+  assert.ok(res.ryuSweepTipX >= 390 - 42 && res.ryuSweepTipX <= 390 + 42, `Ryu Range 3 Sweep reaches victim hurtbox (tipX=${res.ryuSweepTipX.toFixed(1)})`);
+  assert.ok(res.ryuCrossTipX >= 260 - 42 && res.ryuCrossTipX <= 260 + 42, `Ryu Range 2 Cross reaches victim hurtbox (tipX=${res.ryuCrossTipX.toFixed(1)})`);
+
+  assert.ok(res.tyrisWhiffTipX <= 260 - 42 - 20, `Tyris whiff stops visibly short of victim (tipX=${res.tyrisWhiffTipX.toFixed(1)})`);
+  assert.ok(res.ryuWhiffTipX <= 390 - 42 - 20, `Ryu whiff stops visibly short of victim (tipX=${res.ryuWhiffTipX.toFixed(1)})`);
+
+  assert.equal(res.tRevSpell, 'spell_channel');
+  assert.equal(res.tRevBlock, 'recoil_guard');
+  assert.equal(res.tRevMelee, 'coil_low');
+  assert.equal(res.tGraspMid, 'strike_extend');
+  assert.equal(res.tDiveMid, 'strike_extend');
+  assert.equal(res.tFocusMid, 'strike_extend');
+  assert.equal(res.tGritFrame, 'recoil_guard');
+  assert.equal(res.tStunFrame, 'recoil_guard');
+  assert.equal(res.rCrossEnd, 'idle');
+  assert.equal(res.tCasterWhiff.frameKey, 'spell_channel');
+  assert.equal(res.tCasterWhiff.isCaster, true);
+  assert.equal(res.tCasterWhiff.lungePx, 0);
+  assert.ok(res.dbContactU > 0 && res.fwContactU > 0, 'Tyris caster spells define contactTriggerU');
+  assert.equal(res.compactStunSpec.particleCount, 0);
+  assert.equal(res.compactStunSpec.shakeLevel, 'none');
+  assert.equal(res.compactStunSpec.headline, 'STUNNED!!');
+});
+
+test('Live-browser audit regressions: drainPendingFx gating, game-over cleanup, pendingHitMove, ga_weapon_slash alignment, timeline stun actor & spell headline', () => {
+  const ctx = loadGameSandbox();
+  const uiSrc = fs.readFileSync(path.join(ROOT, 'game', 'ui.js'), 'utf8').replace(/\r\n/g, '\n');
+  const stageSrc = fs.readFileSync(path.join(ROOT, 'game', 'standee-stage.js'), 'utf8').replace(/\r\n/g, '\n');
+
+  // ui.js deferral & AI callback gating while StrikePlaybackController is playing
+  assert.ok(uiSrc.includes('const stillPlayingStrike = typeof StrikePlaybackController'), 'drainPendingFx checks StrikePlaybackController.isPlaying() before firing _pendingAiCallback');
+  assert.ok(uiSrc.includes('if (this._pendingAiCallback && !stillPlayingStrike)'), '_pendingAiCallback waits for StrikePlaybackController');
+  assert.ok(uiSrc.includes('const strikeTimelineActive = typeof StrikePlaybackController'), 'deferToStrikeTimeline checks StrikePlaybackController.isPlaying() when pauseAfterStrike is false');
+
+  // standee-stage.js game-over cleanup, attacker pendingHitMove release, space sync, OnStrikeCast on releaseAtSec<=0, tip-aligned slash
+  assert.ok(stageSrc.includes('superfreezeSeq = null;\n      impactFrameTimer = 0;\n      activeSummons.length = 0;'), 'syncDomMetrics clears stage overlays when not playing / game_over');
+  assert.ok(stageSrc.includes('if (att && att.pendingHitMove)'), 'fireContactOnce releases att.pendingHitMove');
+  assert.ok(stageSrc.includes('if (pm.targetSpace != null) f.space = pm.targetSpace;'), 'launching pendingHitMove updates f.space');
+  assert.ok(stageSrc.includes('tipPt.x - v.facingSign * rx * 0.82'), 'ga_weapon_slash aligns leading edge to weaponTip instead of overshooting');
+  assert.ok(stageSrc.includes("if (!p.castEmitted && p.castPayload && typeof EventBus !== 'undefined') {\n        p.castEmitted = true;\n        EventBus.emit('OnStrikeCast', p.castPayload);\n      }\n      if (!p.released)"), 'OnStrikeCast emits even when releaseAtSec <= 0');
+
+  const res = vm.runInContext(`(() => {
+    // 1. timelineBarHTML does NOT show STUNNED / SKIPPED for secondId when firstId was stunned
+    const htmlFirstStunned = StrikePlaybackController.timelineBarHTML({
+      firstId: 'p1',
+      secondId: 'p2',
+      timeline: [
+        { phase: 'reveal', p1Pos: 2, p2Pos: 3 },
+        { phase: 'hit', actor: 'p2', damageDealt: 4, effectiveGuard: 0, stunned: true },
+        { phase: 'stunned', actor: 'p1', stunned: true },
+        { phase: 'cleanup', p1Pos: 2, p2Pos: 3 },
+      ],
+    }, 2);
+    const htmlSecondStunned = StrikePlaybackController.timelineBarHTML({
+      firstId: 'p1',
+      secondId: 'p2',
+      timeline: [
+        { phase: 'reveal', p1Pos: 2, p2Pos: 3 },
+        { phase: 'hit', actor: 'p1', damageDealt: 4, effectiveGuard: 0, stunned: true },
+        { phase: 'stunned', actor: 'p2', stunned: true },
+        { phase: 'cleanup', p1Pos: 2, p2Pos: 3 },
+      ],
+    }, 2);
+
+    // 2. Spell hit headlines instead of HEAVY SLASH!!
+    const potionSpec = HitParticleEngine.classifyHitTier({ kind: 'hit', damage: 5, cardKey: 'tyris_magic_potion', cardName: 'Magic Potion' });
+    const flameSpec = HitParticleEngine.classifyHitTier({ kind: 'hit', damage: 5, cardKey: 'tyris_flame_ward', cardName: 'Flame Ward' });
+
+    // 3. Ryu Range 3 Spike maintains non-overlap body clearance while reaching victim hurtbox
+    const ryuSpec = getStandeeSpec('ryu');
+    const ryuFootFwd = StandeeRigMath.computeSocketForwardPx('ryu', 'idle', 'leadFoot', 180, ryuSpec.aspectRatio);
+    const ryuSpike = resolveStandeeChoreography('ryu', 'spike', 'hit_attack', { rangeSpaces: 3, distanceToTargetPx: 390 });
+    const ryuSpikeLunge = StandeeRigMath.computeDynamicLungeOffset(ryuSpike.hitstopTriggerU, ryuSpike.lungePx, 390, false, false, null, {
+      hitstopTriggerU: ryuSpike.hitstopTriggerU,
+      socketForwardPx: ryuFootFwd,
+      victimHalfBodyPx: 42,
+      spaceWidthPx: 130,
+    });
+
+    return {
+      firstStunnedHasSkipped: htmlFirstStunned.includes('STUNNED / SKIPPED'),
+      secondStunnedHasSkipped: htmlSecondStunned.includes('STUNNED / SKIPPED'),
+      potionHeadline: potionSpec.headline,
+      flameHeadline: flameSpec.headline,
+      ryuSpikeLunge,
+      ryuSpikeTipX: ryuSpikeLunge + ryuFootFwd,
+    };
+  })()`, ctx);
+
+  assert.equal(res.firstStunnedHasSkipped, false, 'Slower attacker must NOT be labeled STUNNED / SKIPPED when faster attacker was stunned');
+  assert.equal(res.secondStunnedHasSkipped, true, 'Slower attacker must be labeled STUNNED / SKIPPED when slower attacker was stunned');
+  assert.equal(res.potionHeadline, 'ARCANE SURGE!!');
+  assert.equal(res.flameHeadline, 'FLAME IMPACT!!');
+  assert.ok(res.ryuSpikeLunge <= 390 - 66, `Ryu Range 3 Spike lunge (${res.ryuSpikeLunge.toFixed(1)}) must keep >= 66px torso clearance`);
+  assert.ok(res.ryuSpikeTipX >= 390 - 42 && res.ryuSpikeTipX <= 390 + 42, `Ryu Range 3 Spike foot (${res.ryuSpikeTipX.toFixed(1)}) must land inside victim hurtbox`);
+});
+
+test('Ryu torsoTorqueRad parity, Tyris Action Frame wiring, and tyris_fire_dragon removal', () => {
+  assert.equal(
+    fs.existsSync(path.join(ROOT, 'public', 'assets', 'standees', 'summons', 'tyris_fire_dragon.webp')),
+    false,
+    'unused tyris_fire_dragon.webp must be removed from disk'
+  );
+
+  const ctx = loadGameSandbox();
+  const res = vm.runInContext(`(() => {
+    const ryuAttackKeys = [
+      'hadoken_ryu', 'shoryuken_ryu', 'metsu_shoryuken', 'tatsumaki_ryu',
+      'one_inch_punch', 'donkey_kick', 'sweep', 'cross', 'grasp',
+      'assault', 'dive', 'spike', 'focus', 'metsu_hadoken',
+    ];
+    const ryuTorques = ryuAttackKeys.map((k) => ({
+      key: k,
+      torsoTorqueRad: resolveStandeeChoreography('ryu', k, 'hit_attack', { rangeSpaces: 1, distanceToTargetPx: 140 }).torsoTorqueRad || 0,
+    }));
+    const tyrisEmberWhiff = resolveStandeeChoreography('tyris', 'tyris_ember_bolt', 'range', { hitLanded: false });
+    const tyrisBlock = resolveStandeeChoreography('tyris', 'block', 'hit_attack', {});
+    const tyrisCrossRetreat = resolveStandeeChoreography('tyris', 'cross', 'move', { moveKind: 'cross_retreat', spacesMoved: 3 });
+    const tyrisBoost = resolveStandeeChoreography('tyris', 'tyris_flame_ward', 'boost', {});
+    const tyrisBeforeKeys = ['tyris_amazon_saber', 'tyris_red_dragon_mount', 'dive', 'assault'];
+    const tyrisBeforeFrames = tyrisBeforeKeys.map((k) => ({
+      key: k,
+      frameKey: resolveStandeeChoreography('tyris', k, 'before', {}).frameKey,
+    }));
+    const tyrisAdvance = resolveStandeeChoreography('tyris', 'cross', 'move', { moveKind: 'advance', spacesMoved: 1 });
+    const tyrisRetreat = resolveStandeeChoreography('tyris', 'cross', 'move', { moveKind: 'retreat', spacesMoved: 1 });
+    return {
+      hasFireDragonSummon: STAGE_SUMMONS.tyris_fire_dragon !== undefined,
+      ryuTorques,
+      tyrisEmberWhiff,
+      tyrisBlockFrame: tyrisBlock.frameKey,
+      tyrisCrossRetreatFrame: tyrisCrossRetreat.frameKey,
+      tyrisBoostFrame: tyrisBoost.frameKey,
+      tyrisBeforeFrames,
+      tyrisAdvanceFrame: tyrisAdvance.frameKey,
+      tyrisRetreatFrame: tyrisRetreat.frameKey,
+    };
+  })()`, ctx);
+
+  assert.equal(res.hasFireDragonSummon, false, 'STAGE_SUMMONS.tyris_fire_dragon must be undefined');
+  assert.equal(res.tyrisEmberWhiff.frameKey, 'spell_channel', 'tyris_ember_bolt whiff uses spell_channel');
+  assert.equal(res.tyrisEmberWhiff.isCaster, true, 'tyris_ember_bolt whiff isCaster');
+  assert.equal(res.tyrisEmberWhiff.dynamicLunge, false, 'tyris_ember_bolt whiff disables dynamicLunge');
+  assert.equal(res.tyrisEmberWhiff.lungePx, 0, 'tyris_ember_bolt whiff keeps lungePx === 0');
+  assert.equal(res.tyrisBlockFrame, 'recoil_guard', 'Tyris block uses recoil_guard');
+  assert.equal(res.tyrisCrossRetreatFrame, 'recoil_guard', 'Tyris cross_retreat uses recoil_guard');
+  assert.equal(res.tyrisBoostFrame, 'spell_channel', 'Tyris boost uses spell_channel');
+  for (const item of res.tyrisBeforeFrames) {
+    assert.equal(item.frameKey, 'coil_low', `Tyris before ${item.key} uses coil_low`);
+  }
+  assert.equal(res.tyrisAdvanceFrame, 'idle', 'Tyris neutral advance stays on idle');
+  assert.equal(res.tyrisRetreatFrame, 'idle', 'Tyris neutral retreat stays on idle');
+  for (const item of res.ryuTorques) {
+    assert.ok(item.torsoTorqueRad > 0, `Ryu ${item.key} must have torsoTorqueRad > 0 (got ${item.torsoTorqueRad})`);
+  }
 });

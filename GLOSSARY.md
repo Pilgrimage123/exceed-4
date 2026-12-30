@@ -224,6 +224,18 @@ _Avoid_: Wide sprite, stretched cell
 A named anatomical or weapon anchor point on a **Standee** frame where procedural combat effects attach so they move with the fighter.
 _Avoid_: Hardpoint, emitter offset, muzzle box
 
+**Standee Lab**:
+The in-app visual studio for inspecting **Standee** choreography, **Action Frames**, **Breakout Frames**, **Standee Sockets**, and combat visual effects outside of a live match.
+_Avoid_: Sprite tester, animation debugger, portrait tester
+
+**Contact-Locked Impact**:
+Synchronizing defender recoil, hit sparks, callouts, impact frames, knockback glides, and impact audio to the exact post-Superfreeze visual contact or projectile arrival frame rather than phase start.
+_Avoid_: Early recoil, phase-start burst, fixed-delay hit
+
+**Socket-Targeted Lunge**:
+Computing melee lunge travel from the active attacking **Standee Socket** so connected hits physically touch the defender across legal **Ranges** while whiffed swings stop visibly short.
+_Avoid_: Fixed lunge, blind reach bridge
+
 **Impact Zone**:
 The vertical or directional strike height (`low`, `mid`, `overhead`, `uppercut`, or `projectile`) that determines how a defender visually recoils on contact, distinct from rules-level zone choices.
 _Avoid_: Hit zone, hit height

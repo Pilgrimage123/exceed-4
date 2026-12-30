@@ -329,6 +329,28 @@ const AudioManager = (() => {
     },
     shoryukenLaunch(cardKey, boosted = false) {
       const norm = String(cardKey || '').replace(/^gg_/, '');
+      if (norm === 'metsu_shoryuken') {
+        if (isDebounced('ryuMetsuShoryuken', 400)) return true;
+        const playedMp3 = playOverride('ryuShoryuken', 1.0);
+        if (playedMp3) {
+          // Deep Ultra dragon-wind and sub-bass bed layered under Ryu's Shoryuken shout.
+          tone(96, 0.42, 'sine', 0.26, 38, 0.04);
+          noiseBurst(0.36, 0.18, 1200, 0.05);
+          tone(180, 0.36, 'sawtooth', 0.10, 740, 0.05);
+          noiseBurst(0.24, 0.16, 2800, 0.12);
+          if (boosted) {
+            noiseBurst(0.22, 0.16, 3400, 0.16);
+          }
+          duckBgm(1.3);
+        } else {
+          tone(96, 0.48, 'sine', 0.32, 34, 0.02);
+          noiseBurst(0.38, 0.30, 1200, 0.04);
+          tone(160, 0.40, 'sawtooth', 0.26, 760, 0.04);
+          tone(320, 0.32, 'triangle', 0.18, 980, 0.08);
+          duckBgm(1.3);
+        }
+        return true;
+      }
       if (norm === 'shoryuken_ryu') {
         if (isDebounced('ryuShoryuken', 400)) return true;
         const playedMp3 = playOverride('ryuShoryuken', 1.0);
@@ -368,6 +390,124 @@ const AudioManager = (() => {
       }
       return false;
     },
+    tyrisSpellLaunch(cardKey, boosted = false) {
+      const norm = String(cardKey || '').replace(/^gg_/, '');
+      if (norm === 'tyris_ember_bolt') {
+        if (isDebounced('tyrisEmberBolt', 250)) return true;
+        noiseBurst(0.20, boosted ? 0.22 : 0.18, 1450, 0.02);
+        tone(260, 0.22, 'sawtooth', 0.12, 540, 0.02);
+        tone(420, 0.18, 'triangle', 0.10, 190, 0.06);
+        if (boosted) noiseBurst(0.16, 0.16, 2600, 0.08);
+        return true;
+      }
+      if (norm === 'tyris_flame_ward') {
+        if (isDebounced('tyrisFlameWard', 250)) return true;
+        tone(523.25, 0.26, 'triangle', 0.14, 659.25, 0.0);
+        tone(261.63, 0.36, 'sine', 0.14, 293.66, 0.04);
+        noiseBurst(0.24, 0.12, 1800, 0.03);
+        if (boosted) tone(783.99, 0.22, 'sine', 0.10, 1046.5, 0.08);
+        return true;
+      }
+      if (norm === 'tyris_magic_potion') {
+        if (isDebounced('tyrisMagicPotion', 250)) return true;
+        tone(587.33, 0.16, 'sine', 0.13, 659.25, 0.0);
+        tone(783.99, 0.18, 'sine', 0.13, 880, 0.06);
+        tone(1046.5, 0.24, 'triangle', 0.11, 1174.66, 0.12);
+        noiseBurst(0.14, 0.08, 3200, 0.08);
+        if (boosted) tone(1318.5, 0.22, 'sine', 0.09, 1568, 0.16);
+        return true;
+      }
+      if (norm === 'tyris_fire_pillars') {
+        if (isDebounced('tyrisFirePillars', 350)) return true;
+        noiseBurst(0.42, 0.26, 780, 0.0);
+        noiseBurst(0.36, 0.22, 1300, 0.10);
+        tone(110, 0.44, 'sawtooth', 0.18, 52, 0.02);
+        tone(78, 0.48, 'sine', 0.24, 34, 0.04);
+        if (boosted) noiseBurst(0.26, 0.20, 2200, 0.16);
+        duckBgm(0.9);
+        return true;
+      }
+      if (norm === 'tyris_dragons_breath') {
+        if (isDebounced('tyrisDragonsBreath', 400)) return true;
+        noiseBurst(0.58, 0.30, 680, 0.0);
+        noiseBurst(0.46, 0.24, 1600, 0.12);
+        tone(145, 0.56, 'sawtooth', 0.22, 46, 0.02);
+        tone(92, 0.62, 'sine', 0.30, 28, 0.04);
+        if (boosted) noiseBurst(0.30, 0.22, 2400, 0.18);
+        duckBgm(1.3);
+        return true;
+      }
+      return false;
+    },
+    strikeCast(cardKey, boosted = false) {
+      const ck = String(cardKey || '').replace(/^gg_/, '');
+      if (ck === 'hadoken_ryu' || ck === 'hadoken_ken' || ck === 'metsu_hadoken') {
+        cues.hadokenLaunch(ck, boosted);
+      } else if (ck === 'shoryuken_ryu' || ck === 'shoryuken_ken' || ck === 'metsu_shoryuken') {
+        cues.shoryukenLaunch(ck, boosted);
+      } else if (
+        ck === 'tyris_ember_bolt' ||
+        ck === 'tyris_flame_ward' ||
+        ck === 'tyris_magic_potion' ||
+        ck === 'tyris_fire_pillars' ||
+        ck === 'tyris_dragons_breath'
+      ) {
+        cues.tyrisSpellLaunch(ck, boosted);
+      }
+    },
+    strikeImpact(dmg, payload = null) {
+      const ck = payload && payload.cardKey ? String(payload.cardKey).replace(/^gg_/, '') : '';
+      const isMetsu = ck === 'metsu_hadoken';
+      const isHadoken = ck === 'hadoken_ryu' || ck === 'hadoken_ken' || isMetsu;
+      const isMetsuShoryu = ck === 'metsu_shoryuken';
+      const isShoryuken = ck === 'shoryuken_ryu' || ck === 'shoryuken_ken' || isMetsuShoryu;
+      const isTyrisSpell = ck === 'tyris_ember_bolt' ||
+        ck === 'tyris_flame_ward' ||
+        ck === 'tyris_magic_potion' ||
+        ck === 'tyris_fire_pillars' ||
+        ck === 'tyris_dragons_breath';
+      if (dmg <= 0) {
+        cues.guardHeld();
+        return;
+      }
+      if (isHadoken) {
+        noiseBurst(isMetsu ? 0.30 : 0.18, isMetsu ? 0.38 : 0.28, ck === 'hadoken_ken' ? 800 : 1050, 0);
+        tone(isMetsu ? 88 : 135, isMetsu ? 0.42 : 0.20, 'sine', isMetsu ? 0.36 : 0.24, 34, 0);
+        return;
+      }
+      if (isShoryuken) {
+        noiseBurst(isMetsuShoryu ? 0.28 : 0.18, isMetsuShoryu ? 0.36 : 0.28, ck === 'shoryuken_ken' ? 850 : 950, 0);
+        tone(isMetsuShoryu ? 86 : 110, isMetsuShoryu ? 0.38 : 0.26, 'sine', isMetsuShoryu ? 0.34 : 0.26, isMetsuShoryu ? 30 : 36, 0);
+        return;
+      }
+      if (isTyrisSpell) {
+        if (ck === 'tyris_magic_potion') {
+          tone(783.99, 0.20, 'triangle', 0.18, 1046.5, 0);
+          noiseBurst(0.14, 0.16, 2600, 0);
+        } else if (ck === 'tyris_fire_pillars' || ck === 'tyris_dragons_breath') {
+          const isBreath = ck === 'tyris_dragons_breath';
+          noiseBurst(isBreath ? 0.34 : 0.26, isBreath ? 0.36 : 0.30, isBreath ? 680 : 820, 0);
+          tone(isBreath ? 76 : 92, isBreath ? 0.46 : 0.36, 'sine', isBreath ? 0.34 : 0.28, 30, 0);
+        } else {
+          noiseBurst(0.18, 0.24, 1100, 0);
+          tone(150, 0.20, 'sawtooth', 0.20, 58, 0);
+        }
+        return;
+      }
+      if (!playOverride('strikeHit')) {
+        if (dmg <= 3) {
+          noiseBurst(0.08, 0.18, 1100);
+          tone(190, 0.09, 'triangle', 0.2, 80);
+        } else if (dmg <= 6) {
+          noiseBurst(0.14, 0.26, 900);
+          tone(140, 0.16, 'sawtooth', 0.25, 55);
+        } else {
+          noiseBurst(0.22, 0.35, 700);
+          tone(95, 0.35, 'sine', 0.35, 32);
+          duckBgm(0.3);
+        }
+      }
+    },
     strikeHit(dmg, payload = null) {
       const ck = payload && payload.cardKey ? String(payload.cardKey).replace(/^gg_/, '') : '';
       const boosted = !!(payload && (payload.criticalPaid || payload.isEX));
@@ -383,15 +523,41 @@ const AudioManager = (() => {
         }
         return;
       }
-      const isShoryuken = ck === 'shoryuken_ryu' || ck === 'shoryuken_ken';
+      const isMetsuShoryu = ck === 'metsu_shoryuken';
+      const isShoryuken = ck === 'shoryuken_ryu' || ck === 'shoryuken_ken' || isMetsuShoryu;
       if (isShoryuken) {
         cues.shoryukenLaunch(ck, boosted);
         if (dmg <= 0) {
           setTimeout(() => cues.guardHeld(), 65);
           return;
         }
-        noiseBurst(0.18, 0.28, ck === 'shoryuken_ken' ? 850 : 950, 0.06);
-        tone(110, 0.26, 'sine', 0.26, 36, 0.06);
+        noiseBurst(isMetsuShoryu ? 0.28 : 0.18, isMetsuShoryu ? 0.36 : 0.28, ck === 'shoryuken_ken' ? 850 : 950, 0.06);
+        tone(isMetsuShoryu ? 86 : 110, isMetsuShoryu ? 0.38 : 0.26, 'sine', isMetsuShoryu ? 0.34 : 0.26, isMetsuShoryu ? 30 : 36, 0.06);
+        return;
+      }
+      const isTyrisSpell = ck === 'tyris_ember_bolt' ||
+        ck === 'tyris_flame_ward' ||
+        ck === 'tyris_magic_potion' ||
+        ck === 'tyris_fire_pillars' ||
+        ck === 'tyris_dragons_breath';
+      if (isTyrisSpell) {
+        cues.tyrisSpellLaunch(ck, boosted);
+        const impactDelay = (ck === 'tyris_fire_pillars' || ck === 'tyris_dragons_breath') ? 0.28 : 0.18;
+        if (dmg > 0) {
+          if (ck === 'tyris_magic_potion') {
+            tone(783.99, 0.20, 'triangle', 0.18, 1046.5, impactDelay);
+            noiseBurst(0.14, 0.16, 2600, impactDelay);
+          } else if (ck === 'tyris_fire_pillars' || ck === 'tyris_dragons_breath') {
+            const isBreath = ck === 'tyris_dragons_breath';
+            noiseBurst(isBreath ? 0.34 : 0.26, isBreath ? 0.36 : 0.30, isBreath ? 680 : 820, impactDelay);
+            tone(isBreath ? 76 : 92, isBreath ? 0.46 : 0.36, 'sine', isBreath ? 0.34 : 0.28, 30, impactDelay);
+          } else {
+            noiseBurst(0.18, 0.24, 1100, impactDelay);
+            tone(150, 0.20, 'sawtooth', 0.20, 58, impactDelay);
+          }
+        } else {
+          setTimeout(() => cues.guardHeld(), Math.round(impactDelay * 1000));
+        }
         return;
       }
       if (dmg <= 0) { cues.guardHeld(); return; }
@@ -469,13 +635,37 @@ const AudioManager = (() => {
       const actorSide = p.strikeInfo && p.strikeInfo.sides && step.actor ? p.strikeInfo.sides[step.actor] : null;
       const ck = String(step.cardKey || (actorSide && actorSide.cardKey) || '').replace(/^gg_/, '');
       const boosted = !!((step && (step.criticalPaid || step.isEX)) || (actorSide && (actorSide.criticalPaid || actorSide.isEX)));
-      if (ck === 'hadoken_ryu' || ck === 'hadoken_ken') {
+      if (ck === 'hadoken_ryu' || ck === 'hadoken_ken' || ck === 'metsu_hadoken') {
         cues.hadokenLaunch(ck, boosted);
-      } else if (ck === 'shoryuken_ryu' || ck === 'shoryuken_ken') {
+      } else if (ck === 'shoryuken_ryu' || ck === 'shoryuken_ken' || ck === 'metsu_shoryuken') {
         cues.shoryukenLaunch(ck, boosted);
+      } else if (
+        ck === 'tyris_ember_bolt' ||
+        ck === 'tyris_flame_ward' ||
+        ck === 'tyris_magic_potion' ||
+        ck === 'tyris_fire_pillars' ||
+        ck === 'tyris_dragons_breath'
+      ) {
+        cues.tyrisSpellLaunch(ck, boosted);
       }
     });
-    EventBus.on('OnStrikeHit', (p) => cues.strikeHit(p ? p.damage : 1, p));
+    EventBus.on('OnStrikeCast', (p) => {
+      if (!p) return;
+      cues.strikeCast(p.cardKey, !!(p.criticalPaid || p.isEX));
+    });
+    EventBus.on('OnStrikeContact', (p) => {
+      if (!p) return;
+      cues.strikeImpact(p.damage != null ? p.damage : 1, p);
+    });
+    EventBus.on('OnStrikeHit', (p) => {
+      const attId = p && (p.playerId || p.actor);
+      const stageDefer = typeof StandeeStage !== 'undefined' &&
+        StandeeStage.isFighterActive &&
+        StandeeStage.isFighterActive(attId) &&
+        !(typeof UXSettings !== 'undefined' && UXSettings.get && UXSettings.get('reducedHitStop'));
+      if (stageDefer) return;
+      cues.strikeHit(p ? p.damage : 1, p);
+    });
     EventBus.on('OnLethalDetected', () => cues.koFinish());
     EventBus.on('OnFatalityUnlocked', () => cues.finishHim());
     EventBus.on('OnFatalityWin', () => cues.fatalityWin());

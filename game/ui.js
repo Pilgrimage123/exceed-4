@@ -1197,7 +1197,10 @@ class GameController {
         this.currentFx = null;
         this._fxTimer = null;
         render();
-        if (this._pendingAiCallback) {
+        const stillPlayingStrike = typeof StrikePlaybackController !== 'undefined' &&
+          typeof StrikePlaybackController.isPlaying === 'function' &&
+          StrikePlaybackController.isPlaying();
+        if (this._pendingAiCallback && !stillPlayingStrike) {
           const cb = this._pendingAiCallback;
           this._pendingAiCallback = null;
           cb();
@@ -1206,8 +1209,9 @@ class GameController {
       }
       this.currentFx = nextFx;
       render();
-      const deferToStrikeTimeline = this.mode === 'strike_result' &&
-        typeof StrikePlaybackController !== 'undefined' &&
+      const strikeTimelineActive = typeof StrikePlaybackController !== 'undefined' &&
+        (this.mode === 'strike_result' || (typeof StrikePlaybackController.isPlaying === 'function' && StrikePlaybackController.isPlaying()));
+      const deferToStrikeTimeline = strikeTimelineActive &&
         (this.currentFx.kind === 'hit' || this.currentFx.kind === 'damage' || this.currentFx.kind === 'stun');
       if (!deferToStrikeTimeline && typeof HitParticleEngine !== 'undefined' && HitParticleEngine.triggerFromFx) {
         HitParticleEngine.triggerFromFx(this.currentFx, this.engine);

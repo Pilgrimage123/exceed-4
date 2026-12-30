@@ -85,7 +85,7 @@ const StrikePlaybackController = (() => {
     const secondId = strikeInfo.secondId;
     const firstLabel = firstId === 'p1' ? 'You (Faster)' : 'CPU (Faster)';
     const secondLabel = secondId === 'p1' ? 'You (Slower)' : 'CPU (Slower)';
-    const wasStunned = tl.some(s => s.phase === 'stunned');
+    const wasStunned = tl.some(s => s.phase === 'stunned' && s.actor === secondId);
 
     const pill = (label, isActive, extraCls = '') =>
       `<span class="tl-node${isActive ? ' active' : ''}${extraCls ? ' ' + extraCls : ''}">${label}</span>`;
@@ -207,14 +207,24 @@ const StrikePlaybackController = (() => {
       activeStepIdx++;
       if (activeStepIdx < tl.length) {
         const reduced = typeof UXSettings !== 'undefined' && UXSettings.get && UXSettings.get('reducedHitStop');
+        const prevStep = activeStepIdx >= 2 ? tl[activeStepIdx - 2] : null;
+        const actorSide = activeStrikeInfo && activeStrikeInfo.sides && step.actor ? activeStrikeInfo.sides[step.actor] : null;
+        const actorCardType = (step.cardType || (actorSide && actorSide.cardType) || '').toLowerCase();
         let delay = 260;
-        if (step.confirmedLethal && !reduced) {
+        const stageDelay = (!reduced && typeof StandeeStage !== 'undefined' && StandeeStage.estimateStepDurationMs)
+          ? StandeeStage.estimateStepDurationMs(step, activeStrikeInfo, prevStep, superfreezeSeen)
+          : null;
+        if (stageDelay != null) {
+          delay = step.confirmedLethal ? Math.max(1150, stageDelay) : stageDelay;
+          if (actorCardType === 'ultra' && step.actor && !superfreezeSeen[step.actor] &&
+              (step.phase === 'before' || step.phase === 'range' || step.phase === 'hit')) {
+            superfreezeSeen[step.actor] = true;
+          }
+        } else if (step.confirmedLethal && !reduced) {
           delay = 900;
         } else if (!reduced) {
-          const prevStep = activeStepIdx >= 2 ? tl[activeStepIdx - 2] : null;
           const moved = prevStep && (prevStep.p1Pos !== step.p1Pos || prevStep.p2Pos !== step.p2Pos);
           const stepDist = (step.p1Pos != null && step.p2Pos != null) ? Math.abs(step.p1Pos - step.p2Pos) : 1;
-          const actorSide = activeStrikeInfo && activeStrikeInfo.sides && step.actor ? activeStrikeInfo.sides[step.actor] : null;
           const stepCardKey = String(step.cardKey || (actorSide && actorSide.cardKey) || '').replace(/^gg_/, '');
           const p1CardKey = String((activeStrikeInfo && activeStrikeInfo.sides && activeStrikeInfo.sides.p1 && activeStrikeInfo.sides.p1.cardKey) || '').replace(/^gg_/, '');
           const p2CardKey = String((activeStrikeInfo && activeStrikeInfo.sides && activeStrikeInfo.sides.p2 && activeStrikeInfo.sides.p2.cardKey) || '').replace(/^gg_/, '');
@@ -248,7 +258,6 @@ const StrikePlaybackController = (() => {
             delay = 480;
           }
           // Extend activating step by +260ms when an Ultra triggers Superfreeze (never at reveal, once per actor per Strike)
-          const actorCardType = (step.cardType || (actorSide && actorSide.cardType) || '').toLowerCase();
           if (actorCardType === 'ultra' && step.actor && !superfreezeSeen[step.actor] &&
               (step.phase === 'before' || step.phase === 'range' || step.phase === 'hit')) {
             superfreezeSeen[step.actor] = true;
@@ -453,6 +462,25 @@ const HitParticleEngine = (() => {
     const scale = reduced ? 0.42 : 1;
 
     if (kind === 'stun') {
+      if (opts.compactStun) {
+        return {
+          tier: 'stun',
+          palette: PALETTES.stun,
+          headline: 'STUNNED!!',
+          subline: 'GUARD SHATTERED',
+          dmgLabel: 'CRUSH!',
+          badgeClass: 'tier-stun',
+          particleCount: 0,
+          shardCount: Math.max(4, Math.round(9 * scale)),
+          slashCount: 0,
+          ringCount: 1,
+          rayCount: 0,
+          boltCount: 0,
+          starSpikes: 6,
+          starRadius: 42,
+          shakeLevel: 'none',
+        };
+      }
       return {
         tier: 'stun',
         palette: PALETTES.stun,
@@ -559,11 +587,17 @@ const HitParticleEngine = (() => {
       const palette = lorePalette || ((criticalPaid && !isEX)
         ? PALETTES.critical
         : (isEX ? PALETTES.ex : PALETTES.heavy));
+      const isPotionSpell = normCardKey === 'tyris_magic_potion';
+      const isFlameSpell = normCardKey === 'tyris_flame_ward' || normCardKey === 'tyris_ember_bolt';
       const headline = guardBroken
         ? 'GUARD BREAK!!'
         : (criticalPaid && isEX
             ? 'EX CRITICAL!!'
-            : (criticalPaid ? 'CRITICAL HIT!!' : (isEX ? 'EX IMPACT!!' : 'HEAVY SLASH!!')));
+            : (criticalPaid
+                ? 'CRITICAL HIT!!'
+                : (isEX
+                    ? 'EX IMPACT!!'
+                    : (isPotionSpell ? 'ARCANE SURGE!!' : (isFlameSpell ? 'FLAME IMPACT!!' : 'HEAVY SLASH!!')))));
       const subParts = [];
       if (cardName) subParts.push(cardName.toUpperCase());
       if (effArm > 0) subParts.push(`PIERCED ${effArm} ARM`);
@@ -662,6 +696,12 @@ const HitParticleEngine = (() => {
     return !!ctx2d;
   }
 
+  let boardScopeEl = null;
+
+  function setBoardScope(el) {
+    boardScopeEl = el || null;
+  }
+
   function resolveCombatPositions(defenderId, attackerId) {
     const vw = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 1024;
     const vh = (typeof window !== 'undefined' && window.innerHeight) ? window.innerHeight : 768;
@@ -679,8 +719,9 @@ const HitParticleEngine = (() => {
       return { x: fallbackDef.x, y: fallbackDef.y, attX: fallbackAtt.x, attY: fallbackAtt.y, dirX, defToken: null, attToken: null, defCell: null };
     }
 
-    // Check if How to Play Clash Lab is open first
-    const htpOverlay = document.getElementById && document.getElementById('howToPlayOverlay');
+    const queryRoot = boardScopeEl || document;
+    // Check if How to Play Clash Lab is open first (only when not scoped to Standee Lab)
+    const htpOverlay = !boardScopeEl && document.getElementById ? document.getElementById('howToPlayOverlay') : null;
     const htpOpen = htpOverlay && htpOverlay.style && htpOverlay.style.display === 'flex';
     if (htpOpen) {
       const defCorner = document.querySelector(`.htp-clash-corner.${defenderId || 'p2'}`);
@@ -699,8 +740,8 @@ const HitParticleEngine = (() => {
       }
     }
 
-    const defToken = defenderId ? document.querySelector(`.board .token[data-pid="${defenderId}"]`) : null;
-    const attToken = attackerId ? document.querySelector(`.board .token[data-pid="${attackerId}"]`) : null;
+    const defToken = defenderId ? queryRoot.querySelector(`.board .token[data-pid="${defenderId}"]`) : null;
+    const attToken = attackerId ? queryRoot.querySelector(`.board .token[data-pid="${attackerId}"]`) : null;
     const defCell = defToken && defToken.closest ? defToken.closest('.cell') : null;
 
     let x = fallbackDef.x;
@@ -724,7 +765,7 @@ const HitParticleEngine = (() => {
         x = r.left + r.width / 2;
         y = r.top + r.height / 2;
       }
-    } else if (typeof G !== 'undefined' && G && G.engine && defenderId) {
+    } else if (!boardScopeEl && typeof G !== 'undefined' && G && G.engine && defenderId) {
       const p = G.engine.P(defenderId);
       const cell = p ? document.querySelector(`.board .cell[data-space="${p.pos}"]`) : null;
       if (cell && typeof cell.getBoundingClientRect === 'function') {
@@ -776,6 +817,7 @@ const HitParticleEngine = (() => {
   function spawnCanvasBurst(x, y, attX, attY, dirX, spec) {
     const pal = spec.palette;
     const colors = [pal.core, pal.primary, pal.secondary, pal.accent];
+    const pScale = isReducedMotion() ? 1.0 : 1.35;
 
     // 1. Core Impact Flash & Bloom
     flashes.push({
@@ -785,7 +827,7 @@ const HitParticleEngine = (() => {
       color: pal.primary,
       glow: pal.glow,
       age: 0,
-      duration: spec.tier === 'ultra' ? 280 : (spec.tier === 'heavy' ? 220 : 165),
+      duration: Math.round((spec.tier === 'ultra' ? 280 : (spec.tier === 'heavy' ? 220 : 165)) * pScale),
       screenTint: spec.tier === 'ultra' ? 0.22 : (spec.tier === 'heavy' ? 0.12 : 0),
     });
 
@@ -802,7 +844,7 @@ const HitParticleEngine = (() => {
       secondary: pal.secondary,
       core: pal.core,
       age: 0,
-      duration: spec.tier === 'ultra' ? 380 : 290,
+      duration: Math.round((spec.tier === 'ultra' ? 380 : 290) * pScale),
     });
 
     // Secondary counter-rotating starburst for Heavy / Ultra / Exceed
@@ -819,7 +861,7 @@ const HitParticleEngine = (() => {
         secondary: pal.primary,
         core: pal.core,
         age: 0,
-        duration: spec.tier === 'ultra' ? 440 : 340,
+        duration: Math.round((spec.tier === 'ultra' ? 440 : 340) * pScale),
       });
     }
 
@@ -832,7 +874,7 @@ const HitParticleEngine = (() => {
       slashAngles.push(0.18 * dirX);
       slashAngles.push(Math.PI * 0.5 + 0.15 * dirX);
     }
-    for (let i = 0; i < slashAngles.length; i++) {
+    for (let i = 0; i < Math.min(spec.slashCount, slashAngles.length); i++) {
       slashes.push({
         x: x + (i === 0 ? 0 : (Math.random() - 0.5) * 18),
         y: y + (i === 0 ? 0 : (Math.random() - 0.5) * 18),
@@ -842,7 +884,7 @@ const HitParticleEngine = (() => {
         color: i % 2 === 0 ? pal.primary : pal.accent,
         core: pal.core,
         age: -i * 22,
-        duration: 240 + i * 30,
+        duration: Math.round((240 + i * 30) * pScale),
       });
     }
 
@@ -859,7 +901,7 @@ const HitParticleEngine = (() => {
         color: pal.secondary,
         core: pal.core,
         age: 0,
-        duration: 210,
+        duration: Math.round(210 * pScale),
       });
     }
 
@@ -875,7 +917,7 @@ const HitParticleEngine = (() => {
         dashed: i === 1 || spec.tier === 'stun',
         hexShield: spec.tier === 'guard',
         age: -i * 38,
-        duration: 340 + i * 55,
+        duration: Math.round((340 + i * 55) * pScale),
       });
     }
 
@@ -892,7 +934,7 @@ const HitParticleEngine = (() => {
         width: 1.8 + Math.random() * 2.4,
         color: colors[i % colors.length],
         age: Math.random() * -25,
-        duration: 210 + Math.random() * 110,
+        duration: Math.round((210 + Math.random() * 110) * pScale),
       });
     }
 
@@ -907,7 +949,7 @@ const HitParticleEngine = (() => {
         color: i % 2 === 0 ? pal.primary : pal.accent,
         core: pal.core,
         age: -i * 18,
-        duration: 220 + Math.random() * 90,
+        duration: Math.round((220 + Math.random() * 90) * pScale),
       });
     }
 
@@ -940,7 +982,7 @@ const HitParticleEngine = (() => {
         color: colors[i % colors.length],
         glow: pal.glow,
         age: 0,
-        duration: (isEmber ? 540 : 380) + Math.random() * 240,
+        duration: Math.round(((isEmber ? 540 : 380) + Math.random() * 240) * pScale),
       });
     }
 
@@ -968,7 +1010,7 @@ const HitParticleEngine = (() => {
         color: colors[(i + 1) % colors.length],
         core: pal.core,
         age: 0,
-        duration: 450 + Math.random() * 220,
+        duration: Math.round((450 + Math.random() * 220) * pScale),
       });
     }
   }
@@ -1011,7 +1053,8 @@ const HitParticleEngine = (() => {
       return fallback;
     }
 
-    const token = playerId ? document.querySelector(`.board .token[data-pid="${playerId}"]`) : null;
+    const queryRoot = boardScopeEl || document;
+    const token = playerId ? queryRoot.querySelector(`.board .token[data-pid="${playerId}"]`) : null;
     let x = fallback.x;
     let y = fallback.y;
 
@@ -1028,7 +1071,7 @@ const HitParticleEngine = (() => {
         x = r.left + r.width / 2;
         y = r.top;
       }
-    } else if (typeof G !== 'undefined' && G && G.engine && playerId) {
+    } else if (!boardScopeEl && typeof G !== 'undefined' && G && G.engine && playerId) {
       const p = G.engine.P(playerId);
       const cell = p ? document.querySelector(`.board .cell[data-space="${p.pos}"]`) : null;
       if (cell && typeof cell.getBoundingClientRect === 'function') {
@@ -1839,7 +1882,10 @@ const HitParticleEngine = (() => {
     EventBus.on('OnStrikeHit', (payload) => {
       if (!payload) return;
       const attId = payload.playerId || payload.actor;
-      const hitOpts = {
+      const stageActive = typeof StandeeStage !== 'undefined' && StandeeStage.isFighterActive && StandeeStage.isFighterActive(attId);
+      // When StandeeStage is active (and reducedHitStop is off), wait for exact OnStrikeContact
+      if (stageActive && !isReducedMotion()) return;
+      triggerHit({
         kind: 'hit',
         actor: attId,
         attackerId: attId,
@@ -1855,24 +1901,34 @@ const HitParticleEngine = (() => {
         cardType: payload.cardType,
         isEX: payload.isEX,
         criticalPaid: payload.criticalPaid,
-      };
-      const normKey = String(payload.cardKey || '').replace(/^gg_/, '');
-      const isHadokenProj = normKey === 'hadoken_ryu' ||
-        normKey === 'hadoken_ken' ||
-        normKey === 'metsu_hadoken' ||
-        normKey === 'tyris_ember_bolt' ||
-        normKey === 'deathadder_golden_axe_shockwave';
-      const stageActive = typeof StandeeStage !== 'undefined' && StandeeStage.isFighterActive && StandeeStage.isFighterActive(attId);
-      if (isHadokenProj && stageActive && !isReducedMotion() && typeof setTimeout === 'function') {
-        const arrivalMs = normKey === 'metsu_hadoken' ? 680 : 400;
-        setTimeout(() => triggerHit(hitOpts), arrivalMs);
-      } else {
-        triggerHit(hitOpts);
-      }
+      });
+    });
+    EventBus.on('OnStrikeContact', (payload) => {
+      if (!payload) return;
+      const attId = payload.playerId || payload.actor;
+      triggerHit({
+        kind: 'hit',
+        actor: attId,
+        attackerId: attId,
+        defenderId: payload.defenderId || (attId === 'p1' ? 'p2' : 'p1'),
+        damage: payload.damage != null ? payload.damage : 0,
+        effectivePower: payload.effectivePower,
+        effectiveArmor: payload.effectiveArmor,
+        effectiveGuard: payload.effectiveGuard,
+        guardBroken: payload.guardBroken,
+        confirmedLethal: payload.confirmedLethal,
+        cardKey: payload.cardKey,
+        cardName: payload.cardName,
+        cardType: payload.cardType,
+        isEX: payload.isEX,
+        criticalPaid: payload.criticalPaid,
+      });
     });
     EventBus.on('OnGuardBreak', (payload) => {
       if (!payload) return;
-      triggerGuardBreak(payload);
+      const stunnedId = payload.stunnedPlayerId || payload.playerId || 'p2';
+      const stageActive = typeof StandeeStage !== 'undefined' && StandeeStage.isFighterActive && StandeeStage.isFighterActive(stunnedId);
+      triggerGuardBreak(stageActive && !isReducedMotion() ? { ...payload, compactStun: true } : payload);
     });
     EventBus.on('OnExceedActivated', (payload) => {
       if (!payload) return;
@@ -1894,5 +1950,6 @@ const HitParticleEngine = (() => {
     clear,
     clearCallouts,
     getState,
+    setBoardScope,
   };
 })();

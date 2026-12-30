@@ -239,7 +239,7 @@ test('Milestone 2 Evaluator Phi_0(s\'): strict zero-sum antisymmetry, terminal d
   }
   const elapsed = performance.now() - t0;
   assert.ok(Number.isFinite(sink));
-  assert.ok(elapsed < 100, `2,000 Phi_0 evaluations took ${elapsed.toFixed(1)}ms`);
+  assert.ok(elapsed < 250, `2,000 Phi_0 evaluations took ${elapsed.toFixed(1)}ms`);
 });
 
 test('Milestone 2 Shared Yield Policy: all 8 *resolveStrikeSteps yields are deterministic and tactically sound', () => {

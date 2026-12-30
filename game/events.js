@@ -16,6 +16,8 @@ const EventBus = (() => {
     OnStrikePhase: { required: ['phase'] },
     OnStrikeReveal: { required: ['strikeInfo'] },
     OnSpeedResolved: { required: ['playerId'] },
+    OnStrikeCast: { required: ['playerId'] },
+    OnStrikeContact: { required: ['playerId'] },
     OnStrikeHit: { required: ['playerId'] },
     OnLethalDetected: { required: ['playerId'] },
     OnGuardBreak: { required: ['playerId'] },

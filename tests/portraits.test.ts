@@ -523,8 +523,8 @@ test('analyzeActionEnergy enforces Over-the-Top Action Energy silhouette, wing b
   assert.ok(dullRes.warnings.some((w: { code: string }) => w.code === 'weak-rim-separation'));
 });
 
-test('PortraitTester preserves Original Cammy as Universal Reference alongside Live 1:1 Cammy and selectable roster fighters', () => {
-  const { characters, photos, headshots } = loadPortraitsAndRoster();
+test('All non-pending live roster portraits are unified at 1:1 720px height', () => {
+  const { characters, photos } = loadPortraitsAndRoster();
   // All non-pending live roster portraits are unified at 1:1 square scale (720x720)
   for (const key of Object.keys(characters)) {
     if (PENDING_PORTRAIT_KEYS.has(key)) continue;
@@ -532,29 +532,6 @@ test('PortraitTester preserves Original Cammy as Universal Reference alongside L
     const dim = parseWebpDimensions(buf);
     assert.equal(dim.height, 720, `Expected 1:1 720px height for live fighter ${key} (got ${dim.width}x${dim.height})`);
   }
-
-  const testerCode = fs.readFileSync(path.join(ROOT, 'game', 'portrait-tester.js'), 'utf8');
-  const ctx: Record<string, any> = {
-    CHARACTERS: characters,
-    FIGHTER_PHOTOS: photos,
-    FIGHTER_HEADSHOTS: headshots,
-  };
-  vm.runInNewContext(testerCode + '\nthis.TESTER_ALT_PORTRAITS=TESTER_ALT_PORTRAITS;this.PortraitTester=PortraitTester;', ctx);
-
-  const orig = ctx.TESTER_ALT_PORTRAITS?.cammy_original;
-  const origFull = resolvePortraitAsset(orig?.full, 'image/webp');
-  const origHs = resolvePortraitAsset(orig?.headshot, 'image/webp');
-  assert.ok(origFull.buf.length > 5000, 'PortraitTester must provide Original Cammy full reference');
-  assert.ok(origHs.buf.length > 5000, 'PortraitTester must provide Original Cammy headshot reference');
-  const origDim = parseWebpDimensions(origFull.buf);
-  assert.equal(origDim.width, 480, `Expected preserved Original Cammy width 480 (got ${origDim.width})`);
-  assert.ok(origDim.height >= 700, `Expected preserved Original Cammy 2:3 height >= 700 (got ${origDim.height})`);
-  assert.notEqual(orig.full, photos.cammy, 'Original Cammy reference must remain distinct from Live 1:1 Cammy redraw');
-
-  // Switching comparison fighter updates state cleanly
-  assert.equal(ctx.PortraitTester.state.compareKey, 'ramlethal');
-  ctx.PortraitTester.setCompareKey('millia');
-  assert.equal(ctx.PortraitTester.state.compareKey, 'millia');
 });
 
 test('Single-source WebP asset suite keeps public/assets compact with zero redundant raw/archive/fast duplicates', () => {
@@ -574,12 +551,6 @@ test('Single-source WebP asset suite keeps public/assets compact with zero redun
       assert.ok(fs.existsSync(p), `Missing canonical WebP asset: ${p}`);
       totalBytes += fs.statSync(p).size;
     }
-  }
-
-  for (const refFile of ['cammy_original_full.webp', 'cammy_original_headshot.webp', 'cammy_alt_full.webp', 'cammy_alt_headshot.webp']) {
-    const p = path.join(ROOT, 'public', 'assets', 'portraits', 'reference', refFile);
-    assert.ok(fs.existsSync(p), `Missing reference WebP: ${p}`);
-    totalBytes += fs.statSync(p).size;
   }
 
   const uiDir = path.join(ROOT, 'public', 'assets', 'ui');
