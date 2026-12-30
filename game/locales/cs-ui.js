@@ -206,6 +206,8 @@
       'action.needs_force': 'Vyžaduje {count} {count|Energii|Energie|Energií}',
       'action.burst_label': 'Výbuch: {name}',
       'action.burst_sub': 'Odhodit → {count} {count|akce|akce|akcí}',
+      'action.discard_opp_boost_label': 'Odhodit {name}',
+      'action.discard_opp_boost_sub': 'Utratit {count} {count|Energii|Energie|Energií} za odhození',
       'action.reshuffle': 'Zamíchat',
       'action.reshuffle_used': 'Již použito',
       'action.reshuffle_once': 'Jednou za hru',

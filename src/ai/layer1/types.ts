@@ -120,6 +120,8 @@ export interface BoardState {
   readonly oppFuhaCount?: number;
   readonly oppKunai?: number;
   readonly oppHandCount?: number;
+  /** Opponent's current Exceed Gauge cost (public from character card). */
+  readonly oppExceedCost?: number;
 }
 
 export type ObservedAction =
@@ -153,6 +155,9 @@ export type ObservedAction =
       readonly canceled?: boolean;
       readonly postBoostDist?: number;
       readonly boostKind?: 'passive_battery_or_trap' | 'cancel_declined' | 'cancel_committed' | 'default';
+    }
+  | {
+      readonly type: 'exceed_declined';
     };
 
 export interface CardProbabilityBreakdown {

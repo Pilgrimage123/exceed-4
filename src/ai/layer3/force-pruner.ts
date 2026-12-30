@@ -7,6 +7,7 @@
  */
 
 import {
+  computeBoostPortfolioSynergy,
   getEffectiveCardGaugeCost,
   isHighValueFreeContinuousBoost,
   probeOnExceedMeta,
@@ -18,6 +19,7 @@ import {
   getCancelBehaviorInfo,
   scoreContinuousBoostCard,
 } from '../layer2/evaluator.ts';
+import { evaluateRelativePosition } from '../layer2/position-kernel.ts';
 import type {
   Layer2CardInstance,
   Layer2EngineInstance,
@@ -288,6 +290,34 @@ export function estimateQuickBoostValue(
     if ((((b.statMods && b.statMods.pow) || b.pow || 0) > 0) && (hasSpdThresholdInPlay || hasDoublePowInPlay)) {
       v += 0.45;
     }
+    const boostPowMod = Number((b.statMods && b.statMods.pow) || b.pow || 0);
+    const boostSpdMod = Number((b.statMods && b.statMods.spd) || b.spd || 0);
+    const preHandAfter = Math.max(0, player.hand.length - 1 - (Number(b.force) || 0));
+    const preLowThresh =
+      bSum.lowHandThreshold !== undefined
+        ? bSum.lowHandThreshold
+        : (typeof (card as Record<string, any>).boostText === 'string' &&
+            /3\s+or\s+fewer\s+cards\s+in\s+hand/i.test((card as Record<string, any>).boostText)
+            ? 3
+            : undefined);
+    const preLowHandBlocked = preLowThresh !== undefined && preHandAfter > preLowThresh;
+    if (!preLowHandBlocked && (boostPowMod > 0 || boostSpdMod > 0)) {
+      let fastAtkCount = 0;
+      let slowHeavyCount = 0;
+      for (let hi = 0; hi < player.hand.length; hi++) {
+        const hc = player.hand[hi];
+        if (!hc || hc.uid === card.uid || hc.alwaysMiss) continue;
+        if (getEffectiveCardGaugeCost(engine, player, hc) > gaugeNow) continue;
+        if ((hc.spd || 0) >= 5) fastAtkCount++;
+        else if ((hc.spd || 0) >= 2 && (hc.spd || 0) <= 4 && (hc.pow || 0) >= 5) slowHeavyCount++;
+      }
+      if (boostPowMod > 0 && fastAtkCount > 0) {
+        v += 0.22 * Math.min(2, fastAtkCount);
+      }
+      if (boostSpdMod > 0 && slowHeavyCount > 0) {
+        v += 0.24 * Math.min(2, slowHeavyCount);
+      }
+    }
     if (b.continuous && (b as Record<string, any>).targetPlayer !== 'opponent' && ((b.rangeMinBonus || 0) > 0 || (b.grantsBeforeRetreat || 0) > 0)) {
       const fitWithout = handRangeFitAtDist(player, opp, dist, charDef, card.uid, false, engine);
       const simPlayerWithBoost: Layer2EnginePlayer = { ...player, boostsInPlay: [...player.boostsInPlay, { card }] };
@@ -301,6 +331,24 @@ export function estimateQuickBoostValue(
     if (b.toGaugeIfHitThisStrike && !player.exceeded && gaugeNow < excCostNow) {
       v += 0.3;
     }
+    // Multiplicative boost-portfolio synergy delta (range-shifting x hand distribution, discard recursion pipeline, POW/SPD battery)
+    if (b.sharedBeforeAdvance || (b.rangeMinBonus || 0) > 0 || (b.grantsBeforeRetreat || 0) > 0 || b.doublePositivePowBonuses || b.spdBonusIfBonusPowAtLeast) {
+      const baseSyn = computeBoostPortfolioSynergy(player.boostsInPlay, player, dist, charDef, gaugeNow, excCostNow, { excludeUid: card.uid, engine });
+      const nextSyn = computeBoostPortfolioSynergy(player.boostsInPlay, player, dist, charDef, gaugeNow, excCostNow, { extraBoostCard: card, excludeUid: card.uid, engine });
+      const synDelta = nextSyn - baseSyn;
+      if (b.sharedBeforeAdvance) {
+        v += synDelta * 0.65;
+      } else if (synDelta > 0 && (b.doublePositivePowBonuses || b.spdBonusIfBonusPowAtLeast)) {
+        v += Math.min(0.45, synDelta * 0.35);
+      }
+    }
+  }
+  if (bSum.revivesContinuousBoost) {
+    const gaugeNowRev = typeof engine.gaugeCount === 'function' ? engine.gaugeCount(player) : player.gauge.length;
+    const excCostRev = typeof engine.exceedCostFor === 'function' ? engine.exceedCostFor(player) : 3;
+    const baseSyn = computeBoostPortfolioSynergy(player.boostsInPlay, player, dist, charDef, gaugeNowRev, excCostRev, { excludeUid: card.uid, engine });
+    const nextSyn = computeBoostPortfolioSynergy(player.boostsInPlay, player, dist, charDef, gaugeNowRev, excCostRev, { extraBoostCard: card, excludeUid: card.uid, engine });
+    v += (nextSyn - baseSyn) * 0.75;
   }
   if (b.choice && b.choice.kind === 'deck_look') {
     if (player.deck.length >= 2 && !(player.reshuffleUsed && player.deck.length <= 3)) {
@@ -1942,9 +1990,13 @@ export function enumerateCanonicalNeutralMacros(
         charDef,
       });
       if (!plan) continue;
+      const targetEntry = [...opp.boostsInPlay, ...player.boostsInPlay].find(
+        (b) => b && b.card && (b.card.uid === act.boostUid || b.card.key === act.cardKey),
+      );
+      const targetName = act.cardName || (targetEntry && targetEntry.card && targetEntry.card.name) || act.cardKey || 'Opponent Boost';
       pushMacro({
         actionId: `discard_opp_boost:${act.cardKey || act.boostUid || 'boost'}`,
-        label: `Discard Opponent Boost (${act.cardKey || 'Boost'}, ${cost}F)`,
+        label: `Discard ${targetName} (${cost}F)`,
         payload: {
           type: 'discard_opp_boost',
           cardKey: act.cardKey,
@@ -2276,7 +2328,23 @@ export function enumerateCanonicalNeutralMacros(
         !card.boost.bonusAction &&
         !(charDef && charDef.usesMines && ((player as unknown as Record<string, any>).mines?.length || 0) < 2)
       );
-      const isRedundantPassiveCont = isAtPassiveBoostCap || !!(
+      const hasStunImmuneInPlay = player.boostsInPlay.some((be) => !!(be && be.card && be.card.boost && be.card.boost.stunImmune));
+      const isDuplicateStunImmune = !!(
+        card.boost.continuous &&
+        card.boost.stunImmune &&
+        hasStunImmuneInPlay &&
+        !isComplementaryPowSpdBoost &&
+        !card.boost.triggersStrike &&
+        !card.boost.mayTriggerStrike &&
+        !card.boost.conditionalMayTriggerStrike &&
+        !card.boost.bonusAction &&
+        bSum.close === 0 &&
+        bSum.advance === 0 &&
+        bSum.pull === 0 &&
+        bSum.draw === 0 &&
+        !(charDef && charDef.gaugeIsBoostArmory && player.boostsInPlay.length < 3)
+      );
+      const isRedundantPassiveCont = isAtPassiveBoostCap || isDuplicateStunImmune || !!(
         card.boost.continuous &&
         player.boostsInPlay.length >= 1 &&
         !isComplementaryPowSpdBoost &&
@@ -2374,22 +2442,39 @@ export function enumerateCanonicalNeutralMacros(
         !(card.boost.conditionalTriggersStrikeIfCharged && player.chargedCard)
       ) {
         let cancelDir: 'advance' | 'retreat' | 'stay' = 'stay';
+        const bSumC = getBoostEffectSummary(card, curDist);
+        let cancelDist = curDist;
+        if (bSumC.close > 0) cancelDist = Math.max(1, cancelDist - bSumC.close);
+        if (bSumC.advance > 0) cancelDist = bSumC.advance < cancelDist ? cancelDist - bSumC.advance : Math.max(1, 1 + bSumC.advance - cancelDist);
+        if (bSumC.pull > 0) cancelDist = Math.max(1, cancelDist - bSumC.pull);
+        if (bSumC.retreat > 0) cancelDist = Math.min(8, cancelDist + bSumC.retreat);
         if (cancelInfo.hasMove) {
-          const bSumC = getBoostEffectSummary(card, curDist);
-          let postDistC = curDist;
-          if (bSumC.close > 0) postDistC = Math.max(1, postDistC - bSumC.close);
-          if (bSumC.advance > 0) postDistC = bSumC.advance < postDistC ? postDistC - bSumC.advance : Math.max(1, 1 + bSumC.advance - postDistC);
-          if (bSumC.retreat > 0) postDistC = Math.min(8, postDistC + bSumC.retreat);
-          const stayFit = handRangeFitAtDist(player, opp, postDistC, charDef, card.uid, !!card.boost.continuous);
-          const advDistC = cancelInfo.moveAmount < postDistC ? postDistC - cancelInfo.moveAmount : Math.max(1, 1 + cancelInfo.moveAmount - postDistC);
-          const advFit = handRangeFitAtDist(player, opp, advDistC, charDef, card.uid, !!card.boost.continuous);
-          const retFit = handRangeFitAtDist(player, opp, Math.min(8, postDistC + cancelInfo.moveAmount), charDef, card.uid, !!card.boost.continuous);
-          cancelDir = advFit > stayFit && advFit >= retFit ? 'advance' : retFit > stayFit ? 'retreat' : 'stay';
+          const stayFit = handRangeFitAtDist(player, opp, cancelDist, charDef, card.uid, !!card.boost.continuous, engine);
+          const advDistC = cancelInfo.moveAmount < cancelDist ? cancelDist - cancelInfo.moveAmount : Math.max(1, 1 + cancelInfo.moveAmount - cancelDist);
+          const advFit = handRangeFitAtDist(player, opp, advDistC, charDef, card.uid, !!card.boost.continuous, engine);
+          const retFit = handRangeFitAtDist(player, opp, Math.min(8, cancelDist + cancelInfo.moveAmount), charDef, card.uid, !!card.boost.continuous, engine);
+          if (advFit > stayFit && advFit >= retFit) {
+            cancelDir = 'advance';
+            cancelDist = advDistC;
+          } else if (retFit > stayFit) {
+            cancelDir = 'retreat';
+            cancelDist = Math.min(8, cancelDist + cancelInfo.moveAmount);
+          } else {
+            cancelDir = 'stay';
+          }
         }
+        const exceedCostC = typeof engine.exceedCostFor === 'function' ? engine.exceedCostFor(player) : 3;
+        const cancelReach = handRangeFitAtDist(player, opp, cancelDist, charDef, card.uid, !!card.boost.continuous, engine);
+        const cancelFollowUp: CancelPlanSpec['followUp'] =
+          !player.exceeded && exceedCostC > 0 && gaugeCount - 1 >= exceedCostC && cancelReach === 0
+            ? 'exceed'
+            : cancelReach > 0
+              ? 'strike'
+              : null;
         const cancelPlan: CancelPlanSpec = {
           cancel: true,
           cancelMoveDirection: cancelDir,
-          followUp: null,
+          followUp: cancelFollowUp,
         };
         pushMacro({
           actionId: `boost:${card.key}+cancel`,
@@ -2678,6 +2763,7 @@ export function enumerateCanonicalNeutralMacros(
     if (t === 'exceed') return 95;
     if (t === 'burst') return 92;
     if (t === 'action') return 88;
+    if (t === 'discard_opp_boost') return 86;
     if (t === 'prepare') return 85;
     if (t === 'reshuffle') return 82;
     if (t === 'boost') {
@@ -2689,13 +2775,31 @@ export function enumerateCanonicalNeutralMacros(
           ? 2
           : 0;
       const cancelBonus = m.cancelPlan?.cancel ? (hasCancelSynergy ? 5 : cancelFitGain) : 0;
-      return 60 + bVal * 5 + strikeBonus + cancelBonus - m.forceCost * 3;
+      const unlocksCancelStrike = !!(m.cancelPlan?.cancel && m.cancelPlan.followUp === 'strike');
+      const freeCantripFit = !!(card?.boost?.bonusAction && m.forceCost === 0 && (curFit > 0 || bVal >= 0.8));
+      const comboStarterLift =
+        (unlocksCancelStrike && (curFit === 0 || hasCancelSynergy))
+          ? 24
+          : (card?.boost?.bonusAction && (freeCantripFit || curFit === 0)) ||
+            (m.cancelPlan?.cancel && curFit === 0)
+            ? 20
+            : m.cancelPlan?.cancel && hasCancelSynergy
+              ? 12
+              : 0;
+      return 60 + bVal * 5 + strikeBonus + cancelBonus + comboStarterLift - m.forceCost * 3;
     }
     if (t === 'move' && typeof m.targetSpace === 'number') {
       const targetDist = Math.abs(m.targetSpace - opp.pos);
       const fit = handRangeFitAtDist(player, opp, targetDist, charDef, undefined, false, engine);
+      const oppCharDefCap = globals.CHARACTERS ? (globals.CHARACTERS[opp.characterKey] as Record<string, any> | undefined) : undefined;
+      const curPosEval = evaluateRelativePosition(player.pos, opp.pos, player, opp, charDef, oppCharDefCap, { engine });
+      const nextPosEval = evaluateRelativePosition(m.targetSpace, opp.pos, player, opp, charDef, oppCharDefCap, {
+        engine,
+        fromPos: player.pos,
+        immediateStrike: !!m.payload.followUpStrike,
+      });
       const isEdge = m.targetSpace === 0 || m.targetSpace === 8;
-      const posTerm = prefersEdge ? (isEdge ? 10 : 0) : (1 - Math.abs(m.targetSpace - 4) / 4) * 4;
+      const posTerm = (nextPosEval - curPosEval) * 4 + (prefersEdge ? (isEdge ? 6 : 0) : (1 - Math.abs(m.targetSpace - 4) / 4) * 2);
       const outOfRangeUrgency = curFit === 0 && fit > 0 ? 12 : 0;
       return 52 + fit * 16 + posTerm + outOfRangeUrgency - m.forceCost * 3;
     }
@@ -2721,12 +2825,28 @@ export function selectBestOverdriveOption(
   if (!options || options.length === 0) return null;
   const dist = Math.abs(player.pos - opp.pos);
   const charDef = charactersMap ? charactersMap[player.characterKey] : undefined;
+  const oppCharDef = charactersMap ? charactersMap[opp.characterKey] : undefined;
   const gaugeCount = typeof engine.gaugeCount === 'function' ? engine.gaugeCount(player) : player.gauge.length;
   const exceedCost = typeof engine.exceedCostFor === 'function' ? engine.exceedCostFor(player) : 3;
   const maxHandSize = typeof engine.getMaxHandSize === 'function' ? engine.getMaxHandSize(player.characterKey) : 7;
 
-  const handReaches = (d: number) =>
-    player.hand.filter((c) => getEffectiveCardGaugeCost(engine, player, c) <= gaugeCount && canCardReachAtDist(c, d, player, opp, charDef, undefined, true)).length;
+  const oppPrefMin =
+    Array.isArray(oppCharDef?.persona?.preferredRanges) && oppCharDef.persona.preferredRanges.length === 2
+      ? Number(oppCharDef.persona.preferredRanges[0])
+      : 1;
+  const oppIsZoner = oppPrefMin >= 3 || !!(oppCharDef && typeof oppCharDef.normalsRangeBonus === 'function');
+
+  const handReachQuality = (d: number) => {
+    let q = 0;
+    for (let i = 0; i < player.hand.length; i++) {
+      const c = player.hand[i];
+      if (!c || c.alwaysMiss) continue;
+      if (getEffectiveCardGaugeCost(engine, player, c) <= gaugeCount && canCardReachAtDist(c, d, player, opp, charDef, undefined, true)) {
+        q += 0.65 + 0.12 * (Number(c.pow) || 0);
+      }
+    }
+    return q;
+  };
 
   let mrvCtx: ForceMrvContext | null = null;
   const getMrvCtx = (): ForceMrvContext => {
@@ -2749,6 +2869,8 @@ export function selectBestOverdriveOption(
     return mrvCtx;
   };
 
+  const curRelPosScore = evaluateRelativePosition(player.pos, opp.pos, player, opp, charDef, oppCharDef, { engine });
+
   let bestKey = options[0].key;
   let bestScore = -1e9;
   for (const opt of options) {
@@ -2758,47 +2880,65 @@ export function selectBestOverdriveOption(
     if (opt.key === 'advance' || opt.key === 'close' || opt.key === 'pull') {
       const stepAmt = parsedSteps ?? 1;
       const engAny = engine as Record<string, any>;
-      const nextDist =
-        opt.key === 'advance' && typeof engAny.simulateAdvance === 'function'
-          ? Math.abs(engAny.simulateAdvance(player.pos, opp.pos, stepAmt, player).pos - opp.pos)
-          : Math.max(1, dist - stepAmt);
-      s = handReaches(nextDist) - handReaches(dist) + (nextDist < dist ? 0.55 : -0.25);
-      if (charDef && typeof charDef.attackStatMods === 'function') {
-        const oppAtEdge = opp.pos === 0 || opp.pos === 8;
-        const curMod = charDef.attackStatMods(player, { type: 'special' }, { initiator: true, dist, oppAtEdge }) || {};
-        const nextMod = charDef.attackStatMods(player, { type: 'special' }, { initiator: true, dist: nextDist, oppAtEdge }) || {};
-        s += 0.35 * ((nextMod.pow || 0) - (curMod.pow || 0)) + 0.4 * ((nextMod.spd || 0) - (curMod.spd || 0));
-      }
-      if (Array.isArray(player.boostsInPlay)) {
-        for (const bp of player.boostsInPlay) {
-          const bb = bp?.card?.boost;
-          if (bb && typeof bb.onEndOfStrike === 'function' && typeof bb.onEndOfStrikeMinRange === 'number' && typeof bb.onEndOfStrikeMaxRange === 'number') {
-            if (nextDist >= bb.onEndOfStrikeMinRange && nextDist <= bb.onEndOfStrikeMaxRange && (dist < bb.onEndOfStrikeMinRange || dist > bb.onEndOfStrikeMaxRange)) {
-              s += 0.75;
-            }
+      let nextMyPos = player.pos;
+      let nextOppPos = opp.pos;
+      if (opt.key === 'advance') {
+        if (typeof engAny.simulateAdvance === 'function') {
+          nextMyPos = engAny.simulateAdvance(player.pos, opp.pos, stepAmt, player).pos;
+        } else {
+          const dir = opp.pos > player.pos ? 1 : -1;
+          let p = player.pos;
+          for (let i = 0; i < stepAmt; i++) {
+            let nx = p + dir;
+            if (nx === opp.pos) nx += dir;
+            if (nx < 0 || nx > 8) break;
+            p = nx;
           }
+          nextMyPos = p;
         }
+      } else if (opt.key === 'close') {
+        const dir = opp.pos > player.pos ? 1 : -1;
+        const maxClose = Math.max(0, dist - 1);
+        nextMyPos = player.pos + dir * Math.min(stepAmt, maxClose);
+      } else {
+        // pull opponent closer without passing through player
+        const dir = player.pos > opp.pos ? 1 : -1;
+        const maxPull = Math.max(0, dist - 1);
+        nextOppPos = opp.pos + dir * Math.min(stepAmt, maxPull);
+      }
+      const nextDist = Math.abs(nextMyPos - nextOppPos);
+      const nextRelPosScore = evaluateRelativePosition(nextMyPos, nextOppPos, player, opp, charDef, oppCharDef, {
+        engine,
+        fromPos: opt.key === 'pull' ? undefined : player.pos,
+      });
+      s = (nextRelPosScore - curRelPosScore) + (nextDist < dist ? 0.35 : -0.25);
+      if (oppIsZoner && dist >= 3 && nextDist < dist) {
+        s += nextDist <= 2 ? 0.55 : 0.25;
       }
     } else if (opt.key === 'retreat' || opt.key === 'push') {
       const stepAmt = parsedSteps ?? 1;
-      const maxPushRoom = opt.key === 'push' ? Math.max(0, (opp.pos > player.pos ? 8 - opp.pos : opp.pos)) : stepAmt;
-      const actualStep = Math.min(stepAmt, maxPushRoom);
-      const nextDist = Math.min(8, dist + actualStep);
-      s = handReaches(nextDist) - handReaches(dist) + (player.life <= 8 ? 0.65 : 0);
-      if (charDef && typeof charDef.attackStatMods === 'function') {
-        const oppAtEdge = opp.pos === 0 || opp.pos === 8;
-        const curMod = charDef.attackStatMods(player, { type: 'special' }, { initiator: true, dist, oppAtEdge }) || {};
-        const nextMod = charDef.attackStatMods(player, { type: 'special' }, { initiator: true, dist: nextDist, oppAtEdge }) || {};
-        s += 0.35 * ((nextMod.pow || 0) - (curMod.pow || 0)) + 0.4 * ((nextMod.spd || 0) - (curMod.spd || 0));
-      }
-      if (Array.isArray(player.boostsInPlay)) {
-        for (const bp of player.boostsInPlay) {
-          const bb = bp?.card?.boost;
-          if (bb && typeof bb.onEndOfStrike === 'function' && typeof bb.onEndOfStrikeMinRange === 'number' && typeof bb.onEndOfStrikeMaxRange === 'number') {
-            if (nextDist >= bb.onEndOfStrikeMinRange && nextDist <= bb.onEndOfStrikeMaxRange && (dist < bb.onEndOfStrikeMinRange || dist > bb.onEndOfStrikeMaxRange)) {
-              s += 0.75;
-            }
-          }
+      const pushDir = opp.pos > player.pos ? 1 : -1;
+      const retDir = player.pos <= opp.pos ? -1 : 1;
+      const maxRoom =
+        opt.key === 'push'
+          ? Math.max(0, pushDir > 0 ? 8 - opp.pos : opp.pos)
+          : Math.max(0, retDir > 0 ? 8 - player.pos : player.pos);
+      const actualStep = Math.min(stepAmt, maxRoom);
+      if (actualStep === 0) {
+        s = -0.35;
+      } else {
+        const nextMyPos = opt.key === 'retreat' ? player.pos + retDir * actualStep : player.pos;
+        const nextOppPos = opt.key === 'push' ? opp.pos + pushDir * actualStep : opp.pos;
+        const nextDist = Math.abs(nextMyPos - nextOppPos);
+        const nextRelPosScore = evaluateRelativePosition(nextMyPos, nextOppPos, player, opp, charDef, oppCharDef, {
+          engine,
+          fromPos: opt.key === 'retreat' ? player.pos : undefined,
+        });
+        const curReachQ = handReachQuality(dist);
+        const lowHpSafety = player.life <= 8 && !oppIsZoner && nextDist > dist ? 0.55 : 0;
+        s = (nextRelPosScore - curRelPosScore) + lowHpSafety;
+        if (oppIsZoner && nextDist > dist && dist < oppPrefMin && nextDist >= oppPrefMin - 1) {
+          s -= dist <= 1 && curReachQ > 0 ? 1.1 : 0.65;
         }
       }
     } else if (opt.key === 'decline') {

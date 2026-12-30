@@ -161,11 +161,15 @@ export function scoreContinuousBoostCard(card: Layer2CardInstance, dist?: number
     b.grantsBeforeAdvance ||
     b.grantsBeforeClose ||
     b.grantsBeforeCloseWithBonus ||
-    b.grantsBeforeRetreat ||
     b.grantsBeforeInteractiveMove ||
     b.grantsNormalsBeforeAdvance
   ) {
     v += b.grantsBeforeInteractiveMove ? 0.4 : 0.35;
+  }
+  if (b.grantsBeforeRetreat) {
+    // Mandatory Before: Retreat shifts every Strike back and can break close-range kits
+    const retSteps = Math.min(2, Number(b.grantsBeforeRetreat) || 1);
+    v += dist !== undefined ? (dist <= 2 ? -0.28 * retSteps : dist === 3 ? -0.15 * retSteps : 0.15) : -0.1 * retSteps;
   }
   const oppPoisoned = !!(typeof b.statModsIfOppPoisoned === 'object' && dist !== undefined);
   if (b.statModsIfOppPoisoned) v += oppPoisoned ? 0.25 : 0.1;
@@ -250,6 +254,337 @@ export function computeRange1BrawlerBonus(
     return player.exceeded ? 0.85 : 0.55;
   }
   return 0;
+}
+
+interface CachedUltraSpec {
+  readonly key: string;
+  readonly gaugeCost: number;
+  readonly copies: number;
+  readonly card: Record<string, any>;
+}
+
+interface CachedKitPortfolioInfo {
+  readonly ultras: readonly CachedUltraSpec[];
+  readonly hasReviveContinuousBoost: boolean;
+}
+
+const KIT_PORTFOLIO_CACHE = new WeakMap<object, CachedKitPortfolioInfo>();
+
+function getCachedKitPortfolioInfo(charDef: Record<string, any> | undefined): CachedKitPortfolioInfo | null {
+  if (!charDef || typeof charDef !== 'object') return null;
+  const cached = KIT_PORTFOLIO_CACHE.get(charDef);
+  if (cached) return cached;
+
+  const ultras: CachedUltraSpec[] = [];
+  const seenUltraKeys = new Set<string>();
+  let hasReviveContinuousBoost = false;
+
+  const inspectList = (list: unknown) => {
+    if (!Array.isArray(list)) return;
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i] as Record<string, any> | undefined;
+      if (!c) continue;
+      if (c.type === 'ultra' && !c.isAstral && c.key && !seenUltraKeys.has(c.key)) {
+        seenUltraKeys.add(c.key);
+        const cost = Number(c.gaugeCost) || 0;
+        if (cost > 0) {
+          ultras.push({
+            key: String(c.key),
+            gaugeCost: cost,
+            copies: Number(c.copies) > 0 ? Number(c.copies) : 2,
+            card: c,
+          });
+        }
+      }
+      if (!hasReviveContinuousBoost && c.boost) {
+        const bSum = getBoostEffectSummary(c as Layer2CardInstance);
+        if (bSum.revivesContinuousBoost) hasReviveContinuousBoost = true;
+      }
+    }
+  };
+
+  inspectList(charDef.specials);
+  inspectList(charDef.ultras);
+
+  const info: CachedKitPortfolioInfo = { ultras, hasReviveContinuousBoost };
+  KIT_PORTFOLIO_CACHE.set(charDef, info);
+  return info;
+}
+
+function countPublicCopiesOfKey(player: Layer2EnginePlayer, key: string): number {
+  let seen = 0;
+  const disc = player.discard;
+  if (Array.isArray(disc)) {
+    for (let i = 0; i < disc.length; i++) {
+      if (disc[i] && disc[i].key === key) seen++;
+    }
+  }
+  const gauge = player.gauge;
+  if (Array.isArray(gauge)) {
+    for (let i = 0; i < gauge.length; i++) {
+      if (gauge[i] && gauge[i].key === key) seen++;
+    }
+  }
+  const boosts = player.boostsInPlay;
+  if (Array.isArray(boosts)) {
+    for (let i = 0; i < boosts.length; i++) {
+      if (boosts[i] && boosts[i].card && boosts[i].card.key === key) seen++;
+    }
+  }
+  const od = player.overdrive;
+  if (Array.isArray(od)) {
+    for (let i = 0; i < od.length; i++) {
+      if (od[i] && od[i].key === key) seen++;
+    }
+  }
+  const sealed = (player as Record<string, any>).sealed as readonly Layer2CardInstance[] | undefined;
+  if (Array.isArray(sealed)) {
+    for (let i = 0; i < sealed.length; i++) {
+      if (sealed[i] && sealed[i].key === key) seen++;
+    }
+  }
+  return seen;
+}
+
+/**
+ * Returns the minimum effective Gauge cost of an Ultra in `charDef` that still has at least one
+ * copy not publicly accounted for in discard/gauge/boosts/overdrive/sealed.
+ * Strictly Information-Set safe (NEVER reads `player.hand` or `player.deck`) and zero-allocation.
+ * Returns 0 when Gauge costs are free or no affordable Ultra threshold exists.
+ */
+export function getMinLiveUltraCost(
+  player: Layer2EnginePlayer,
+  charDef: Record<string, any> | undefined,
+): number {
+  if (!charDef) return 0;
+  if (typeof charDef.gaugeCostsFree === 'function' && charDef.gaugeCostsFree(player)) return 0;
+  const info = getCachedKitPortfolioInfo(charDef);
+  if (!info || info.ultras.length === 0) return 0;
+
+  let minCost = 99;
+  const hasAdj = typeof charDef.ultraCostAdjust === 'function';
+  for (let i = 0; i < info.ultras.length; i++) {
+    const u = info.ultras[i];
+    if (countPublicCopiesOfKey(player, u.key) >= u.copies) continue;
+    const eff = hasAdj ? Math.max(0, Number(charDef.ultraCostAdjust(player, u.card)) || 0) : u.gaugeCost;
+    if (eff > 0 && eff < minCost) minCost = eff;
+  }
+  return minCost === 99 ? 0 : minCost;
+}
+
+/**
+ * Strictly symmetric per-player live-Ultra Gauge threshold valuation.
+ * Preserves game-saving reversal Ultras (3G–4G) instead of burning the last Gauge on marginal Criticals.
+ * Zero-allocation and strictly Information-Set safe.
+ */
+export function computeLiveUltraThresholdBonus(
+  player: Layer2EnginePlayer,
+  charDef: Record<string, any> | undefined,
+  gauge: number,
+  mode: 'post_strike' | 'neutral',
+): number {
+  if (gauge <= 0 || !charDef) return 0;
+  const minUltraCost = getMinLiveUltraCost(player, charDef);
+  if (minUltraCost <= 0) return 0;
+  const highCliffBonus = minUltraCost >= 3 ? 0.12 : 0;
+  if (gauge >= minUltraCost) {
+    if (mode === 'post_strike') {
+      return (player.life <= 12 ? 0.62 : 0.44) + highCliffBonus;
+    }
+    return (player.life <= 12 ? 0.78 : 0.52) + highCliffBonus;
+  }
+  if (minUltraCost >= 2 && gauge === minUltraCost - 1) {
+    return mode === 'post_strike' ? 0.16 : 0.2;
+  }
+  return 0;
+}
+
+/**
+ * Fast O(k) multiplicative boost-portfolio synergy adjustment (for k <= 4 active boosts).
+ * Captures three declarative interaction axes without character-key branching:
+ *   1. POW/SPD multiplier battery (`doublePositivePowBonuses` x `spdBonusIfBonusPowAtLeast` x `+POW` x `grantsMutualCriticalPow`)
+ *   2. Discard continuous-boost recursion battery (`revivesContinuousBoost` scaling with continuous boosts in discard)
+ *   3. Joint range-shifting boost interaction (`rangeMinBonus`, `grantsBeforeRetreat`, `sharedBeforeAdvance`) vs actual hand distribution
+ */
+export function computeBoostPortfolioSynergy(
+  boostsInPlay: readonly { card: Layer2CardInstance }[],
+  player: Layer2EnginePlayer,
+  dist: number,
+  charDef: Record<string, any> | undefined,
+  gaugeCount: number,
+  exceedCost: number,
+  opts?: {
+    readonly extraBoostCard?: Layer2CardInstance | null;
+    readonly excludeUid?: string;
+    readonly engine?: Layer2EngineInstance | null;
+  },
+): number {
+  const extraCard = opts?.extraBoostCard ?? null;
+  const excludeUid = opts?.excludeUid;
+  const engine = opts?.engine ?? null;
+
+  let doublePowCount = 0;
+  let spdThreshCount = 0;
+  let minSpdThresh = 99;
+  let posPowSum = 0;
+  let rangeMinShift = 0;
+  let beforeRetreatShift = 0;
+  let sharedAdvanceShift = 0;
+  let ownContCount = 0;
+
+  const accumulateBoost = (card: Layer2CardInstance | null | undefined) => {
+    const b = card && (card.boost as Record<string, any> | undefined);
+    if (!b || b.targetPlayer === 'opponent') return;
+    if (b.continuous) ownContCount++;
+    if (b.doublePositivePowBonuses) doublePowCount++;
+    if (b.spdBonusIfBonusPowAtLeast) {
+      spdThreshCount++;
+      const t = Number(b.spdBonusIfBonusPowAtLeast.threshold) || 3;
+      if (t < minSpdThresh) minSpdThresh = t;
+    }
+    const pMod = (b.statMods && b.statMods.pow) || b.pow || 0;
+    if (pMod > 0) posPowSum += pMod;
+    if ((b.rangeMinBonus || 0) > 0) rangeMinShift += Number(b.rangeMinBonus) || 0;
+    if ((b.grantsBeforeRetreat || 0) > 0) beforeRetreatShift += Number(b.grantsBeforeRetreat) || 0;
+    if ((b.sharedBeforeAdvance || 0) > 0) sharedAdvanceShift += Number(b.sharedBeforeAdvance) || 0;
+  };
+
+  for (let i = 0; i < boostsInPlay.length; i++) {
+    accumulateBoost(boostsInPlay[i]?.card);
+  }
+  if (extraCard && extraCard.boost && extraCard.boost.continuous) {
+    accumulateBoost(extraCard);
+  }
+
+  let synergy = 0;
+
+  // 1. POW / SPD Multiplier Battery (only scan hand for EX pairs when relevant)
+  if (doublePowCount > 0 || spdThreshCount > 0) {
+    const hand = player.hand;
+    const handLen = hand.length;
+    let hasExPair = false;
+    if (handLen <= 30) {
+      let seenMask = 0;
+      for (let i = 0; i < handLen && !hasExPair; i++) {
+        const c = hand[i];
+        if (!c || c.alwaysMiss || c.uid === excludeUid) continue;
+        if (getEffectiveCardGaugeCost(engine, player, c) > gaugeCount) continue;
+        if ((seenMask & (1 << i)) !== 0) continue;
+        for (let j = i + 1; j < handLen; j++) {
+          const c2 = hand[j];
+          if (c2 && c2.key === c.key && c2.uid !== excludeUid) {
+            hasExPair = true;
+            break;
+          }
+        }
+      }
+    } else {
+      for (let i = 0; i < handLen && !hasExPair; i++) {
+        const c = hand[i];
+        if (!c || c.alwaysMiss || c.uid === excludeUid) continue;
+        if (getEffectiveCardGaugeCost(engine, player, c) > gaugeCount) continue;
+        for (let j = i + 1; j < handLen; j++) {
+          const c2 = hand[j];
+          if (c2 && c2.key === c.key && c2.uid !== excludeUid) {
+            hasExPair = true;
+            break;
+          }
+        }
+      }
+    }
+
+    const canSpendCrit =
+      !!(charDef && charDef.grantsMutualCriticalPow && gaugeCount >= 1) &&
+      (player.exceeded || gaugeCount > exceedCost || posPowSum >= 1 || doublePowCount > 0 || hasExPair);
+    const critPow = canSpendCrit ? (player.exceeded ? 3 : 2) : 0;
+    const rawPosPow = posPowSum + critPow + (hasExPair ? 1 : 0);
+    const effectivePosPow = rawPosPow * (doublePowCount > 0 ? 2 : 1);
+
+    if (doublePowCount > 1) {
+      synergy -= 1.15 * (doublePowCount - 1);
+    }
+    if (doublePowCount > 0) {
+      if (rawPosPow === 0) {
+        synergy -= 0.95;
+      } else if (rawPosPow === 1 && spdThreshCount === 0) {
+        synergy -= 0.55;
+      } else if (rawPosPow >= 2) {
+        synergy += 0.25 * Math.min(4, rawPosPow - 1);
+      }
+    }
+    if (spdThreshCount > 0) {
+      if (effectivePosPow >= minSpdThresh) {
+        synergy += 0.75 + (player.exceeded && critPow >= 3 ? 0.35 : 0);
+        // Super-additive payoff when doublePositivePowBonuses is what pushes bonus POW across the SPD threshold
+        if (doublePowCount > 0 && rawPosPow < minSpdThresh) {
+          synergy += 0.35;
+        }
+      } else {
+        synergy -= 0.75;
+      }
+    }
+  }
+
+  // 2. Discard Continuous-Boost Recursion Battery (e.g., revivesContinuousBoost)
+  const kitInfo = getCachedKitPortfolioInfo(charDef);
+  const extraIsRevive = !!(extraCard && extraCard.boost && getBoostEffectSummary(extraCard, dist).revivesContinuousBoost);
+  if (extraIsRevive || (kitInfo && kitInfo.hasReviveContinuousBoost)) {
+    let discardContCount = 0;
+    let bestDiscardContVal = 0;
+    const disc = player.discard;
+    if (Array.isArray(disc)) {
+      for (let i = 0; i < disc.length; i++) {
+        const dc = disc[i];
+        const db = dc && (dc.boost as Record<string, any> | undefined);
+        if (db && db.continuous && db.targetPlayer !== 'opponent') {
+          discardContCount++;
+          const sv = scoreContinuousBoostCard(dc, dist);
+          if (sv > bestDiscardContVal) bestDiscardContVal = sv;
+        }
+      }
+    }
+    if (extraIsRevive) {
+      if (discardContCount === 0) {
+        synergy -= 0.85;
+      } else {
+        synergy += 0.35 * Math.min(3, discardContCount) + 0.3 * Math.max(0, bestDiscardContVal);
+      }
+    } else if (ownContCount > 0 && discardContCount < 2) {
+      // Small pipeline synergy for cycling continuous boosts into discard for future recursion
+      synergy += 0.16;
+    }
+  }
+
+  // 3. Joint Range-Shifting Boost x Hand Distribution Synergy
+  if (rangeMinShift > 0 || beforeRetreatShift > 0 || sharedAdvanceShift > 0) {
+    const hand = player.hand;
+    const handLen = hand.length;
+    const effDist = Math.max(
+      1,
+      Math.min(8, dist + beforeRetreatShift - sharedAdvanceShift),
+    );
+    let baseReach = 0;
+    let shiftedReach = 0;
+    for (let i = 0; i < handLen; i++) {
+      const c = hand[i];
+      if (!c || c.alwaysMiss || !c.range || c.uid === excludeUid) continue;
+      if (getEffectiveCardGaugeCost(engine, player, c) > gaugeCount) continue;
+      const baseMin = c.range[0];
+      const baseMax = c.range[1];
+      if (dist >= baseMin && dist <= baseMax) baseReach++;
+      const modMin = baseMin === 0 ? 0 : Math.max(1, baseMin + rangeMinShift);
+      if (effDist >= modMin && effDist <= baseMax) shiftedReach++;
+    }
+    if (baseReach > 0 && shiftedReach === 0) {
+      synergy -= 1.25;
+    } else if (shiftedReach < baseReach) {
+      synergy -= 0.38 * (baseReach - shiftedReach);
+    } else if (shiftedReach > baseReach) {
+      synergy += 0.32 * Math.min(3, shiftedReach - baseReach);
+    }
+  }
+
+  return synergy;
 }
 
 /**

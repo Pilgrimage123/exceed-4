@@ -31,7 +31,12 @@ import {
   evaluateNormalizedUtility,
   evaluatePostStrikeState,
 } from './evaluator.ts';
-import { getCardBeforeMoveAmount, getEffectiveCardGaugeCost } from '../calibration/features.ts';
+import {
+  canCardReachAtDistWithSetOption,
+  getCardBeforeMoveAmount,
+  getEffectiveCardGaugeCost,
+  getSetTimeOptionCombatInfo,
+} from '../calibration/features.ts';
 import type {
   EquilibriumActionEntry,
   EquilibriumResult,
@@ -399,7 +404,57 @@ export function enumerateActorStrikeActions(
             setOptVariants.push({ spend: true, choiceKey: ch.key });
           }
         } else {
-          setOptVariants.push({ spend: true, choiceKey: null });
+          const setOptInfo = getSetTimeOptionCombatInfo(charDef, !!player.exceeded);
+          const hasStatBonus = !!(
+            setOptInfo &&
+            (setOptInfo.powBonus !== 0 || setOptInfo.spdBonus !== 0 || setOptInfo.armBonus !== 0 || setOptInfo.grdBonus !== 0)
+          );
+          let isProvableNoOp = false;
+          if (setOptInfo && !hasStatBonus) {
+            const oppMoveImmune = opp.boostsInPlay.some(
+              (b) => !!(b && b.card && b.card.boost && (b.card.boost as Record<string, any>).movementImmune),
+            );
+            if (setOptInfo.pullAmount > 0 && setOptInfo.rangeBonus === 0) {
+              if (distNow <= 1 || oppMoveImmune) {
+                isProvableNoOp = true;
+              }
+            } else if (setOptInfo.rangeBonus > 0 && setOptInfo.pullAmount === 0) {
+              if (card.alwaysMiss) {
+                isProvableNoOp = true;
+              } else {
+                const reachesBase = canCardReachAtDist(card, distNow, player, opp, charDef, undefined, isInitiator);
+                const reachesWithOpt = canCardReachAtDistWithSetOption(
+                  card,
+                  distNow,
+                  player,
+                  opp,
+                  charDef,
+                  Math.max(0, remForce - strikeForceCost),
+                  Math.max(0, gaugeCount - baseGauge),
+                  isInitiator,
+                );
+                if (!reachesBase && !reachesWithOpt) {
+                  isProvableNoOp = true;
+                } else if (reachesBase) {
+                  const oppCharDef = globals.CHARACTERS[opp.characterKey] as Record<string, any> | undefined;
+                  const oppHasBeforeRetreatBoost = opp.boostsInPlay.some(
+                    (b) => Number((b?.card?.boost as Record<string, any> | undefined)?.grantsBeforeRetreat) > 0,
+                  );
+                  const oppHasBeforeRetreatSpecial =
+                    !!(oppCharDef && Array.isArray(oppCharDef.specials) && oppCharDef.specials.some(
+                      (sc: any) => typeof sc?.text === 'string' && /Before:[^\n]*Retreat\s+[1-9]/i.test(sc.text),
+                    ));
+                  const maxBaseRange = Array.isArray(card.range) ? Number(card.range[1]) || 0 : 0;
+                  if (maxBaseRange >= distNow + 1 || (!oppHasBeforeRetreatBoost && !oppHasBeforeRetreatSpecial)) {
+                    isProvableNoOp = true;
+                  }
+                }
+              }
+            }
+          }
+          if (!isProvableNoOp) {
+            setOptVariants.push({ spend: true, choiceKey: null });
+          }
         }
       }
     }
@@ -1457,6 +1512,18 @@ export function solveStrike(
   const hintSig = opts.oppSetHint
     ? `${opts.oppSetHint.fromWildSwing ? 'w' : ''}${opts.oppSetHint.isEX ? 'e' : 's'}${opts.oppSetHint.cardsCommitted}`
     : '';
+  let priorSig = '';
+  if (opts.opponentPriorByKey && (opts.exploitLambda ?? 0) > 0) {
+    let h = 2166136261;
+    const pKeys = Object.keys(opts.opponentPriorByKey).sort();
+    for (let i = 0; i < pKeys.length; i++) {
+      const pk = pKeys[i];
+      const pv = Math.round((opts.opponentPriorByKey[pk] || 0) * 1000);
+      h ^= pv;
+      h = Math.imul(h, 16777619);
+    }
+    priorSig = (h >>> 0).toString(36);
+  }
   const eqCacheKey = [
     mode,
     beliefMode,
@@ -1466,6 +1533,7 @@ export function solveStrike(
     actorActions.map((a) => a.id).join(','),
     beliefSig,
     opts.exploitLambda ?? 0,
+    priorSig,
     opts.activeReadingKey ?? '',
     opts.oppKnownFaceUpKey ?? '',
     hintSig,

@@ -7253,6 +7253,16 @@ function isNativeActionLegal(action, me, opp, canExceed) {
     return typeof action.cardKey === 'string' &&
       (me.boostsInPlay || []).some(entry => entry.card && entry.card.key === action.cardKey && entry.card.boost && entry.card.boost.grantsBurstAction);
   }
+  if (action.type === 'discard_opp_boost') {
+    const entries = [...(opp && opp.boostsInPlay ? opp.boostsInPlay : []), ...(me.boostsInPlay || [])];
+    const match = entries.find(entry =>
+      entry && entry.card && entry.ownerId !== me.id &&
+      (entry.card.uid === action.boostUid || entry.card.key === action.cardKey) &&
+      entry.card.boost && entry.card.boost.oppSpendForceToDiscard
+    );
+    if (!match) return false;
+    return canPayExactForce(pool, match.card.boost.oppSpendForceToDiscard || 2);
+  }
   return action.type === 'strike' || action.type === 'prepare';
 }
 
@@ -8068,6 +8078,12 @@ function formatPlanActionLabel(action, mePublicFull, dist) {
     case 'exceed': return 'Exceed';
     case 'reshuffle': return 'Manual Reshuffle';
     case 'burst': return 'Burst Action';
+    case 'discard_opp_boost': {
+      const cardObj = action.cardKey ? _cardByKeyMap.get(action.cardKey) : null;
+      const name = action.cardName || (cardObj && cardObj.name) || 'Opponent Boost';
+      const cost = action.forceCost || (cardObj && cardObj.boost && cardObj.boost.oppSpendForceToDiscard) || 2;
+      return `Discard ${name} (${cost} Force)`;
+    }
     case 'action': {
       const ch = mePublicFull && CHARACTERS[mePublicFull.characterKey];
       const lbl = (ch && ch.action && (typeof ch.action.label === 'function' ? ch.action.label(mePublicFull) : ch.action.label)) || 'Character Action';
@@ -8353,6 +8369,27 @@ function coachVerifyNeutralAction(action, { mePublicFull, oppPublic, canExceed, 
     case 'burst': {
       const entry = (mePublicFull.boostsInPlay || []).find(b => b && b.card && b.card.boost && b.card.boost.grantsBurstAction && (!action.boostUid || b.card.uid === action.boostUid));
       return entry ? { legal: true, action: { type: 'burst', boostUid: entry.card.uid }, boostCard: entry.card } : { legal: false };
+    }
+    case 'discard_opp_boost': {
+      const oppBoosts = (engine && typeof engine.P === 'function' && oppPublic && oppPublic.id)
+        ? (engine.P(oppPublic.id).boostsInPlay || [])
+        : (oppPublic && Array.isArray(oppPublic.boostsInPlay) ? oppPublic.boostsInPlay : []);
+      const entry = [...oppBoosts, ...(mePublicFull.boostsInPlay || [])].find(b =>
+        b && b.card && b.ownerId !== mePublicFull.id &&
+        b.card.boost && b.card.boost.oppSpendForceToDiscard &&
+        ((action.boostUid && b.card.uid === action.boostUid) || (action.cardKey && b.card.key === action.cardKey))
+      );
+      if (!entry) return { legal: false };
+      const need = entry.card.boost.oppSpendForceToDiscard || 2;
+      const payment = coachExplainForcePayment(mePublicFull, need, null, payOpts);
+      if (!payment.affordable) return { legal: false };
+      return {
+        legal: true,
+        action: { type: 'discard_opp_boost', boostUid: entry.card.uid, cardKey: entry.card.key, cardName: entry.card.name, forceCost: need },
+        boostCard: entry.card,
+        need,
+        payment,
+      };
     }
     case 'boost': {
       const card = (mePublicFull.hand || []).find(c => c.uid === action.uid && c.boost);
@@ -9209,7 +9246,7 @@ function adviseCurrentDecision({ mode, meFull, oppPublic, engine = null, sel = n
     const labelMap = {
       move_force_select: 'Move Force Payment',
       boost_force_select: 'Boost Force Payment',
-      action_force_select: 'Action Force Payment',
+      action_force_select: s.discardOppBoostUid ? 'Discard Boost Force Payment' : 'Action Force Payment',
       set_time_option_force_select: 'Innate Force Payment',
     };
     if (!pay.affordable) {

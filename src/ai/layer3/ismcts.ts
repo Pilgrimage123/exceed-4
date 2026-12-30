@@ -16,6 +16,7 @@ import { getEffectiveCardGaugeCost, getSetTimeOptionCombatInfo } from '../calibr
 import {
   CompiledBeliefModel,
   buildOpponentBeliefForTier,
+  computeOnlineOpponentProfile,
 } from '../layer1/index.ts';
 import {
   StrikeTranspositionCache,
@@ -434,6 +435,160 @@ function cardHasHitAdvantage(card: Layer2CardInstance): boolean {
   return has;
 }
 
+export type StrikeArchetype = 'fast_attack' | 'heavy_guard' | 'block_focus' | 'ultra' | 'wild_swing';
+
+export interface RolloutArchetypeEntry {
+  readonly counts: Record<StrikeArchetype, number>;
+  total: number;
+}
+
+export type RolloutArchetypeTable = Map<string, RolloutArchetypeEntry>;
+
+const CACHE_ARCHETYPE_TABLES = new WeakMap<object, RolloutArchetypeTable>();
+const CHAR_CARD_LOOKUP_CACHE = new WeakMap<object, Map<string, Record<string, any>>>();
+
+export function getOrCreateArchetypeTable(cache: object): RolloutArchetypeTable {
+  let tbl = CACHE_ARCHETYPE_TABLES.get(cache);
+  if (!tbl) {
+    tbl = new Map<string, RolloutArchetypeEntry>();
+    CACHE_ARCHETYPE_TABLES.set(cache, tbl);
+  }
+  return tbl;
+}
+
+export function classifyStrikeCardArchetype(
+  card: Layer2CardInstance | Record<string, any> | null | undefined,
+  isWildSwing = false,
+): StrikeArchetype {
+  if (isWildSwing || !card) return 'wild_swing';
+  if (card.alwaysMiss) return 'block_focus';
+  if (card.type === 'ultra' || card.type === 'fatality' || card.isFatality) return 'ultra';
+  const spd = Number(card.spd) || 0;
+  const grd = Number(card.grd) || 0;
+  const arm = Number(card.arm) || 0;
+  const hooks = (card.hooks || {}) as Record<string, any>;
+  if (spd >= 5) return 'fast_attack';
+  if (grd >= 4 || arm >= 2 || hooks.stunImmune || hooks.hitImmuneToFasterAttacks || (card as Record<string, any>).stunImmune) {
+    return 'heavy_guard';
+  }
+  return spd >= 4 ? 'fast_attack' : 'heavy_guard';
+}
+
+function archetypeBucketKey(playerId: 'p1' | 'p2', dist: number, isInitiator: boolean): string {
+  const db = dist <= 1 ? 1 : dist <= 2 ? 2 : dist <= 4 ? 3 : 4;
+  return `${playerId}|${db}|${isInitiator ? 1 : 0}`;
+}
+
+function lookupCardDefForArchetype(
+  cardKey: string | undefined,
+  charDef: Record<string, any> | undefined,
+  globals: EngineGlobals,
+): Record<string, any> | null {
+  if (!cardKey) return null;
+  if (charDef) {
+    let map = CHAR_CARD_LOOKUP_CACHE.get(charDef);
+    if (!map) {
+      map = new Map<string, Record<string, any>>();
+      const addList = (arr: readonly any[] | undefined) => {
+        if (!Array.isArray(arr)) return;
+        for (let i = 0; i < arr.length; i++) {
+          const c = arr[i];
+          if (c && c.key) map!.set(String(c.key), c);
+        }
+      };
+      addList(charDef.specials);
+      addList(charDef.ultras);
+      if (charDef.astral && charDef.astral.key) map.set(String(charDef.astral.key), charDef.astral);
+      if (charDef.fatality && charDef.fatality.key) map.set(String(charDef.fatality.key), charDef.fatality);
+      addList(globals.NORMALS);
+      addList(globals.GG_NORMALS);
+      CHAR_CARD_LOOKUP_CACHE.set(charDef, map);
+    }
+    const found = map.get(cardKey);
+    if (found) return found;
+  }
+  for (let i = 0; i < globals.NORMALS.length; i++) {
+    if (globals.NORMALS[i].key === cardKey) return globals.NORMALS[i] as Record<string, any>;
+  }
+  if (Array.isArray(globals.GG_NORMALS)) {
+    for (let i = 0; i < globals.GG_NORMALS.length; i++) {
+      if (globals.GG_NORMALS[i].key === cardKey) return globals.GG_NORMALS[i] as Record<string, any>;
+    }
+  }
+  return null;
+}
+
+export function recordEquilibriumArchetypePriors(
+  table: RolloutArchetypeTable,
+  rootActorId: 'p1' | 'p2',
+  oppId: 'p1' | 'p2',
+  dist: number,
+  initiatorId: 'p1' | 'p2',
+  eq: EquilibriumResult,
+  rootCharDef: Record<string, any> | undefined,
+  oppCharDef: Record<string, any> | undefined,
+  globals: EngineGlobals,
+): void {
+  const accumulate = (
+    playerId: 'p1' | 'p2',
+    isInitiator: boolean,
+    actions: readonly StrikeAction[],
+    strategy: readonly number[],
+    charDef: Record<string, any> | undefined,
+  ) => {
+    if (!actions || !strategy || actions.length === 0) return;
+    const key = archetypeBucketKey(playerId, dist, isInitiator);
+    let entry = table.get(key);
+    if (!entry) {
+      entry = {
+        counts: { fast_attack: 0, heavy_guard: 0, block_focus: 0, ultra: 0, wild_swing: 0 },
+        total: 0,
+      };
+      table.set(key, entry);
+    }
+    // Exponentially cap old mass so late-match adaptation stays responsive
+    if (entry.total > 18) {
+      const scale = 0.75;
+      entry.counts.fast_attack *= scale;
+      entry.counts.heavy_guard *= scale;
+      entry.counts.block_focus *= scale;
+      entry.counts.ultra *= scale;
+      entry.counts.wild_swing *= scale;
+      entry.total *= scale;
+    }
+    for (let i = 0; i < actions.length; i++) {
+      const p = strategy[i] || 0;
+      if (p <= 0.01) continue;
+      const act = actions[i];
+      const isWs = act.kind === 'wild_swing';
+      const cDef = isWs ? null : lookupCardDefForArchetype(act.cardKey ?? undefined, charDef, globals);
+      const arch = classifyStrikeCardArchetype(cDef, isWs);
+      entry.counts[arch] += p;
+      entry.total += p;
+    }
+  };
+
+  const rootIsInit = initiatorId === rootActorId;
+  accumulate(rootActorId, rootIsInit, eq.actions, eq.strategy, rootCharDef);
+  accumulate(oppId, !rootIsInit, eq.opponentActions, eq.opponentStrategy, oppCharDef);
+}
+
+export function getArchetypePriorBonus(
+  table: RolloutArchetypeTable | undefined,
+  playerId: 'p1' | 'p2',
+  dist: number,
+  isInitiator: boolean,
+  card: Layer2CardInstance | Record<string, any> | null | undefined,
+  isWildSwing = false,
+): number {
+  if (!table) return 0;
+  const entry = table.get(archetypeBucketKey(playerId, dist, isInitiator));
+  if (!entry || entry.total < 0.75) return 0;
+  const arch = classifyStrikeCardArchetype(card, isWildSwing);
+  const freq = entry.counts[arch] / entry.total;
+  return (freq - 0.2) * 1.15;
+}
+
 function pickFastRolloutStrikeSelection(
   simEngine: Layer2EngineInstance,
   player: Layer2EnginePlayer,
@@ -442,6 +597,7 @@ function pickFastRolloutStrikeSelection(
   pendingFreeCritical: boolean,
   charactersMap: Record<string, any> | undefined,
   rng: () => number,
+  archetypeTable?: RolloutArchetypeTable,
 ): Record<string, any> | null {
   const dist = Math.abs(player.pos - opp.pos);
   const charDef = charactersMap ? charactersMap[player.characterKey] : undefined;
@@ -471,7 +627,8 @@ function pickFastRolloutStrikeSelection(
     }
 
     let bestChoice: Record<string, any> = { type: 'wildswing' };
-    let bestScore = -1.5;
+    const wsArchBonus = getArchetypePriorBonus(archetypeTable, player.id, dist, isInitiator, null, true);
+    let bestScore = -1.5 + wsArchBonus;
     let bestNeedsSetOpt = false;
     let bestSetOptForce = 0;
 
@@ -595,6 +752,27 @@ function pickFastRolloutStrikeSelection(
           score += 0.4 * (player.exceeded ? 1.35 : 1.0);
         }
         if (cardHasHitAdvantage(c)) score += 0.35;
+        if (
+          typeof c.text === 'string' &&
+          /play\s+up\s+to\s+\d+\s+Continuous\s+Boosts?\s+from\s+your\s+discard/i.test(c.text) &&
+          Array.isArray(player.discard) &&
+          player.discard.length > 0
+        ) {
+          let contInDiscard = 0;
+          for (let di = 0; di < player.discard.length; di++) {
+            const dc = player.discard[di];
+            if (dc && dc.boost && dc.boost.continuous) contInDiscard++;
+          }
+          if (contInDiscard > 0) score += 0.55 * Math.min(2, contInDiscard);
+        }
+        const oppCharDefRoll = charactersMap ? charactersMap[opp.characterKey] : undefined;
+        if (oppCharDefRoll && oppCharDefRoll.grantsMutualCriticalPow) {
+          if (effSpdRoll >= 5) score += 0.25;
+          if (effArmRoll > 0 || hooks.stunImmune || (c as Record<string, any>).stunImmune) score += 0.25;
+        }
+        if (oppCharDefRoll && Number(oppCharDefRoll.stunGatedPayoff) > 0 && !isInitiator) {
+          if (effGrdRoll >= 4 || hooks.stunImmune || (c as Record<string, any>).stunImmune) score += 0.3;
+        }
         if (sharedAfterActive) {
           // Faster attacks resolve shared After: damage first; reward sturdy slower answers
           score -= 0.08 * Math.max(0, effSpdRoll - 2);
@@ -608,7 +786,9 @@ function pickFastRolloutStrikeSelection(
       if (isFat && isInitiator && inRange && opp.life <= fatThresh) score += 8.0;
       else if (inRange && effPowRoll >= opp.life) score += 2.0;
       const setOptPenalty = needsSetOpt ? setOptGaugeCost * 0.45 + setOptForceCost * 0.35 : 0;
-      const adjScore = score - setOptPenalty;
+      const archPrior = getArchetypePriorBonus(archetypeTable, player.id, dist, isInitiator, c, false);
+      const archJitter = archPrior !== 0 ? (rng() - 0.5) * 0.14 : 0;
+      const adjScore = score - setOptPenalty + archPrior + archJitter;
       if (adjScore > bestScore) {
         bestScore = adjScore;
         const canEx = !!(
@@ -692,6 +872,15 @@ function pickFastRolloutStrikeSelection(
       const critPow = player.exceeded ? 3 : 2;
       const willTriggerIHM = hasSpdThresholdInPlay && (posPowBoosts + (sel.card.isEX ? 1 : 0) + critPow) * (hasDoublePowInPlay ? 2 : 1) >= spdThresh;
       const effSpd = (sel.card.spd || 0) + (sel.card.isEX ? 1 : 0) + activeSpdBoosts + (willTriggerIHM ? spdBonus : 0);
+      const critRangeImm = Array.isArray(critObj?.rangeImmuneRanges) ? (critObj.rangeImmuneRanges as number[]) : null;
+      const deadRangeImmCrit = !!(
+        critRangeImm &&
+        critRangeImm.length > 0 &&
+        !critRangeImm.includes(dist) &&
+        !hasCritBefore &&
+        !needsCritForRange &&
+        opp.life > 8
+      );
       const isNegativePowCardCrit = !!(critObj && critObj.statMods && Number(critObj.statMods.pow) < 0);
       const negativePowCritJustified =
         !isNegativePowCardCrit ||
@@ -712,6 +901,7 @@ function pickFastRolloutStrikeSelection(
         hasCritBefore ||
         needsCritForRange;
       if (
+        !deadRangeImmCrit &&
         negativePowCritJustified &&
         mutualSpeedJustified &&
         canSpendWithoutBreakingExceed &&
@@ -735,7 +925,27 @@ function pickFastRolloutStrikeSelection(
     charDef.canGoFaceUp(sel.card) &&
     typeof simEngine.setFaceUpThisStrike === 'function'
   ) {
-    simEngine.setFaceUpThisStrike(player, true);
+    let activePowB = critPaid && charDef.grantsMutualCriticalPow ? (player.exceeded ? 3 : 2) : 0;
+    let activeSpdB = 0;
+    for (let bi = 0; bi < player.boostsInPlay.length; bi++) {
+      const bb = player.boostsInPlay[bi]?.card?.boost as Record<string, any> | undefined;
+      if (!bb) continue;
+      activePowB += Number((bb.statMods && bb.statMods.pow) || bb.pow || 0);
+      activeSpdB += Number((bb.statMods && bb.statMods.spd) || bb.spd || 0);
+    }
+    const selAny = sel.card as Record<string, any>;
+    const effPowRoll = (sel.card.pow || 0) + (selAny.isEX ? 1 : 0) + activePowB;
+    const effSpdRoll = (sel.card.spd || 0) + (selAny.isEX ? 1 : 0) + activeSpdB;
+    const crossesSpdTier = effSpdRoll === 3 || effSpdRoll === 4 || effSpdRoll === 5;
+    const hasFaceUpCharBonus = !!charDef.faceUpStatBonus;
+    const faceUpJustified =
+      hasFaceUpCharBonus ||
+      effPowRoll >= opp.life ||
+      (dist >= 4 && sel.card.type !== 'normal') ||
+      crossesSpdTier;
+    if (faceUpJustified) {
+      simEngine.setFaceUpThisStrike(player, true);
+    }
   }
   if (
     !sel.fromWildSwing &&
@@ -807,13 +1017,14 @@ function runFastRolloutStrike(
   freeCritical: boolean,
   globals: EngineGlobals,
   rng: () => number,
+  archetypeTable?: RolloutArchetypeTable,
 ): boolean {
   const defenderId = simEngine.other(initiatorId);
   const initiator = simEngine.P(initiatorId);
   const defender = simEngine.P(defenderId);
-  const aSel = pickFastRolloutStrikeSelection(simEngine, initiator, defender, true, freeCritical, globals.CHARACTERS, rng);
+  const aSel = pickFastRolloutStrikeSelection(simEngine, initiator, defender, true, freeCritical, globals.CHARACTERS, rng, archetypeTable);
   if (!aSel || simEngine.gameOver) return false;
-  const dSel = pickFastRolloutStrikeSelection(simEngine, defender, initiator, false, false, globals.CHARACTERS, rng);
+  const dSel = pickFastRolloutStrikeSelection(simEngine, defender, initiator, false, false, globals.CHARACTERS, rng, archetypeTable);
   if (!dSel || simEngine.gameOver) return false;
 
   initiator.turnState.strikeThisTurn = true;
@@ -844,6 +1055,7 @@ function executeSampledStrikeInSearch(
   freeCritical: boolean,
   globals: EngineGlobals,
   rng: () => number,
+  archetypeTable?: RolloutArchetypeTable,
 ): boolean {
   const oppId = simEngine.other(rootActorId);
   const defenderId = simEngine.other(initiatorId);
@@ -875,6 +1087,7 @@ function executeSampledStrikeInSearch(
       !rootIsInitiator && freeCritical,
       globals.CHARACTERS,
       rng,
+      archetypeTable,
     );
   }
   if (!oppSel || simEngine.gameOver) return false;
@@ -1024,7 +1237,6 @@ export function planNeutralTurn(
   const maxDepth = Math.max(1, opts.maxDepth ?? cfg.maxDepth);
   const strikeSampleDepth = Math.max(0, opts.strikeSampleDepth ?? cfg.strikeSampleDepth);
   const beliefMode: BeliefMode = opts.beliefMode ?? cfg.beliefMode;
-  const rnrLambda = opts.rnrLambda ?? cfg.rnrLambda;
   const softmaxTau = opts.softmaxTau ?? cfg.softmaxTau;
   const cPuct = opts.cPuct ?? 1.35;
   const seed = opts.seed != null ? opts.seed >>> 0 : 1;
@@ -1032,10 +1244,21 @@ export function planNeutralTurn(
   const isCancelled = opts.isCancelled || (() => false);
 
   const rootActorId: 'p1' | 'p2' = infoSet.actor.id === 'p2' ? 'p2' : 'p1';
+  const oppRootId: 'p1' | 'p2' = rootActorId === 'p1' ? 'p2' : 'p1';
   const strikeCache = opts.cache || new StrikeTranspositionCache();
+  const archetypeTable = getOrCreateArchetypeTable(strikeCache);
   const compiledBelief = buildTierOpponentBelief(infoSet, globals, beliefMode);
+  const onlineOppProfile =
+    tier === 'champion' && opts.rnrLambda === undefined
+      ? computeOnlineOpponentProfile(infoSet.opponent, compiledBelief.state.pool)
+      : null;
+  const rnrLambda =
+    opts.rnrLambda ??
+    (onlineOppProfile ? Math.min(0.22, Math.max(cfg.rnrLambda, onlineOppProfile.recommendedLambda)) : cfg.rnrLambda);
+  const oppPriorByKey = onlineOppProfile?.priorByKey ?? undefined;
 
   const useAnalyticBaseline = !!opts.useAnalyticBaseline;
+  const isLowHpLethalWindow = Math.min(infoSet.actor.life, infoSet.opponent.life) <= 10;
 
   // Fast per-search memoization for Layer 2 Water-Filling equilibria inside IS-MCTS rollouts
   const localStrikeEqMemo = new Map<string, EquilibriumResult>();
@@ -1054,6 +1277,7 @@ export function planNeutralTurn(
     simEngine: Layer2EngineInstance,
     initiatorId: 'p1' | 'p2',
     freeCritical: boolean,
+    maxIterOverride?: number,
   ): EquilibriumResult => {
     const memoKey = buildStrikeMemoKey(simEngine, rootActorId, initiatorId, freeCritical);
     const hit = localStrikeEqMemo.get(memoKey);
@@ -1074,19 +1298,37 @@ export function planNeutralTurn(
         },
       };
     }
+    const maxIterations = maxIterOverride != null
+      ? Math.max(8, Math.min(maxIterOverride, cfg.rolloutStrikeIterations))
+      : cfg.rolloutStrikeIterations;
     const eq = solveStrike(strikeInfo, globals, {
       mode: 'waterfill',
       beliefMode,
       actorInitiates: rootInitiates,
       pendingFreeCritical: rootInitiates ? freeCritical : false,
-      maxIterations: cfg.rolloutStrikeIterations,
+      maxIterations,
       exploitLambda: rnrLambda,
+      opponentPriorByKey: oppPriorByKey,
       fastWildSwing: true,
       useAnalyticBaseline,
       seed: ((rng() * 0x7fffffff) | 0) || 1,
       cache: strikeCache,
     });
     localStrikeEqMemo.set(memoKey, eq);
+    const strikeDist = Math.max(1, Math.min(8, Math.abs(rawInfo.actor.pos - rawInfo.opponent.pos)));
+    const rootCharDef = globals.CHARACTERS[rawInfo.actor.characterKey] as Record<string, any> | undefined;
+    const oppCharDef = globals.CHARACTERS[rawInfo.opponent.characterKey] as Record<string, any> | undefined;
+    recordEquilibriumArchetypePriors(
+      archetypeTable,
+      rootActorId,
+      oppRootId,
+      strikeDist,
+      initiatorId,
+      eq,
+      rootCharDef,
+      oppCharDef,
+      globals,
+    );
     return eq;
   };
 
@@ -1103,13 +1345,42 @@ export function planNeutralTurn(
 
   let silentClean = probeEngine.silent === true && probeEngine.log.length === 0 && probeEngine.events.length === 0;
 
-  const heavyRollout = (simEngine: Layer2EngineInstance, startDepth: number): number => {
+  const isContestedRoot = (): boolean => {
+    if (rootNode.totalVisits < 8 || rootNode.edges.size < 2) return false;
+    let top1Q = -Infinity;
+    let top2Q = -Infinity;
+    for (const e of rootNode.edges.values()) {
+      if (e.visits < 2) continue;
+      const q = e.valueSum / e.visits;
+      if (q > top1Q) {
+        top2Q = top1Q;
+        top1Q = q;
+      } else if (q > top2Q) {
+        top2Q = q;
+      }
+    }
+    return top2Q > -Infinity && top1Q - top2Q <= 0.06;
+  };
+
+  const shouldPromoteDepth2Strike = (simEngine: Layer2EngineInstance): boolean => {
+    if (isLowHpLethalWindow) return true;
+    const p1Life = simEngine.P('p1').life;
+    const p2Life = simEngine.P('p2').life;
+    if (p1Life <= 10 || p2Life <= 10) return true;
+    return isContestedRoot();
+  };
+
+  const heavyRollout = (simEngine: Layer2EngineInstance, startDepth: number, startSameTurnChain = 0): number => {
     let d = startDepth;
-    while (!simEngine.gameOver && !simEngine.winner && d < maxDepth) {
+    let sameTurnChain = startSameTurnChain;
+    let guard = 0;
+    const maxLoopSteps = maxDepth + 4;
+    while (!simEngine.gameOver && !simEngine.winner && d < maxDepth && guard < maxLoopSteps) {
+      guard++;
       const actingId = simEngine.active;
       const legal = enumerateCanonicalNeutralMacros(simEngine, actingId, globals, {
         maxMacros: 12,
-        includeCancelVariants: false,
+        includeCancelVariants: sameTurnChain === 0 && d <= 2,
       });
       if (legal.length === 0) break;
 
@@ -1142,7 +1413,11 @@ export function planNeutralTurn(
           const eq = solveStrikeCached(simEngine, actingId, false);
           return evaluateNormalizedUtility(eq.gameValue, 14.0);
         }
-        runFastRolloutStrike(simEngine, actingId, false, globals, rng);
+        if (d === 2 && shouldPromoteDepth2Strike(simEngine)) {
+          const eq = solveStrikeCached(simEngine, actingId, false, 16);
+          return evaluateNormalizedUtility(eq.gameValue, 14.0);
+        }
+        runFastRolloutStrike(simEngine, actingId, false, globals, rng, archetypeTable);
         return evalLeafState(simEngine);
       }
 
@@ -1160,17 +1435,31 @@ export function planNeutralTurn(
           const eq = solveStrikeCached(simEngine, actingId, !!step.freeCritical);
           return evaluateNormalizedUtility(eq.gameValue, 14.0);
         }
-        runFastRolloutStrike(simEngine, actingId, !!step.freeCritical, globals, rng);
+        if (d === 2 && shouldPromoteDepth2Strike(simEngine)) {
+          const eq = solveStrikeCached(simEngine, actingId, !!step.freeCritical, 16);
+          return evaluateNormalizedUtility(eq.gameValue, 14.0);
+        }
+        runFastRolloutStrike(simEngine, actingId, !!step.freeCritical, globals, rng, archetypeTable);
         return evalLeafState(simEngine);
       }
 
-      d++;
+      if (simEngine.active === actingId && sameTurnChain < 2) {
+        sameTurnChain++;
+      } else {
+        d++;
+        sameTurnChain = 0;
+      }
     }
 
     return evalLeafState(simEngine);
   };
 
-  const simulate = (node: InfoSetNode, simEngine: Layer2EngineInstance, depth: number): number => {
+  const simulate = (
+    node: InfoSetNode,
+    simEngine: Layer2EngineInstance,
+    depth: number,
+    sameTurnChain = 0,
+  ): number => {
     if (simEngine.gameOver || simEngine.winner) {
       return evalLeafState(simEngine);
     }
@@ -1261,7 +1550,7 @@ export function planNeutralTurn(
 
     let val: number;
 
-    const descendOrRollout = (nextDepth: number): number => {
+    const descendOrRollout = (nextDepth: number, nextSameTurnChain = 0): number => {
       if (simEngine.gameOver || simEngine.winner) {
         return evalLeafState(simEngine);
       }
@@ -1278,9 +1567,9 @@ export function planNeutralTurn(
           totalVisits: 0,
         };
         node.children.set(childEdgeKey, child);
-        return heavyRollout(simEngine, nextDepth);
+        return heavyRollout(simEngine, nextDepth, nextSameTurnChain);
       }
-      return simulate(child, simEngine, nextDepth);
+      return simulate(child, simEngine, nextDepth, nextSameTurnChain);
     };
 
     if (chosen.payload.type === 'strike') {
@@ -1293,8 +1582,11 @@ export function planNeutralTurn(
           const cachedEq = localStrikeEqMemo.get(memoKey);
           if (cachedEq) {
             val = evaluateNormalizedUtility(cachedEq.gameValue, 14.0);
+          } else if (depth === 2 && shouldPromoteDepth2Strike(simEngine)) {
+            const eq = solveStrikeCached(simEngine, actingId, false, 16);
+            val = evaluateNormalizedUtility(eq.gameValue, 14.0);
           } else {
-            runFastRolloutStrike(simEngine, actingId, false, globals, rng);
+            runFastRolloutStrike(simEngine, actingId, false, globals, rng, archetypeTable);
             val = evalLeafState(simEngine);
           }
         }
@@ -1303,10 +1595,10 @@ export function planNeutralTurn(
         // equilibrium-sampled continuation to prevent noisy rollouts from overpowering the solver.
         const eq = solveStrikeCached(simEngine, actingId, false);
         const vEq = evaluateNormalizedUtility(eq.gameValue, 14.0);
-        const continued = executeSampledStrikeInSearch(simEngine, rootActorId, actingId, eq, false, globals, rng);
+        const continued = executeSampledStrikeInSearch(simEngine, rootActorId, actingId, eq, false, globals, rng, archetypeTable);
         const vCont = !continued || simEngine.gameOver || simEngine.winner
           ? evalLeafState(simEngine)
-          : descendOrRollout(depth + 1);
+          : descendOrRollout(depth + 1, 0);
         val = 0.75 * vEq + 0.25 * vCont;
       }
     } else {
@@ -1322,8 +1614,11 @@ export function planNeutralTurn(
           if (depth <= 1) {
             const eq = solveStrikeCached(simEngine, actingId, !!step.freeCritical);
             val = evaluateNormalizedUtility(eq.gameValue, 14.0);
+          } else if (depth === 2 && shouldPromoteDepth2Strike(simEngine)) {
+            const eq = solveStrikeCached(simEngine, actingId, !!step.freeCritical, 16);
+            val = evaluateNormalizedUtility(eq.gameValue, 14.0);
           } else {
-            runFastRolloutStrike(simEngine, actingId, !!step.freeCritical, globals, rng);
+            runFastRolloutStrike(simEngine, actingId, !!step.freeCritical, globals, rng, archetypeTable);
             val = evalLeafState(simEngine);
           }
         } else {
@@ -1337,14 +1632,21 @@ export function planNeutralTurn(
             !!step.freeCritical,
             globals,
             rng,
+            archetypeTable,
           );
           const vCont = !continued || simEngine.gameOver || simEngine.winner
             ? evalLeafState(simEngine)
-            : descendOrRollout(depth + 1);
+            : descendOrRollout(depth + 1, 0);
           val = 0.75 * vEq + 0.25 * vCont;
         }
       } else {
-        val = descendOrRollout(depth + 1);
+        // Same-turn combo continuation (Bonus Action / Cancel / Burst / non-ending Exceed):
+        // do not burn an opponent ply so a 2-step combo reaches its Strike at depth <= 1.
+        if (simEngine.active === actingId && sameTurnChain < 2) {
+          val = descendOrRollout(depth, sameTurnChain + 1);
+        } else {
+          val = descendOrRollout(depth + 1, 0);
+        }
       }
     }
 
@@ -1356,6 +1658,8 @@ export function planNeutralTurn(
 
   let rolloutsCompleted = 0;
   let cancelled = false;
+  const allowEarlyStop = opts.earlyStop !== false && (opts.earlyStop === true || rolloutsRequested >= 32);
+  const minEarlyStopRollouts = Math.max(12, Math.floor(rolloutsRequested / 3));
 
   for (let k = 0; k < rolloutsRequested; k++) {
     if (k > 0 && (k & 7) === 0 && isCancelled()) {
@@ -1388,11 +1692,45 @@ export function planNeutralTurn(
       { seed: iterSeed },
     ) as unknown as Layer2EngineInstance;
 
-    simulate(rootNode, simEngine, 0);
+    simulate(rootNode, simEngine, 0, 0);
     if (simEngine.log.length > 0 || simEngine.events.length > 0) {
       silentClean = false;
     }
     rolloutsCompleted++;
+
+    // Entropy-gated early stopping on clear-cut roots (preserves small/student rollout budgets)
+    if (
+      allowEarlyStop &&
+      rolloutsCompleted >= minEarlyStopRollouts &&
+      (rolloutsCompleted & 3) === 0 &&
+      rootNode.edges.size >= 2
+    ) {
+      let top1Q = -Infinity;
+      let top1Visits = 0;
+      let top2Q = -Infinity;
+      let top2Visits = 0;
+      for (const e of rootNode.edges.values()) {
+        if (e.visits < 2) continue;
+        const q = e.valueSum / e.visits;
+        if (q > top1Q) {
+          top2Q = top1Q;
+          top2Visits = top1Visits;
+          top1Q = q;
+          top1Visits = e.visits;
+        } else if (q > top2Q) {
+          top2Q = q;
+          top2Visits = e.visits;
+        }
+      }
+      if (
+        top1Visits >= 3 &&
+        top2Visits >= 2 &&
+        top1Q - top2Q > 0.35 &&
+        top1Visits / Math.max(1, rootNode.totalVisits) > 0.60
+      ) {
+        break;
+      }
+    }
   }
 
   // Build sorted root action summaries (with Character Persona bias on lower tiers)

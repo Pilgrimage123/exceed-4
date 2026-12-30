@@ -26,6 +26,20 @@ export interface BoostEntrySnapshot {
   readonly turnsUntilStartExpire?: number | null;
 }
 
+export interface OpponentTendenciesSnapshot {
+  readonly totalTurns?: number;
+  readonly initiateStrikes?: number;
+  readonly defendStrikes?: number;
+  readonly exStrikes?: number;
+  readonly wildSwingDefends?: number;
+  readonly crossAtClose?: number;
+  readonly blockOnDefend?: number;
+  readonly slowHeavyAtClose?: number;
+  readonly fastPokeAtClose?: number;
+  readonly closeStrikesTotal?: number;
+  readonly cardFreq?: Readonly<Record<string, number>>;
+}
+
 export interface PublicPlayerSnapshot {
   readonly id?: 'p1' | 'p2';
   readonly characterKey: string;
@@ -90,6 +104,7 @@ export interface PublicPlayerSnapshot {
   readonly knownHandKeys?: readonly string[];
   readonly excludedHandKeys?: readonly string[];
   readonly observations?: readonly Record<string, any>[] | null;
+  readonly tendencies?: OpponentTendenciesSnapshot | null;
 }
 
 export interface InformationSetSnapshot {
@@ -128,6 +143,7 @@ export interface LegalNeutralAction {
   readonly forceCost?: number;
   readonly crossedOpponent?: boolean;
   readonly cardKey?: string;
+  readonly cardName?: string;
   readonly uid?: string;
   readonly cancelable?: boolean;
   readonly choiceKind?: string | null;

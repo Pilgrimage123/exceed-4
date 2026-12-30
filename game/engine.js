@@ -8702,6 +8702,7 @@ class Engine {
               type: 'discard_opp_boost',
               boostUid: b.card.uid,
               cardKey: b.card.key,
+              cardName: b.card.name,
               forceCost: cost,
             });
           }

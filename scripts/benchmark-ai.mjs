@@ -670,18 +670,23 @@ function runWorkerMatchTasks(data) {
         illegalFallbacks: res.illegalFallbacks || 0,
       });
     } else if (data.kind === 'balance') {
-      const p1Pol = ctx.ExceedModernAI.createModernAiPolicy('champion', globals, {
+      const p1PolRaw = ctx.ExceedModernAI.createModernAiPolicy('champion', globals, {
         seed: t.seed * 31 + 1,
         rollouts: t.rollouts,
         rootStrikeSamples: t.rootStrikeSamples,
         rootStrikeIterations: t.rootStrikeIterations,
       });
-      const p2Pol = ctx.ExceedModernAI.createModernAiPolicy('champion', globals, {
+      const p2PolRaw = ctx.ExceedModernAI.createModernAiPolicy('champion', globals, {
         seed: t.seed * 31 + 2,
         rollouts: t.rollouts,
         rootStrikeSamples: t.rootStrikeSamples,
         rootStrikeIterations: t.rootStrikeIterations,
       });
+      const trackers = t.skipTelemetry
+        ? null
+        : { p1: createPolicyTelemetryTracker(), p2: createPolicyTelemetryTracker() };
+      const p1Pol = trackers ? wrapPolicyForTelemetry(p1PolRaw, trackers.p1, ctx) : p1PolRaw;
+      const p2Pol = trackers ? wrapPolicyForTelemetry(p2PolRaw, trackers.p2, ctx) : p2PolRaw;
       const res = ctx.Engine.runHeadlessMatch(t.p1, t.p2, {
         seed: t.seed,
         maxTurns: t.maxTurns,
@@ -689,7 +694,7 @@ function runWorkerMatchTasks(data) {
         p1Policy: p1Pol,
         p2Policy: p2Pol,
       });
-      const telemetry = t.skipTelemetry ? null : extractBalanceMatchTelemetry(res, ctx);
+      const telemetry = t.skipTelemetry ? null : extractBalanceMatchTelemetry(res, ctx, trackers);
       const item = {
         p1: t.p1,
         p2: t.p2,
@@ -718,11 +723,173 @@ function runWorkerMatchTasks(data) {
   return out;
 }
 
+function createPolicyTelemetryTracker() {
+  return {
+    setTimeOptionPaid: 0,
+    paidSetTimeTurns: new Set(),
+    overdriveChoices: { push: 0, pull: 0, advance: 0, retreat: 0, draw: 0, heal: 0, returnCard: 0, decline: 0 },
+    lethalOpportunities: 0,
+    lethalMisses: 0,
+  };
+}
+
+function wrapPolicyForTelemetry(pol, tracker, ctx) {
+  return {
+    ...pol,
+    chooseOverdrive(engine, player, opp, options) {
+      const key = typeof pol.chooseOverdrive === 'function' ? pol.chooseOverdrive(engine, player, opp, options) : null;
+      if (key === 'push' || key === 'pull' || key === 'advance' || key === 'retreat' || key === 'draw' || key === 'heal' || key === 'decline') {
+        tracker.overdriveChoices[key]++;
+      } else if (key === 'close') {
+        tracker.overdriveChoices.advance++;
+      } else if (key != null) {
+        tracker.overdriveChoices.returnCard++;
+      }
+      return key;
+    },
+    shouldPaySetTimeOption(engine, player, opp, card, isInitiator) {
+      const res = typeof pol.shouldPaySetTimeOption === 'function'
+        ? pol.shouldPaySetTimeOption(engine, player, opp, card, isInitiator)
+        : null;
+      if (res && res.pay) {
+        tracker.setTimeOptionPaid++;
+        tracker.paidSetTimeTurns.add(engine.turn || 0);
+      }
+      return res;
+    },
+    chooseAction(engine, player, opp) {
+      const act = pol.chooseAction(engine, player, opp);
+      const dist = Math.abs(player.pos - opp.pos);
+      const gauge = typeof engine.gaugeCount === 'function' ? engine.gaugeCount(player) : (player.gauge?.length || 0);
+      const charDef = ctx.CHARACTERS ? ctx.CHARACTERS[player.characterKey] : null;
+      const gaugeFree = !!(charDef && typeof charDef.gaugeCostsFree === 'function' && charDef.gaugeCostsFree(player));
+      let hasDirectLethal = false;
+      for (const c of player.hand || []) {
+        if (!c || c.alwaysMiss) continue;
+        const gCost = gaugeFree ? 0 : (c.cost || 0);
+        if (gCost > gauge) continue;
+        if (typeof engine.isValidStrikeCard === 'function' && !engine.isValidStrikeCard(player, c, { isInitiator: true })) continue;
+        if (typeof engine.canPayStrikeCard === 'function' && !engine.canPayStrikeCard(player, c)) continue;
+        const rng = Array.isArray(c.range) ? c.range : null;
+        if (!rng || dist < rng[0] || dist > rng[1]) continue;
+        if ((c.pow || 0) >= opp.life) {
+          hasDirectLethal = true;
+          break;
+        }
+      }
+      if (hasDirectLethal) {
+        tracker.lethalOpportunities++;
+        const actType = act && act.type;
+        const isAggressiveOrCombo =
+          actType === 'strike' ||
+          actType === 'exceed' ||
+          actType === 'action' ||
+          (actType === 'boost' && (act.followUpStrike || act.cancel || (() => {
+            const c = (player.hand || []).find((h) => h && (h.uid === act.uid || h.key === act.cardKey));
+            return !!(c && c.boost && (c.boost.triggersStrike || c.boost.bonusAction));
+          })()));
+        if (!isAggressiveOrCombo) {
+          tracker.lethalMisses++;
+        }
+      }
+      return act;
+    },
+  };
+}
+
+function createTacticalAccumulator() {
+  return {
+    exceedTurns: [],
+    setTimeOptionPaid: 0,
+    setTimeOptionHits: 0,
+    overdriveChoices: { push: 0, pull: 0, advance: 0, retreat: 0, draw: 0, heal: 0, returnCard: 0, decline: 0 },
+    lethalOpportunities: 0,
+    lethalMisses: 0,
+    koLossGaugeSum: 0,
+    koLossCount: 0,
+    cycle2DeckoutLosses: 0,
+  };
+}
+
+function mergeTacticalTelemetry(dst, seatTel) {
+  if (!seatTel) return;
+  if (seatTel.exceedTurn !== null && seatTel.exceedTurn !== undefined) {
+    dst.exceedTurns.push(seatTel.exceedTurn);
+  }
+  const tac = seatTel.tactical;
+  if (!tac) return;
+  dst.setTimeOptionPaid += tac.setTimeOptionPaid || 0;
+  dst.setTimeOptionHits += tac.setTimeOptionHits || 0;
+  for (const k of Object.keys(dst.overdriveChoices)) {
+    dst.overdriveChoices[k] += tac.overdriveChoices?.[k] || 0;
+  }
+  dst.lethalOpportunities += tac.lethalOpportunities || 0;
+  dst.lethalMisses += tac.lethalMisses || 0;
+  if (typeof tac.endGaugeAtKoLoss === 'number') {
+    dst.koLossGaugeSum += tac.endGaugeAtKoLoss;
+    dst.koLossCount++;
+  }
+  if (tac.cycle2DeckoutLoss) {
+    dst.cycle2DeckoutLosses++;
+  }
+}
+
+function finalizeTacticalTelemetry(acc, totalGames) {
+  const g = Math.max(1, totalGames);
+  const exceedRate = acc.exceedTurns.length / g;
+  const medianExceedTurn = acc.exceedTurns.length ? percentile(acc.exceedTurns, 50) : null;
+  const setTimeOptionHitRate = acc.setTimeOptionPaid > 0 ? acc.setTimeOptionHits / acc.setTimeOptionPaid : null;
+  const lethalMissRate = acc.lethalOpportunities > 0 ? acc.lethalMisses / acc.lethalOpportunities : 0;
+  const avgUnspentGaugeAtKo = acc.koLossCount > 0 ? Number((acc.koLossGaugeSum / acc.koLossCount).toFixed(2)) : null;
+  const cycle2DeckoutLossRate = acc.cycle2DeckoutLosses / g;
+  return {
+    exceedCount: acc.exceedTurns.length,
+    exceedRate: Number(exceedRate.toFixed(3)),
+    medianExceedTurn,
+    setTimeOptionPaid: acc.setTimeOptionPaid,
+    setTimeOptionHits: acc.setTimeOptionHits,
+    setTimeOptionHitRate: setTimeOptionHitRate === null ? null : Number(setTimeOptionHitRate.toFixed(3)),
+    overdriveChoices: { ...acc.overdriveChoices },
+    lethalOpportunities: acc.lethalOpportunities,
+    lethalMisses: acc.lethalMisses,
+    lethalMissRate: Number(lethalMissRate.toFixed(3)),
+    avgUnspentGaugeAtKo,
+    koLossCount: acc.koLossCount,
+    cycle2DeckoutLosses: acc.cycle2DeckoutLosses,
+    cycle2DeckoutLossRate: Number(cycle2DeckoutLossRate.toFixed(3)),
+  };
+}
+
+function formatTacticalLine(fighter, tac) {
+  const exc = `${(tac.exceedRate * 100).toFixed(0)}%${tac.medianExceedTurn !== null ? ` (med T${tac.medianExceedTurn})` : ''}`;
+  const setOpt = tac.setTimeOptionPaid > 0
+    ? `${tac.setTimeOptionHits}/${tac.setTimeOptionPaid} (${((tac.setTimeOptionHitRate || 0) * 100).toFixed(0)}%)`
+    : '0';
+  const od = tac.overdriveChoices;
+  const odTotal = Object.values(od).reduce((a, b) => a + b, 0);
+  const odStr = odTotal > 0
+    ? Object.entries(od).filter(([, v]) => v > 0).map(([k, v]) => `${k}:${v}`).join(' ')
+    : 'none';
+  const lethalStr = `${tac.lethalMisses}/${tac.lethalOpportunities}`;
+  const koGauge = tac.avgUnspentGaugeAtKo !== null ? tac.avgUnspentGaugeAtKo.toFixed(1) : '-';
+  const deckout = `${(tac.cycle2DeckoutLossRate * 100).toFixed(0)}%`;
+  return `  ${fighter.padEnd(11, ' ')} exc=${exc.padEnd(14, ' ')} setOpt=${setOpt.padEnd(11, ' ')} lethalMiss=${lethalStr.padEnd(7, ' ')} koGauge=${koGauge.padEnd(5, ' ')} c2Deckout=${deckout.padEnd(4, ' ')} OD=[${odStr}]`;
+}
+
 function emptySeatTelemetry() {
   return {
     exceedTurn: null,
     turnsAtRange1: 0,
     cards: {},
+    tactical: {
+      setTimeOptionPaid: 0,
+      setTimeOptionHits: 0,
+      overdriveChoices: { push: 0, pull: 0, advance: 0, retreat: 0, draw: 0, heal: 0, returnCard: 0, decline: 0 },
+      lethalOpportunities: 0,
+      lethalMisses: 0,
+      endGaugeAtKoLoss: null,
+      cycle2DeckoutLoss: false,
+    },
     blanka: {
       surpriseHopUses: 0,
       surpriseHopCrossUps: 0,
@@ -785,7 +952,7 @@ function ensureCardStat(cards, key) {
   return cards[key];
 }
 
-function extractBalanceMatchTelemetry(res, ctx) {
+function extractBalanceMatchTelemetry(res, ctx, trackers = null) {
   const e = res.engine;
   const seats = { p1: emptySeatTelemetry(), p2: emptySeatTelemetry() };
   if (!e || !Array.isArray(e.events)) return seats;
@@ -1035,6 +1202,30 @@ function extractBalanceMatchTelemetry(res, ctx) {
     if (ev.kind === 'strike_activate' && ev.payload && ev.payload.rng === 1) {
       const attId = ev.payload.attackerId;
       if (attId === 'p1' || attId === 'p2') seats[attId].turnsAtRange1++;
+    }
+    if (ev.kind === 'strike_activate' && ev.payload && ev.payload.inRange && trackers) {
+      const attId = ev.payload.attackerId;
+      if ((attId === 'p1' || attId === 'p2') && trackers[attId]?.paidSetTimeTurns?.has(ev.turn || 0)) {
+        seats[attId].tactical.setTimeOptionHits++;
+      }
+    }
+  }
+
+  for (const seat of ['p1', 'p2']) {
+    const oppSeat = seat === 'p1' ? 'p2' : 'p1';
+    const pObj = e.P(seat);
+    const lost = res.winner === oppSeat;
+    if (trackers && trackers[seat]) {
+      seats[seat].tactical.setTimeOptionPaid = trackers[seat].setTimeOptionPaid;
+      seats[seat].tactical.overdriveChoices = { ...trackers[seat].overdriveChoices };
+      seats[seat].tactical.lethalOpportunities = trackers[seat].lethalOpportunities;
+      seats[seat].tactical.lethalMisses = trackers[seat].lethalMisses;
+    }
+    if (lost && res.reason === 'ko') {
+      seats[seat].tactical.endGaugeAtKoLoss = Array.isArray(pObj.gauge) ? pObj.gauge.length : 0;
+    }
+    if (lost && res.reason === 'deckout' && pObj.reshuffleUsed) {
+      seats[seat].tactical.cycle2DeckoutLoss = true;
     }
   }
 
@@ -1322,6 +1513,7 @@ export async function runBalanceBenchmarkParallel(opts = {}) {
     const reasons = { ko: 0, fatality: 0, deckout: 0, turn_cap: 0 };
     const byOpp = {};
     const aggTel = { ...emptySeatTelemetry(), exceedCount: 0, exceedTurnSum: 0 };
+    const tacAcc = createTacticalAccumulator();
 
     for (const r of fg) {
       const seat = r.targetSeat;
@@ -1349,6 +1541,7 @@ export async function runBalanceBenchmarkParallel(opts = {}) {
       else byOpp[r.opponent].draws++;
 
       mergeTelemetry(aggTel, r.telemetry?.[seat]);
+      mergeTacticalTelemetry(tacAcc, r.telemetry?.[seat]);
     }
 
     const decisive = wins + losses;
@@ -1376,6 +1569,7 @@ export async function runBalanceBenchmarkParallel(opts = {}) {
       polarizationSpread: diag.polarizationSpread,
       diagnosticWarnings: diag.diagnosticWarnings,
       telemetry: aggTel,
+      tactical: finalizeTacticalTelemetry(tacAcc, total),
     };
   }
 
@@ -1400,6 +1594,7 @@ export async function runGauntletRoundRobinParallel(opts = {}) {
   const rollouts = opts.rollouts || 64;
   const rootStrikeSamples = opts.rootStrikeSamples || 24;
   const rootStrikeIterations = opts.rootStrikeIterations || 80;
+  const collectTelemetry = !!opts.telemetry;
 
   const tasks = [];
   let seedCounter = baseSeed;
@@ -1420,7 +1615,7 @@ export async function runGauntletRoundRobinParallel(opts = {}) {
             targetSeat: 'p1',
             opponent: p2,
             isH2H: true,
-            skipTelemetry: true,
+            skipTelemetry: !collectTelemetry,
             seed: pairSeed,
             maxTurns,
             rollouts,
@@ -1451,16 +1646,30 @@ export async function runGauntletRoundRobinParallel(opts = {}) {
   const pendingAll = tasks.filter((t) => !completedByKey.has(taskKey(t)));
   const batchLimit = opts.batch && opts.batch > 0 ? opts.batch : pendingAll.length;
   const toRun = pendingAll.slice(0, batchLimit);
+  const packRecord = (item) => {
+    if (!collectTelemetry) {
+      const { telemetry: _telemetry, ...clean } = item;
+      return clean;
+    }
+    const compactTel = item.telemetry
+      ? {
+          p1: { exceedTurn: item.telemetry.p1?.exceedTurn ?? null, tactical: item.telemetry.p1?.tactical ?? null },
+          p2: { exceedTurn: item.telemetry.p2?.exceedTurn ?? null, tactical: item.telemetry.p2?.tactical ?? null },
+        }
+      : null;
+    const { telemetry: _full, ...rest } = item;
+    return { ...rest, telemetry: compactTel };
+  };
   const newResults = await dispatchParallelTasks('balance', toRun, opts.workers, (item) => {
-    const { telemetry: _telemetry, ...clean } = item;
-    completedByKey.set(taskKey(clean), clean);
+    const packed = packRecord(item);
+    completedByKey.set(taskKey(packed), packed);
     if (checkpointPath) {
-      fs.appendFileSync(checkpointPath, `${JSON.stringify(clean)}\n`, 'utf8');
+      fs.appendFileSync(checkpointPath, `${JSON.stringify(packed)}\n`, 'utf8');
     }
   });
   for (const item of newResults) {
-    const { telemetry: _telemetry, ...clean } = item;
-    completedByKey.set(taskKey(clean), clean);
+    const packed = packRecord(item);
+    completedByKey.set(taskKey(packed), packed);
   }
   const results = tasks.map((t) => completedByKey.get(taskKey(t))).filter(Boolean);
   const isComplete = results.length === tasks.length;
@@ -1483,6 +1692,7 @@ export async function runGauntletRoundRobinParallel(opts = {}) {
       illegalFallbacks: 0,
       reasons: { ko: 0, fatality: 0, deckout: 0, turn_cap: 0 },
       byOpponent: {},
+      tactical: createTacticalAccumulator(),
     };
   }
 
@@ -1526,6 +1736,10 @@ export async function runGauntletRoundRobinParallel(opts = {}) {
       if (won) s.byOpponent[opp].wins++;
       else if (lost) s.byOpponent[opp].losses++;
       else s.byOpponent[opp].draws++;
+
+      if (collectTelemetry && r.telemetry?.[seat]) {
+        mergeTacticalTelemetry(s.tactical, r.telemetry[seat]);
+      }
     }
   }
 
@@ -1582,6 +1796,7 @@ export async function runGauntletRoundRobinParallel(opts = {}) {
       reasons: s.reasons,
       illegalFallbacks: s.illegalFallbacks,
       byOpponent,
+      ...(collectTelemetry ? { tactical: finalizeTacticalTelemetry(s.tactical, total) } : {}),
     };
   }
 
@@ -1668,6 +1883,7 @@ if (isMainThread && process.argv[1] && path.resolve(process.argv[1]) === path.re
   const batchArg = process.argv.find((a) => a.startsWith('--batch='));
   const batch = batchArg ? parseInt(batchArg.split('=')[1], 10) : 0;
   const noH2h = process.argv.includes('--no-h2h');
+  const collectTelemetry = process.argv.includes('--telemetry');
 
   const t0 = Date.now();
   if (mode === 'calibrated') {
@@ -1725,6 +1941,9 @@ if (isMainThread && process.argv[1] && path.resolve(process.argv[1]) === path.re
           console.log(`  Diagnostic Warnings: ${s.diagnosticWarnings.join(', ')}`);
         }
       }
+      if (collectTelemetry && s.tactical) {
+        console.log(`  Tactical:${formatTacticalLine(f, s.tactical).slice(1)}`);
+      }
     }
     if (rep.h2hGames.length > 0) {
       const byPair = new Map();
@@ -1749,7 +1968,7 @@ if (isMainThread && process.argv[1] && path.resolve(process.argv[1]) === path.re
     }
   } else if (mode === 'gauntlet-rr') {
     console.log(
-      `[benchmark-ai] Running Gauntlet Round-Robin (Modern Champion vs Modern Champion, N=${fighters.length} fighters, runs=${runs}/seat-pair, rollouts=${rollouts}, workers=${workers})...`,
+      `[benchmark-ai] Running Gauntlet Round-Robin (Modern Champion vs Modern Champion, N=${fighters.length} fighters, runs=${runs}/seat-pair, rollouts=${rollouts}, workers=${workers}${collectTelemetry ? ', telemetry=ON' : ''})...`,
     );
     const rep = await runGauntletRoundRobinParallel({
       fighters,
@@ -1759,6 +1978,7 @@ if (isMainThread && process.argv[1] && path.resolve(process.argv[1]) === path.re
       workers,
       checkpoint: checkpointPath,
       batch,
+      telemetry: collectTelemetry,
     });
     const dt = ((Date.now() - t0) / 1000).toFixed(2);
     console.log(
@@ -1771,6 +1991,12 @@ if (isMainThread && process.argv[1] && path.resolve(process.argv[1]) === path.re
       console.log(
         `  ${String(idx + 1).padStart(2, ' ')}. ${s.fighter.padEnd(11, ' ')} ${`${s.wins}W-${s.losses}L-${s.draws}D`.padEnd(11, ' ')} ${(s.winRate * 100).toFixed(1).padStart(5, ' ')}%  CI [${(s.wilsonCi95[0] * 100).toFixed(1)}%, ${(s.wilsonCi95[1] * 100).toFixed(1)}%]  P1 ${(s.p1WinRate * 100).toFixed(1)}% / P2 ${(s.p2WinRate * 100).toFixed(1)}%  diff=${s.avgLifeDiff >= 0 ? '+' : ''}${s.avgLifeDiff}  turns=${s.meanTurns}  illegal=${s.illegalFallbacks}${flag}`,
       );
+    }
+    if (collectTelemetry) {
+      console.log('- Tactical Telemetry (Per Fighter):');
+      for (const s of ranked) {
+        if (s.tactical) console.log(formatTacticalLine(s.fighter, s.tactical));
+      }
     }
     if (rep.archetypeSummaries) {
       console.log('- By Archetype:');

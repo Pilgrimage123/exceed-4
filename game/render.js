@@ -1306,10 +1306,13 @@ function actionButtons(g) {
       .map(b => {
         const cost = b.card.boost.oppSpendForceToDiscard;
         const canAfford = g.engine.canPayForce(p, cost);
+        const cardLabel = _cardName(b.card, b.card.name);
         return {
           fn: `G.actionDiscardOppBoost('${b.card.uid}')`, icon: '\u{1F5D1}',
-          label: `Discard ${b.card.name}`,
-          sub: canAfford ? `Spend ${cost} Force to discard` : `Needs ${cost} Force`,
+          label: _t('action.discard_opp_boost_label', { name: cardLabel }, `Discard ${cardLabel}`),
+          sub: canAfford
+            ? _t('action.discard_opp_boost_sub', { count: cost }, `Spend ${cost} Force to discard`)
+            : _t('action.needs_force', { count: cost }, `Needs ${cost} Force`),
           disabled: !canAfford,
         };
       }),
@@ -3353,7 +3356,7 @@ function actionPromptBarHTML(g) {
     return `<div class="action-prompt-row">
       <span class="prompt-label">Pay ${g.sel.force} Force for Move (Hand or Gauge)</span>
       <span class="prompt-counter">${selectedValue}/${g.sel.force} Force</span>
-      <button type="button" class="big-btn" ${selectedValue === g.sel.force ? '' : 'disabled'} onclick="G.confirmMoveForce()">Confirm</button>
+      <button type="button" class="big-btn" ${selectedValue >= g.sel.force ? '' : 'disabled'} onclick="G.confirmMoveForce()">Confirm</button>
       <button type="button" class="cancel-btn" onclick="G.mode='awaiting_action'; render();">Cancel</button>
     </div>`;
   }
@@ -3363,16 +3366,25 @@ function actionPromptBarHTML(g) {
     return `<div class="action-prompt-row">
       <span class="prompt-label">Pay ${g.sel.need} Force for ${esc(card ? card.name : 'Boost')} (Hand or Gauge)</span>
       <span class="prompt-counter">${selectedValue}/${g.sel.need} Force</span>
-      <button type="button" class="big-btn" ${selectedValue === g.sel.need ? '' : 'disabled'} onclick="G.confirmBoostForce()">Confirm</button>
+      <button type="button" class="big-btn" ${selectedValue >= g.sel.need ? '' : 'disabled'} onclick="G.confirmBoostForce()">Confirm</button>
       <button type="button" class="cancel-btn" onclick="G.mode='awaiting_action'; render();">Cancel</button>
     </div>`;
   }
   if (g.mode === 'action_force_select') {
     const selectedValue = engine.sumForceValue(p, g.sel.chosen);
+    const discardTarget = g.sel.discardOppBoostUid
+      ? [...g.ai().boostsInPlay, ...p.boostsInPlay].find(b => b && b.card && b.card.uid === g.sel.discardOppBoostUid)
+      : null;
+    const discardName = discardTarget
+      ? _cardName(discardTarget.card, discardTarget.card.name)
+      : (g.sel.discardOppBoostName || 'opponent boost');
+    const promptText = g.sel.discardOppBoostUid
+      ? `Pay ${g.sel.need} Force to discard ${esc(discardName)} (Hand or Gauge)`
+      : `Pay ${g.sel.need} Force for character action (Hand or Gauge)`;
     return `<div class="action-prompt-row">
-      <span class="prompt-label">Pay ${g.sel.need} Force for character action (Hand or Gauge)</span>
+      <span class="prompt-label">${promptText}</span>
       <span class="prompt-counter">${selectedValue}/${g.sel.need} Force</span>
-      <button type="button" class="big-btn" ${selectedValue === g.sel.need ? '' : 'disabled'} onclick="G.confirmActionForce()">Confirm</button>
+      <button type="button" class="big-btn" ${selectedValue >= g.sel.need ? '' : 'disabled'} onclick="G.confirmActionForce()">Confirm</button>
       <button type="button" class="cancel-btn" onclick="G.mode='awaiting_action'; render();">Cancel</button>
     </div>`;
   }

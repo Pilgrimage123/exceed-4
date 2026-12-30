@@ -3,6 +3,7 @@
  */
 
 export * from './types.ts';
+export * from './position-kernel.ts';
 export * from './evaluator.ts';
 export * from './yield-policy.ts';
 export * from './cfr.ts';

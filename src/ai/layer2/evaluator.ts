@@ -12,6 +12,7 @@ import {
   type CancelBehaviorInfo,
   canCardReachAtDist,
   canCardReachAtDistWithSetOption,
+  computeLiveUltraThresholdBonus,
   computePostBeforeDist,
   diminishingHandUtility,
   getBoostEffectSummary,
@@ -299,6 +300,7 @@ export function evaluateSinglePlayerPotential(
       vRes += weights.exceedReadyBonus * 0.42 * progress * freeGaugeMult;
     }
   }
+  vRes += computeLiveUltraThresholdBonus(player, charDef, gauge, 'post_strike');
   if (player.fatalityState === 'in_hand') {
     const fatCard = player.fatalityCard || player.hand.find((c) => c && (c.isFatality || c.type === 'fatality')) || null;
     const fThresh = (fatCard && fatCard.fatalityThreshold != null) ? fatCard.fatalityThreshold : 8;

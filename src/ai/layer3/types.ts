@@ -156,6 +156,7 @@ export interface NeutralPlanOptions {
   readonly cache?: StrikeTranspositionCacheLike;
   readonly isCancelled?: () => boolean;
   readonly useAnalyticBaseline?: boolean;
+  readonly earlyStop?: boolean;
 }
 
 export interface NeutralPlanResult {

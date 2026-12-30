@@ -790,6 +790,7 @@ export function buildOpponentBeliefForTier(
       oppFuhaCount: (infoSet.opponent.fuhaKeys || []).length,
       oppKunai: Number((infoSet.opponent as Record<string, any>).kunai) || 0,
       oppHandCount: infoSet.opponent.handCount,
+      oppExceedCost: typeof oppCharAny?.exceedCost === 'number' ? oppCharAny.exceedCost : undefined,
     };
 
     const revObsSeq =

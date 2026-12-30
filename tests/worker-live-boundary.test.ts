@@ -760,3 +760,92 @@ test('Live bundled GameController._executeCpuAction honors boostChoice, Season 4
   assert.equal(out.distAfterPullCancel, 1, 'gg_cross pull (1) + Sol Cancel advance (1) moves dist 3 -> 1');
   assert.equal(out.kenDiscardLen, 2, 'changecards must honor count:2 / forceCardKeys and not collapse to 1');
 });
+
+test('Live Worker boundary: plan_neutral discard_opp_boost preserves live boostUid/forceUids, human card name, and executes via GameController._executeCpuAction', () => {
+  const globals = loadGlobals();
+  const Engine = globals.Engine as any;
+  const handler = createModernWorkerHandler(globals);
+
+  // Set up Faust (p1) with Love in play vs Ryu (p2) out of range with a full 6-card hand (macros > 16)
+  const live = new Engine('faust', 'ryu', { seed: 77, silent: true });
+  const faust = live.P('p1');
+  const ryu = live.P('p2');
+  live.draw(faust, 5);
+  live.draw(ryu, 6);
+  faust.pos = 0;
+  ryu.pos = 8; // dist 8 — out of Strike range
+  const loveCard = pullCardFromPlayer(faust, 'faust_love');
+  faust.boostsInPlay = [{ card: loveCard, ownerId: 'p1' }];
+  live.active = 'p2';
+
+  const ryuLiveForceUids = new Set<string>([
+    ...ryu.hand.map((c: any) => c.uid),
+    ...ryu.gauge.map((c: any) => c.uid),
+  ]);
+
+  const info = live.getInformationSet('p2');
+  const res = handler.handleRequest({
+    id: 91,
+    type: 'plan_neutral',
+    infoSet: info,
+    options: { tier: 'champion', rollouts: 40, seed: 77 },
+  });
+  assert.equal(res.ok, true, 'plan_neutral against Faust Love must succeed');
+  const rootActions = (res as any).payload.rootActions as any[];
+  const discardRoot = rootActions.find((r) => r.payload && r.payload.type === 'discard_opp_boost');
+  assert.ok(discardRoot, 'Live Worker plan_neutral must enumerate discard_opp_boost root macro');
+  assert.equal(discardRoot.label, 'Discard Love (2F)', `Expected human card name in macro label, got "${discardRoot.label}"`);
+  assert.equal(discardRoot.payload.boostUid, loveCard.uid, 'Worker discard_opp_boost must preserve exact live boostUid');
+  assert.ok(Array.isArray(discardRoot.payload.forceUids) && discardRoot.payload.forceUids.length >= 1, 'Worker discard_opp_boost must attach live forceUids');
+  for (const u of discardRoot.payload.forceUids) {
+    assert.ok(ryuLiveForceUids.has(u), `Worker forceUid "${u}" must belong to live p2 hand/gauge`);
+  }
+
+  // Verify GameController._executeCpuAction consumes the Worker payload cleanly
+  const html = fs.readFileSync(path.join(process.cwd(), 'exceed_poc.html'), 'utf8');
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).join('\n;\n');
+  const elements = new Map<string, any>();
+  const getEl = (id: string) => {
+    if (!elements.has(id)) {
+      elements.set(id, { innerHTML: '', textContent: '', style: {}, classList: { add: () => {}, remove: () => {} } });
+    }
+    return elements.get(id);
+  };
+  const sb: Record<string, any> = {
+    console, Math: Object.create(Math), Object, Array, Map, Set, Number, String, Boolean, RegExp, Date, Error,
+    setTimeout: () => 0, clearTimeout: () => {},
+    document: { getElementById: getEl, querySelector: () => null, querySelectorAll: () => [] },
+    window: {}, location: { reload: () => {} }, alert: () => {},
+  };
+  vm.createContext(sb);
+  vm.runInContext(scripts, sb, { filename: 'exceed_poc.html' });
+
+  const uiOut = vm.runInContext(`(() => {
+    const gc = new GameController('faust', 'ryu', 'champion');
+    gc.turn = 'p2';
+    const f = gc.human();
+    const r = gc.ai();
+    f.pos = 0; r.pos = 8;
+    const love = f.hand.concat(f.deck).find(c => c.key === 'faust_love');
+    f.hand = f.hand.filter(c => c.uid !== love.uid);
+    f.deck = f.deck.filter(c => c.uid !== love.uid);
+    f.boostsInPlay = [{ card: love, ownerId: 'p1' }];
+    const spendUids = [r.hand[0].uid, r.hand[1].uid];
+    gc._executeCpuAction({
+      type: 'discard_opp_boost',
+      cardKey: 'faust_love',
+      boostUid: love.uid,
+      forceUids: spendUids,
+    });
+    return {
+      loveInPlay: f.boostsInPlay.some(b => b.card && b.card.key === 'faust_love'),
+      loveInDiscard: f.discard.some(c => c.key === 'faust_love'),
+      ryuDiscardCount: r.discard.length,
+    };
+  })()`, sb) as any;
+
+  assert.equal(uiOut.loveInPlay, false, '_executeCpuAction must remove Faust Love from play');
+  assert.equal(uiOut.loveInDiscard, true, '_executeCpuAction must move Faust Love to Faust discard pile');
+  assert.ok(uiOut.ryuDiscardCount >= 1, '_executeCpuAction must spend Force cards to discard Faust Love');
+});
+

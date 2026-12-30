@@ -1109,6 +1109,16 @@ class GameController {
         return `Use your character action (the ★ button)${action.direction ? ` — ${action.direction}` : ''}. It is free this turn and your other options are worse.`;
       case 'burst':
         return `Use your Burst action — it converts one card into several actions before the opponent moves again.`;
+      case 'discard_opp_boost': {
+        const target = [...opp.boostsInPlay, ...p.boostsInPlay].find(b =>
+          b && b.card && b.ownerId !== p.id &&
+          (b.card.uid === action.boostUid || b.card.key === action.cardKey) &&
+          b.card.boost && b.card.boost.oppSpendForceToDiscard
+        );
+        const name = target ? target.card.name : (action.cardName || 'the opponent’s boost');
+        const cost = target ? (target.card.boost.oppSpendForceToDiscard || 2) : (action.forceCost || 2);
+        return `Spend ${cost} Force to discard ${name} from play before the opponent converts its continuous bonus.`;
+      }
       default:
         return `No clear best move here — Prepare is the safe default.`;
     }
@@ -1911,6 +1921,7 @@ class GameController {
   }
 
   actionDiscardOppBoost(boostUid) {
+    if (this.mode !== 'awaiting_action' || this.engine.active !== this.humanId || this.engine.gameOver) return;
     const player = this.human(), opp = this.ai();
     const target = [...opp.boostsInPlay, ...player.boostsInPlay].find(b =>
       b && b.card && b.ownerId !== player.id && b.card.uid === boostUid && b.card.boost && b.card.boost.oppSpendForceToDiscard
@@ -1918,7 +1929,7 @@ class GameController {
     if (!target) { this.mode = 'awaiting_action'; render(); return; }
     const need = target.card.boost.oppSpendForceToDiscard || 2;
     if (!this.engine.canPayForce(player, need)) { this.mode = 'awaiting_action'; render(); return; }
-    this.sel = { discardOppBoostUid: boostUid, need, chosen: [] };
+    this.sel = { discardOppBoostUid: boostUid, discardOppBoostName: target.card.name, need, chosen: [] };
     this.mode = 'action_force_select';
     render();
   }

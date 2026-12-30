@@ -15,6 +15,10 @@ import {
   isHighValueFreeContinuousBoost,
 } from '../calibration/features.ts';
 import {
+  buildCardPoolFromRawData,
+  computeOnlineOpponentProfile,
+} from '../layer1/index.ts';
+import {
   StrikeTranspositionCache,
   canCardReachAtDist,
   canCardReachAtDistWithSetOption,
@@ -236,6 +240,19 @@ export function createModernAiPolicy(
     }
   };
 
+  const getOnlineRnrForInfoSet = (infoSet: { opponent: { characterKey: string; tendencies?: any; observations?: any } }) => {
+    if (tier !== 'champion') {
+      return { exploitLambda: cfg.rnrLambda, opponentPriorByKey: undefined };
+    }
+    const oppChar = globals.CHARACTERS[infoSet.opponent.characterKey];
+    const oppPool = oppChar ? buildCardPoolFromRawData(oppChar, globals.NORMALS) : null;
+    const online = computeOnlineOpponentProfile(infoSet.opponent, oppPool);
+    return {
+      exploitLambda: Math.min(0.22, Math.max(cfg.rnrLambda, online.recommendedLambda)),
+      opponentPriorByKey: online.priorByKey ?? undefined,
+    };
+  };
+
   const quickStrikeCheck = (
     engine: Layer2EngineInstance,
     player: Layer2EnginePlayer,
@@ -244,12 +261,14 @@ export function createModernAiPolicy(
   ): number => {
     syncTurnCache(engine);
     const infoSet = engine.getInformationSet(player.id);
+    const rnr = getOnlineRnrForInfoSet(infoSet);
     const eq = solveStrike(infoSet, globals, {
       mode: 'waterfill',
       beliefMode: cfg.beliefMode,
       actorInitiates: isInitiator,
       maxIterations: cfg.rolloutStrikeIterations,
-      exploitLambda: cfg.rnrLambda,
+      exploitLambda: rnr.exploitLambda,
+      opponentPriorByKey: rnr.opponentPriorByKey,
       useAnalyticBaseline: !!opts.useAnalyticBaseline,
       seed: nextSeed(),
       cache: strikeCache,
@@ -832,6 +851,7 @@ export function createModernAiPolicy(
       }
 
       const infoSet = engine.getInformationSet(player.id);
+      const rnr = getOnlineRnrForInfoSet(infoSet);
       const eq = solveStrike(infoSet, globals, {
         mode: 'harsanyi',
         beliefMode: cfg.beliefMode,
@@ -840,7 +860,8 @@ export function createModernAiPolicy(
         actorInitiates: ctx.iAmInitiator,
         sampleCount: opts.rootStrikeSamples ?? cfg.rootStrikeSamples,
         maxIterations: opts.rootStrikeIterations ?? cfg.rootStrikeIterations,
-        exploitLambda: cfg.rnrLambda,
+        exploitLambda: rnr.exploitLambda,
+        opponentPriorByKey: rnr.opponentPriorByKey,
         activeReadingKey: ctx.activeReadingKey || null,
         oppKnownFaceUpKey: ctx.oppKnownStrike && ctx.oppKnownStrike.card ? ctx.oppKnownStrike.card.key : null,
         oppKnownFaceUpEx: !!(ctx.oppKnownStrike && ctx.oppKnownStrike.isEx),

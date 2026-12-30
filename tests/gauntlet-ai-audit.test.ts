@@ -14,17 +14,20 @@ import {
 } from '../src/ai/calibration/features.ts';
 import { buildCardPoolFromRawData } from '../src/ai/layer1/roster-adapter.ts';
 import { resolveStrikeYield } from '../src/ai/layer2/yield-policy.ts';
+import { enumerateActorStrikeActions } from '../src/ai/layer2/strike-resolver.ts';
 import { parseBeforeMoveSpec } from '../src/ai/layer1/types.ts';
 import {
   buildCanonicalBoostChoice,
   computeHandCardMrv,
   enumerateCanonicalNeutralMacros,
   estimateQuickBoostValue,
+  selectBestOverdriveOption,
   selectCanonicalForce,
 } from '../src/ai/layer3/force-pruner.ts';
 import {
   evaluateSinglePlayerNeutralEquity,
   getPositioningTextFlags,
+  getPublicThreatProfile,
   scoreNeutralActionQuick,
   scoreOpponentBoostCounterplay,
 } from '../src/ai/layer3/neutral-evaluator.ts';
@@ -1720,3 +1723,306 @@ test('Category A Strike Preview: Tager King of Tager beforeInteractiveMove self_
   check(2, 6, false, true, 'Range 4: Max Pull 2 leaves opponent at Range 2 (whiffs)');
   check(2, 4, true, true, 'Range 2 with opponent movementImmune: Pull blocked (whiffs)');
 });
+
+test('16-gauntlet deep enemy AI fixes: ability mastery, no-op setTimeOption pruning, Overdrive archetype discipline, and opponent threat/counterplay parity', () => {
+  const globals = loadHeadlessGlobals();
+  const { Engine, CHARACTERS, NORMALS, GG_NORMALS } = globals;
+  const ggSlash = GG_NORMALS.find((c: any) => c.key === 'gg_slash');
+  const ggBlock = GG_NORMALS.find((c: any) => c.key === 'gg_block');
+  const sweep = NORMALS.find((c: any) => c.key === 'sweep');
+  const grasp = NORMALS.find((c: any) => c.key === 'grasp');
+
+  // 1. Platinum Happy Magicka (grantsBeforeRetreat: 2) is penalized at close range and NOT sustained when it breaks hand reach
+  {
+    const magicka = findCard(CHARACTERS, 'platinum', 'plat_happy_magicka');
+    const cross = NORMALS.find((c: any) => c.key === 'cross');
+    const focus = NORMALS.find((c: any) => c.key === 'focus');
+    assert.ok(
+      scoreContinuousBoostCard(magicka, 1) < scoreContinuousBoostCard(magicka, 4),
+      'Happy Magicka mandatory Retreat 2 must score lower at Range 1 than Range 4',
+    );
+    const eng = new Engine('platinum', 'hakumen', { seed: 11, silent: true });
+    const p1 = eng.P('p1'), p2 = eng.P('p2');
+    p1.pos = 3; p2.pos = 4; // dist 1
+    p1.hand = [
+      { ...grasp, uid: 'g_r1' },
+      { ...cross, uid: 'c_r12' },
+      { ...focus, uid: 'f_r12' },
+    ];
+    const hmInst = { ...magicka, uid: 'hm_live' };
+    p1.boostsInPlay = [{ card: hmInst, ownerId: 'p1' }];
+    const sustainDecision = resolveStrikeYield(eng, {
+      type: 'named_choice_effect',
+      playerId: 'p1',
+      options: [{ key: 'sustain_boost_0', label: 'Sustain Happy Magicka' }],
+      allowDecline: true,
+    } as any, CHARACTERS);
+    assert.equal(sustainDecision, null, 'Platinum must decline sustaining Happy Magicka at dist 1 when it breaks her Range 1-2 hand');
+  }
+
+  // 2. No-op setTimeOption pruning: Ramlethal skips {2} on guaranteed-whiffing gg_slash at dist 5 & already-reaching dist 1; keeps dist 4 where it unlocks reach; Tager skips [1] Pull 2 at dist 1
+  {
+    const engRam = new Engine('ramlethal', 'ken', { seed: 12, silent: true });
+    const r1 = engRam.P('p1'), r2 = engRam.P('p2');
+    r1.pos = 1; r2.pos = 6; // dist 5: gg_slash ([1,1] + Close 2 -> [1,3], with {2} -> [1,4]) still whiffs
+    r1.exceeded = false;
+    r1.hand = [
+      { ...ggSlash, uid: 'sl1' },
+      { ...ggBlock, uid: 'bl1' },
+      { ...ggBlock, uid: 'bl2' },
+    ];
+    const ramActsDist5 = enumerateActorStrikeActions(engRam as any, 'p1', 'p1', globals as any);
+    assert.equal(
+      ramActsDist5.some((a) => a.cardKey === 'gg_slash' && a.spendSetTimeOption),
+      false,
+      'Innate Ramlethal must not enumerate {2} +0~1 RNG on gg_slash at dist 5 where it still whiffs',
+    );
+    // At dist 4, {2} +0~1 RNG unlocks gg_slash (Close 2 -> dist 2 in [1,2]) so it MUST be enumerated
+    r1.pos = 2; r2.pos = 6; // dist 4
+    const ramActsDist4 = enumerateActorStrikeActions(engRam as any, 'p1', 'p1', globals as any);
+    assert.equal(
+      ramActsDist4.some((a) => a.cardKey === 'gg_slash' && a.spendSetTimeOption),
+      true,
+      'Innate Ramlethal must enumerate {2} +0~1 RNG on gg_slash at dist 4 where it unlocks reach',
+    );
+    // At dist 1 vs Ken (no Before: Retreat), gg_slash already reaches -> skip redundant {2}
+    r1.pos = 3; r2.pos = 4; // dist 1
+    const ramActsDist1 = enumerateActorStrikeActions(engRam as any, 'p1', 'p1', globals as any);
+    assert.equal(
+      ramActsDist1.some((a) => a.cardKey === 'gg_slash' && a.spendSetTimeOption),
+      false,
+      'Innate Ramlethal must not enumerate redundant {2} +0~1 RNG on gg_slash at dist 1 when it already reaches',
+    );
+
+    const engTager = new Engine('tager', 'ragna', { seed: 13, silent: true });
+    const t1 = engTager.P('p1'), t2 = engTager.P('p2');
+    t1.pos = 3; t2.pos = 4; // dist 1
+    t1.exceeded = false;
+    t1.gauge = makeGauge(NORMALS, 3);
+    t1.hand = [Engine.createCardInstance('tager', 'tager_gigantic_tager_driver')];
+    const tagerActsDist1 = enumerateActorStrikeActions(engTager as any, 'p1', 'p1', globals as any);
+    assert.equal(
+      tagerActsDist1.some((a) => a.cardKey === 'tager_gigantic_tager_driver' && a.spendSetTimeOption),
+      false,
+      'Innate Tager must not enumerate [1] Pull 2 at dist 1 where Pull without passing is a no-op',
+    );
+    t1.pos = 2; t2.pos = 5; // dist 3
+    const tagerActsDist3 = enumerateActorStrikeActions(engTager as any, 'p1', 'p1', globals as any);
+    assert.equal(
+      tagerActsDist3.some((a) => a.cardKey === 'tager_gigantic_tager_driver' && a.spendSetTimeOption),
+      true,
+      'Innate Tager must enumerate [1] Pull 2 at dist 3 where Pull unlocks Range 1',
+    );
+  }
+
+  // 3. Exceeded Millia picks Advantage over Draw 1 even at 0-1 hand cards (while 0-card Winger Draw 2 still picks Draw 2)
+  {
+    const eng = new Engine('millia', 'ragna', { seed: 14, silent: true });
+    const p1 = eng.P('p1'), p2 = eng.P('p2');
+    p1.pos = 3; p2.pos = 4;
+    p1.exceeded = true;
+    p1.advantage = false;
+    p1.hand = [];
+    const pick0 = resolveStrikeYield(eng, {
+      type: 'named_choice_effect',
+      playerId: 'p1',
+      options: [
+        { key: 'draw', label: 'Draw 1' },
+        { key: 'advantage', label: 'Gain Advantage' },
+      ],
+    } as any, CHARACTERS);
+    assert.equal(pick0, 'advantage', 'Exceeded Millia at 0 cards must pick Advantage over Draw 1');
+
+    p1.hand = [{ ...ggBlock, uid: 'blk1' }];
+    const pick1 = resolveStrikeYield(eng, {
+      type: 'named_choice_effect',
+      playerId: 'p1',
+      options: [
+        { key: 'draw', label: 'Draw 1' },
+        { key: 'advantage', label: 'Gain Advantage' },
+      ],
+    } as any, CHARACTERS);
+    assert.equal(pick1, 'advantage', 'Exceeded Millia at 1 non-reaching card must pick Advantage over Draw 1');
+  }
+
+  // 4. Overdrive archetype discipline: Ragna declines Push vs zoner Axl at low HP, but pushes Range-1 brawler Tager out of Range 1
+  {
+    const engAxl = new Engine('ragna', 'axl', { seed: 15, silent: true });
+    const p1 = engAxl.P('p1'), p2 = engAxl.P('p2');
+    p1.pos = 3; p2.pos = 4; // dist 1
+    p1.life = 7;
+    p1.exceeded = true;
+    p1.hand = [
+      Engine.createCardInstance('ragna', 'ragna_hells_fang'),
+      Engine.createCardInstance('ragna', 'ragna_dead_spike'),
+      { ...sweep, uid: 'sw_od' },
+    ];
+    const odVsAxl = selectBestOverdriveOption(
+      engAxl as any,
+      p1,
+      p2,
+      [
+        { key: 'push', label: 'Push 1' },
+        { key: 'decline', label: 'Decline' },
+      ],
+      CHARACTERS,
+    );
+    assert.equal(odVsAxl, 'decline', 'Low-HP Ragna must NOT push zoner Axl toward Range 2-3 via Overdrive');
+
+    const engTager = new Engine('ragna', 'tager', { seed: 16, silent: true });
+    const tp1 = engTager.P('p1'), tp2 = engTager.P('p2');
+    tp1.pos = 3; tp2.pos = 4; // dist 1
+    tp1.life = 7;
+    tp1.exceeded = true;
+    tp1.hand = [
+      Engine.createCardInstance('ragna', 'ragna_dead_spike'),
+      { ...sweep, uid: 'sw_od2' },
+    ];
+    const odVsTager = selectBestOverdriveOption(
+      engTager as any,
+      tp1,
+      tp2,
+      [
+        { key: 'push', label: 'Push 1' },
+        { key: 'decline', label: 'Decline' },
+      ],
+      CHARACTERS,
+    );
+    assert.equal(odVsTager, 'push', 'Low-HP Ragna should push Range-1 brawler Tager out of Range 1 via Overdrive');
+  }
+
+  // 5. PublicThreatProfile fixes: Ken Shinryuken/Guren, Ramlethal Ex setOpt POW, Tager Ex Magna Tech Wheel (no double count), Baiken/I-No Action-Strike threat extension
+  {
+    const eKen = new Engine('ryu', 'ken', { seed: 17, silent: true });
+    const ken = eKen.P('p2');
+    ken.gauge = makeGauge(NORMALS, 4);
+    const kenProf = getPublicThreatProfile(ken, CHARACTERS, eKen as any, eKen.P('p1'));
+    assert.ok(kenProf.maxPowByRange[1] >= 11, `Ken 4G Shinryuken must register >= 11 POW at R1 (got ${kenProf.maxPowByRange[1]})`);
+    assert.ok(kenProf.maxPowByRange[3] >= 8, `Ken 4G Guren Senpukyaku non-pass must register >= 8 POW at R3 (got ${kenProf.maxPowByRange[3]})`);
+
+    const eRam = new Engine('ken', 'ramlethal', { seed: 18, silent: true });
+    const ram = eRam.P('p2');
+    ram.exceeded = true;
+    ram.gauge = [];
+    ram.hand = [ggSlash, ggBlock, ggBlock, ggBlock];
+    const ramProf = getPublicThreatProfile(ram, CHARACTERS, eRam as any, eRam.P('p1'), 4);
+    assert.ok(ramProf.maxPowByRange[1] >= 7, `Exceeded Ramlethal with Force must include +1 POW setOpt at R1 (got ${ramProf.maxPowByRange[1]})`);
+    assert.ok(ramProf.maxPowByRange[2] >= 7, `Exceeded Ramlethal with Force must include +1 POW setOpt at R2 (got ${ramProf.maxPowByRange[2]})`);
+
+    const eTager = new Engine('ragna', 'tager', { seed: 19, silent: true });
+    const tager = eTager.P('p2');
+    tager.exceeded = true;
+    tager.gauge = makeGauge(NORMALS, 5);
+    const tagerProf = getPublicThreatProfile(tager, CHARACTERS, eTager as any, eTager.P('p1'));
+    assert.equal(tagerProf.maxPowByRange[1], 13, `Exceeded Tager 5G Magna Tech Wheel must be exact 13 POW, not double-counted 17 (got ${tagerProf.maxPowByRange[1]})`);
+
+    const eBaiken = new Engine('axl', 'baiken', { seed: 20, silent: true });
+    const baiken = eBaiken.P('p2');
+    baiken.exceeded = true;
+    baiken.gauge = makeGauge(GG_NORMALS, 4);
+    const baikenProf4 = getPublicThreatProfile(baiken, CHARACTERS, eBaiken as any, eBaiken.P('p1'), 4);
+    assert.ok(baikenProf4.maxPowByRange[3] >= 7, `Exceeded Baiken {1} Pull 2 + Strike (+1 POW) must extend lethal threat to R3 (got ${baikenProf4.maxPowByRange[3]})`);
+    assert.ok(baikenProf4.affordableUltraByRange[3], 'Exceeded Baiken Action-Strike must extend Ultra threat to R3');
+    const baikenProfLow = getPublicThreatProfile(baiken, CHARACTERS, eBaiken as any, eBaiken.P('p1'), 3);
+    assert.ok(baikenProfLow.maxPowByRange[3] >= 8, `Low-hand Exceeded Baiken Action-Strike must reach >= 8 POW at R3 (got ${baikenProfLow.maxPowByRange[3]})`);
+
+    const eIno = new Engine('axl', 'ino', { seed: 21, silent: true });
+    const ino = eIno.P('p2');
+    ino.exceeded = true;
+    ino.gauge = makeGauge(GG_NORMALS, 4);
+    const inoProf = getPublicThreatProfile(ino, CHARACTERS, eIno as any, eIno.P('p1'), 4);
+    assert.ok(inoProf.maxPowByRange[3] >= 7, `Exceeded I-No {1} Advance 2 + Strike (+1 POW) must extend threat to R3 (got ${inoProf.maxPowByRange[3]})`);
+    assert.ok(inoProf.affordableUltraByRange[3], 'Exceeded I-No Action-Strike must extend Ultra threat to R3');
+  }
+
+  // 6. Hakumen EoT Gauge-ramp self-play, Exceed priority, anti-Hakumen tempo pressure, and defending Ultra counter awareness
+  {
+    const eHaku = new Engine('hakumen', 'ragna', { seed: 22, silent: true });
+    const h1 = eHaku.P('p1'), r2 = eHaku.P('p2');
+    h1.pos = 2; r2.pos = 5; // dist 3
+    h1.hand = [Engine.createCardInstance('hakumen', 'haku_guren'), { ...grasp, uid: 'hg1' }];
+    h1.gauge = makeGauge(NORMALS, 3);
+    const hakuPrep = scoreNeutralActionQuick(
+      eHaku as any,
+      'p1',
+      { actionId: 'prepare', payload: { type: 'prepare' }, forceCost: 0 } as any,
+      globals as any,
+    );
+    // Exceed at 8G must score higher than baseline Exceed due to gaugeCostsFree
+    h1.gauge = makeGauge(NORMALS, 8);
+    const hakuExceed = scoreNeutralActionQuick(
+      eHaku as any,
+      'p1',
+      { actionId: 'exceed', payload: { type: 'exceed' }, forceCost: 0 } as any,
+      globals as any,
+    );
+    assert.ok(hakuExceed >= 3.5, `Hakumen 8G Exceed (gaugeCostsFree + Overdrive) must score >= 3.5 (got ${hakuExceed})`);
+    assert.ok(Number.isFinite(hakuPrep));
+
+    // Opponent facing un-Exceeded Hakumen penalizes passive Prepare more than facing Ragna
+    const eVsHaku = new Engine('ken', 'hakumen', { seed: 23, silent: true });
+    const eVsRagna = new Engine('ken', 'ragna', { seed: 23, silent: true });
+    for (const e of [eVsHaku, eVsRagna]) {
+      e.P('p1').pos = 2; e.P('p2').pos = 6; // dist 4
+      e.P('p1').hand = [{ ...grasp, uid: 'k1' }, { ...sweep, uid: 'k2' }];
+      e.P('p2').gauge = makeGauge(NORMALS, 5);
+    }
+    const prepVsHaku = scoreNeutralActionQuick(
+      eVsHaku as any,
+      'p1',
+      { actionId: 'prepare', payload: { type: 'prepare' }, forceCost: 0 } as any,
+      globals as any,
+    );
+    const prepVsRagna = scoreNeutralActionQuick(
+      eVsRagna as any,
+      'p1',
+      { actionId: 'prepare', payload: { type: 'prepare' }, forceCost: 0 } as any,
+      globals as any,
+    );
+    assert.ok(prepVsHaku < prepVsRagna - 0.3, `Passive Prepare must score lower vs un-Exceeded Hakumen (${prepVsHaku}) than vs Ragna (${prepVsRagna})`);
+
+    // Defending Ultra counter awareness: low-POW Strike vs 3G May (8-SPD Goshogawara, cost 3G) scores lower than vs 2G May
+    const eVsMay = new Engine('ragna', 'may', { seed: 24, silent: true });
+    const m1 = eVsMay.P('p1'), m2 = eVsMay.P('p2');
+    m1.pos = 3; m2.pos = 4; // dist 1
+    m1.hand = [{ ...grasp, uid: 'r_grasp' }];
+    m2.gauge = makeGauge(GG_NORMALS, 2);
+    const strikeVsMay2G = scoreNeutralActionQuick(
+      eVsMay as any,
+      'p1',
+      { actionId: 'strike', payload: { type: 'strike' }, forceCost: 0 } as any,
+      globals as any,
+    );
+    m2.gauge = makeGauge(GG_NORMALS, 3);
+    const strikeVsMay3G = scoreNeutralActionQuick(
+      eVsMay as any,
+      'p1',
+      { actionId: 'strike', payload: { type: 'strike' }, forceCost: 0 } as any,
+      globals as any,
+    );
+    assert.ok(strikeVsMay3G < strikeVsMay2G, `Low-POW Strike must respect 3G May defending reversal Goshogawara (${strikeVsMay3G} < ${strikeVsMay2G})`);
+  }
+
+  // 7. Structural purity: ZERO hardcoded characterKey branches across modified AI modules and ZERO cloneForSearch in neutral-evaluator.ts
+  {
+    const aiFiles = [
+      'src/ai/calibration/features.ts',
+      'src/ai/layer2/yield-policy.ts',
+      'src/ai/layer2/strike-resolver.ts',
+      'src/ai/layer3/force-pruner.ts',
+      'src/ai/layer3/neutral-evaluator.ts',
+      'src/ai/layer3/ismcts.ts',
+    ];
+    for (const rel of aiFiles) {
+      const src = fs.readFileSync(path.join(rootDir, rel), 'utf8');
+      assert.equal(
+        /characterKey\s*===\s*['"]/.test(src),
+        false,
+        `${rel} must remain character-agnostic with zero hardcoded characterKey branches`,
+      );
+    }
+    const neSrc = fs.readFileSync(path.join(rootDir, 'src/ai/layer3/neutral-evaluator.ts'), 'utf8');
+    assert.equal(/\bcloneForSearch\s*\(/.test(neSrc), false, 'neutral-evaluator.ts must never invoke cloneForSearch');
+  }
+});
+

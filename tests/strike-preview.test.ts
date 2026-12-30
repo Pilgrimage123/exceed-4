@@ -1991,6 +1991,99 @@ test('EX attacks are offered consistently across strike_select, defend_select, a
   assert.ok(res.nagoStrikeHtml.includes(`G.pickExStrike('nc1','nc2')`), 'strike_select must still offer EX on valid Normals');
 });
 
+test('Force-select overpayment enables Confirm button and actionDiscardOppBoost enforces turn guard, prompt label, and Coach formatting', () => {
+  const { ctx } = createTrackedSandbox();
+  const res = vm.runInContext(`(() => {
+    const g = new GameController('ryu', 'faust', 'champion');
+    G = g;
+    g.confirmMulligan();
+    const p1 = g.human();
+    const p2 = g.ai();
+    p1.pos = 1;
+    p2.pos = 7;
+
+    // 1. Overpayment: paying 1 Force with a 2-Force Ultra in move_force_select, boost_force_select, and action_force_select
+    const ultra = { ...SimulateStrikePreview.resolveCardByKey('metsu_hadoken'), uid: 'u_overpay' };
+    const boostCard = { ...SimulateStrikePreview.resolveCardByKey('tatsumaki_ryu'), uid: 'u_boost1' };
+    p1.hand = [ultra, boostCard];
+    p1.gauge = [];
+
+    g.mode = 'move_force_select';
+    g.sel = { dir: 'advance', spaces: 1, force: 1, chosen: [] };
+    g.toggleMoveForceCard('u_overpay');
+    paint();
+    const moveOverpayHtml = document.getElementById('app').innerHTML;
+
+    g.mode = 'boost_force_select';
+    g.sel = { cardUid: 'u_boost1', need: 1, chosen: [] };
+    g.toggleForceCard('u_overpay');
+    paint();
+    const boostOverpayHtml = document.getElementById('app').innerHTML;
+
+    // 2. Faust Love discard_opp_boost: button renders, CPU-turn guard blocks click, active turn opens accurate prompt & overpay Confirm works
+    const loveCard = { ...SimulateStrikePreview.resolveCardByKey('faust_love'), uid: 'u_faust_love' };
+    p2.boostsInPlay = [{ card: loveCard, ownerId: 'p2' }];
+    const normal1 = { ...SimulateStrikePreview.resolveCardByKey('cross'), uid: 'u_norm1' };
+    p1.hand = [normal1, ultra];
+    g.mode = 'awaiting_action';
+    g.engine.active = 'p1';
+    paint();
+    const actionBarHtml = document.getElementById('app').innerHTML;
+
+    // Inactive CPU turn guard must ignore actionDiscardOppBoost
+    g.engine.active = 'p2';
+    g.actionDiscardOppBoost('u_faust_love');
+    const modeDuringCpuTurn = g.mode;
+
+    // Active human turn opens action_force_select with Love's name (NOT "character action")
+    g.engine.active = 'p1';
+    g.actionDiscardOppBoost('u_faust_love');
+    const modeAfterClick = g.mode;
+    g.toggleActionForceCard('u_norm1'); // 1F
+    g.toggleActionForceCard('u_overpay'); // +2F = 3F >= 2F overpayment
+    paint();
+    const discardForceHtml = document.getElementById('app').innerHTML;
+
+    // Coach helpers handle discard_opp_boost cleanly without falling back to raw keys or Prepare
+    const planLabel = formatPlanActionLabel({ type: 'discard_opp_boost', cardKey: 'faust_love', boostUid: 'u_faust_love' }, p1, 6);
+    const desc = g.describeSuggestion({ type: 'discard_opp_boost', cardKey: 'faust_love', boostUid: 'u_faust_love' }, p1, p2);
+    const coachForceCtx = adviseCurrentDecision({ mode: 'action_force_select', sel: g.sel, meFull: p1, oppPublic: publicInfoOf(p2, g.engine), turnNumber: 1, engine: g.engine });
+
+    // Confirming discards Faust's Love into Faust's discard pile
+    g.confirmActionForce();
+    const loveStillInPlay = p2.boostsInPlay.some(b => b.card && b.card.key === 'faust_love');
+    const loveInFaustDiscard = p2.discard.some(c => c.key === 'faust_love');
+
+    return {
+      moveOverpayHtml,
+      boostOverpayHtml,
+      actionBarHtml,
+      modeDuringCpuTurn,
+      modeAfterClick,
+      discardForceHtml,
+      planLabel,
+      desc,
+      coachForceLabel: coachForceCtx && coachForceCtx.contextLabel,
+      loveStillInPlay,
+      loveInFaustDiscard,
+    };
+  })()`, ctx) as any;
+
+  assert.equal(res.moveOverpayHtml.includes('disabled onclick="G.confirmMoveForce()"'), false, 'move_force_select Confirm must be enabled on 2/1 Ultra overpayment');
+  assert.equal(res.boostOverpayHtml.includes('disabled onclick="G.confirmBoostForce()"'), false, 'boost_force_select Confirm must be enabled on 2/1 Ultra overpayment');
+  assert.ok(res.actionBarHtml.includes(`G.actionDiscardOppBoost('u_faust_love')`), 'Action bar must render Discard Love button');
+  assert.equal(res.modeDuringCpuTurn, 'awaiting_action', 'actionDiscardOppBoost must ignore clicks during CPU turn');
+  assert.equal(res.modeAfterClick, 'action_force_select', 'actionDiscardOppBoost must enter action_force_select on active human turn');
+  assert.ok(res.discardForceHtml.includes('Pay 2 Force to discard Love (Hand or Gauge)'), 'action_force_select prompt must name the opponent boost instead of character action');
+  assert.equal(res.discardForceHtml.includes('for character action'), false, 'action_force_select must not say "for character action" when discarding opponent boost');
+  assert.equal(res.discardForceHtml.includes('disabled onclick="G.confirmActionForce()"'), false, 'action_force_select Confirm must be enabled on 3/2 Force overpayment');
+  assert.equal(res.planLabel, 'Discard Love (2 Force)');
+  assert.ok(res.desc.includes('Love') && !res.desc.includes('Prepare is the safe default'), `describeSuggestion must explain discard_opp_boost (got "${res.desc}")`);
+  assert.equal(res.coachForceLabel, 'Discard Boost Force Payment');
+  assert.equal(res.loveStillInPlay, false, 'Confirming actionDiscardOppBoost must remove Faust Love from play');
+  assert.equal(res.loveInFaustDiscard, true, 'Discarded Faust Love must go to Faust discard pile');
+});
+
 
 
 

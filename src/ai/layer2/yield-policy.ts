@@ -25,6 +25,7 @@ import {
   isPullScalingAdvanceAsFarCard,
 } from '../calibration/features.ts';
 import { canCardReachAtDist, evaluatePostStrikeState, scoreContinuousBoostCard } from './evaluator.ts';
+import { evaluateRelativePosition } from './position-kernel.ts';
 import type {
   Layer2CardInstance,
   Layer2EngineInstance,
@@ -122,8 +123,8 @@ function scoreBoostReachImpact(
     if (canCardReachAtDist(c, dist, withoutPlayer, opp, charDef)) withoutReach++;
     if (canCardReachAtDist(c, dist, withPlayer, opp, charDef)) withReach++;
   }
-  if (withoutReach > 0 && withReach === 0) return -1.8;
-  if (withReach < withoutReach) return -0.45 * (withoutReach - withReach);
+  if (withoutReach > 0 && withReach === 0) return -2.25;
+  if (withReach < withoutReach) return -0.75 * (withoutReach - withReach);
   if (withoutReach === 0 && withReach > 0) return 0.25;
   return 0;
 }
@@ -228,57 +229,9 @@ function scoreBoardPosition(
   opponent: Layer2EnginePlayer,
   charactersMap?: Record<string, any>,
 ): number {
-  const dist = Math.abs(myPos - oppPos);
   const myChar = charactersMap ? charactersMap[player.characterKey] : undefined;
   const oppChar = charactersMap ? charactersMap[opponent.characterKey] : undefined;
-  const oppAtCorner = oppPos === 0 || oppPos === 8;
-  const myAtCorner = myPos === 0 || myPos === 8;
-  const prefersEdge = !!(myChar && myChar.specialsUltrasStatModsIfAtEdge);
-
-  let score = 0;
-  // Corner differential: trapping opponent in corner is valuable, self corner is bad unless edge-preferring
-  if (oppAtCorner) score += 0.95;
-  if (myAtCorner) score += prefersEdge ? 0.85 : -0.85;
-  score += 0.35 * (1 - Math.abs(myPos - 4) / 4);
-
-  const selfIsR1Brawler = !!(
-    myChar &&
-    ((myChar.extraCriticalStatsIfOpponentAtRange1 && player.gauge.length >= 1) || myChar.rangeConditionalStatBonus)
-  );
-  const oppIsR1Brawler = !!(
-    oppChar &&
-    ((oppChar.extraCriticalStatsIfOpponentAtRange1 && opponent.gauge.length >= 1) || oppChar.rangeConditionalStatBonus)
-  );
-  if (dist === 1 && selfIsR1Brawler) {
-    score += player.exceeded ? 1.15 : 0.75;
-  } else if (dist === 1 && oppIsR1Brawler && !selfIsR1Brawler) {
-    score -= opponent.exceeded ? 1.25 : 0.85;
-  }
-  if (
-    Array.isArray(myChar?.persona?.preferredRanges) &&
-    myChar.persona.preferredRanges.length === 2 &&
-    Number(myChar.persona.preferredRanges[0]) >= 3
-  ) {
-    const prefMin = Number(myChar.persona.preferredRanges[0]);
-    score += dist >= prefMin ? 0.55 : (dist === 1 ? -0.65 : -0.2);
-  }
-
-  // Range fit for remaining hand cards (honoring Eddie, Axl, Nu-13, Jack-O, C. Viper modifiers)
-  let playable = 0;
-  let inRange = 0;
-  const gaugeLen = player.gauge.length;
-  const simOpp = oppPos === opponent.pos ? opponent : { ...opponent, pos: oppPos };
-  for (const c of player.hand) {
-    if (c.alwaysMiss || !c.range) continue;
-    if (myChar && typeof myChar.invalidStrikeCard === 'function' && myChar.invalidStrikeCard(player, c)) continue;
-    if (effectiveGaugeCost(c, player, myChar) > gaugeLen) continue;
-    playable++;
-    if (canCardReachAtDist(c, dist, player, simOpp, myChar)) inRange++;
-  }
-  if (playable > 0) {
-    score += 1.25 * (inRange / playable);
-  }
-  return score;
+  return evaluateRelativePosition(myPos, oppPos, player, opponent, myChar, oppChar);
 }
 
 function simulateSelfMove(
@@ -992,8 +945,8 @@ export function resolveStrikeYield(
             const hasReach = player.hand.some(
               (c) => effectiveGaugeCost(c, player, charDef) <= player.gauge.length && canCardReachAtDist(c, dist, player, opp, charDef),
             );
-            const emptyHandPenalty = player.hand.length === 0 ? -1.45 : (player.hand.length === 1 && !hasReach ? -0.75 : 0);
-            sc = 2.35 + emptyHandPenalty + (hasReach ? 0.65 : 0) + (opp.life <= 10 ? 0.75 : 0);
+            const emptyHandPenalty = player.hand.length === 0 ? -0.65 : 0;
+            sc = 2.85 + emptyHandPenalty + (hasReach ? 0.55 : 0) + (opp.life <= 10 ? 0.65 : 0);
           }
         } else if (opt.key === 'discard_boost_bonus') {
           sc = opp.life <= 5 ? 0.2 : 3.2;
@@ -1002,7 +955,10 @@ export function resolveStrikeYield(
             sc = -5.0; // Cycle-1 self-mill guard
           } else {
             const hl = player.hand.length;
-            sc = hl === 0 ? 2.45 : hl <= 3 ? 1.85 : hl === 4 ? 1.25 : hl === 5 ? 0.7 : hl >= maxHand ? 0.15 : 0.4;
+            const drawMatch = /(\d+)/.exec(String(opt.label || ''));
+            const drawAmt = drawMatch ? Math.max(1, parseInt(drawMatch[1], 10)) : 1;
+            const baseDraw = hl === 0 ? 2.45 : hl <= 3 ? 1.85 : hl === 4 ? 1.25 : hl === 5 ? 0.7 : hl >= maxHand ? 0.15 : 0.4;
+            sc = drawAmt >= 2 ? baseDraw : baseDraw - 0.35;
           }
         } else if (opt.key === 'advance' || opt.key === 'retreat' || opt.key === 'close') {
           const optDigit = /(\d+)/.exec(`${opt.label || ''} ${opt.key || ''}`);
@@ -1039,16 +995,33 @@ export function resolveStrikeYield(
           const entry = (Number.isInteger(idx) && idx >= 0 ? player.boostsInPlay[idx] : undefined) as Record<string, any> | undefined;
           const distNow = Math.abs(player.pos - opp.pos);
           const bMinBonus = Number(entry?.card?.boost?.rangeMinBonus) || 0;
+          const bGrantsRetreat = Number(entry?.card?.boost?.grantsBeforeRetreat) || 0;
           let rescuesRange = false;
-          if (bMinBonus > 0) {
+          if (bMinBonus > 0 || bGrantsRetreat > 0) {
             const resolvingCards = (engine as unknown as Record<string, any>)._resolvingCards as Record<string, any> | undefined;
             const rCard = resolvingCards && resolvingCards[req.playerId];
             if (rCard && Array.isArray(rCard.range)) {
               const totalMin = player.boostsInPlay.reduce((s, be) => s + (Number(be?.card?.boost?.rangeMinBonus) || 0), 0);
               const curMinR = Math.max(rCard.range[0] === 0 ? 0 : 1, rCard.range[0] + totalMin);
               const nextMinR = Math.max(rCard.range[0] === 0 ? 0 : 1, rCard.range[0] + totalMin - bMinBonus);
-              if (distNow < curMinR && distNow >= nextMinR) rescuesRange = true;
-            } else if (distNow === 2) {
+              if (bMinBonus > 0 && distNow < curMinR && distNow >= nextMinR) {
+                rescuesRange = true;
+              } else if (bGrantsRetreat > 0) {
+                const probeCard = rCard.hooks && (rCard.hooks as Record<string, any>).beforeOptionalDiscardOwnBoost
+                  ? { ...rCard, hooks: { ...rCard.hooks, beforeOptionalDiscardOwnBoost: undefined } }
+                  : rCard;
+                const withoutEntryPlayer: Layer2EnginePlayer = {
+                  ...player,
+                  boostsInPlay: player.boostsInPlay.filter((_, bi) => bi !== idx),
+                };
+                if (
+                  !canCardReachAtDist(probeCard, distNow, player, opp, charDef) &&
+                  canCardReachAtDist(probeCard, distNow, withoutEntryPlayer, opp, charDef)
+                ) {
+                  rescuesRange = true;
+                }
+              }
+            } else if (bMinBonus > 0 && distNow === 2) {
               rescuesRange = true;
             }
           }
