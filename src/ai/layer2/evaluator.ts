@@ -17,12 +17,12 @@ import {
   diminishingHandUtility,
   getBoostEffectSummary,
   getCancelBehaviorInfo,
+  getExceedStaticMeta,
   scoreContinuousBoostCard,
 } from '../calibration/features.ts';
 import {
   POST_STRIKE_FEATURE_DIM,
-  evaluateAntisymmetricHead,
-  extractPostStrikeSideFeatures,
+  evaluateScalarHead,
   getCalibratedWeights,
   hasTrainedWeights,
 } from '../calibration/index.ts';
@@ -45,6 +45,7 @@ export {
 };
 
 const POST_SCRATCH = new Float64Array(POST_STRIKE_FEATURE_DIM * 2);
+const SINGLE_POST_SCRATCH = new Float64Array(POST_STRIKE_FEATURE_DIM);
 
 export const DEFAULT_POST_STRIKE_WEIGHTS: PostStrikeEvalWeights = Object.freeze({
   wHp: 1.0,
@@ -230,22 +231,26 @@ export interface UnseenOpponentSummary {
   readonly expectedExPairs: number;
 }
 
-export function evaluateSinglePlayerPotential(
+/**
+ * Zero-allocation extraction of the 17 named Post-Strike components from the single live
+ * evaluator backbone (ADR-0027). Preserves `unseenSummary` conservation and all kit/hazard terms.
+ * When `out` is `null`, skips buffer writes and returns the exact prior-weighted sum directly.
+ */
+export function extractPostStrikeSideComponents(
   engine: Layer2EngineInstance,
   player: Layer2EnginePlayer,
   opponent: Layer2EnginePlayer,
   nextActiveId: 'p1' | 'p2',
-  charactersMap?: Record<string, any>,
-  weights: PostStrikeEvalWeights = DEFAULT_POST_STRIKE_WEIGHTS,
+  charactersMap: Record<string, any> | undefined,
+  out: Float64Array | null,
+  offset = 0,
   unseenSummary?: UnseenOpponentSummary,
 ): number {
   const charDef = charactersMap ? charactersMap[player.characterKey] : undefined;
 
   // 1. Nonlinear concave survival life curve
   const life = Math.max(0, player.life);
-  const vLife =
-    weights.wHp * life +
-    weights.wSurv * Math.log((life + weights.survDelta) / weights.survDelta);
+  const logSurv = Math.log((life + DEFAULT_POST_STRIKE_WEIGHTS.survDelta) / DEFAULT_POST_STRIKE_WEIGHTS.survDelta);
 
   // 2. Resource equity: hand diminishing curve, card quality, unseen deck equity, Gauge, Exceed readiness, EX pairs, deck-out risk
   const maxHand = typeof engine.getMaxHandSize === 'function' ? engine.getMaxHandSize(player.characterKey) : 7;
@@ -267,81 +272,75 @@ export function evaluateSinglePlayerPotential(
   }
 
   const highHandExcess = Math.max(0, player.hand.length - 4);
-  let vRes =
-    diminishingHandUtility(player.hand.length, maxHand) -
-    0.08 * highHandExcess +
-    0.24 * handQuality +
-    0.30 * player.deck.length +
-    weights.wGauge * gauge +
-    weights.wPair * livePairs;
+  const handUtil = diminishingHandUtility(player.hand.length, maxHand) - 0.08 * highHandExcess;
 
+  let kitAndHazards = 0;
   if (player.chargedCard) {
-    vRes += player.exceeded ? 1.65 : 1.35;
+    kitAndHazards += player.exceeded ? 1.65 : 1.35;
   }
   if (charDef && charDef.hasFuha && Array.isArray(player.fuhaCards) && player.fuhaCards.length > 0) {
     const fc = player.fuhaCards.length;
-    vRes += player.exceeded ? 0.38 * fc : (fc === 1 ? 0.72 : fc === 2 ? 1.32 : 1.80);
+    kitAndHazards += player.exceeded ? 0.38 * fc : (fc === 1 ? 0.72 : fc === 2 ? 1.32 : 1.80);
   }
   if (charDef && charDef.hasKunai && (player.kunai || 0) > 0) {
-    vRes += (player.exceeded ? 0.52 : 0.42) * Math.min(6, player.kunai || 0);
+    kitAndHazards += (player.exceeded ? 0.52 : 0.42) * Math.min(6, player.kunai || 0);
   }
   if ((player as Record<string, any>).poisoned) {
-    vRes -= opponent.exceeded ? 2.1 : 1.55;
+    kitAndHazards -= opponent.exceeded ? 2.1 : 1.55;
   }
+  let exceedReadiness = 0;
   if (!player.exceeded && exceedCost > 0) {
     const isLowCostMutualCrit = !!(charDef && charDef.grantsMutualCriticalPow && exceedCost <= 2);
     if (gauge >= exceedCost) {
-      vRes += isLowCostMutualCrit ? 1.45 : weights.exceedReadyBonus;
+      exceedReadiness = isLowCostMutualCrit ? 1.45 / DEFAULT_POST_STRIKE_WEIGHTS.exceedReadyBonus : 1.0;
     } else if (exceedCost === 2 && gauge === 1) {
-      vRes += isLowCostMutualCrit ? 0.85 : weights.exceedReadyBonus * 0.55;
-    } else if (exceedCost > 2 && gauge >= Math.ceil(exceedCost * 0.5)) {
+      exceedReadiness = isLowCostMutualCrit ? 0.85 / DEFAULT_POST_STRIKE_WEIGHTS.exceedReadyBonus : 0.55;
+    } else if (exceedCost > 2 && gauge >= (exceedCost >= 4 ? 2 : Math.ceil(exceedCost * 0.5))) {
       const progress = gauge / exceedCost;
       const freeGaugeMult = charDef && typeof charDef.gaugeCostsFree === 'function' ? 1.35 : 1.0;
-      vRes += weights.exceedReadyBonus * 0.42 * progress * freeGaugeMult;
+      const baseScale = exceedCost >= 4 ? 0.72 : 0.42;
+      exceedReadiness = Math.min(0.88, baseScale * progress * freeGaugeMult);
     }
   }
-  vRes += computeLiveUltraThresholdBonus(player, charDef, gauge, 'post_strike');
+  const liveUltraBonus = computeLiveUltraThresholdBonus(player, charDef, gauge, 'post_strike');
   if (player.fatalityState === 'in_hand') {
     const fatCard = player.fatalityCard || player.hand.find((c) => c && (c.isFatality || c.type === 'fatality')) || null;
     const fThresh = (fatCard && fatCard.fatalityThreshold != null) ? fatCard.fatalityThreshold : 8;
     if (opponent.life <= fThresh) {
-      vRes += gauge >= 2 ? 3.5 : 1.4;
+      kitAndHazards += gauge >= 2 ? 3.5 : 1.4;
     } else {
-      vRes += 0.35;
+      kitAndHazards += 0.35;
     }
   } else if (charDef && charDef.isMortalKombat && player.fatalityState === 'set_aside') {
     const fThresh = (player.fatalityCard && player.fatalityCard.fatalityThreshold != null) ? player.fatalityCard.fatalityThreshold : 8;
     if (opponent.life <= fThresh + 2) {
-      vRes += player.exceeded ? 0.65 : 0.25;
+      kitAndHazards += player.exceeded ? 0.65 : 0.25;
     }
   }
-  if (player.reshuffleUsed && player.deck.length <= 2) {
-    vRes -= weights.deckDangerPerMissing * (3 - player.deck.length);
-  }
+  const deckDanger = player.reshuffleUsed && player.deck.length <= 2 ? -(3 - player.deck.length) : 0;
 
   // 3. Positional & corner control (0..8 internal coordinates, center = 4, corners = 0 or 8)
   const oppCharDef = charactersMap ? charactersMap[opponent.characterKey] : undefined;
   const atCorner = player.pos === 0 || player.pos === 8;
   const nearCorner = player.pos === 1 || player.pos === 7;
   const prefersEdge = !!(charDef && charDef.specialsUltrasStatModsIfAtEdge);
-  const centerTerm = weights.wCenter * (1 - Math.abs(player.pos - 4) / 4);
-  const cornerTerm = atCorner ? (prefersEdge ? weights.wCorner : -weights.wCorner) : 0;
+  const center = 1 - Math.abs(player.pos - 4) / 4;
+  const corner = atCorner ? (prefersEdge ? 1 : -1) : 0;
   const twoFromCorner = player.pos === 2 || player.pos === 6;
   const oppEdgePush = oppCharDef && typeof oppCharDef.edgePushLifeLoss === 'number' ? oppCharDef.edgePushLifeLoss : 0;
   const oppShortPush = (oppCharDef && typeof oppCharDef.shortPushLifeLoss === 'number' && opponent.exceeded)
     ? oppCharDef.shortPushLifeLoss
     : 0;
   const effEdgePush = Math.max(oppEdgePush, oppShortPush);
-  const edgePinPenalty = effEdgePush > 0
-    ? (atCorner ? -0.95 * effEdgePush : nearCorner ? -0.45 * effEdgePush : twoFromCorner ? -0.15 * effEdgePush : 0)
-    : 0;
-  let vPos = centerTerm + cornerTerm + edgePinPenalty + weights.wRangeFit * rangeFit;
+  if (effEdgePush > 0) {
+    kitAndHazards += atCorner ? -0.95 * effEdgePush : nearCorner ? -0.45 * effEdgePush : twoFromCorner ? -0.15 * effEdgePush : 0;
+  }
   const pClouds = (player as Record<string, any>).poisonClouds as number[] | undefined;
   if (Array.isArray(pClouds) && pClouds.length > 0) {
     for (let i = 0; i < pClouds.length; i++) {
       const sp = pClouds[i];
       const between = (player.pos < sp && sp < opponent.pos) || (opponent.pos < sp && sp < player.pos);
-      vPos += 0.55 + (between ? 0.45 : Math.abs(sp - opponent.pos) === 1 ? 0.35 : 0);
+      kitAndHazards += 0.55 + (between ? 0.45 : Math.abs(sp - opponent.pos) === 1 ? 0.35 : 0);
     }
   }
   const pMines = (player as Record<string, any>).mines as number[] | undefined;
@@ -350,45 +349,140 @@ export function evaluateSinglePlayerPotential(
       const sp = pMines[i];
       const distOpp = Math.abs(sp - opponent.pos);
       const between = (player.pos < sp && sp < opponent.pos) || (opponent.pos < sp && sp < player.pos);
-      vPos += 0.65 + (distOpp === 0 ? 0.55 : between ? 0.45 : distOpp === 1 ? 0.35 : 0);
+      kitAndHazards += 0.65 + (distOpp === 0 ? 0.55 : between ? 0.45 : distOpp === 1 ? 0.35 : 0);
     }
   }
   if (charDef && charDef.usesEddie && player.eddiePos != null) {
     const ed = Math.abs((player.eddiePos as number) - opponent.pos);
-    vPos += ed >= 1 && ed <= 3 ? 0.75 : ed === 0 ? 0.6 : 0.35;
+    kitAndHazards += ed >= 1 && ed <= 3 ? 0.75 : ed === 0 ? 0.6 : 0.35;
   }
   if (charDef && charDef.usesWhirlwind && (player as Record<string, any>).whirlwindPos != null) {
     const wPos = Number((player as Record<string, any>).whirlwindPos);
     if (wPos === opponent.pos) {
-      vPos += 0.95;
+      kitAndHazards += 0.95;
     } else if ((player.pos < wPos && wPos < opponent.pos) || (opponent.pos < wPos && wPos < player.pos)) {
-      vPos += 0.75;
+      kitAndHazards += 0.75;
     } else if (Math.abs(wPos - player.pos) <= 2 || Math.abs(wPos - opponent.pos) <= 2) {
-      vPos += 0.35;
+      kitAndHazards += 0.35;
     }
   }
 
   // 4. Tempo, Initiative, Surviving Continuous Boosts, and Exceeded / Overdrive state
   const distPost = Math.abs(player.pos - opponent.pos);
-  let vTempo = nextActiveId === player.id ? weights.wAdvantage : 0;
+  const advantage = nextActiveId === player.id ? 1 : 0;
+  let boostSum = 0;
   for (let i = 0; i < player.boostsInPlay.length; i++) {
-    vTempo += scoreContinuousBoostCard(player.boostsInPlay[i].card, distPost);
+    boostSum += scoreContinuousBoostCard(player.boostsInPlay[i].card, distPost);
   }
+  let exceededState = 0;
   if (player.exceeded) {
     const exceedBaseScale =
-      exceedCost > 0 ? (1.65 + 0.55 * Math.min(6, exceedCost)) / 2.2 : 1.85 / 2.2;
+      exceedCost > 0 ? (1.95 + 0.58 * Math.min(6, exceedCost)) / 2.2 : 1.95 / 2.2;
     const exceedSign = charDef && charDef.exceedIsPenalty ? -1 : 1;
+    let excStaticBonus = 0;
+    if (exceedSign > 0 && charDef) {
+      const excMeta = getExceedStaticMeta(charDef);
+      excStaticBonus = (0.45 * Math.min(1.0, excMeta.defStatDelta) + (excMeta.liftsMoveCap ? 0.35 : 0)) / 2.2;
+    }
     if (charDef && charDef.overdrive) {
       const odScale =
         Math.min(1.1, 0.65 + 0.35 * ((player.overdrive ? player.overdrive.length : 0) / Math.max(1, exceedCost))) *
         exceedBaseScale;
-      vTempo += exceedSign * weights.wExceededState * odScale;
+      exceededState = exceedSign * (odScale + excStaticBonus * Math.max(0.75, odScale / exceedBaseScale));
     } else {
-      vTempo += exceedSign * weights.wExceededState * exceedBaseScale;
+      exceededState = exceedSign * (exceedBaseScale + excStaticBonus);
     }
   }
 
-  return vLife + vRes + vPos + vTempo;
+  if (out !== null) {
+    out[offset + 0] = life;
+    out[offset + 1] = logSurv;
+    out[offset + 2] = handUtil;
+    out[offset + 3] = handQuality;
+    out[offset + 4] = player.deck.length;
+    out[offset + 5] = gauge;
+    out[offset + 6] = livePairs;
+    out[offset + 7] = exceedReadiness;
+    out[offset + 8] = liveUltraBonus;
+    out[offset + 9] = deckDanger;
+    out[offset + 10] = center;
+    out[offset + 11] = corner;
+    out[offset + 12] = rangeFit;
+    out[offset + 13] = advantage;
+    out[offset + 14] = boostSum;
+    out[offset + 15] = exceededState;
+    out[offset + 16] = kitAndHazards;
+  }
+
+  return (
+    life +
+    4.5 * logSurv +
+    handUtil +
+    0.24 * handQuality +
+    0.3 * player.deck.length +
+    0.55 * gauge +
+    0.45 * livePairs +
+    0.85 * exceedReadiness +
+    liveUltraBonus +
+    2.5 * deckDanger +
+    0.6 * center +
+    0.9 * corner +
+    0.8 * rangeFit +
+    1.4 * advantage +
+    boostSum +
+    2.2 * exceededState +
+    kitAndHazards
+  );
+}
+
+export function evaluateSinglePlayerPotential(
+  engine: Layer2EngineInstance,
+  player: Layer2EnginePlayer,
+  opponent: Layer2EnginePlayer,
+  nextActiveId: 'p1' | 'p2',
+  charactersMap?: Record<string, any>,
+  weights: PostStrikeEvalWeights = DEFAULT_POST_STRIKE_WEIGHTS,
+  unseenSummary?: UnseenOpponentSummary,
+): number {
+  if (weights === DEFAULT_POST_STRIKE_WEIGHTS) {
+    return extractPostStrikeSideComponents(
+      engine,
+      player,
+      opponent,
+      nextActiveId,
+      charactersMap,
+      null,
+      0,
+      unseenSummary,
+    );
+  }
+  const base = extractPostStrikeSideComponents(
+    engine,
+    player,
+    opponent,
+    nextActiveId,
+    charactersMap,
+    SINGLE_POST_SCRATCH,
+    0,
+    unseenSummary,
+  );
+  const life = SINGLE_POST_SCRATCH[0];
+  const customSurv = Math.log((life + weights.survDelta) / weights.survDelta);
+  return (
+    base +
+    (weights.wHp - DEFAULT_POST_STRIKE_WEIGHTS.wHp) * life +
+    weights.wSurv * customSurv -
+    DEFAULT_POST_STRIKE_WEIGHTS.wSurv * SINGLE_POST_SCRATCH[1] +
+    (weights.wGauge - DEFAULT_POST_STRIKE_WEIGHTS.wGauge) * SINGLE_POST_SCRATCH[5] +
+    (weights.wPair - DEFAULT_POST_STRIKE_WEIGHTS.wPair) * SINGLE_POST_SCRATCH[6] +
+    (weights.exceedReadyBonus - DEFAULT_POST_STRIKE_WEIGHTS.exceedReadyBonus) * SINGLE_POST_SCRATCH[7] +
+    (weights.deckDangerPerMissing - DEFAULT_POST_STRIKE_WEIGHTS.deckDangerPerMissing) * SINGLE_POST_SCRATCH[9] +
+    (weights.wCenter - DEFAULT_POST_STRIKE_WEIGHTS.wCenter) * SINGLE_POST_SCRATCH[10] +
+    (weights.wCorner - DEFAULT_POST_STRIKE_WEIGHTS.wCorner) * SINGLE_POST_SCRATCH[11] +
+    (weights.wRangeFit - DEFAULT_POST_STRIKE_WEIGHTS.wRangeFit) * SINGLE_POST_SCRATCH[12] +
+    (weights.wAdvantage - DEFAULT_POST_STRIKE_WEIGHTS.wAdvantage) * SINGLE_POST_SCRATCH[13] +
+    (weights.wExceededState - DEFAULT_POST_STRIKE_WEIGHTS.wExceededState) * SINGLE_POST_SCRATCH[15]
+  );
 }
 
 /**
@@ -424,24 +518,6 @@ export function evaluatePostStrikeState(
   }
 
   const effNextActive = nextActiveId || engine.active;
-  const forceAnalytic = !!(opts && opts.useAnalyticBaseline) || weights !== DEFAULT_POST_STRIKE_WEIGHTS;
-  if (!forceAnalytic) {
-    const phiHead = getCalibratedWeights().phiPost;
-    if (hasTrainedWeights(phiHead)) {
-      const baseMe = extractPostStrikeSideFeatures(engine, me, opp, effNextActive, charactersMap, POST_SCRATCH, 0);
-      const baseOpp = extractPostStrikeSideFeatures(
-        engine,
-        opp,
-        me,
-        effNextActive,
-        charactersMap,
-        POST_SCRATCH,
-        POST_STRIKE_FEATURE_DIM,
-      );
-      return evaluateAntisymmetricHead(POST_SCRATCH, phiHead, false, baseMe - baseOpp);
-    }
-  }
-
   const resolvedOppSummary =
     typeof opts?.oppUnseenSummary === 'function'
       ? opts.oppUnseenSummary(
@@ -451,6 +527,25 @@ export function evaluatePostStrikeState(
           typeof engine.gaugeCount === 'function' ? engine.gaugeCount(opp) : opp.gauge.length,
         )
       : opts?.oppUnseenSummary;
+
+  const forceAnalytic = !!(opts && opts.useAnalyticBaseline) || weights !== DEFAULT_POST_STRIKE_WEIGHTS;
+  if (!forceAnalytic) {
+    const phiHead = getCalibratedWeights().phiPost;
+    if (hasTrainedWeights(phiHead)) {
+      extractPostStrikeSideComponents(engine, me, opp, effNextActive, charactersMap, POST_SCRATCH, 0);
+      extractPostStrikeSideComponents(
+        engine,
+        opp,
+        me,
+        effNextActive,
+        charactersMap,
+        POST_SCRATCH,
+        POST_STRIKE_FEATURE_DIM,
+        resolvedOppSummary,
+      );
+      return evaluateScalarHead(POST_SCRATCH, phiHead, false, 1.0);
+    }
+  }
 
   const vMe = evaluateSinglePlayerPotential(engine, me, opp, effNextActive, charactersMap, weights);
   const vOpp = evaluateSinglePlayerPotential(engine, opp, me, effNextActive, charactersMap, weights, resolvedOppSummary);

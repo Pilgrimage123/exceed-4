@@ -1661,6 +1661,7 @@ const HitParticleEngine = (() => {
   }
 
   function isDuplicateTrigger(dedupKey, windowMs = 1350) {
+    if (boardScopeEl) return false;
     if (!dedupKey) return false;
     const now = Date.now();
     for (const [k, ts] of recentTriggers.entries()) {

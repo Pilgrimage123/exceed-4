@@ -4,7 +4,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { solveStrike } from '../src/ai/layer2/strike-resolver.ts';
+import { resolveStrikeYield } from '../src/ai/layer2/yield-policy.ts';
+import { estimateQuickBoostValue, enumerateCanonicalNeutralMacros } from '../src/ai/layer3/force-pruner.ts';
 import { planNeutralTurn } from '../src/ai/layer3/ismcts.ts';
+import {
+  evaluateNeutralState,
+  getPublicThreatProfile,
+  scoreNeutralActionQuick,
+  scoreOpponentBoostCounterplay,
+} from '../src/ai/layer3/neutral-evaluator.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const HTML_PATH = path.join(ROOT, 'exceed_poc.html');
@@ -553,5 +561,169 @@ test('Modern Planner AI (Layer 2 + Layer 3) and headless matches run cleanly for
 
     const match = globals.Engine.runHeadlessMatch(f1, f2, { seed: 1200 + i, maxTurns: 120 });
     assert.ok(match && match.turns > 0, `${f1} vs ${f2}: headless match completes cleanly`);
+  }
+});
+
+test('Golden Axe mechanics, Preview hints, Hostile Boost ownership, and Modern Planner parity invariants', () => {
+  const { evalExpr } = loadGameSandbox();
+  const globals = evalExpr('({ Engine, CHARACTERS, NORMALS, GG_NORMALS, SimulateStrikePreview })');
+  const { Engine, CHARACTERS, SimulateStrikePreview } = globals;
+
+  // 1) Tyris Hostile Boost ownership parity (Faust Snip Snip Snip attached to Tyris)
+  {
+    const e = new Engine('faust', 'tyris', { silent: false, seed: 701 });
+    const faust = e.P('p1'), ty = e.P('p2');
+    faust.pos = 2; ty.pos = 6;
+    ty.exceeded = true;
+    const snip = Engine.createCardInstance('faust', 'faust_snip_snip_snip', () => e.nextUid());
+    ty.boostsInPlay.push({ card: snip, ownerId: 'p1', _sustainOnce: true });
+    const ember = Engine.createCardInstance('tyris', 'tyris_ember_bolt', () => e.nextUid());
+    const prev = SimulateStrikePreview.run(e.getInformationSet('p2'), ember, { isInitiator: true });
+    assert.equal(prev.effectiveStats.pow, 4, 'Hostile Boost must not grant Tyris Exceed +1 POW in Preview');
+    assert.equal(prev.effectiveStats.spd, 4, 'Hostile Boost must not grant Tyris Exceed +1 SPD in Preview');
+    const gaugeBefore = ty.gauge.length;
+    const gen = e.resolveStrikeSteps({
+      initiator: 'p2',
+      attackerSel: { card: Engine.createCardInstance('tyris', 'grasp', () => e.nextUid()), ex: false },
+      defenderSel: { card: Engine.createCardInstance('faust', 'gg_grasp', () => e.nextUid()), ex: false },
+      gaugePay: {},
+    });
+    let step = gen.next();
+    while (!step.done) step = gen.next(false);
+    assert.equal(ty.gauge.length - gaugeBefore, 0, 'Hostile Boost must not trigger Dragon Kindle Gauge brew');
+  }
+
+  // 2) Strike Preview hints for Ax Battler (pushDrawCards) & Gilius (wasHit +2/+3 POW)
+  {
+    const eAx = new Engine('axbattler', 'ryu', { silent: true, seed: 702 });
+    eAx.P('p1').pos = 3; eAx.P('p2').pos = 5;
+    const slash = Engine.createCardInstance('axbattler', 'ax_broadsword_slash', () => eAx.nextUid());
+    const pSlash = SimulateStrikePreview.run(eAx.getInformationSet('p1'), slash, { isInitiator: true });
+    assert.ok(pSlash.effectsSummary.includes('Draw 1'), 'Broadsword Slash Preview shows Draw 1 from Broadsword Reach');
+    assert.equal(pSlash.effectsSummary.filter((s: string) => s.includes('Draw 1')).length, 1, 'Draw 1 must not duplicate');
+
+    eAx.P('p1').pos = 4; eAx.P('p2').pos = 5;
+    const grasp = Engine.createCardInstance('axbattler', 'grasp', () => eAx.nextUid());
+    const pGrasp = SimulateStrikePreview.run(eAx.getInformationSet('p1'), grasp, { isInitiator: true });
+    assert.ok(pGrasp.effectsSummary.some((s: string) => s.includes('Push → Draw 1')), 'Ax Battler Grasp Preview hints Push -> Draw 1');
+
+    const eAxImm = new Engine('axbattler', 'tager', { silent: true, seed: 702 });
+    eAxImm.P('p1').pos = 4; eAxImm.P('p2').pos = 5;
+    eAxImm.P('p2').boostsInPlay.push({ card: Engine.createCardInstance('tager', 'tager_spark_bolt', () => eAxImm.nextUid()), ownerId: 'p2' });
+    const pGraspImm = SimulateStrikePreview.run(eAxImm.getInformationSet('p1'), Engine.createCardInstance('axbattler', 'grasp', () => eAxImm.nextUid()), { isInitiator: true });
+    assert.equal(pGraspImm.effectiveStats.oppMovementImmune, true, 'effectiveStats.oppMovementImmune reflects active movementImmune boost');
+    assert.ok(!pGraspImm.effectsSummary.some((s: string) => s.includes('Push → Draw 1')), 'movementImmune continuous boost suppresses Grasp Push -> Draw 1 hint');
+    // Verify self_pull in Preview also respects oppMovementImmune
+    const ePullImm = new Engine('tager', 'tager', { silent: true, seed: 702 });
+    ePullImm.P('p1').pos = 2; ePullImm.P('p2').pos = 5; // dist 3
+    ePullImm.P('p2').boostsInPlay.push({ card: Engine.createCardInstance('tager', 'tager_spark_bolt', () => ePullImm.nextUid()), ownerId: 'p2' });
+    const pKot = SimulateStrikePreview.run(ePullImm.getInformationSet('p1'), Engine.createCardInstance('tager', 'tager_king_of_tager', () => ePullImm.nextUid()), { isInitiator: true });
+    assert.equal(pKot.effectiveStats.oppMovementImmune, true, 'King of Tager Preview exposes oppMovementImmune');
+    assert.equal(pKot.willWhiff, true, 'King of Tager self_pull cannot pull movementImmune opponent from Range 3');
+
+    const eG = new Engine('gilius', 'ryu', { silent: true, seed: 703 });
+    eG.P('p1').pos = 3; eG.P('p2').pos = 4;
+    const cleave = Engine.createCardInstance('gilius', 'gilius_battle_axe_cleave', () => eG.nextUid());
+    const pGInnInit = SimulateStrikePreview.run(eG.getInformationSet('p1'), cleave, { isInitiator: true });
+    const pGInnDef = SimulateStrikePreview.run(eG.getInformationSet('p1'), cleave, { isInitiator: false });
+    assert.ok(pGInnInit.effectsSummary.includes('If hit & not Stunned: +2 POW'), 'Gilius Innate initiating Preview shows +2 POW counter hint');
+    assert.ok(pGInnDef.effectsSummary.includes('If hit & not Stunned: +2 POW'), 'Gilius Innate defending Preview shows +2 POW counter hint');
+    const pGFocus = SimulateStrikePreview.run(eG.getInformationSet('p1'), Engine.createCardInstance('gilius', 'focus', () => eG.nextUid()), { isInitiator: false });
+    assert.ok(!pGFocus.effectsSummary.some((s: string) => s.includes('If hit & not Stunned')), 'Gilius Normal Preview must not show +2 POW counter hint');
+    eG.P('p1').exceeded = true;
+    const pGExc = SimulateStrikePreview.run(eG.getInformationSet('p1'), cleave, { isInitiator: false });
+    assert.ok(pGExc.effectsSummary.includes('If hit & not Stunned: +3 POW'), 'Gilius Exceeded Preview shows +3 POW counter hint');
+  }
+
+  // 3) Ax Battler grasp_move yield chooses Push for draw (+1) and avoids self-mill at deck=1
+  {
+    const e1 = new Engine('axbattler', 'ryu', { silent: true, seed: 704 });
+    e1.P('p1').pos = 3; e1.P('p2').pos = 4;
+    const req = { type: 'grasp_move', playerId: 'p1', min: 1, max: 2, forceDirection: null, thenPush: 0, edgePushDamage: 0, cardName: 'Grasp', cardKey: 'grasp' };
+    const choiceSafe = resolveStrikeYield(e1, req as any, CHARACTERS) as any;
+    assert.equal(choiceSafe.direction, 'retreat', 'Ax Battler Grasp chooses Push (retreat) for +1 card draw');
+
+    const e2 = new Engine('axbattler', 'ryu', { silent: true, seed: 705 });
+    e2.P('p1').pos = 3; e2.P('p2').pos = 4;
+    e2.P('p1').reshuffleUsed = true;
+    e2.P('p1').deck = [Engine.createCardInstance('axbattler', 'focus', () => e2.nextUid())];
+    const choiceMill = resolveStrikeYield(e2, req as any, CHARACTERS) as any;
+    assert.equal(choiceMill.direction, 'advance', 'Ax Battler avoids Push self-mill KO when reshuffleUsed && deck.length <= 1');
+  }
+
+  // 4) attackStatModsDynamicRange Live Range in PublicThreatProfile
+  {
+    const eDA = new Engine('ryu', 'deathadder', { silent: true, seed: 706 });
+    const da = eDA.P('p2');
+    da.exceeded = true;
+    for (let g = 0; g < 6; g++) da.gauge.push(Engine.createCardInstance('deathadder', 'focus', () => eDA.nextUid()));
+    const profDA = getPublicThreatProfile(da, CHARACTERS, eDA, eDA.P('p1'));
+    assert.equal(profDA.maxPowByRange[2], 9, 'Exceeded Death Adder Crushing Judgment (7 + 2 after Close 2) threatens 9 POW at Range 2');
+    assert.equal(profDA.maxPowByRange[3], 9, 'Exceeded Death Adder Crushing Judgment (7 + 2 after Close 2) threatens 9 POW at Range 3');
+  }
+
+  // 5) Gilius Storm Brace counterplay, Tyris Dive removal bonus, Death Adder Pull Boost R1 spike
+  {
+    const eG1 = new Engine('ryu', 'gilius', { silent: true, seed: 707 });
+    eG1.P('p2').boostsInPlay.push({ card: Engine.createCardInstance('gilius', 'gilius_storm_brace', () => eG1.nextUid()), ownerId: 'p2' });
+    const penStorm = scoreOpponentBoostCounterplay(eG1.P('p2'), 2, true, CHARACTERS.gilius);
+    const eG2 = new Engine('ryu', 'gilius', { silent: true, seed: 708 });
+    const plainArm = { key: '_plain_arm', name: 'Plain Arm', type: 'special', boost: { continuous: true, statMods: { arm: 2 } } };
+    eG2.P('p2').boostsInPlay.push({ card: plainArm as any, ownerId: 'p2' });
+    const penPlain = scoreOpponentBoostCounterplay(eG2.P('p2'), 2, true, CHARACTERS.gilius);
+    assert.ok(penStorm < penPlain, `Storm Brace counterplay penalty (${penStorm}) must exceed plain +2 ARM (${penPlain})`);
+
+    const eTy = new Engine('ryu', 'tyris', { silent: true, seed: 709 });
+    eTy.P('p1').pos = 2; eTy.P('p2').pos = 4;
+    const diveCard = Engine.createCardInstance('ryu', 'dive', () => eTy.nextUid());
+    eTy.P('p1').hand = [diveCard, Engine.createCardInstance('ryu', 'assault', () => eTy.nextUid())];
+    eTy.P('p2').boostsInPlay.push({ card: Engine.createCardInstance('tyris', 'tyris_amazon_saber', () => eTy.nextUid()), ownerId: 'p2' });
+    const diveMacroTy = enumerateCanonicalNeutralMacros(eTy, 'p1', globals as any).find((m) => m.payload.type === 'boost' && m.payload.cardKey === 'dive');
+    assert.ok(diveMacroTy, 'Dive macro must exist vs Tyris');
+    const diveScoreTy = scoreNeutralActionQuick(eTy, 'p1', diveMacroTy!, globals as any);
+
+    const ePlain = new Engine('ryu', 'axbattler', { silent: true, seed: 710 });
+    ePlain.P('p1').pos = 2; ePlain.P('p2').pos = 4;
+    const diveCard2 = Engine.createCardInstance('ryu', 'dive', () => ePlain.nextUid());
+    ePlain.P('p1').hand = [diveCard2, Engine.createCardInstance('ryu', 'assault', () => ePlain.nextUid())];
+    ePlain.P('p2').boostsInPlay.push({ card: Engine.createCardInstance('axbattler', 'ax_chicken_leg_bizarrian', () => ePlain.nextUid()), ownerId: 'p2' });
+    const diveMacroAx = enumerateCanonicalNeutralMacros(ePlain, 'p1', globals as any).find((m) => m.payload.type === 'boost' && m.payload.cardKey === 'dive');
+    assert.ok(diveMacroAx, 'Dive macro must exist vs Ax Battler');
+    const diveScoreAx = scoreNeutralActionQuick(ePlain, 'p1', diveMacroAx!, globals as any);
+    assert.ok(diveScoreTy > diveScoreAx, `Dive vs Tyris Sustained Boost (${diveScoreTy.toFixed(2)}) must outscore Dive vs plain +1 POW (${diveScoreAx.toFixed(2)})`);
+
+    const eDA = new Engine('deathadder', 'ryu', { silent: true, seed: 711 });
+    eDA.P('p1').exceeded = true;
+    const chokeSlam = Engine.createCardInstance('deathadder', 'deathadder_tyrants_choke_slam', () => eDA.nextUid());
+    const shockwave = Engine.createCardInstance('deathadder', 'deathadder_golden_axe_shockwave', () => eDA.nextUid());
+    const vChokeDist1 = estimateQuickBoostValue(chokeSlam, eDA.P('p1'), eDA.P('p2'), 1, eDA, CHARACTERS.deathadder);
+    const vChokeDist3 = estimateQuickBoostValue(chokeSlam, eDA.P('p1'), eDA.P('p2'), 3, eDA, CHARACTERS.deathadder);
+    const vShockDist1 = estimateQuickBoostValue(shockwave, eDA.P('p1'), eDA.P('p2'), 1, eDA, CHARACTERS.deathadder);
+    const vShockDist2 = estimateQuickBoostValue(shockwave, eDA.P('p1'), eDA.P('p2'), 2, eDA, CHARACTERS.deathadder);
+    assert.ok(vChokeDist3 > vChokeDist1, `Choke Slam Pull-2 boost at Range 3 (${vChokeDist3}) must outscore Range 1 (${vChokeDist1})`);
+    assert.ok(vShockDist2 > vShockDist1, `Shockwave Pull-1 boost at Range 2 (${vShockDist2}) must outscore Range 1 (${vShockDist1})`);
+  }
+
+  // 6) Zero-sum antisymmetry & ADR-0004 Information-Set Proxy isolation
+  {
+    const eSym = new Engine('axbattler', 'deathadder', { silent: true, seed: 712 });
+    eSym.P('p1').pos = 2; eSym.P('p2').pos = 5;
+    eSym.draw(eSym.P('p1'), 4);
+    eSym.draw(eSym.P('p2'), 4);
+    const v1 = evaluateNeutralState(eSym, 'p1', CHARACTERS);
+    const v2 = evaluateNeutralState(eSym, 'p2', CHARACTERS);
+    assert.ok(Math.abs(v1 + v2) < 1e-12, `Zero-sum antisymmetry violated: v1=${v1}, v2=${v2}`);
+
+    const realOpp = eSym.P('p2');
+    const guardedOpp = new Proxy(realOpp, {
+      get(target, prop) {
+        if (prop === 'hand' || prop === 'deck') {
+          throw new Error(`ADR-0004 violation: read opp.${String(prop)} during getPublicThreatProfile`);
+        }
+        return (target as any)[prop];
+      },
+    });
+    const prof = getPublicThreatProfile(guardedOpp as any, CHARACTERS, eSym, eSym.P('p1'));
+    assert.ok(prof.maxPowByRange[1] >= 1, 'getPublicThreatProfile succeeded without reading opp.hand or opp.deck');
   }
 });

@@ -171,6 +171,12 @@ test('Milestone 3 Strategic Validation Suite (3 scenarios from Layer 3 spec §6)
   e1.P('p1').life = 20;
   e1.P('p2').life = 20;
   setExactHandKeys(e1, 'p1', ['grasp', 'shoryuken_ryu', 'cross', 'sweep', 'spike']);
+  const ryuMacros = enumerateCanonicalNeutralMacros(e1, 'p1', globals);
+  assert.equal(
+    ryuMacros.some((m) => m.payload.type === 'move' && m.forceCost === 1 && m.payload.steps === 1),
+    false,
+    'Ryu must not emit strictly-dominated 1F Move 1 when 0F Action: Move 1 is legal',
+  );
   const plan1 = planNeutralTurn(e1.getInformationSet('p1'), globals, { tier: 'champion', rollouts: 80, seed: 401 });
   assert.equal(plan1.silentClean, true);
   // Must NOT blindly walk into Ken's Range 2 optimal band and pass turn
@@ -472,17 +478,18 @@ test('Balance Gauntlet AI fixes: Chun-Li mayRetreatAfterBoost branching, Cammy D
   assert.equal(canCardReachAtDist(graspCard, 2, eCam.P('p1'), eCam.P('p2'), globals.CHARACTERS.cammy), true);
 
   // 3. Zangief Range-1 threat: moving into Range 1 and passing scores lower vs Zangief than vs Ryu
-  const eZan = makeEngine(globals, 'ryu', 'zangief', 932);
+  // (Use Guile rather than Ryu, since Ryu's 0F Action: Move 1 dominates the 1F Move 1 macro.)
+  const eZan = makeEngine(globals, 'guile', 'zangief', 932);
   eZan.P('p1').pos = 2;
   eZan.P('p2').pos = 4; // Range 2
-  setExactHandKeys(eZan, 'p1', ['hadoken_ryu', 'sweep', 'focus', 'block']);
+  setExactHandKeys(eZan, 'p1', ['sonic_boom', 'sweep', 'focus', 'block']);
   const moveR1Zan = enumerateCanonicalNeutralMacros(eZan, 'p1', globals).find(
     (m) => m.payload.type === 'move' && m.payload.targetSpace === 3 && !m.payload.followUpStrike,
   )!;
-  const eRyu = makeEngine(globals, 'ryu', 'ryu', 932);
+  const eRyu = makeEngine(globals, 'guile', 'ryu', 932);
   eRyu.P('p1').pos = 2;
   eRyu.P('p2').pos = 4;
-  setExactHandKeys(eRyu, 'p1', ['hadoken_ryu', 'sweep', 'focus', 'block']);
+  setExactHandKeys(eRyu, 'p1', ['sonic_boom', 'sweep', 'focus', 'block']);
   const moveR1Ryu = enumerateCanonicalNeutralMacros(eRyu, 'p1', globals).find(
     (m) => m.payload.type === 'move' && m.payload.targetSpace === 3 && !m.payload.followUpStrike,
   )!;

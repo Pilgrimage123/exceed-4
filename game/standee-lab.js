@@ -1,6 +1,8 @@
 // ============================================================
-// STANDEE LAB — Dual-Mode Standee Choreography Sandbox &
-// Action Frame / Breakout Frame / Standee Socket Inspector
+// STANDEE LAB — Standee-Only Choreography Sandbox backed by
+// Isolated Headless Rules Oracle (Engine.runStrikeAuto),
+// Full 4-Category Animation Triggers, Move Catalog,
+// Auto-Showcase & Action Frame / Socket Inspector
 // ============================================================
 
 var StandeeLab = (() => {
@@ -13,6 +15,36 @@ var StandeeLab = (() => {
     { key: 'checker', label: 'Checkerboard' },
     { key: 'slate', label: 'Slate' },
   ];
+  const CUSTOM_CHOREO_FIGHTERS = new Set([
+    'ryu',
+    'ken',
+    'cammy',
+    'zangief',
+    'axbattler',
+    'tyris',
+    'gilius',
+    'deathadder',
+  ]);
+  const ROSTER_FILTERS = [
+    { key: 'all', label: 'All Standees' },
+    { key: 'multi', label: 'Multi-Frame' },
+    { key: 'custom', label: 'Custom Choreo' },
+    { key: 'generic', label: 'Generic Rig' },
+  ];
+  const OUTCOME_OVERRIDES = [
+    { key: 'auto', label: 'Auto (Rules)' },
+    { key: 'force_hit', label: 'Force Hit' },
+    { key: 'force_whiff', label: 'Force Whiff' },
+    { key: 'guard_held', label: 'Guard Held' },
+    { key: 'stun', label: 'Force Stun' },
+    { key: 'lethal', label: 'Force Lethal' },
+  ];
+  const CONTINUOUS_BOOST_OPTIONS = [
+    { key: 'tyris_flame_ward', label: 'Flame Ward' },
+    { key: 'tyris_magic_potion', label: 'Magic Potion' },
+    { key: 'tyris_amazon_saber', label: 'Amazon Saber' },
+    { key: 'generic_boost_aura', label: 'Generic Aura' },
+  ];
   const TRACKED_EVENTS = [
     'OnStrikeReveal',
     'OnStrikeCast',
@@ -21,6 +53,7 @@ var StandeeLab = (() => {
     'OnGuardBreak',
     'OnExceedActivated',
     'OnLethalDetected',
+    'OnNeutralAction',
     'OnStrikePlaybackEnd',
   ];
 
@@ -39,13 +72,11 @@ var StandeeLab = (() => {
         p2Card: 'block',
         actor: 'p1',
         singlePhase: 'hit_attack',
-        hitLanded: true,
-        guardOutcome: 'normal',
+        outcomeOverride: 'auto',
         isEX: false,
         criticalPaid: false,
         p1Exceeded: false,
         p2Exceeded: false,
-        confirmedLethal: false,
       },
     },
     {
@@ -62,13 +93,11 @@ var StandeeLab = (() => {
         p2Card: 'cross',
         actor: 'p1',
         singlePhase: 'after',
-        hitLanded: true,
-        guardOutcome: 'normal',
+        outcomeOverride: 'auto',
         isEX: false,
         criticalPaid: false,
         p1Exceeded: false,
         p2Exceeded: false,
-        confirmedLethal: false,
       },
     },
     {
@@ -85,13 +114,11 @@ var StandeeLab = (() => {
         p2Card: 'block',
         actor: 'p1',
         singlePhase: 'before',
-        hitLanded: true,
-        guardOutcome: 'normal',
+        outcomeOverride: 'auto',
         isEX: false,
         criticalPaid: false,
         p1Exceeded: false,
         p2Exceeded: false,
-        confirmedLethal: false,
       },
     },
     {
@@ -108,13 +135,11 @@ var StandeeLab = (() => {
         p2Card: 'block',
         actor: 'p1',
         singlePhase: 'hit_attack',
-        hitLanded: true,
-        guardOutcome: 'stun',
+        outcomeOverride: 'lethal',
         isEX: false,
         criticalPaid: true,
         p1Exceeded: true,
         p2Exceeded: false,
-        confirmedLethal: true,
       },
     },
     {
@@ -131,13 +156,11 @@ var StandeeLab = (() => {
         p2Card: 'sweep',
         actor: 'p1',
         singlePhase: 'hit_defend',
-        hitLanded: true,
-        guardOutcome: 'guard_held',
+        outcomeOverride: 'guard_held',
         isEX: false,
         criticalPaid: false,
         p1Exceeded: false,
         p2Exceeded: false,
-        confirmedLethal: false,
       },
     },
     {
@@ -154,13 +177,11 @@ var StandeeLab = (() => {
         p2Card: 'hadoken_ryu',
         actor: 'p1',
         singlePhase: 'exceed',
-        hitLanded: true,
-        guardOutcome: 'normal',
+        outcomeOverride: 'auto',
         isEX: false,
         criticalPaid: true,
         p1Exceeded: true,
         p2Exceeded: true,
-        confirmedLethal: false,
       },
     },
   ];
@@ -173,9 +194,19 @@ var StandeeLab = (() => {
     { key: 'hit_defend', label: 'Hit Defend / Flinch' },
     { key: 'stunned', label: 'Stunned' },
     { key: 'exceed', label: 'Exceed Awakening' },
+    { key: 'boost', label: 'Boost Cast' },
+    { key: 'prepare', label: 'Neutral: Prepare' },
+    { key: 'change_cards', label: 'Neutral: Change Cards' },
+    { key: 'reshuffle', label: 'Neutral: Reshuffle' },
     { key: 'move_advance', label: 'Move: Advance 2' },
     { key: 'move_retreat', label: 'Move: Retreat 3' },
     { key: 'move_crossup', label: 'Move: Cross-Up' },
+    { key: 'move_push', label: 'Move: Push 2' },
+    { key: 'move_pull', label: 'Move: Pull 2' },
+    { key: 'cue_hover', label: 'Cue: Card Hover Glint' },
+    { key: 'cue_critical', label: 'Cue: Critical Ring' },
+    { key: 'cue_ex', label: 'Cue: EX Ghost' },
+    { key: 'cue_force', label: 'Cue: Force Pitch' },
   ];
 
   const SOCKET_COLORS = {
@@ -190,7 +221,7 @@ var StandeeLab = (() => {
   const state = {
     isOpen: false,
     activeTab: 'sandbox', // 'sandbox' | 'inspector'
-    showAllRoster: false,
+    rosterFilter: 'all', // 'all' | 'multi' | 'custom' | 'generic'
     p1Char: 'ryu',
     p2Char: 'ken',
     p1Pos: 2,
@@ -200,14 +231,23 @@ var StandeeLab = (() => {
     singlePhase: 'hit_attack',
     p1Card: 'sweep',
     p2Card: 'block',
-    hitLanded: true,
-    guardOutcome: 'normal', // 'normal' | 'guard_held' | 'stun'
+    outcomeOverride: 'auto', // 'auto' | 'force_hit' | 'force_whiff' | 'guard_held' | 'stun' | 'lethal'
     isEX: false,
     criticalPaid: false,
     p1Exceeded: false,
     p2Exceeded: false,
-    confirmedLethal: false,
+    p1Boosts: [], // array of CONTINUOUS_BOOST_OPTIONS keys
+    p2Boosts: [],
     activePresetId: null,
+    activeCatalogId: null,
+    catalogOpen: true,
+    // Showcase
+    showcaseRunning: false,
+    showcaseScope: 'full', // 'full' | 'strikes'
+    lockSpacing: false,
+    showcaseQueue: [],
+    showcaseIndex: -1,
+    showcaseLabel: '',
     // Playback
     paused: false,
     speed: 1,
@@ -223,17 +263,19 @@ var StandeeLab = (() => {
     inspChar: 'ryu',
     inspFrameKey: 'idle',
     inspZoom: 1,
-    inspMatte: 'stage', // 'stage' | 'black' | 'checker' | 'slate'
+    inspMatte: 'stage',
     inspMirrored: false,
     inspShowSockets: true,
     inspShowGuides: true,
-    inspDrafts: {}, // `${charKey}:${frameKey}` -> { uvSockets, calibration }
+    inspDrafts: {},
     inspCopyStatus: '',
   };
 
   let eventUnsubs = [];
   let telemetryTimer = null;
   let loopTimer = null;
+  let showcaseTimer = null;
+  let hoverClearTimer = null;
   let keyListenerBound = false;
   let inspectorDragCleanup = null;
   let logStartMs = 0;
@@ -259,13 +301,18 @@ var StandeeLab = (() => {
     return (typeof CHARACTERS !== 'undefined' && CHARACTERS) ? CHARACTERS : {};
   }
 
-  function getNormalsList() {
+  function getNormalsList(charKey) {
+    const c = charKey ? getCharactersMap()[charKey] : null;
+    if (c && Array.isArray(c.normals) && c.normals.length > 0) return c.normals;
     return (typeof NORMALS !== 'undefined' && Array.isArray(NORMALS)) ? NORMALS : [];
   }
 
   function isStandeeFighter(key) {
-    const map = getStandeesMap();
-    return !!map[key];
+    return !!getStandeesMap()[key];
+  }
+
+  function hasCustomChoreo(key) {
+    return CUSTOM_CHOREO_FIGHTERS.has(key);
   }
 
   function getFighterFrameCount(key) {
@@ -277,69 +324,100 @@ var StandeeLab = (() => {
     return 1;
   }
 
-  function getFighterChoices(includeAllRoster) {
+  function getFighterTierInfo(key) {
+    const frameCount = getFighterFrameCount(key);
+    const custom = hasCustomChoreo(key);
+    const tier = frameCount > 1 ? 'multi' : (custom ? 'custom' : 'generic');
+    const tierLabel = frameCount > 1 ? 'Multi-Frame' : (custom ? 'Custom Rig' : 'Generic Rig');
+    return { frameCount, hasCustomChoreo: custom, tier, tierLabel };
+  }
+
+  function getFighterChoices(filter) {
     const standees = getStandeesMap();
     const chars = getCharactersMap();
-    const useAll = includeAllRoster != null ? !!includeAllRoster : state.showAllRoster;
-    const keys = useAll
-      ? Array.from(new Set([...Object.keys(standees), ...Object.keys(chars)]))
-      : Object.keys(standees);
+    const activeFilter = filter || state.rosterFilter || 'all';
+    const keys = Object.keys(standees);
 
-    const out = keys.map((key) => {
+    let out = keys.map((key) => {
       const c = chars[key];
-      const hasStandee = !!standees[key];
-      const frameCount = hasStandee ? getFighterFrameCount(key) : 0;
-      const tier = !hasStandee ? 'plaque' : (frameCount > 1 ? 'multi' : 'single');
+      const info = getFighterTierInfo(key);
       return {
         key,
         name: (c && c.name) ? c.name : key,
-        hasStandee,
-        frameCount,
-        tier,
+        hasStandee: true,
+        frameCount: info.frameCount,
+        hasCustomChoreo: info.hasCustomChoreo,
+        tier: info.tier,
+        tierLabel: info.tierLabel,
       };
     });
 
+    if (activeFilter === 'multi') {
+      out = out.filter((f) => f.frameCount > 1);
+    } else if (activeFilter === 'custom') {
+      out = out.filter((f) => f.hasCustomChoreo);
+    } else if (activeFilter === 'generic') {
+      out = out.filter((f) => !f.hasCustomChoreo);
+    }
+
     out.sort((a, b) => {
-      const rank = (t) => (t === 'multi' ? 0 : (t === 'single' ? 1 : 2));
-      const rd = rank(a.tier) - rank(b.tier);
+      const rank = (f) => (f.frameCount > 1 ? 0 : (f.hasCustomChoreo ? 1 : 2));
+      const rd = rank(a) - rank(b);
       if (rd !== 0) return rd;
       return a.name.localeCompare(b.name);
     });
     return out;
   }
 
-  function getCardsForFighter(charKey) {
+  function getRosterCounts() {
+    const all = getFighterChoices('all');
+    return {
+      all: all.length,
+      multi: all.filter((f) => f.frameCount > 1).length,
+      custom: all.filter((f) => f.hasCustomChoreo).length,
+      generic: all.filter((f) => !f.hasCustomChoreo).length,
+    };
+  }
+
+  function getRawCardsForFighter(charKey) {
     const out = [];
     const seen = new Set();
-    const pushCard = (card, group) => {
+    const pushCard = (card) => {
       if (!card || !card.key || seen.has(card.key)) return;
       seen.add(card.key);
-      out.push({
-        key: card.key,
-        name: card.name || card.key,
-        type: card.type || group,
-        range: Array.isArray(card.range) ? card.range : null,
-        pow: card.pow != null ? card.pow : 0,
-        spd: card.spd != null ? card.spd : 0,
-        arm: card.arm != null ? card.arm : 0,
-        grd: card.grd != null ? card.grd : 0,
-      });
+      out.push(card);
     };
-
-    const chars = getCharactersMap();
-    const c = chars[charKey];
+    const c = getCharactersMap()[charKey];
     if (c && Array.isArray(c.specials)) {
       for (const s of c.specials) {
-        if (s && s.type === 'ultra') pushCard(s, 'ultra');
+        if (s && (s.type === 'ultra' || s.isAstral || s.isFatality)) pushCard(s);
       }
       for (const s of c.specials) {
-        if (s && s.type !== 'ultra') pushCard(s, 'special');
+        if (s && !(s.type === 'ultra' || s.isAstral || s.isFatality)) pushCard(s);
       }
     }
-    for (const n of getNormalsList()) {
-      pushCard(n, 'normal');
+    for (const n of getNormalsList(charKey)) {
+      pushCard(n);
     }
     return out;
+  }
+
+  function getCardsForFighter(charKey) {
+    return getRawCardsForFighter(charKey).map((card) => ({
+      key: card.key,
+      name: card.name || card.key,
+      type: card.type || 'normal',
+      range: Array.isArray(card.range) ? card.range : null,
+      pow: card.pow != null ? card.pow : 0,
+      spd: card.spd != null ? card.spd : 0,
+      arm: card.arm != null ? card.arm : 0,
+      grd: card.grd != null ? card.grd : 0,
+      hasBoost: !!(card.boost && (card.boost.resolve || card.boostText)),
+      boostName: card.boostName || (card.name ? `${card.name} Boost` : 'Boost'),
+      isAstral: !!card.isAstral,
+      isFatality: !!card.isFatality,
+      alwaysMiss: !!card.alwaysMiss,
+    }));
   }
 
   function findCardMeta(charKey, cardKey) {
@@ -355,7 +433,17 @@ var StandeeLab = (() => {
       spd: 4,
       arm: 0,
       grd: 3,
+      hasBoost: false,
+      boostName: 'Boost',
+      isAstral: false,
+      isFatality: false,
+      alwaysMiss: false,
     };
+  }
+
+  function findRawCard(charKey, cardKey) {
+    const raw = getRawCardsForFighter(charKey);
+    return raw.find((c) => c.key === cardKey) || raw[0] || null;
   }
 
   function clampSpace(n) {
@@ -390,6 +478,31 @@ var StandeeLab = (() => {
     return Math.abs(clampSpace(p1Pos) - clampSpace(p2Pos));
   }
 
+  function computeAutoRangePos(p1Pos, card) {
+    if (!card || !Array.isArray(card.range) || card.range.length < 2) {
+      return clampSpace(p1Pos < BOARD_SIZE - 2 ? p1Pos + 1 : p1Pos - 1);
+    }
+    const minR = Math.max(1, Number(card.range[0]) || 1);
+    const maxR = Math.max(minR, Number(card.range[1]) || minR);
+    const desired = Math.min(maxR, Math.max(minR, minR === 1 && maxR >= 2 ? 2 : minR));
+    if (p1Pos + desired < BOARD_SIZE) return p1Pos + desired;
+    if (p1Pos - desired >= 0) return p1Pos - desired;
+    return clampSpace(p1Pos + 1 < BOARD_SIZE ? p1Pos + 1 : p1Pos - 1);
+  }
+
+  function buildBoostsInPlay(boostKeys) {
+    if (!Array.isArray(boostKeys) || boostKeys.length === 0) return [];
+    return boostKeys.map((k, idx) => {
+      const opt = CONTINUOUS_BOOST_OPTIONS.find((b) => b.key === k);
+      return {
+        uid: `lab_boost_${k}_${idx}`,
+        name: opt ? opt.label : k,
+        boostName: opt ? opt.label : k,
+        card: { key: k, name: opt ? opt.label : k },
+      };
+    });
+  }
+
   function getSyntheticPlayers() {
     return {
       p1: {
@@ -398,7 +511,7 @@ var StandeeLab = (() => {
         pos: state.p1Pos,
         exceeded: !!state.p1Exceeded,
         life: 30,
-        boostsInPlay: [],
+        boostsInPlay: buildBoostsInPlay(state.p1Boosts),
       },
       p2: {
         id: 'p2',
@@ -406,12 +519,208 @@ var StandeeLab = (() => {
         pos: state.p2Pos,
         exceeded: !!state.p2Exceeded,
         life: 30,
-        boostsInPlay: [],
+        boostsInPlay: buildBoostsInPlay(state.p2Boosts),
       },
     };
   }
 
-  function buildSyntheticStrikeInfo(opts = {}) {
+  function cloneCardForEngine(card, uid) {
+    if (!card) return null;
+    if (typeof cloneCard === 'function') {
+      const c = cloneCard(card);
+      c.uid = uid;
+      return c;
+    }
+    const c = { ...card, uid };
+    if (Array.isArray(card.range)) c.range = [...card.range];
+    return c;
+  }
+
+  function labAutoResolver(prompt, outcomeOverride) {
+    if (!prompt || typeof prompt !== 'object') return {};
+    switch (prompt.type) {
+      case 'block_force':
+        return { count: outcomeOverride === 'guard_held' ? 3 : 0 };
+      case 'self_move':
+        return { steps: prompt.max != null ? prompt.max : (prompt.steps || 1), dir: prompt.dir || 'forward' };
+      case 'optional_retreat':
+        return { steps: prompt.max != null ? prompt.max : 1 };
+      case 'grasp_move':
+        return { dir: 'push', steps: prompt.max != null ? prompt.max : 2 };
+      case 'named_choice_effect':
+        return prompt.options && prompt.options[0] ? { key: prompt.options[0].key || prompt.options[0] } : {};
+      case 'wind_enhanced_choice':
+      case 'scorpion_exceed_pull_choice':
+      case 'sustain_choice':
+        return { accept: true, choice: true };
+      case 'sustain_choice_paid':
+      case 'optional_force_spend_pow':
+      case 'optional_gauge_spend':
+      case 'optional_kunai_spend':
+      case 'gauge_spend_scaling':
+      case 'hadoken_recycle':
+      case 'ice_ball_cleanup_boost_choice':
+        return { accept: false, count: 0 };
+      case 'nested_attack_select':
+        return null;
+      case 'place_whirlwind':
+      case 'altair_consume_whirlwind':
+        return { space: clampSpace(state.p2Pos) };
+      case 'zone_card_pick':
+        return prompt.cards && prompt.cards[0] ? { uid: prompt.cards[0].uid } : null;
+      default:
+        return {};
+    }
+  }
+
+  function applyOutcomeOverride(strikeInfo, cfg) {
+    const ov = cfg.outcomeOverride || 'auto';
+    if (!strikeInfo || !Array.isArray(strikeInfo.timeline) || ov === 'auto') {
+      return strikeInfo;
+    }
+    const tl = strikeInfo.timeline.map((s) => ({ ...s }));
+    const firstId = strikeInfo.firstId || 'p1';
+    const secondId = strikeInfo.secondId || (firstId === 'p1' ? 'p2' : 'p1');
+    const firstSide = strikeInfo.sides && strikeInfo.sides[firstId] ? strikeInfo.sides[firstId] : { cardKey: cfg.p1Card, cardName: cfg.p1Card, cardType: 'normal' };
+    const firstCard = findCardMeta(firstId === 'p1' ? cfg.p1Char : cfg.p2Char, firstSide.cardKey);
+
+    if (ov === 'force_whiff') {
+      const out = [];
+      let whiffedFirst = false;
+      for (const s of tl) {
+        if (s.actor === firstId && s.phase === 'range') {
+          out.push({ ...s, hitLanded: false });
+          whiffedFirst = true;
+          continue;
+        }
+        if (whiffedFirst && s.actor === firstId && (s.phase === 'hit' || s.phase === 'after')) continue;
+        if (whiffedFirst && s.phase === 'stunned' && s.actor === secondId) continue;
+        out.push(s);
+      }
+      return { ...strikeInfo, timeline: out };
+    }
+
+    if (ov === 'force_hit') {
+      const hasFirstHit = tl.some((s) => s.actor === firstId && s.phase === 'hit');
+      if (hasFirstHit) return { ...strikeInfo, timeline: tl };
+      const out = [];
+      let inserted = false;
+      for (const s of tl) {
+        if (s.actor === firstId && s.phase === 'range') {
+          out.push({ ...s, hitLanded: true });
+          out.push({
+            phase: 'hit',
+            actor: firstId,
+            defenderId: secondId,
+            damageDealt: Math.max(1, firstCard.pow + (cfg.isEX ? 1 : 0) + (cfg.criticalPaid ? 2 : 0)),
+            effectivePower: Math.max(1, firstCard.pow + (cfg.isEX ? 1 : 0) + (cfg.criticalPaid ? 2 : 0)),
+            effectiveArmor: 0,
+            effectiveGuard: 0,
+            guardBroken: false,
+            stunned: false,
+            confirmedLethal: false,
+            cardKey: firstCard.key,
+            cardName: firstCard.name,
+            cardType: firstCard.type,
+            isEX: !!cfg.isEX,
+            criticalPaid: !!cfg.criticalPaid,
+            p1Pos: s.p1Pos,
+            p2Pos: s.p2Pos,
+          });
+          inserted = true;
+          continue;
+        }
+        out.push(s);
+      }
+      if (!inserted) return { ...strikeInfo, timeline: tl };
+      return { ...strikeInfo, timeline: out };
+    }
+
+    if (ov === 'guard_held') {
+      const ensured = applyOutcomeOverride(strikeInfo, { ...cfg, outcomeOverride: 'force_hit' });
+      const out = [];
+      let patched = false;
+      for (const s of ensured.timeline) {
+        if (s.phase === 'stunned' && s.actor === secondId) continue;
+        if (!patched && s.phase === 'hit' && s.actor === firstId) {
+          out.push({
+            ...s,
+            damageDealt: Math.min(s.damageDealt || 1, 1),
+            effectiveGuard: Math.max(9, (s.effectivePower || 4) + 4),
+            guardBroken: false,
+            stunned: false,
+          });
+          patched = true;
+          continue;
+        }
+        out.push(s);
+      }
+      return { ...ensured, timeline: out };
+    }
+
+    if (ov === 'stun') {
+      const ensured = applyOutcomeOverride(strikeInfo, { ...cfg, outcomeOverride: 'force_hit' });
+      const out = [];
+      let patched = false;
+      let hasStunStep = false;
+      for (const s of ensured.timeline) {
+        if (s.phase === 'stunned' && s.actor === secondId) hasStunStep = true;
+        if (!patched && s.phase === 'hit' && s.actor === firstId) {
+          out.push({
+            ...s,
+            damageDealt: Math.max(4, s.damageDealt || 4),
+            guardBroken: true,
+            stunned: true,
+          });
+          patched = true;
+          continue;
+        }
+        if (patched && s.actor === secondId && (s.phase === 'before' || s.phase === 'range' || s.phase === 'hit' || s.phase === 'after')) {
+          continue;
+        }
+        out.push(s);
+      }
+      if (!hasStunStep) {
+        const hitStep = out.find((s) => s.phase === 'hit' && s.actor === firstId) || out[0];
+        const secSide = strikeInfo.sides && strikeInfo.sides[secondId] ? strikeInfo.sides[secondId] : { cardKey: cfg.p2Card, cardName: cfg.p2Card, cardType: 'normal' };
+        const cleanIdx = out.findIndex((s) => s.phase === 'cleanup');
+        const stunStep = {
+          phase: 'stunned',
+          actor: secondId,
+          defenderId: firstId,
+          damageDealt: hitStep ? hitStep.damageDealt : 4,
+          effectiveGuard: 0,
+          stunned: true,
+          guardBroken: true,
+          cardKey: secSide.cardKey,
+          cardName: secSide.cardName,
+          cardType: secSide.cardType || 'normal',
+          p1Pos: hitStep ? hitStep.p1Pos : cfg.p1Pos,
+          p2Pos: hitStep ? hitStep.p2Pos : cfg.p2Pos,
+        };
+        if (cleanIdx >= 0) out.splice(cleanIdx, 0, stunStep);
+        else out.push(stunStep);
+      }
+      return { ...ensured, timeline: out };
+    }
+
+    if (ov === 'lethal') {
+      const ensured = applyOutcomeOverride(strikeInfo, { ...cfg, outcomeOverride: 'force_hit' });
+      let patched = false;
+      const out = ensured.timeline.map((s) => {
+        if (!patched && s.phase === 'hit' && s.actor === firstId) {
+          patched = true;
+          return { ...s, confirmedLethal: true, damageDealt: Math.max(6, s.damageDealt || 6) };
+        }
+        return s;
+      });
+      return { ...ensured, timeline: out };
+    }
+
+    return strikeInfo;
+  }
+
+  function resolveStrikeViaEngine(opts = {}) {
     const cfg = {
       p1Char: opts.p1Char || state.p1Char,
       p2Char: opts.p2Char || state.p2Char,
@@ -419,190 +728,260 @@ var StandeeLab = (() => {
       p2Pos: opts.p2Pos != null ? clampSpace(opts.p2Pos) : state.p2Pos,
       p1Card: opts.p1Card || state.p1Card,
       p2Card: opts.p2Card || state.p2Card,
-      hitLanded: opts.hitLanded != null ? !!opts.hitLanded : state.hitLanded,
-      guardOutcome: opts.guardOutcome || state.guardOutcome,
+      outcomeOverride: opts.outcomeOverride || (opts.hitLanded === false ? 'force_whiff' : (opts.confirmedLethal ? 'lethal' : (opts.guardOutcome === 'stun' ? 'stun' : (opts.guardOutcome === 'guard_held' ? 'guard_held' : state.outcomeOverride || 'auto')))),
       isEX: opts.isEX != null ? !!opts.isEX : state.isEX,
       criticalPaid: opts.criticalPaid != null ? !!opts.criticalPaid : state.criticalPaid,
-      confirmedLethal: opts.confirmedLethal != null ? !!opts.confirmedLethal : state.confirmedLethal,
+      p1Exceeded: opts.p1Exceeded != null ? !!opts.p1Exceeded : state.p1Exceeded,
+      p2Exceeded: opts.p2Exceeded != null ? !!opts.p2Exceeded : state.p2Exceeded,
     };
 
-    const c1 = findCardMeta(cfg.p1Char, cfg.p1Card);
-    const c2 = findCardMeta(cfg.p2Char, cfg.p2Card);
-    const spd1 = c1.spd + (cfg.isEX ? 1 : 0);
-    const spd2 = c2.spd + (cfg.isEX ? 1 : 0);
-    const firstId = spd1 >= spd2 ? 'p1' : 'p2';
-    const secondId = firstId === 'p1' ? 'p2' : 'p1';
-    const speedTie = spd1 === spd2;
+    if (typeof Engine === 'function') {
+      try {
+        const eng = new Engine(cfg.p1Char, cfg.p2Char, { silent: false, seed: 1337 });
+        const p1 = eng.P('p1');
+        const p2 = eng.P('p2');
+        p1.pos = cfg.p1Pos;
+        p2.pos = cfg.p2Pos;
+        p1.exceeded = !!cfg.p1Exceeded;
+        p2.exceeded = !!cfg.p2Exceeded;
+        p1.life = 30;
+        p2.life = cfg.outcomeOverride === 'lethal' ? 1 : 30;
+        p1.boostsInPlay = buildBoostsInPlay(state.p1Boosts);
+        p2.boostsInPlay = buildBoostsInPlay(state.p2Boosts);
 
-    const cardFor = (pid) => (pid === 'p1' ? c1 : c2);
-    const isUltraCard = (card) => String(card.type || '').toLowerCase() === 'ultra' || card.key === 'metsu_hadoken' || card.key === 'shinryuken';
-
-    let p1Pos = cfg.p1Pos;
-    let p2Pos = cfg.p2Pos;
-    const timeline = [];
-
-    const pushStep = (s) => timeline.push({ ...s, p1Pos, p2Pos });
-
-    // Reveal
-    pushStep({
-      phase: 'reveal',
-      actor: firstId,
-      speedWinner: firstId,
-      speedTie,
-      cardKey: cardFor(firstId).key,
-      cardName: cardFor(firstId).name,
-      cardType: isUltraCard(cardFor(firstId)) ? 'ultra' : cardFor(firstId).type,
-    });
-
-    const resolveSide = (actorId, isFirst) => {
-      const defId = actorId === 'p1' ? 'p2' : 'p1';
-      const card = cardFor(actorId);
-      const defCard = cardFor(defId);
-      const cType = isUltraCard(card) ? 'ultra' : (card.type || 'normal');
-      const cardKey = card.key;
-
-      // Before movement (for Dive / Assault)
-      let didBefore = false;
-      if (cardKey === 'dive') {
-        const cur = actorId === 'p1' ? p1Pos : p2Pos;
-        const opp = actorId === 'p1' ? p2Pos : p1Pos;
-        const next = moveTowards(cur, opp, 3);
-        if (next !== cur) {
-          if (actorId === 'p1') p1Pos = next;
-          else p2Pos = next;
-          didBefore = true;
+        const filler = getNormalsList(cfg.p1Char)[0] || { key: 'block', name: 'Block', type: 'normal', range: null, pow: 0, spd: 0, arm: 2, grd: 3 };
+        for (let i = 0; i < 6; i++) {
+          p1.gauge.push(cloneCardForEngine(filler, eng.nextUid()));
+          p2.gauge.push(cloneCardForEngine(filler, eng.nextUid()));
         }
-      } else if (cardKey === 'assault') {
-        const cur = actorId === 'p1' ? p1Pos : p2Pos;
-        const opp = actorId === 'p1' ? p2Pos : p1Pos;
-        const next = moveTowards(cur, opp, 2);
-        if (next !== cur && next !== opp) {
-          if (actorId === 'p1') p1Pos = next;
-          else p2Pos = next;
-          didBefore = true;
+        while (p1.hand.length < 4) p1.hand.push(cloneCardForEngine(filler, eng.nextUid()));
+        while (p2.hand.length < 4) p2.hand.push(cloneCardForEngine(filler, eng.nextUid()));
+
+        const rawC1 = findRawCard(cfg.p1Char, cfg.p1Card);
+        const rawC2 = findRawCard(cfg.p2Char, cfg.p2Card);
+        if (rawC1 && rawC2) {
+          const c1 = cloneCardForEngine(rawC1, eng.nextUid());
+          const c2 = cloneCardForEngine(rawC2, eng.nextUid());
+          eng.runStrikeAuto({
+            initiator: 'p1',
+            attackerSel: { card: c1, isEX: !!cfg.isEX, criticalPaid: !!cfg.criticalPaid, fromWildSwing: false },
+            defenderSel: { card: c2, isEX: false, criticalPaid: false, fromWildSwing: false },
+            gaugePay: {},
+          }, (prompt) => labAutoResolver(prompt, cfg.outcomeOverride));
+
+          if (eng.lastStrikeInfo && Array.isArray(eng.lastStrikeInfo.timeline) && eng.lastStrikeInfo.timeline.length > 0) {
+            const info = cloneDeep(eng.lastStrikeInfo);
+            if (!info.sides) info.sides = {};
+            if (info.sides.p1 && !info.sides.p1.cardKey) info.sides.p1.cardKey = c1.key;
+            if (info.sides.p2 && !info.sides.p2.cardKey) info.sides.p2.cardKey = c2.key;
+            return applyOutcomeOverride(info, cfg);
+          }
+        }
+      } catch (err) {
+        if (typeof console !== 'undefined' && console.warn) {
+          console.warn('[StandeeLab] Engine strike resolution fallback:', err);
         }
       }
-      if (didBefore) {
-        pushStep({
-          phase: 'before',
-          actor: actorId,
-          defenderId: defId,
-          cardKey,
-          cardName: card.name,
-          cardType: cType,
-        });
-      }
-
-      // Range check
-      const lands = isFirst ? cfg.hitLanded : (cfg.hitLanded && cfg.guardOutcome !== 'stun' && cardKey !== 'block');
-      pushStep({
-        phase: 'range',
-        actor: actorId,
-        defenderId: defId,
-        hitLanded: lands,
-        cardKey,
-        cardName: card.name,
-        cardType: cType,
-      });
-
-      if (!lands) return;
-
-      // Hit resolution
-      const effPow = Math.max(1, card.pow + (cfg.isEX ? 1 : 0) + (cfg.criticalPaid ? 2 : 0));
-      const effArm = defCard.arm || 0;
-      const effGrd = cfg.guardOutcome === 'guard_held'
-        ? effPow + 4
-        : (cfg.guardOutcome === 'stun' ? Math.max(0, effPow - 2) : (defCard.grd || 0));
-      const damage = Math.max(0, effPow - effArm);
-      const isStun = isFirst && cfg.guardOutcome === 'stun';
-      const isGuardHeld = isFirst && cfg.guardOutcome === 'guard_held';
-      const lethal = isFirst && cfg.confirmedLethal;
-
-      pushStep({
-        phase: 'hit',
-        actor: actorId,
-        defenderId: defId,
-        damageDealt: isGuardHeld ? Math.min(damage, 1) : damage,
-        effectivePower: effPow,
-        effectiveArmor: effArm,
-        effectiveGuard: isGuardHeld ? Math.max(effGrd, 9) : effGrd,
-        guardBroken: isStun,
-        stunned: isStun,
-        confirmedLethal: lethal,
-        cardKey,
-        cardName: card.name,
-        cardType: cType,
-        isEX: cfg.isEX,
-        criticalPaid: cfg.criticalPaid,
-      });
-
-      // After movement (Cross: Retreat 3)
-      if (cardKey === 'cross') {
-        const cur = actorId === 'p1' ? p1Pos : p2Pos;
-        const opp = actorId === 'p1' ? p2Pos : p1Pos;
-        const next = moveAway(cur, opp, 3);
-        if (next !== cur) {
-          if (actorId === 'p1') p1Pos = next;
-          else p2Pos = next;
-          pushStep({
-            phase: 'after',
-            actor: actorId,
-            defenderId: defId,
-            cardKey,
-            cardName: card.name,
-            cardType: cType,
-          });
-        }
-      }
-    };
-
-    resolveSide(firstId, true);
-
-    if (cfg.guardOutcome === 'stun' && cfg.hitLanded) {
-      const defCard = cardFor(secondId);
-      pushStep({
-        phase: 'stunned',
-        actor: secondId,
-        defenderId: firstId,
-        damageDealt: Math.max(1, cardFor(firstId).pow),
-        effectiveGuard: defCard.grd || 0,
-        stunned: true,
-        guardBroken: true,
-        cardKey: defCard.key,
-        cardName: defCard.name,
-        cardType: defCard.type || 'normal',
-      });
-    } else if (!cfg.confirmedLethal && cardFor(secondId).key !== 'block') {
-      resolveSide(secondId, false);
     }
 
-    pushStep({
-      phase: 'cleanup',
-      actor: firstId,
-    });
-
-    return {
+    // Minimal fallback when Engine is absent in isolated unit tests
+    const c1 = findCardMeta(cfg.p1Char, cfg.p1Card);
+    const c2 = findCardMeta(cfg.p2Char, cfg.p2Card);
+    const firstId = c1.spd >= c2.spd ? 'p1' : 'p2';
+    const secondId = firstId === 'p1' ? 'p2' : 'p1';
+    const fallback = {
       firstId,
       secondId,
-      speedTie,
+      speedTie: c1.spd === c2.spd,
       sides: {
-        p1: {
-          cardKey: c1.key,
-          cardName: c1.name,
-          cardType: isUltraCard(c1) ? 'ultra' : c1.type,
-          isEX: cfg.isEX,
-          criticalPaid: cfg.criticalPaid,
-        },
-        p2: {
-          cardKey: c2.key,
-          cardName: c2.name,
-          cardType: isUltraCard(c2) ? 'ultra' : c2.type,
-          isEX: cfg.isEX,
-          criticalPaid: cfg.criticalPaid,
-        },
+        p1: { cardKey: c1.key, cardName: c1.name, cardType: c1.type, isEX: cfg.isEX, criticalPaid: cfg.criticalPaid },
+        p2: { cardKey: c2.key, cardName: c2.name, cardType: c2.type, isEX: false, criticalPaid: false },
       },
-      timeline,
+      timeline: [
+        { phase: 'reveal', actor: firstId, speedWinner: firstId, p1Pos: cfg.p1Pos, p2Pos: cfg.p2Pos, cardKey: c1.key, cardName: c1.name, cardType: c1.type },
+        { phase: 'range', actor: firstId, defenderId: secondId, hitLanded: true, p1Pos: cfg.p1Pos, p2Pos: cfg.p2Pos, cardKey: c1.key, cardName: c1.name, cardType: c1.type },
+        { phase: 'hit', actor: firstId, defenderId: secondId, damageDealt: c1.pow, effectivePower: c1.pow, effectiveArmor: 0, effectiveGuard: 0, guardBroken: false, stunned: false, p1Pos: cfg.p1Pos, p2Pos: cfg.p2Pos, cardKey: c1.key, cardName: c1.name, cardType: c1.type },
+        { phase: 'cleanup', actor: firstId, p1Pos: cfg.p1Pos, p2Pos: cfg.p2Pos },
+      ],
     };
+    return applyOutcomeOverride(fallback, cfg);
+  }
+
+  // ---- Move Catalog & Auto-Showcase ----
+
+  function getMoveCatalog(charKey) {
+    const ck = charKey || state.p1Char;
+    const custom = hasCustomChoreo(ck);
+    const choreoTier = custom ? 'Custom Choreo' : 'Generic Rig';
+    const cards = getCardsForFighter(ck);
+
+    const strikes = cards.map((card) => ({
+      id: `strike:${card.key}`,
+      category: 'strike',
+      cardKey: card.key,
+      label: card.name,
+      type: card.type,
+      range: card.range,
+      pow: card.pow,
+      spd: card.spd,
+      choreoTier,
+      isAstral: card.isAstral,
+      isFatality: card.isFatality,
+      alwaysMiss: card.alwaysMiss,
+    }));
+
+    const boosts = cards.filter((c) => c.hasBoost).map((card) => ({
+      id: `boost:${card.key}`,
+      category: 'boost',
+      cardKey: card.key,
+      label: card.boostName || `${card.name} Boost`,
+      choreoTier,
+    }));
+
+    const neutrals = [
+      { id: 'neutral:prepare', category: 'neutral', kind: 'prepare', label: 'Prepare', choreoTier },
+      { id: 'neutral:change_cards', category: 'neutral', kind: 'change_cards', label: 'Change Cards', choreoTier },
+      { id: 'neutral:reshuffle', category: 'neutral', kind: 'reshuffle', label: 'Reshuffle', choreoTier },
+      { id: 'neutral:exceed', category: 'neutral', kind: 'exceed', label: 'Exceed Awakening', choreoTier },
+    ];
+
+    const moves = [
+      { id: 'move:advance', category: 'move', kind: 'move_advance', label: 'Advance 2', choreoTier },
+      { id: 'move:retreat', category: 'move', kind: 'move_retreat', label: 'Retreat 3', choreoTier },
+      { id: 'move:crossup', category: 'move', kind: 'move_crossup', label: 'Cross-Up', choreoTier },
+      { id: 'move:push', category: 'move', kind: 'move_push', label: 'Push 2', choreoTier },
+      { id: 'move:pull', category: 'move', kind: 'move_pull', label: 'Pull 2', choreoTier },
+    ];
+
+    const cues = [
+      { id: 'cue:hover', category: 'cue', kind: 'cue_hover', label: 'Card Hover Glint', choreoTier: 'Stage Cue' },
+      { id: 'cue:critical', category: 'cue', kind: 'cue_critical', label: 'Critical Ring', choreoTier: 'Stage Cue' },
+      { id: 'cue:ex', category: 'cue', kind: 'cue_ex', label: 'EX Ghost', choreoTier: 'Stage Cue' },
+      { id: 'cue:force', category: 'cue', kind: 'cue_force', label: 'Force Pitch', choreoTier: 'Stage Cue' },
+    ];
+
+    return { strikes, boosts, neutrals, moves, cues };
+  }
+
+  function buildShowcaseQueue(charKey, scope) {
+    const cat = getMoveCatalog(charKey || state.p1Char);
+    if ((scope || state.showcaseScope) === 'strikes') {
+      return [...cat.strikes];
+    }
+    return [...cat.strikes, ...cat.boosts, ...cat.neutrals, ...cat.moves, ...cat.cues];
+  }
+
+  function playCatalogItem(item, fromShowcase = false) {
+    if (!item) return;
+    clearLoopTimer();
+    state.activeCatalogId = item.id;
+
+    if (item.category === 'strike') {
+      state.triggerMode = 'exchange';
+      state.p1Card = item.cardKey;
+      state.p2Card = 'block';
+      if (!state.lockSpacing) {
+        const meta = findCardMeta(state.p1Char, item.cardKey);
+        state.p2Pos = computeAutoRangePos(state.p1Pos, meta);
+      }
+      if (state.isOpen) {
+        renderModal();
+        attachStageToLab();
+      }
+      runAction({
+        onComplete: fromShowcase ? () => scheduleNextShowcase(320) : null,
+      });
+      return;
+    }
+
+    if (item.category === 'boost') {
+      state.triggerMode = 'single';
+      state.actor = 'p1';
+      state.p1Card = item.cardKey;
+      state.singlePhase = 'boost';
+      if (state.isOpen) {
+        renderModal();
+        attachStageToLab();
+      }
+      runAction();
+      if (fromShowcase) scheduleNextShowcase(1100);
+      return;
+    }
+
+    if (item.category === 'neutral' || item.category === 'move' || item.category === 'cue') {
+      state.triggerMode = 'single';
+      state.actor = 'p1';
+      state.singlePhase = item.kind;
+      if (state.isOpen) {
+        renderModal();
+        attachStageToLab();
+      }
+      runAction();
+      if (fromShowcase) scheduleNextShowcase(item.kind === 'exceed' ? 1750 : 950);
+    }
+  }
+
+  function playCatalogItemById(id) {
+    const cat = getMoveCatalog(state.p1Char);
+    const all = [...cat.strikes, ...cat.boosts, ...cat.neutrals, ...cat.moves, ...cat.cues];
+    const item = all.find((x) => x.id === id);
+    if (!item) return;
+    stopShowcase();
+    playCatalogItem(item, false);
+  }
+
+  function scheduleNextShowcase(delayMs) {
+    if (showcaseTimer) { clearTimeout(showcaseTimer); showcaseTimer = null; }
+    if (!state.showcaseRunning || !state.isOpen || state.activeTab !== 'sandbox') return;
+    showcaseTimer = setTimeout(() => {
+      advanceShowcase();
+    }, delayMs || 350);
+  }
+
+  function advanceShowcase() {
+    if (!state.showcaseRunning || !state.isOpen || state.activeTab !== 'sandbox') return;
+    state.showcaseIndex += 1;
+    if (state.showcaseIndex >= state.showcaseQueue.length) {
+      stopShowcase();
+      return;
+    }
+    const item = state.showcaseQueue[state.showcaseIndex];
+    const fName = (getCharactersMap()[state.p1Char] && getCharactersMap()[state.p1Char].name) || state.p1Char;
+    const rngText = item.range ? ` · R${item.range[0]}–${item.range[1]}` : '';
+    state.showcaseLabel = `[${state.showcaseIndex + 1} / ${state.showcaseQueue.length}] ${fName} — ${item.label}${rngText} (${item.choreoTier})`;
+    playCatalogItem(item, true);
+  }
+
+  function startShowcase(scope) {
+    stopShowcase();
+    if (scope === 'strikes' || scope === 'full') state.showcaseScope = scope;
+    state.showcaseQueue = buildShowcaseQueue(state.p1Char, state.showcaseScope);
+    if (state.showcaseQueue.length === 0) return;
+    state.showcaseRunning = true;
+    state.showcaseIndex = -1;
+    state.autoLoop = false;
+    advanceShowcase();
+  }
+
+  function stopShowcase() {
+    if (showcaseTimer) { clearTimeout(showcaseTimer); showcaseTimer = null; }
+    const was = state.showcaseRunning;
+    state.showcaseRunning = false;
+    state.showcaseIndex = -1;
+    state.showcaseLabel = '';
+    if (was && typeof StrikePlaybackController !== 'undefined' && StrikePlaybackController.stop) {
+      StrikePlaybackController.stop();
+    }
+    if (was && state.isOpen) renderModal();
+  }
+
+  function skipShowcaseNext() {
+    if (!state.showcaseRunning) return;
+    if (showcaseTimer) { clearTimeout(showcaseTimer); showcaseTimer = null; }
+    if (typeof StrikePlaybackController !== 'undefined' && StrikePlaybackController.stop) {
+      StrikePlaybackController.stop();
+    }
+    advanceShowcase();
   }
 
   // ---- Frame & Socket Inspector Helpers ----
@@ -703,12 +1082,11 @@ var StandeeLab = (() => {
     if (!draft) return '{}';
     const list = getFrameList(charKey);
     const meta = list.find((f) => f.key === frameKey) || list[0];
-    const out = {
+    return JSON.stringify({
       src: meta ? meta.src : '',
       calibration: draft.calibration,
       uvSockets: draft.uvSockets,
-    };
-    return JSON.stringify(out, null, 2);
+    }, null, 2);
   }
 
   function clamp01(v) {
@@ -727,11 +1105,7 @@ var StandeeLab = (() => {
     const elapsed = logStartMs > 0 && typeof performance !== 'undefined'
       ? Math.max(0, Math.round(performance.now() - logStartMs))
       : 0;
-    state.eventLog.unshift({
-      t: elapsed,
-      event: eventName,
-      detail: String(detail || ''),
-    });
+    state.eventLog.unshift({ t: elapsed, event: eventName, detail: String(detail || '') });
     if (state.eventLog.length > 60) state.eventLog.length = 60;
     updateLogDOM();
   }
@@ -745,18 +1119,11 @@ var StandeeLab = (() => {
     if (name === 'OnStrikeHit') {
       return `${p.actor || p.playerId} -> ${p.defenderId} dmg=${p.damage} ${p.cardKey || ''}${p.guardBroken ? ' STUN' : ''}${p.confirmedLethal ? ' LETHAL' : ''}`;
     }
-    if (name === 'OnGuardBreak') {
-      return `stunned=${p.stunnedPlayerId || p.playerId}`;
-    }
-    if (name === 'OnExceedActivated') {
-      return `pid=${p.playerId || p.pid || ''}`;
-    }
-    if (name === 'OnStrikeCast' || name === 'OnStrikeContact') {
-      return `${p.pid || p.actor || ''} ${p.cardKey || ''}`;
-    }
-    if (name === 'OnStrikePlaybackEnd') {
-      return p.skipped ? 'skipped' : 'complete';
-    }
+    if (name === 'OnGuardBreak') return `stunned=${p.stunnedPlayerId || p.playerId}`;
+    if (name === 'OnExceedActivated') return `pid=${p.playerId || p.pid || ''}`;
+    if (name === 'OnNeutralAction') return `${p.playerId || ''} ${p.kind || ''} ${p.cardKey || ''}`.trim();
+    if (name === 'OnStrikeCast' || name === 'OnStrikeContact') return `${p.pid || p.actor || ''} ${p.cardKey || ''}`;
+    if (name === 'OnStrikePlaybackEnd') return p.skipped ? 'skipped' : 'complete';
     return '';
   }
 
@@ -775,9 +1142,7 @@ var StandeeLab = (() => {
 
   function unsubscribeEvents() {
     if (typeof EventBus !== 'undefined' && EventBus.off) {
-      for (const u of eventUnsubs) {
-        EventBus.off(u.evName, u.fn);
-      }
+      for (const u of eventUnsubs) EventBus.off(u.evName, u.fn);
     }
     eventUnsubs = [];
   }
@@ -800,12 +1165,8 @@ var StandeeLab = (() => {
         getPlayers: getSyntheticPlayers,
         zIndex: 1095,
       });
-      if (StandeeStage.setLabTimeControl) {
-        StandeeStage.setLabTimeControl({ speed: state.speed, paused: state.paused });
-      }
-      if (StandeeStage.setLabOverlays) {
-        StandeeStage.setLabOverlays(state.overlays);
-      }
+      if (StandeeStage.setLabTimeControl) StandeeStage.setLabTimeControl({ speed: state.speed, paused: state.paused });
+      if (StandeeStage.setLabOverlays) StandeeStage.setLabOverlays(state.overlays);
     }
     if (typeof HitParticleEngine !== 'undefined' && HitParticleEngine.setBoardScope) {
       HitParticleEngine.setBoardScope(scopeEl);
@@ -814,6 +1175,8 @@ var StandeeLab = (() => {
 
   function detachStageFromLab() {
     clearLoopTimer();
+    stopShowcase();
+    if (hoverClearTimer) { clearTimeout(hoverClearTimer); hoverClearTimer = null; }
     if (typeof StrikePlaybackController !== 'undefined' && StrikePlaybackController.stop) {
       StrikePlaybackController.stop();
     }
@@ -827,67 +1190,104 @@ var StandeeLab = (() => {
   }
 
   function clearLoopTimer() {
-    if (loopTimer) {
-      clearTimeout(loopTimer);
-      loopTimer = null;
-    }
+    if (loopTimer) { clearTimeout(loopTimer); loopTimer = null; }
   }
 
   // ---- Choreography Triggers ----
 
-  function runAction() {
+  function runAction(opts = {}) {
     if (!state.isOpen || state.activeTab !== 'sandbox') return;
     clearLoopTimer();
     logStartMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    if (state.paused) {
-      setPaused(false);
-    }
+    if (state.paused) setPaused(false);
+    // Reset stage positions back to configured Arena Spaces before each replay
     attachStageToLab();
 
     if (state.triggerMode === 'exchange') {
-      const strikeInfo = buildSyntheticStrikeInfo();
-      pushLog('LabExchange', `${state.p1Char}:${state.p1Card} vs ${state.p2Char}:${state.p2Card} (R${computeRange(state.p1Pos, state.p2Pos)})`);
+      const strikeInfo = resolveStrikeViaEngine();
+      pushLog('LabOracle', `${state.p1Char}:${state.p1Card} vs ${state.p2Char}:${state.p2Card} (R${computeRange(state.p1Pos, state.p2Pos)}, ${state.outcomeOverride})`);
       if (typeof StrikePlaybackController !== 'undefined' && StrikePlaybackController.start) {
         StrikePlaybackController.start(strikeInfo, () => {
-          if (state.isOpen && state.activeTab === 'sandbox' && state.autoLoop) {
-            loopTimer = setTimeout(runAction, 350);
+          if (typeof opts.onComplete === 'function') {
+            opts.onComplete();
+          } else if (state.isOpen && state.activeTab === 'sandbox' && state.autoLoop) {
+            loopTimer = setTimeout(() => runAction(), 350);
           }
         });
       }
       return;
     }
 
-    // Single Move / Phase trigger
     const actor = state.actor === 'p2' ? 'p2' : 'p1';
     const opp = actor === 'p1' ? 'p2' : 'p1';
     const actorChar = actor === 'p1' ? state.p1Char : state.p2Char;
     const cardKey = actor === 'p1' ? state.p1Card : state.p2Card;
     const phase = state.singlePhase;
 
-    if (phase === 'move_advance' || phase === 'move_retreat' || phase === 'move_crossup') {
-      const cur = actor === 'p1' ? state.p1Pos : state.p2Pos;
-      const oppPos = actor === 'p1' ? state.p2Pos : state.p1Pos;
-      let next = cur;
-      if (phase === 'move_advance') next = moveTowards(cur, oppPos, 2);
-      else if (phase === 'move_retreat') next = moveAway(cur, oppPos, 3);
-      else {
-        const dir = cur <= oppPos ? 1 : -1;
-        next = clampSpace(oppPos + dir);
+    // Telegraph & Input Cues
+    if (phase === 'cue_hover' || phase === 'cue_critical' || phase === 'cue_ex' || phase === 'cue_force') {
+      pushLog('LabCue', `${phase} (${actor})`);
+      if (typeof EventBus !== 'undefined' && EventBus.emit) {
+        if (phase === 'cue_hover') {
+          EventBus.emit('OnCardHoverStart', { card: findCardMeta(actorChar, cardKey) });
+          if (hoverClearTimer) clearTimeout(hoverClearTimer);
+          hoverClearTimer = setTimeout(() => {
+            if (typeof EventBus !== 'undefined' && EventBus.emit) EventBus.emit('OnCardHoverEnd', {});
+          }, 700);
+        } else if (phase === 'cue_critical') {
+          EventBus.emit('OnToggleCriticalPreview', { active: true });
+        } else if (phase === 'cue_ex') {
+          EventBus.emit('OnToggleEXMode', { active: true });
+        } else if (phase === 'cue_force') {
+          EventBus.emit('OnForcePitched', { playerId: actor });
+        }
       }
-      if (actor === 'p1') state.p1Pos = next;
-      else state.p2Pos = next;
-      const p1Pos = state.p1Pos;
-      const p2Pos = state.p2Pos;
-      pushLog('LabMove', `${actor} ${phase}: sp ${cur + 1} -> ${next + 1}`);
+      if (state.autoLoop) loopTimer = setTimeout(() => runAction(), 1100);
+      return;
+    }
+
+    // Neutral & Boost Actions
+    if (phase === 'boost' || phase === 'prepare' || phase === 'change_cards' || phase === 'reshuffle') {
+      pushLog('LabNeutral', `${actor} ${phase}${phase === 'boost' ? ` (${cardKey})` : ''}`);
+      if (typeof EventBus !== 'undefined' && EventBus.emit) {
+        EventBus.emit('OnNeutralAction', { playerId: actor, kind: phase, cardKey: phase === 'boost' ? cardKey : null });
+      }
+      if (state.autoLoop) loopTimer = setTimeout(() => runAction(), 1300);
+      return;
+    }
+
+    // Board Moves (Advance / Retreat / Cross-Up / Push / Pull)
+    if (phase === 'move_advance' || phase === 'move_retreat' || phase === 'move_crossup' || phase === 'move_push' || phase === 'move_pull') {
+      const targetPid = (phase === 'move_push' || phase === 'move_pull') ? opp : actor;
+      const cur = targetPid === 'p1' ? state.p1Pos : state.p2Pos;
+      const otherPos = targetPid === 'p1' ? state.p2Pos : state.p1Pos;
+      let next = cur;
+      if (phase === 'move_advance') next = moveTowards(cur, otherPos, 2);
+      else if (phase === 'move_retreat') next = moveAway(cur, otherPos, 3);
+      else if (phase === 'move_crossup') next = clampSpace(otherPos + (cur <= otherPos ? 1 : -1));
+      else if (phase === 'move_push') next = moveAway(cur, otherPos, 2);
+      else if (phase === 'move_pull') next = moveTowards(cur, otherPos, 2);
+
+      const prevP1 = state.p1Pos;
+      const prevP2 = state.p2Pos;
+      const p1Pos = targetPid === 'p1' ? next : state.p1Pos;
+      const p2Pos = targetPid === 'p2' ? next : state.p2Pos;
+      pushLog('LabMove', `${targetPid} ${phase}: sp ${cur + 1} -> ${next + 1}`);
       if (typeof StandeeStage !== 'undefined' && StandeeStage.notifyBoardMove) {
-        StandeeStage.notifyBoardMove({ pid: actor, nextSpace: next, p1Pos, p2Pos });
+        StandeeStage.notifyBoardMove({
+          pid: targetPid,
+          nextSpace: next,
+          p1Pos,
+          p2Pos,
+          fxKind: phase === 'move_push' ? 'push' : (phase === 'move_pull' ? 'pull' : undefined),
+        });
       }
       if (state.autoLoop) {
         loopTimer = setTimeout(() => {
-          if (actor === 'p1') state.p1Pos = cur;
-          else state.p2Pos = cur;
+          state.p1Pos = prevP1;
+          state.p2Pos = prevP2;
           attachStageToLab();
-          loopTimer = setTimeout(runAction, 200);
+          loopTimer = setTimeout(() => runAction(), 200);
         }, 900);
       }
       return;
@@ -903,24 +1303,25 @@ var StandeeLab = (() => {
       if (typeof StandeeStage !== 'undefined' && StandeeStage.triggerChoreography) {
         StandeeStage.triggerChoreography(actor, cardKey, 'exceed', { exceeded: true });
       }
-      if (state.autoLoop) loopTimer = setTimeout(runAction, 1600);
+      if (state.autoLoop) loopTimer = setTimeout(() => runAction(), 1600);
       return;
     }
 
     const card = findCardMeta(actorChar, cardKey);
+    const isStun = phase === 'stunned' || state.outcomeOverride === 'stun';
     const ctx = {
       exceeded: actor === 'p1' ? state.p1Exceeded : state.p2Exceeded,
       rangeSpaces: Math.max(1, computeRange(state.p1Pos, state.p2Pos)),
       isEX: state.isEX,
       criticalPaid: state.criticalPaid,
       damageDealt: card.pow || 4,
-      hitLanded: phase !== 'range',
-      guardBroken: state.guardOutcome === 'stun',
-      stunned: phase === 'stunned' || state.guardOutcome === 'stun',
+      hitLanded: phase !== 'range' && state.outcomeOverride !== 'force_whiff',
+      guardBroken: isStun,
+      stunned: isStun,
     };
     pushLog('LabPhase', `${actor} ${phase} (${cardKey})`);
     if (typeof StandeeStage !== 'undefined' && StandeeStage.triggerChoreography) {
-      const targetPid = phase === 'hit_defend' || phase === 'stunned' ? opp : actor;
+      const targetPid = (phase === 'hit_defend' || phase === 'stunned') ? opp : actor;
       StandeeStage.triggerChoreography(targetPid, cardKey, phase, ctx);
     }
     if (phase === 'hit_attack' && typeof EventBus !== 'undefined' && EventBus.emit) {
@@ -934,9 +1335,9 @@ var StandeeLab = (() => {
           effectivePower: card.pow || 4,
           effectiveArmor: 0,
           effectiveGuard: card.grd || 0,
-          guardBroken: state.guardOutcome === 'stun',
-          stunned: state.guardOutcome === 'stun',
-          confirmedLethal: state.confirmedLethal,
+          guardBroken: isStun,
+          stunned: isStun,
+          confirmedLethal: state.outcomeOverride === 'lethal',
           cardKey,
           cardName: card.name,
           cardType: card.type,
@@ -945,13 +1346,12 @@ var StandeeLab = (() => {
         });
       }, 180);
     }
-    if (state.autoLoop) {
-      loopTimer = setTimeout(runAction, 1400);
-    }
+    if (state.autoLoop) loopTimer = setTimeout(() => runAction(), 1400);
   }
 
   function resetStage() {
     clearLoopTimer();
+    stopShowcase();
     if (typeof StrikePlaybackController !== 'undefined' && StrikePlaybackController.stop) {
       StrikePlaybackController.stop();
     }
@@ -967,6 +1367,7 @@ var StandeeLab = (() => {
   function applyPreset(presetId) {
     const preset = QA_PRESETS.find((p) => p.id === presetId);
     if (!preset) return null;
+    stopShowcase();
     Object.assign(state, preset.patch);
     state.activePresetId = preset.id;
     state.activeTab = 'sandbox';
@@ -979,24 +1380,43 @@ var StandeeLab = (() => {
 
   // ---- Controls ----
 
+  function setRosterFilter(filter) {
+    const allowed = ['all', 'multi', 'custom', 'generic'];
+    state.rosterFilter = allowed.includes(filter) ? filter : 'all';
+    const choices = getFighterChoices(state.rosterFilter);
+    if (choices.length > 0) {
+      if (!choices.some((c) => c.key === state.p1Char)) setFighter('p1', choices[0].key);
+      if (!choices.some((c) => c.key === state.p2Char)) setFighter('p2', choices[Math.min(1, choices.length - 1)].key);
+    }
+    if (state.isOpen) {
+      renderModal();
+      attachStageToLab();
+    }
+  }
+
+  function toggleBoostAura(pid, boostKey) {
+    const arr = pid === 'p1' ? state.p1Boosts : state.p2Boosts;
+    const idx = arr.indexOf(boostKey);
+    if (idx >= 0) arr.splice(idx, 1);
+    else arr.push(boostKey);
+    if (state.isOpen) {
+      renderModal();
+      if (typeof StandeeStage !== 'undefined' && StandeeStage.syncAfterRender) StandeeStage.syncAfterRender();
+    }
+  }
+
   function setActiveTab(tab) {
     const next = tab === 'inspector' ? 'inspector' : 'sandbox';
     if (state.activeTab === next && state.isOpen) return;
     state.activeTab = next;
     if (next === 'inspector') {
       detachStageFromLab();
-      if (!isStandeeFighter(state.inspChar)) {
-        state.inspChar = Object.keys(getStandeesMap())[0] || 'ryu';
-      }
+      if (!isStandeeFighter(state.inspChar)) state.inspChar = Object.keys(getStandeesMap())[0] || 'ryu';
       const frames = getFrameList(state.inspChar);
-      if (!frames.some((f) => f.key === state.inspFrameKey)) {
-        state.inspFrameKey = frames[0] ? frames[0].key : 'idle';
-      }
+      if (!frames.some((f) => f.key === state.inspFrameKey)) state.inspFrameKey = frames[0] ? frames[0].key : 'idle';
     }
     renderModal();
-    if (next === 'sandbox') {
-      attachStageToLab();
-    }
+    if (next === 'sandbox') attachStageToLab();
   }
 
   function setPaused(val) {
@@ -1040,6 +1460,7 @@ var StandeeLab = (() => {
   }
 
   function setFighter(pid, charKey) {
+    if (!isStandeeFighter(charKey)) return;
     if (pid === 'p1') state.p1Char = charKey;
     else state.p2Char = charKey;
     const cards = getCardsForFighter(charKey);
@@ -1049,6 +1470,7 @@ var StandeeLab = (() => {
       else state.p2Card = cards[0].key;
     }
     state.activePresetId = null;
+    state.activeCatalogId = null;
     if (state.isOpen) {
       renderModal();
       attachStageToLab();
@@ -1133,7 +1555,7 @@ var StandeeLab = (() => {
     const el = document.getElementById('slEventLog');
     if (!el) return;
     if (!state.eventLog.length) {
-      el.innerHTML = '<div class="sl-log-empty">No events yet. Trigger a move or exchange.</div>';
+      el.innerHTML = '<div class="sl-log-empty">No events yet. Click any move chip or Play.</div>';
       return;
     }
     el.innerHTML = state.eventLog.slice(0, 30).map((e) => (
@@ -1168,29 +1590,19 @@ var StandeeLab = (() => {
   // ---- HTML Rendering ----
 
   function renderBoardHTML() {
-    const p1Standee = isStandeeFighter(state.p1Char);
-    const p2Standee = isStandeeFighter(state.p2Char);
-    const buildToken = (pid, charKey, isStandee, facing) => {
-      const photos = (typeof FIGHTER_PHOTOS !== 'undefined' && FIGHTER_PHOTOS) ? FIGHTER_PHOTOS : {};
-      if (isStandee) {
-        const spec = getStandeesMap()[charKey] || {};
-        const src = (typeof withStandeeRev === 'function') ? withStandeeRev(spec.src || '') : (spec.src || '');
-        const flipCls = facing === 'left' ? ' standee-flipped' : '';
-        return `
-          <div class="token has-standee ${pid}" data-pid="${pid}" data-char="${escHtml(charKey)}" data-facing="${facing}">
-            <div class="standee-anchor">
-              <div class="standee-shadow"></div>
-              <div class="standee-ground-ring"></div>
-              <div class="standee-sprite${flipCls}">
-                <img class="standee-img" src="${escHtml(src)}" alt="${escHtml(charKey)}" draggable="false"/>
-              </div>
-            </div>
-          </div>`;
-      }
-      const pSrc = photos[charKey] || '';
+    const buildToken = (pid, charKey, facing) => {
+      const spec = getStandeesMap()[charKey] || {};
+      const src = (typeof withStandeeRev === 'function') ? withStandeeRev(spec.src || '') : (spec.src || '');
+      const flipCls = facing === 'left' ? ' standee-flipped' : '';
       return `
-        <div class="token has-plaque ${pid}" data-pid="${pid}" data-char="${escHtml(charKey)}" data-facing="${facing}">
-          <div class="plaque-frame"><img src="${escHtml(pSrc)}" alt="${escHtml(charKey)}" draggable="false"/></div>
+        <div class="token has-standee ${pid}" data-pid="${pid}" data-char="${escHtml(charKey)}" data-facing="${facing}">
+          <div class="standee-anchor">
+            <div class="standee-shadow"></div>
+            <div class="standee-ground-ring"></div>
+            <div class="standee-sprite${flipCls}">
+              <img class="standee-img" src="${escHtml(src)}" alt="${escHtml(charKey)}" draggable="false"/>
+            </div>
+          </div>
         </div>`;
     };
 
@@ -1201,8 +1613,8 @@ var StandeeLab = (() => {
       const hasP1 = state.p1Pos === sp;
       const hasP2 = state.p2Pos === sp;
       const shared = hasP1 && hasP2 ? ' shared-space' : '';
-      const toks = (hasP1 ? buildToken('p1', state.p1Char, p1Standee, p1Facing) : '')
-        + (hasP2 ? buildToken('p2', state.p2Char, p2Standee, p2Facing) : '');
+      const toks = (hasP1 ? buildToken('p1', state.p1Char, p1Facing) : '')
+        + (hasP2 ? buildToken('p2', state.p2Char, p2Facing) : '');
       cells.push(`
         <div class="cell${shared}" data-space="${sp}">
           <div class="cell-tokens">${toks}</div>
@@ -1220,19 +1632,18 @@ var StandeeLab = (() => {
   }
 
   function renderFighterOptions(selected) {
-    return getFighterChoices().map((f) => {
-      const badge = f.tier === 'multi'
-        ? `[${f.frameCount}f]`
-        : (f.tier === 'single' ? '[1f]' : '[plaque]');
+    const choices = getFighterChoices(state.rosterFilter);
+    const list = choices.some((f) => f.key === selected) ? choices : getFighterChoices('all');
+    return list.map((f) => {
       const sel = f.key === selected ? ' selected' : '';
-      return `<option value="${escHtml(f.key)}"${sel}>${escHtml(f.name)} ${badge}</option>`;
+      return `<option value="${escHtml(f.key)}"${sel}>${escHtml(f.name)} [${f.frameCount}f · ${f.tierLabel}]</option>`;
     }).join('');
   }
 
   function renderCardOptions(charKey, selected) {
     return getCardsForFighter(charKey).map((c) => {
       const sel = c.key === selected ? ' selected' : '';
-      const tag = c.type === 'ultra' ? '★' : (c.type === 'special' ? '◆' : '·');
+      const tag = c.isAstral ? '✦' : (c.isFatality ? '☠' : (c.type === 'ultra' ? '★' : (c.type === 'special' ? '◆' : '·')));
       const rng = c.range ? `R${c.range[0]}-${c.range[1]}` : 'N/A';
       return `<option value="${escHtml(c.key)}"${sel}>${tag} ${escHtml(c.name)} (${rng} P${c.pow} S${c.spd})</option>`;
     }).join('');
@@ -1246,10 +1657,60 @@ var StandeeLab = (() => {
     return out.join('');
   }
 
+  function renderMoveCatalogHTML() {
+    const cat = getMoveCatalog(state.p1Char);
+    const p1Name = (getCharactersMap()[state.p1Char] && getCharactersMap()[state.p1Char].name) || state.p1Char;
+    const renderGroup = (title, items) => {
+      if (!items.length) return '';
+      const chips = items.map((it) => {
+        const active = state.activeCatalogId === it.id ? ' active' : '';
+        const meta = it.range ? `R${it.range[0]}-${it.range[1]} P${it.pow} S${it.spd}` : (it.type || '');
+        const tagCls = it.isAstral || it.isFatality || it.type === 'ultra' ? ' is-ultra' : (it.type === 'special' ? ' is-special' : '');
+        return `<button type="button" class="sl-move-chip${tagCls}${active}" onclick="StandeeLab.playCatalogItemById('${escHtml(it.id)}')" title="${escHtml(it.label)} (${escHtml(it.choreoTier)})"><span>${escHtml(it.label)}</span>${meta ? ` <em>${escHtml(meta)}</em>` : ''}</button>`;
+      }).join('');
+      return `<div class="sl-catalog-group"><span class="sl-cat-title">${escHtml(title)}</span><div class="sl-chips">${chips}</div></div>`;
+    };
+
+    return `
+      <div class="sl-catalog-wrap">
+        <div class="sl-panel-hdr">
+          <span>Move Catalog — ${escHtml(p1Name)} <span class="sl-tier-badge">${hasCustomChoreo(state.p1Char) ? 'Custom Choreo' : 'Generic Rig'}</span></span>
+          <div class="sl-row">
+            <div class="sl-seg">
+              <button type="button" class="sl-seg-btn${state.showcaseScope === 'full' ? ' active' : ''}" onclick="StandeeLab.setPatch({showcaseScope:'full'})">Full Kit</button>
+              <button type="button" class="sl-seg-btn${state.showcaseScope === 'strikes' ? ' active' : ''}" onclick="StandeeLab.setPatch({showcaseScope:'strikes'})">Strikes Only</button>
+            </div>
+            <label class="sl-check"><input type="checkbox"${state.lockSpacing ? ' checked' : ''} onchange="StandeeLab.setPatch({lockSpacing:this.checked})"/> Lock Spacing</label>
+            ${state.showcaseRunning ? `
+              <button type="button" class="sl-btn sm" onclick="StandeeLab.skipShowcaseNext()">⏭ Skip Next</button>
+              <button type="button" class="sl-btn sm" onclick="StandeeLab.stopShowcase()">■ Stop</button>
+            ` : `
+              <button type="button" class="sl-btn primary sm" onclick="StandeeLab.startShowcase()">▶ Play All Moves</button>
+            `}
+            <button type="button" class="sl-btn sm" onclick="StandeeLab.setPatch({catalogOpen:!StandeeLab.state.catalogOpen})">${state.catalogOpen ? 'Hide' : 'Show'}</button>
+          </div>
+        </div>
+        ${state.showcaseRunning ? `<div class="sl-showcase-banner">${escHtml(state.showcaseLabel)}</div>` : ''}
+        ${state.catalogOpen ? `
+          <div class="sl-catalog-groups">
+            ${renderGroup(`Strikes (${cat.strikes.length})`, cat.strikes)}
+            ${renderGroup(`Boosts (${cat.boosts.length})`, cat.boosts)}
+            ${renderGroup('Neutrals & Exceed', cat.neutrals)}
+            ${renderGroup('Board Moves', cat.moves)}
+            ${renderGroup('Telegraph Cues', cat.cues)}
+          </div>` : ''}
+      </div>`;
+  }
+
   function renderSandboxHTML() {
     const reduced = typeof UXSettings !== 'undefined' && UXSettings.get && UXSettings.get('reducedHitStop');
     const muted = typeof UXSettings !== 'undefined' && UXSettings.get && UXSettings.get('muted');
     const rng = computeRange(state.p1Pos, state.p2Pos);
+    const counts = getRosterCounts();
+
+    const filterButtons = ROSTER_FILTERS.map((f) => (
+      `<button type="button" class="sl-seg-btn${state.rosterFilter === f.key ? ' active' : ''}" onclick="StandeeLab.setRosterFilter('${f.key}')">${f.label} (${counts[f.key]})</button>`
+    )).join('');
 
     const presetButtons = QA_PRESETS.map((p) => {
       const active = state.activePresetId === p.id ? ' active' : '';
@@ -1260,9 +1721,15 @@ var StandeeLab = (() => {
       `<button type="button" class="sl-seg-btn${state.speed === sp ? ' active' : ''}" onclick="StandeeLab.setSpeed(${sp})">${sp}×</button>`
     )).join('');
 
+    const boostChips = (pid, activeList) => CONTINUOUS_BOOST_OPTIONS.map((b) => (
+      `<button type="button" class="sl-chip${activeList.includes(b.key) ? ' active' : ''}" onclick="StandeeLab.toggleBoostAura('${pid}', '${b.key}')">${escHtml(b.label)}</button>`
+    )).join('');
+
     return `
-      <div class="sl-presets-bar">
-        <span class="sl-label">QA Presets</span>
+      <div class="sl-filter-bar">
+        <span class="sl-label">Standees</span>
+        <div class="sl-seg">${filterButtons}</div>
+        <span class="sl-label" style="margin-left:8px;">QA Presets</span>
         <div class="sl-chips">${presetButtons}</div>
       </div>
 
@@ -1271,24 +1738,25 @@ var StandeeLab = (() => {
         <div id="slTelemetry" class="sl-telemetry"></div>
       </div>
 
+      ${renderMoveCatalogHTML()}
+
       <div class="sl-controls-grid">
         <section class="sl-panel">
-          <div class="sl-panel-hdr">
-            <span>Fighters &amp; Arena Spaces</span>
-            <label class="sl-check"><input type="checkbox"${state.showAllRoster ? ' checked' : ''} onchange="StandeeLab.setPatch({showAllRoster:this.checked})"/> Show all roster (plaques)</label>
-          </div>
+          <div class="sl-panel-hdr"><span>Fighters, Spaces &amp; Active Boost Auras</span></div>
           <div class="sl-row">
             <span class="sl-badge p1">P1</span>
             <select class="sl-select" aria-label="P1 Fighter" onchange="StandeeLab.setFighter('p1', this.value)">${renderFighterOptions(state.p1Char)}</select>
             <label class="sl-mini-lbl">Space <select class="sl-select sm" aria-label="P1 Space" onchange="StandeeLab.setSpace('p1', this.value)">${renderSpaceOptions(state.p1Pos)}</select></label>
             <label class="sl-check"><input type="checkbox"${state.p1Exceeded ? ' checked' : ''} onchange="StandeeLab.setPatch({p1Exceeded:this.checked})"/> Exceeded</label>
           </div>
+          <div class="sl-row sl-toggles"><span class="sl-mini-lbl">P1 Auras:</span>${boostChips('p1', state.p1Boosts)}</div>
           <div class="sl-row">
             <span class="sl-badge p2">P2</span>
             <select class="sl-select" aria-label="P2 Fighter" onchange="StandeeLab.setFighter('p2', this.value)">${renderFighterOptions(state.p2Char)}</select>
             <label class="sl-mini-lbl">Space <select class="sl-select sm" aria-label="P2 Space" onchange="StandeeLab.setSpace('p2', this.value)">${renderSpaceOptions(state.p2Pos)}</select></label>
             <label class="sl-check"><input type="checkbox"${state.p2Exceeded ? ' checked' : ''} onchange="StandeeLab.setPatch({p2Exceeded:this.checked})"/> Exceeded</label>
           </div>
+          <div class="sl-row sl-toggles"><span class="sl-mini-lbl">P2 Auras:</span>${boostChips('p2', state.p2Boosts)}</div>
           <div class="sl-row sl-space-actions">
             <span class="sl-range-pill">Range <b>${rng}</b></span>
             <button type="button" class="sl-btn" onclick="StandeeLab.swapSides()">⇄ Swap Sides</button>
@@ -1298,7 +1766,7 @@ var StandeeLab = (() => {
 
         <section class="sl-panel">
           <div class="sl-panel-hdr">
-            <span>Choreography &amp; Outcomes</span>
+            <span>Rules Oracle &amp; Outcomes</span>
             <div class="sl-seg">
               <button type="button" class="sl-seg-btn${state.triggerMode === 'exchange' ? ' active' : ''}" onclick="StandeeLab.setPatch({triggerMode:'exchange'})">Full Exchange</button>
               <button type="button" class="sl-seg-btn${state.triggerMode === 'single' ? ' active' : ''}" onclick="StandeeLab.setPatch({triggerMode:'single'})">Single Phase</button>
@@ -1329,15 +1797,13 @@ var StandeeLab = (() => {
             </div>
           `}
           <div class="sl-row sl-toggles">
-            <label class="sl-check"><input type="checkbox"${state.hitLanded ? ' checked' : ''} onchange="StandeeLab.setPatch({hitLanded:this.checked})"/> Hit Lands</label>
-            <select class="sl-select sm" aria-label="Guard Outcome" onchange="StandeeLab.setPatch({guardOutcome:this.value})">
-              <option value="normal"${state.guardOutcome === 'normal' ? ' selected' : ''}>Normal Hit</option>
-              <option value="guard_held"${state.guardOutcome === 'guard_held' ? ' selected' : ''}>Guard Held</option>
-              <option value="stun"${state.guardOutcome === 'stun' ? ' selected' : ''}>Stun Break</option>
-            </select>
-            <label class="sl-check"><input type="checkbox"${state.isEX ? ' checked' : ''} onchange="StandeeLab.setPatch({isEX:this.checked})"/> EX</label>
+            ${OUTCOME_OVERRIDES.map((ov) => (
+              `<button type="button" class="sl-chip${state.outcomeOverride === ov.key ? ' active' : ''}" onclick="StandeeLab.setPatch({outcomeOverride:'${ov.key}'})">${escHtml(ov.label)}</button>`
+            )).join('')}
+          </div>
+          <div class="sl-row sl-toggles">
+            <label class="sl-check"><input type="checkbox"${state.isEX ? ' checked' : ''} onchange="StandeeLab.setPatch({isEX:this.checked})"/> EX Strike</label>
             <label class="sl-check"><input type="checkbox"${state.criticalPaid ? ' checked' : ''} onchange="StandeeLab.setPatch({criticalPaid:this.checked})"/> Critical</label>
-            <label class="sl-check"><input type="checkbox"${state.confirmedLethal ? ' checked' : ''} onchange="StandeeLab.setPatch({confirmedLethal:this.checked})"/> Lethal</label>
           </div>
         </section>
 
@@ -1508,16 +1974,12 @@ var StandeeLab = (() => {
   }
 
   function bindInspectorDragging() {
-    if (inspectorDragCleanup) {
-      inspectorDragCleanup();
-      inspectorDragCleanup = null;
-    }
+    if (inspectorDragCleanup) { inspectorDragCleanup(); inspectorDragCleanup = null; }
     if (typeof document === 'undefined') return;
     const canvas = document.getElementById('slInspCanvas');
     if (!canvas) return;
 
-    let dragTarget = null; // { kind: 'socket'|'guide', name }
-
+    let dragTarget = null;
     const onDown = (ev) => {
       const sockEl = ev.target && ev.target.closest ? ev.target.closest('[data-sl-socket]') : null;
       const guideEl = ev.target && ev.target.closest ? ev.target.closest('[data-sl-guide]') : null;
@@ -1529,7 +1991,6 @@ var StandeeLab = (() => {
         ev.preventDefault();
       }
     };
-
     const onMove = (ev) => {
       if (!dragTarget) return;
       const rect = canvas.getBoundingClientRect();
@@ -1538,13 +1999,9 @@ var StandeeLab = (() => {
       const ry = clamp01((ev.clientY - rect.top) / rect.height);
       const normX = state.inspMirrored ? (1 - rx) : rx;
       if (dragTarget.kind === 'socket') {
-        const h = 1 - ry;
-        updateDraftSocket(state.inspChar, state.inspFrameKey, dragTarget.name, normX, h);
+        updateDraftSocket(state.inspChar, state.inspFrameKey, dragTarget.name, normX, 1 - ry);
         const handle = canvas.querySelector(`[data-sl-socket="${dragTarget.name}"]`);
-        if (handle) {
-          handle.style.left = `${(rx * 100).toFixed(2)}%`;
-          handle.style.top = `${(ry * 100).toFixed(2)}%`;
-        }
+        if (handle) { handle.style.left = `${(rx * 100).toFixed(2)}%`; handle.style.top = `${(ry * 100).toFixed(2)}%`; }
       } else if (dragTarget.kind === 'guide') {
         if (dragTarget.name === 'anchorXRatio') {
           updateDraftCalibration(state.inspChar, state.inspFrameKey, 'anchorXRatio', normX);
@@ -1557,13 +2014,7 @@ var StandeeLab = (() => {
         }
       }
     };
-
-    const onUp = () => {
-      if (!dragTarget) return;
-      dragTarget = null;
-      renderModal();
-    };
-
+    const onUp = () => { if (!dragTarget) return; dragTarget = null; renderModal(); };
     canvas.addEventListener('pointerdown', onDown);
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
@@ -1580,7 +2031,7 @@ var StandeeLab = (() => {
         <header class="sl-header">
           <div class="sl-title-group">
             <h2 class="sl-title" id="slModalTitle">Standee Lab</h2>
-            <span class="sl-subtitle">Live StandeeStage choreography sandbox &amp; Action Frame / Socket calibrator</span>
+            <span class="sl-subtitle">All ${Object.keys(getStandeesMap()).length} Standee fighters · Headless Rules Oracle · Move Catalog &amp; Socket Calibrator</span>
           </div>
           <div class="sl-seg">
             <button type="button" class="sl-seg-btn${state.activeTab === 'sandbox' ? ' active' : ''}" onclick="StandeeLab.setActiveTab('sandbox')">Choreography Sandbox</button>
@@ -1620,18 +2071,10 @@ var StandeeLab = (() => {
     if (!state.isOpen) return;
     const tag = ev.target && ev.target.tagName ? ev.target.tagName.toLowerCase() : '';
     const inInput = tag === 'input' || tag === 'select' || tag === 'textarea';
-    if (ev.key === 'Escape') {
-      close();
-      return;
-    }
+    if (ev.key === 'Escape') { close(); return; }
     if (inInput || state.activeTab !== 'sandbox') return;
-    if (ev.code === 'Space') {
-      ev.preventDefault();
-      runAction();
-    } else if (ev.key === '.') {
-      ev.preventDefault();
-      stepFrame(16.7);
-    }
+    if (ev.code === 'Space') { ev.preventDefault(); runAction(); }
+    else if (ev.key === '.') { ev.preventDefault(); stepFrame(16.7); }
   }
 
   function open(opts) {
@@ -1640,9 +2083,7 @@ var StandeeLab = (() => {
     logStartMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
     renderModal();
     subscribeEvents();
-    if (state.activeTab === 'sandbox') {
-      attachStageToLab();
-    }
+    if (state.activeTab === 'sandbox') attachStageToLab();
     if (typeof document !== 'undefined' && !keyListenerBound) {
       document.addEventListener('keydown', onKeyDown);
       keyListenerBound = true;
@@ -1656,10 +2097,7 @@ var StandeeLab = (() => {
     if (!state.isOpen) return;
     state.isOpen = false;
     unsubscribeEvents();
-    if (telemetryTimer) {
-      clearInterval(telemetryTimer);
-      telemetryTimer = null;
-    }
+    if (telemetryTimer) { clearInterval(telemetryTimer); telemetryTimer = null; }
     detachStageFromLab();
     renderModal();
     if (typeof StandeeStage !== 'undefined' && StandeeStage.syncAfterRender) {
@@ -1670,13 +2108,16 @@ var StandeeLab = (() => {
   return {
     state,
     QA_PRESETS,
+    CONTINUOUS_BOOST_OPTIONS,
     open,
     close,
     isOpen: () => state.isOpen,
     setActiveTab,
+    setRosterFilter,
     setFighter,
     setSpace,
     swapSides,
+    toggleBoostAura,
     setPatch,
     applyPreset,
     runAction,
@@ -1690,8 +2131,18 @@ var StandeeLab = (() => {
     toggleMuted,
     clearLog,
     getFighterChoices,
+    getRosterCounts,
     getCardsForFighter,
-    buildSyntheticStrikeInfo,
+    getMoveCatalog,
+    buildShowcaseQueue,
+    computeAutoRangePos,
+    playCatalogItem,
+    playCatalogItemById,
+    startShowcase,
+    stopShowcase,
+    skipShowcaseNext,
+    resolveStrikeViaEngine,
+    buildSyntheticStrikeInfo: resolveStrikeViaEngine,
     getFrameList,
     getFrameDraft,
     updateDraftSocket,

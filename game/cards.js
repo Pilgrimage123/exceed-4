@@ -13824,12 +13824,12 @@ const CHARACTERS = {
     attackStatMods(player, card) {
       if (!player || !player.exceeded || !card || card.alwaysMiss) return {};
       if (card.type !== 'special' && card.type !== 'ultra') return {};
-      if (!Array.isArray(player.boostsInPlay) || player.boostsInPlay.length === 0) return {};
+      if (!Array.isArray(player.boostsInPlay) || !player.boostsInPlay.some(b => b && (!b.ownerId || b.ownerId === player.id))) return {};
       return { pow: 1, spd: 1 };
     },
     *onStrikeCleanup(engine, player, _opponent, ctx = {}) {
       if (!player || player.life <= 0 || engine.gameOver) return;
-      if (!ctx.wasStunned && Array.isArray(player.boostsInPlay) && player.boostsInPlay.length > 0) {
+      if (!ctx.wasStunned && Array.isArray(player.boostsInPlay) && player.boostsInPlay.some(b => b && (!b.ownerId || b.ownerId === player.id))) {
         engine.addTopDeckToGauge(player, 'Dragon Kindle');
       }
     },

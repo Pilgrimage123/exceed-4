@@ -7,13 +7,17 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
 import {
+  NEUTRAL_LEAF_COMPONENT_NAMES,
   NEUTRAL_LEAF_FEATURE_DIM,
+  NEUTRAL_LEAF_PRIORS,
+  POST_STRIKE_COMPONENT_NAMES,
   POST_STRIKE_FEATURE_DIM,
-  evaluateAntisymmetricHead,
-  extractNeutralLeafSideFeatures,
-  extractPostStrikeSideFeatures,
+  POST_STRIKE_PRIORS,
+  evaluateScalarHead,
   getCalibratedWeights,
   hasTrainedWeights,
+  reloadCalibratedWeights,
+  setCalibratedWeightsForSession,
 } from '../src/ai/calibration/index.ts';
 import {
   buildCardPoolFromRawData,
@@ -22,10 +26,14 @@ import {
 import {
   StrikeTranspositionCache,
   evaluatePostStrikeState,
+  extractPostStrikeSideComponents,
   solveStrike,
 } from '../src/ai/layer2/index.ts';
 import type { Layer2EngineInstance } from '../src/ai/layer2/types.ts';
-import { evaluateNeutralState } from '../src/ai/layer3/index.ts';
+import {
+  evaluateNeutralState,
+  extractNeutralLeafSideComponents,
+} from '../src/ai/layer3/index.ts';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -94,7 +102,7 @@ function makeEngine(p1Key: string, p2Key: string, seed = 42): {
   return { ctx, engine, globals };
 }
 
-test('Milestone 4 Weights Artifact: < 10 KB JSON, valid untrained bootstrap schema until on-policy recalibration', () => {
+test('ADR-0027 Weights Artifact: < 10 KB scalar-v2 JSON, valid untrained bootstrap schema', () => {
   const weightsPath = path.join(rootDir, 'src', 'ai', 'calibration', 'weights.json');
   assert.ok(fs.existsSync(weightsPath), 'src/ai/calibration/weights.json must exist');
   const raw = fs.readFileSync(weightsPath, 'utf8');
@@ -102,15 +110,116 @@ test('Milestone 4 Weights Artifact: < 10 KB JSON, valid untrained bootstrap sche
   assert.ok(bytes < 10240, `weights.json must be < 10 KB, got ${bytes} bytes`);
 
   const weights = getCalibratedWeights();
-  assert.equal(weights.version, 1);
+  assert.equal(weights.version, 2);
   assert.equal(weights.selfPlayGames, 0);
+  assert.equal(weights.phiPost.schema, 'scalar-v2');
+  assert.equal(weights.vLeaf.schema, 'scalar-v2');
   assert.equal(hasTrainedWeights(weights.phiPost), false);
   assert.equal(hasTrainedWeights(weights.vLeaf), false);
-  assert.equal(weights.phiPost.inputDim, POST_STRIKE_FEATURE_DIM);
-  assert.equal(weights.vLeaf.inputDim, NEUTRAL_LEAF_FEATURE_DIM);
+  assert.equal(weights.phiPost.names.length, POST_STRIKE_FEATURE_DIM);
+  assert.equal(weights.phiPost.weights.length, POST_STRIKE_FEATURE_DIM);
+  assert.equal(weights.vLeaf.names.length, NEUTRAL_LEAF_FEATURE_DIM);
+  assert.equal(weights.vLeaf.weights.length, NEUTRAL_LEAF_FEATURE_DIM);
+  assert.deepEqual(weights.phiPost.weights, [...POST_STRIKE_PRIORS]);
+  assert.deepEqual(weights.vLeaf.weights, [...NEUTRAL_LEAF_PRIORS]);
 });
 
-test('Milestone 4 Two-Head Non-Circular Evaluators: strict IEEE-754 antisymmetry, A/B toggle, and <2us Phi_post / <5us V_leaf speed', () => {
+test('ADR-0027 Single-Backbone Parity: trained priors match analytic baseline to < 1e-12 including oppUnseenSummary and vStrikeStar fusion', () => {
+  const { ctx, engine } = makeEngine('sol', 'ky', 9091);
+  const p1 = engine.P('p1');
+  const p2 = engine.P('p2');
+  p1.pos = 3;
+  p2.pos = 5;
+  p1.life = 19;
+  p2.life = 14;
+  p1.exceeded = true;
+  p2.reshuffleUsed = true;
+
+  const baseWeights = getCalibratedWeights();
+  const oppSummary = {
+    expectedPerCardQuality: 0.62,
+    expectedRangeFit: 0.45,
+    expectedExPairs: 0.75,
+  };
+
+  const anaPhiNoSum = evaluatePostStrikeState(engine, 'p1', 'p1', ctx.CHARACTERS, undefined, {
+    useAnalyticBaseline: true,
+  });
+  const anaPhiWithSum = evaluatePostStrikeState(engine, 'p1', 'p1', ctx.CHARACTERS, undefined, {
+    useAnalyticBaseline: true,
+    oppUnseenSummary: oppSummary,
+  });
+  const anaLeaf = evaluateNeutralState(engine, 'p1', ctx.CHARACTERS, { useAnalyticBaseline: true });
+
+  try {
+    setCalibratedWeightsForSession({
+      ...baseWeights,
+      phiPost: {
+        schema: 'scalar-v2',
+        names: [...POST_STRIKE_COMPONENT_NAMES],
+        weights: [...POST_STRIKE_PRIORS],
+        priors: [...POST_STRIKE_PRIORS],
+        logisticScale: 1.0,
+        trained: true,
+      },
+      vLeaf: {
+        schema: 'scalar-v2',
+        names: [...NEUTRAL_LEAF_COMPONENT_NAMES],
+        weights: [...NEUTRAL_LEAF_PRIORS],
+        priors: [...NEUTRAL_LEAF_PRIORS],
+        logisticScale: 1.0,
+        trained: true,
+      },
+    });
+
+    const calPhiNoSum = evaluatePostStrikeState(engine, 'p1', 'p1', ctx.CHARACTERS);
+    const calPhiWithSum = evaluatePostStrikeState(engine, 'p1', 'p1', ctx.CHARACTERS, undefined, {
+      oppUnseenSummary: oppSummary,
+    });
+    const calLeaf = evaluateNeutralState(engine, 'p1', ctx.CHARACTERS, { vStrikeStar: 0.42 });
+
+    assert.ok(
+      Math.abs(calPhiNoSum - anaPhiNoSum) < 1e-12,
+      `Phi_post scalar prior parity failed: ${calPhiNoSum} vs ${anaPhiNoSum}`,
+    );
+    assert.ok(
+      Math.abs(calPhiWithSum - anaPhiWithSum) < 1e-12,
+      `Phi_post oppUnseenSummary parity failed: ${calPhiWithSum} vs ${anaPhiWithSum}`,
+    );
+    assert.ok(
+      Math.abs(calPhiWithSum - calPhiNoSum) > 1e-6,
+      'oppUnseenSummary must affect calibrated Phi_post (no silent drop!)',
+    );
+    assert.ok(
+      Math.abs(calLeaf - anaLeaf) < 1e-12,
+      `V_leaf scalar prior parity failed: ${calLeaf} vs ${anaLeaf}`,
+    );
+
+    // Enabling positive wVStrikeStar must make V_leaf strictly responsive to vStrikeStar
+    const vLeafWithStrike = [...NEUTRAL_LEAF_PRIORS];
+    vLeafWithStrike[17] = 2.5;
+    setCalibratedWeightsForSession({
+      ...baseWeights,
+      vLeaf: {
+        schema: 'scalar-v2',
+        names: [...NEUTRAL_LEAF_COMPONENT_NAMES],
+        weights: vLeafWithStrike,
+        priors: [...NEUTRAL_LEAF_PRIORS],
+        logisticScale: 1.0,
+        trained: true,
+      },
+    });
+    const leafNeg = evaluateNeutralState(engine, 'p1', ctx.CHARACTERS, { vStrikeStar: -0.6 });
+    const leafPos = evaluateNeutralState(engine, 'p1', ctx.CHARACTERS, { vStrikeStar: 0.6 });
+    const leafPosMirror = evaluateNeutralState(engine, 'p2', ctx.CHARACTERS, { vStrikeStar: -0.6 });
+    assert.ok(leafPos > leafNeg, `V_leaf must strictly increase with vStrikeStar: ${leafPos} vs ${leafNeg}`);
+    assert.ok(Math.abs(leafPos + leafPosMirror) < 1e-12, `V_leaf must stay antisymmetric: ${leafPos} vs ${leafPosMirror}`);
+  } finally {
+    reloadCalibratedWeights();
+  }
+});
+
+test('ADR-0027 Two-Head Evaluators: strict IEEE-754 antisymmetry, A/B toggle, and <2us Phi_post / <5us V_leaf speed', () => {
   const { ctx, engine, globals } = makeEngine('sol', 'ky', 9091);
   const p1 = engine.P('p1');
   const p2 = engine.P('p2');
@@ -121,27 +230,15 @@ test('Milestone 4 Two-Head Non-Circular Evaluators: strict IEEE-754 antisymmetry
   p1.exceeded = true;
   p2.reshuffleUsed = true;
 
-  // Strict IEEE-754 antisymmetry for calibrated Phi_post
   const phiP1 = evaluatePostStrikeState(engine, 'p1', 'p1', ctx.CHARACTERS);
   const phiP2 = evaluatePostStrikeState(engine, 'p2', 'p1', ctx.CHARACTERS);
   assert.ok(Number.isFinite(phiP1) && Number.isFinite(phiP2));
   assert.ok(Math.abs(phiP1 + phiP2) < 1e-12, `Phi_post must be antisymmetric: ${phiP1} vs ${phiP2}`);
 
-  // Strict IEEE-754 antisymmetry for calibrated V_leaf (including nonzero V*_Strike)
   const leafP1 = evaluateNeutralState(engine, 'p1', ctx.CHARACTERS, { vStrikeStar: 0.42 });
   const leafP2 = evaluateNeutralState(engine, 'p2', ctx.CHARACTERS, { vStrikeStar: -0.42 });
   assert.ok(leafP1 >= -1 && leafP1 <= 1);
   assert.ok(Math.abs(leafP1 + leafP2) < 1e-12, `V_leaf must be antisymmetric: ${leafP1} vs ${leafP2}`);
-
-  // Positive monotonicity with Layer 2 V*_Strike equilibrium input when calibrated head is active
-  const leafNegStrike = evaluateNeutralState(engine, 'p1', ctx.CHARACTERS, { vStrikeStar: -0.6 });
-  const leafPosStrike = evaluateNeutralState(engine, 'p1', ctx.CHARACTERS, { vStrikeStar: 0.6 });
-  assert.ok(leafPosStrike >= leafNegStrike, `V_leaf must be non-decreasing with V*_Strike: ${leafPosStrike} vs ${leafNegStrike}`);
-
-  // Clean A/B toggle (`useAnalyticBaseline: true`) remains callable & segregated
-  const anaPhiP1 = evaluatePostStrikeState(engine, 'p1', 'p1', ctx.CHARACTERS, undefined, { useAnalyticBaseline: true });
-  const anaLeafP1 = evaluateNeutralState(engine, 'p1', ctx.CHARACTERS, { useAnalyticBaseline: true });
-  assert.ok(Number.isFinite(anaPhiP1) && Number.isFinite(anaLeafP1));
 
   const cache = new StrikeTranspositionCache();
   const infoSet = engine.getInformationSet('p1');
@@ -173,12 +270,12 @@ test('Milestone 4 Two-Head Non-Circular Evaluators: strict IEEE-754 antisymmetry
   for (let i = 0; i < 10000; i++) {
     evaluatePostStrikeState(engine, 'p1', 'p1', ctx.CHARACTERS);
     evaluateNeutralState(engine, 'p1', ctx.CHARACTERS, { vStrikeStar: 0.2 });
-    const b1 = extractPostStrikeSideFeatures(engine, p1, p2, 'p1', ctx.CHARACTERS, postBuf, 0);
-    const b2 = extractPostStrikeSideFeatures(engine, p2, p1, 'p1', ctx.CHARACTERS, postBuf, POST_STRIKE_FEATURE_DIM);
-    evaluateAntisymmetricHead(postBuf, weights.phiPost, false, b1 - b2);
-    const l1 = extractNeutralLeafSideFeatures(engine, p1, p2, 0.2, ctx.CHARACTERS, leafBuf, 0);
-    const l2 = extractNeutralLeafSideFeatures(engine, p2, p1, -0.2, ctx.CHARACTERS, leafBuf, NEUTRAL_LEAF_FEATURE_DIM);
-    evaluateAntisymmetricHead(leafBuf, weights.vLeaf, true, (l1 - l2) / 16.0);
+    extractPostStrikeSideComponents(engine, p1, p2, 'p1', ctx.CHARACTERS, postBuf, 0);
+    extractPostStrikeSideComponents(engine, p2, p1, 'p1', ctx.CHARACTERS, postBuf, POST_STRIKE_FEATURE_DIM);
+    evaluateScalarHead(postBuf, weights.phiPost, false, 1.0);
+    extractNeutralLeafSideComponents(engine, p1, p2, 0.2, ctx.CHARACTERS, leafBuf, 0);
+    extractNeutralLeafSideComponents(engine, p2, p1, -0.2, ctx.CHARACTERS, leafBuf, NEUTRAL_LEAF_FEATURE_DIM);
+    evaluateScalarHead(leafBuf, weights.vLeaf, true, 16.0);
   }
 
   const N = 5000;
@@ -196,8 +293,45 @@ test('Milestone 4 Two-Head Non-Circular Evaluators: strict IEEE-754 antisymmetry
   const leafUs = ((performance.now() - tLeaf0) * 1000) / N;
 
   assert.ok(Number.isFinite(sink));
-  assert.ok(postUs < 3.0, `Calibrated Phi_post exceeded 3 us budget: ${postUs.toFixed(3)} us/call`);
-  assert.ok(leafUs < 8.0, `Calibrated V_leaf exceeded 8 us budget: ${leafUs.toFixed(3)} us/call`);
+  assert.ok(postUs < 3.0, `Phi_post exceeded 3 us budget: ${postUs.toFixed(3)} us/call`);
+  assert.ok(leafUs < 8.0, `V_leaf exceeded 8 us budget: ${leafUs.toFixed(3)} us/call`);
+});
+
+test('ADR-0027 trainScalarHead: enforces sign-preserving bounds and improves log-loss on synthetic data', async () => {
+  const { trainScalarHead, NEUTRAL_LEAF_BOUNDS } = await import('../scripts/train-texel.mjs');
+  const samples = [];
+  for (let i = 0; i < 120; i++) {
+    const x = new Float64Array(NEUTRAL_LEAF_FEATURE_DIM * 2);
+    const vStrike = (i % 2 === 0 ? 0.8 : -0.8);
+    // Deliberately make gauge negatively correlated (confounder) while vStrike strongly predicts outcome
+    x[13] = i % 2 === 0 ? 0 : 4;
+    x[NEUTRAL_LEAF_FEATURE_DIM + 13] = i % 2 === 0 ? 4 : 0;
+    x[17] = vStrike;
+    x[NEUTRAL_LEAF_FEATURE_DIM + 17] = -vStrike;
+    samples.push({ g: i, b: 0, y: i % 2 === 0 ? 1 : 0, x });
+  }
+  const trained = trainScalarHead(samples.slice(0, 96), samples.slice(96), {
+    names: NEUTRAL_LEAF_COMPONENT_NAMES,
+    priors: NEUTRAL_LEAF_PRIORS,
+    bounds: NEUTRAL_LEAF_BOUNDS,
+    scaleDiv: 16.0,
+    initK: 1.0,
+    minK: 0.2,
+    maxK: 8.0,
+    priorLambda: 0.005,
+    epochs: 40,
+    lr: 0.08,
+    storeLogisticAsHalfK: true,
+    seed: 123,
+  });
+  assert.ok(trained.metrics.logLoss < 0.65, `Expected log-loss drop, got ${trained.metrics.logLoss}`);
+  assert.ok(trained.weights[17] > 0, `Expected positive vStrikeStar weight, got ${trained.weights[17]}`);
+  for (let d = 0; d < trained.weights.length; d++) {
+    assert.ok(
+      trained.weights[d] >= NEUTRAL_LEAF_BOUNDS[d].min && trained.weights[d] <= NEUTRAL_LEAF_BOUNDS[d].max,
+      `Weight ${trained.names[d]}=${trained.weights[d]} violated bounds [${NEUTRAL_LEAF_BOUNDS[d].min}, ${NEUTRAL_LEAF_BOUNDS[d].max}]`,
+    );
+  }
 });
 
 test('Milestone 4 Engine & Belief Regressions: Axl One Vision miss cleanup and Happy Chaos Deus Ex Machina vanish preserve exact card conservation', () => {
@@ -308,15 +442,16 @@ test('Milestone 4 Engine & Belief Regressions: Axl One Vision miss cleanup and H
   );
 });
 
-test('Milestone 4 Self-Play + Texel Pipeline & Inline Blob Worker Calibration Readiness', async () => {
+test('ADR-0027 Self-Play + Scalar Texel Pipeline & Inline Blob Worker Calibration Readiness', async () => {
   const { generateSelfPlayDataset } = await import('../scripts/selfplay-generate.mjs');
   const { calibrateFromNdjson } = await import('../scripts/train-texel.mjs');
 
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'exceed-m4-test-'));
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'exceed-scalar-texel-test-'));
   try {
     const sp = await generateSelfPlayDataset({
       games: 4,
       workers: 2,
+      pool: 'gauntlet',
       baseSeed: 7777,
       rollouts: 4,
       rootStrikeSamples: 6,
@@ -324,6 +459,8 @@ test('Milestone 4 Self-Play + Texel Pipeline & Inline Blob Worker Calibration Re
       outDir: tmpDir,
     });
     assert.equal(sp.totalGames, 4);
+    assert.equal(sp.pool, 'gauntlet');
+    assert.equal(sp.rosterSize, 14);
     assert.equal(sp.illegalFallbacks, 0);
     assert.ok(sp.postCount >= 4, `Expected >= 4 post tuples, got ${sp.postCount}`);
     assert.ok(sp.leafCount >= 2, `Expected >= 2 leaf tuples, got ${sp.leafCount}`);
@@ -333,10 +470,15 @@ test('Milestone 4 Self-Play + Texel Pipeline & Inline Blob Worker Calibration Re
       postPath: sp.outPostPath,
       leafPath: sp.outLeafPath,
       outWeightsPath: outWeights,
-      epochs: 4,
+      epochs: 6,
     });
     assert.ok(trained.bytes < 10240, 'Trained JSON must stay under 10 KB');
     assert.ok(fs.existsSync(outWeights));
+    assert.equal(trained.artifact.version, 2);
+    assert.equal(trained.artifact.phiPost.schema, 'scalar-v2');
+    assert.equal(trained.artifact.vLeaf.schema, 'scalar-v2');
+    assert.equal(trained.artifact.phiPost.trained, true);
+    assert.equal(trained.artifact.vLeaf.trained, true);
     assert.equal(trained.artifact.selfPlayGames, 4);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });

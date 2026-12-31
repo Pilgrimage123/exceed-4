@@ -176,6 +176,10 @@ _Avoid_: Roman cancel, free action
 Keeping a Continuous Boost in play past normal end-of-Strike cleanup (free, conditional, or paid depending on card text).
 _Avoid_: Keep boost, hold boost
 
+**Hostile Boost**:
+A Continuous Boost placed into the opponent's play area while still owned by its caster, returning to its caster's discard on cleanup and never counting as the recipient's own Continuous Boost for boost-gated abilities.
+_Avoid_: Enemy debuff slot, attached curse
+
 **Seal**:
 Removing a card from play into the sealed zone for the remainder of the match so it does not go to Discard or Gauge and cannot return on Reshuffle.
 _Avoid_: Exile, banish, burn
@@ -299,3 +303,7 @@ _Avoid_: Puppet slot, hazard tile
 **Public Threat Profile**:
 A **Range**-indexed model of an opponent's reachable threats and deadzones derived strictly from the **Information Set** (remaining unseen card pool, affordable **Ultras**, active continuous boosts, and passive range modifiers).
 _Avoid_: Threat band, danger zone, enemy range
+
+**Texel Calibration**:
+Empirical tuning of the **Modern Planner**'s scalar evaluation weights and win-probability scale against on-policy self-play outcomes using regularized logistic log-loss, preserving causal signs and a single evaluator backbone.
+_Avoid_: MLP tuning, weight hacking, neural eval

@@ -1,8 +1,9 @@
 /**
- * Exceed Fighting System — Milestone 4: Fast Antisymmetric Tiny-MLP Inference & Weights Loader
+ * Exceed Fighting System — Direct Scalar Texel Calibration Model & Loader (ADR-0027)
  *
- * Evaluates a Residual Tiny-MLP head symmetrically across (p1, p2) in < 1.5 microseconds:
- *   Phi(p1, p2) = outputScale * (single(x_p1) - single(x_p2))
+ * Evaluates named scalar component vectors directly from the single live analytic
+ * evaluators in `< 1 us`:
+ *   Phi(p1, p2) = (logisticScale * (dot(w, x_p1) - dot(w, x_p2))) / scaleDivisor
  * guaranteeing exact IEEE-754 zero-sum antisymmetry: eval(p1, p2) === -eval(p2, p1).
  *
  * Weight loading works identically in:
@@ -10,12 +11,185 @@
  *   2. Direct Node.js / tsx ESM tests & training tools (reading checked-in `src/ai/calibration/weights.json`)
  */
 
-import type { CalibratedWeightsArtifact, ResidualMlpHead } from './types.ts';
+import type { CalibratedWeightsArtifact, ScalarTexelHead, ScalarWeightBound } from './types.ts';
+
+export const POST_STRIKE_FEATURE_DIM = 17;
+export const NEUTRAL_LEAF_FEATURE_DIM = 18;
+
+export const POST_STRIKE_COMPONENT_NAMES: readonly string[] = Object.freeze([
+  'life',
+  'logSurv',
+  'handUtil',
+  'handQuality',
+  'deckLen',
+  'gauge',
+  'livePairs',
+  'exceedReadiness',
+  'liveUltraBonus',
+  'deckDanger',
+  'center',
+  'corner',
+  'rangeFit',
+  'advantage',
+  'boostSum',
+  'exceededState',
+  'kitAndHazards',
+]);
+
+export const POST_STRIKE_PRIORS: readonly number[] = Object.freeze([
+  1.0,  // life
+  4.5,  // logSurv
+  1.0,  // handUtil
+  0.24, // handQuality
+  0.3,  // deckLen
+  0.55, // gauge
+  0.45, // livePairs
+  0.85, // exceedReadiness
+  1.0,  // liveUltraBonus
+  2.5,  // deckDanger (component is <= 0)
+  0.6,  // center
+  0.9,  // corner (component is signed by prefersEdge)
+  0.8,  // rangeFit
+  1.4,  // advantage
+  1.0,  // boostSum
+  2.2,  // exceededState (component carries exceedSign * odScale)
+  1.0,  // kitAndHazards
+]);
+
+export const POST_STRIKE_BOUNDS: readonly ScalarWeightBound[] = Object.freeze([
+  { min: 0.25, max: 3.0 },  // life
+  { min: 0.0, max: 12.0 },  // logSurv
+  { min: 0.0, max: 3.0 },   // handUtil
+  { min: 0.0, max: 1.5 },   // handQuality
+  { min: 0.2, max: 1.2 },   // deckLen
+  { min: 0.0, max: 2.5 },   // gauge
+  { min: 0.0, max: 2.0 },   // livePairs
+  { min: 0.0, max: 3.0 },   // exceedReadiness
+  { min: 0.0, max: 3.0 },   // liveUltraBonus
+  { min: 0.0, max: 8.0 },   // deckDanger
+  { min: 0.0, max: 2.5 },   // center
+  { min: 0.0, max: 3.0 },   // corner
+  { min: 0.0, max: 3.0 },   // rangeFit
+  { min: 0.0, max: 4.5 },   // advantage
+  { min: 0.0, max: 3.0 },   // boostSum
+  { min: 0.0, max: 6.0 },   // exceededState
+  { min: 0.0, max: 3.0 },   // kitAndHazards
+]);
+
+export const NEUTRAL_LEAF_COMPONENT_NAMES: readonly string[] = Object.freeze([
+  'life',
+  'logSurv',
+  'lethalThreat',
+  'handVal',
+  'deckFatigue',
+  'deckClock',
+  'exPairs',
+  'center',
+  'corner',
+  'rangeFit',
+  'posExtras',
+  'initiative',
+  'boostTerm',
+  'gaugeRaw',
+  'gaugeReadinessAndUltra',
+  'exceedTerm',
+  'kitActionsAndTokens',
+  'vStrikeStar',
+]);
+
+export const NEUTRAL_LEAF_PRIORS: readonly number[] = Object.freeze([
+  1.0,  // life
+  4.5,  // logSurv
+  1.0,  // lethalThreat (component is <= 0)
+  1.0,  // handVal
+  14.0, // deckFatigue (component is <= 0)
+  0.22, // deckClock
+  1.0,  // exPairs
+  0.65, // center
+  1.0,  // corner
+  0.9,  // rangeFit
+  1.0,  // posExtras
+  1.0,  // initiative
+  1.0,  // boostTerm
+  0.55, // gaugeRaw
+  1.0,  // gaugeReadinessAndUltra
+  1.0,  // exceedTerm
+  1.0,  // kitActionsAndTokens
+  0.0,  // vStrikeStar
+]);
+
+export const NEUTRAL_LEAF_BOUNDS: readonly ScalarWeightBound[] = Object.freeze([
+  { min: 0.25, max: 3.0 },  // life
+  { min: 0.0, max: 12.0 },  // logSurv
+  { min: 0.0, max: 3.0 },   // lethalThreat
+  { min: 0.0, max: 3.0 },   // handVal
+  { min: 0.0, max: 40.0 },  // deckFatigue
+  { min: 0.0, max: 1.5 },   // deckClock
+  { min: 0.0, max: 3.0 },   // exPairs
+  { min: 0.0, max: 2.5 },   // center
+  { min: 0.0, max: 3.0 },   // corner
+  { min: 0.0, max: 3.0 },   // rangeFit
+  { min: 0.0, max: 3.0 },   // posExtras
+  { min: 0.0, max: 3.0 },   // initiative
+  { min: 0.0, max: 3.0 },   // boostTerm
+  { min: 0.0, max: 2.5 },   // gaugeRaw
+  { min: 0.0, max: 3.0 },   // gaugeReadinessAndUltra
+  { min: 0.0, max: 3.0 },   // exceedTerm
+  { min: 0.0, max: 3.0 },   // kitActionsAndTokens
+  { min: 0.0, max: 12.0 },  // vStrikeStar
+]);
+
+function makeBootstrapArtifact(trainedAt = 'fallback-empty'): CalibratedWeightsArtifact {
+  return {
+    version: 2,
+    trainedAt,
+    selfPlayGames: 0,
+    postStrikeSamples: 0,
+    neutralLeafSamples: 0,
+    validationMetrics: {
+      postStrikeLogLoss: 0.6931,
+      postStrikeBaselineLogLoss: 0.6931,
+      neutralLeafLogLoss: 0.6931,
+      neutralLeafBaselineLogLoss: 0.6931,
+    },
+    phiPost: {
+      schema: 'scalar-v2',
+      names: [...POST_STRIKE_COMPONENT_NAMES],
+      weights: [...POST_STRIKE_PRIORS],
+      priors: [...POST_STRIKE_PRIORS],
+      logisticScale: 1.0,
+      trained: false,
+    },
+    vLeaf: {
+      schema: 'scalar-v2',
+      names: [...NEUTRAL_LEAF_COMPONENT_NAMES],
+      weights: [...NEUTRAL_LEAF_PRIORS],
+      priors: [...NEUTRAL_LEAF_PRIORS],
+      logisticScale: 1.0,
+      trained: false,
+    },
+  };
+}
+
+function isValidScalarArtifact(x: any): x is CalibratedWeightsArtifact {
+  return !!(
+    x &&
+    x.version === 2 &&
+    x.phiPost &&
+    x.phiPost.schema === 'scalar-v2' &&
+    Array.isArray(x.phiPost.weights) &&
+    x.phiPost.weights.length === POST_STRIKE_FEATURE_DIM &&
+    x.vLeaf &&
+    x.vLeaf.schema === 'scalar-v2' &&
+    Array.isArray(x.vLeaf.weights) &&
+    x.vLeaf.weights.length === NEUTRAL_LEAF_FEATURE_DIM
+  );
+}
 
 function loadCheckedInWeights(): CalibratedWeightsArtifact {
   const g = globalThis as Record<string, any>;
-  if (g.__EXCEED_CALIBRATED_WEIGHTS__ && g.__EXCEED_CALIBRATED_WEIGHTS__.phiPost && g.__EXCEED_CALIBRATED_WEIGHTS__.vLeaf) {
-    return g.__EXCEED_CALIBRATED_WEIGHTS__ as CalibratedWeightsArtifact;
+  if (isValidScalarArtifact(g.__EXCEED_CALIBRATED_WEIGHTS__)) {
+    return g.__EXCEED_CALIBRATED_WEIGHTS__;
   }
 
   // Node.js 22+ native synchronous read from `src/ai/calibration/weights.json` without static node:* import
@@ -27,9 +201,11 @@ function loadCheckedInWeights(): CalibratedWeightsArtifact {
       if (fsMod && pathMod && typeof proc.cwd === 'function') {
         const jsonPath = pathMod.resolve(proc.cwd(), 'src/ai/calibration/weights.json');
         if (fsMod.existsSync(jsonPath)) {
-          const parsed = JSON.parse(fsMod.readFileSync(jsonPath, 'utf8')) as CalibratedWeightsArtifact;
-          g.__EXCEED_CALIBRATED_WEIGHTS__ = parsed;
-          return parsed;
+          const parsed = JSON.parse(fsMod.readFileSync(jsonPath, 'utf8'));
+          if (isValidScalarArtifact(parsed)) {
+            g.__EXCEED_CALIBRATED_WEIGHTS__ = parsed;
+            return parsed;
+          }
         }
       }
     }
@@ -37,39 +213,7 @@ function loadCheckedInWeights(): CalibratedWeightsArtifact {
     // Fall through to safe neutral bootstrap weights
   }
 
-  return {
-    version: 1,
-    trainedAt: 'fallback-empty',
-    selfPlayGames: 0,
-    postStrikeSamples: 0,
-    neutralLeafSamples: 0,
-    validationMetrics: {
-      postStrikeLogLoss: 0.6931,
-      postStrikeBaselineLogLoss: 0.6931,
-      neutralLeafLogLoss: 0.6931,
-      neutralLeafBaselineLogLoss: 0.6931,
-    },
-    phiPost: {
-      inputDim: 16,
-      hiddenDim: 0,
-      outputScale: 14.0,
-      logisticScale: 1.0,
-      wLin: new Array(16).fill(0),
-      wHidden: [],
-      bHidden: [],
-      wOut: [],
-    },
-    vLeaf: {
-      inputDim: 18,
-      hiddenDim: 0,
-      outputScale: 1.0,
-      logisticScale: 1.0,
-      wLin: new Array(18).fill(0),
-      wHidden: [],
-      bHidden: [],
-      wOut: [],
-    },
-  };
+  return makeBootstrapArtifact('fallback-empty');
 }
 
 let activeWeights: CalibratedWeightsArtifact = loadCheckedInWeights();
@@ -89,28 +233,20 @@ export function reloadCalibratedWeights(): CalibratedWeightsArtifact {
   return activeWeights;
 }
 
-interface CompiledHead {
-  readonly D: number;
-  readonly anchorWeight: number;
-  readonly outputScale: number;
+interface CompiledScalarHead {
+  readonly dim: number;
+  readonly weights: Float64Array;
+  readonly logisticScale: number;
   readonly trained: boolean;
-  readonly linIdx: Int32Array;
-  readonly linVal: Float64Array;
-  readonly hCount: number;
-  readonly bHidden: Float64Array;
-  readonly wOut: Float64Array;
-  readonly rowOffsets: Int32Array;
-  readonly colIdx: Int32Array;
-  readonly colVal: Float64Array;
 }
 
-const COMPILED_HEAD_CACHE = new WeakMap<ResidualMlpHead, CompiledHead>();
-let fastHead0: ResidualMlpHead | null = null;
-let fastCompiled0: CompiledHead | null = null;
-let fastHead1: ResidualMlpHead | null = null;
-let fastCompiled1: CompiledHead | null = null;
+const COMPILED_HEAD_CACHE = new WeakMap<ScalarTexelHead, CompiledScalarHead>();
+let fastHead0: ScalarTexelHead | null = null;
+let fastCompiled0: CompiledScalarHead | null = null;
+let fastHead1: ScalarTexelHead | null = null;
+let fastCompiled1: CompiledScalarHead | null = null;
 
-function compileHead(head: ResidualMlpHead): CompiledHead {
+function compileScalarHead(head: ScalarTexelHead): CompiledScalarHead {
   if (head === fastHead0 && fastCompiled0) return fastCompiled0;
   if (head === fastHead1 && fastCompiled1) return fastCompiled1;
   const cached = COMPILED_HEAD_CACHE.get(head);
@@ -122,100 +258,13 @@ function compileHead(head: ResidualMlpHead): CompiledHead {
     return cached;
   }
 
-  const D = head.inputDim;
-  const H = head.hiddenDim;
-  const anchorWeight = head.anchorWeight || 0;
-
-  const linIdxArr: number[] = [];
-  const linValArr: number[] = [];
-  for (let d = 0; d < D; d++) {
-    const v = head.wLin[d] || 0;
-    if (Math.abs(v) > 1e-9) {
-      linIdxArr.push(d);
-      linValArr.push(v);
-    }
-  }
-
-  // Merge exact identical or negated hidden neurons (since tanh(-z) === -tanh(z)) for faster inference
-  const mergedRows: Array<{ b: number; wo: number; cols: number[]; vals: number[] }> = [];
-  for (let h = 0; h < H; h++) {
-    const wo = head.wOut[h] || 0;
-    if (Math.abs(wo) <= 1e-9) continue;
-    const rowBase = h * D;
-    let b = head.bHidden[h] || 0;
-    const cols: number[] = [];
-    const vals: number[] = [];
-    for (let d = 0; d < D; d++) {
-      const w = head.wHidden[rowBase + d] || 0;
-      if (Math.abs(w) > 1e-9) {
-        cols.push(d);
-        vals.push(w);
-      }
-    }
-    if (cols.length === 0) continue;
-
-    // Canonicalize sign so first non-zero weight is positive (exact algebraic identity: wo*tanh(-z) === (-wo)*tanh(z))
-    let effWo = wo;
-    if (vals[0] < 0) {
-      effWo = -effWo;
-      b = -b;
-      for (let k = 0; k < vals.length; k++) vals[k] = -vals[k];
-    }
-
-    let merged = false;
-    for (let m = 0; m < mergedRows.length; m++) {
-      const prev = mergedRows[m];
-      if (prev.cols.length === cols.length && Math.abs(prev.b - b) <= 1e-4) {
-        let same = true;
-        for (let k = 0; k < cols.length; k++) {
-          if (prev.cols[k] !== cols[k] || Math.abs(prev.vals[k] - vals[k]) > 1e-4) {
-            same = false;
-            break;
-          }
-        }
-        if (same) {
-          prev.wo += effWo;
-          merged = true;
-          break;
-        }
-      }
-    }
-    if (!merged) {
-      mergedRows.push({ b, wo: effWo, cols, vals });
-    }
-  }
-
-  const bArr: number[] = [];
-  const oArr: number[] = [];
-  const rowOffsetsArr: number[] = [0];
-  const colIdxArr: number[] = [];
-  const colValArr: number[] = [];
-
-  for (let m = 0; m < mergedRows.length; m++) {
-    const row = mergedRows[m];
-    if (Math.abs(row.wo) <= 1e-9) continue;
-    for (let k = 0; k < row.cols.length; k++) {
-      colIdxArr.push(row.cols[k]);
-      colValArr.push(row.vals[k]);
-    }
-    bArr.push(row.b);
-    oArr.push(row.wo);
-    rowOffsetsArr.push(colIdxArr.length);
-  }
-
-  const compiled: CompiledHead = {
-    D,
-    anchorWeight,
-    outputScale: head.outputScale,
-    trained: Math.abs(anchorWeight) > 1e-9 || linIdxArr.length > 0 || oArr.length > 0,
-    linIdx: Int32Array.from(linIdxArr),
-    linVal: Float64Array.from(linValArr),
-    hCount: oArr.length,
-    bHidden: Float64Array.from(bArr),
-    wOut: Float64Array.from(oArr),
-    rowOffsets: Int32Array.from(rowOffsetsArr),
-    colIdx: Int32Array.from(colIdxArr),
-    colVal: Float64Array.from(colValArr),
+  const dim = head.names.length;
+  const weights = Float64Array.from(head.weights);
+  const compiled: CompiledScalarHead = {
+    dim,
+    weights,
+    logisticScale: Number.isFinite(head.logisticScale) && head.logisticScale > 0 ? head.logisticScale : 1.0,
+    trained: head.trained === true && weights.length === dim,
   };
   COMPILED_HEAD_CACHE.set(head, compiled);
   fastHead1 = fastHead0;
@@ -226,66 +275,36 @@ function compileHead(head: ResidualMlpHead): CompiledHead {
 }
 
 /**
- * Evaluates an antisymmetric Residual Tiny-MLP head given packed `[xMe (D), xOpp (D)]`
- * and optional antisymmetric analytic backbone difference `anchorDiff = base(me) - base(opp)`.
- * Uses precompiled sparse Float64Arrays for < 1 us hot-loop inference.
+ * Evaluates a strictly zero-sum antisymmetric scalar Texel head given packed
+ * `[xMe (dim), xOpp (dim)]` component vectors:
+ *   raw = (logisticScale * (dot(w, xMe) - dot(w, xOpp))) / scaleDivisor
+ * Guarantees exact IEEE-754 antisymmetry: eval(p1, p2) === -eval(p2, p1).
  */
-export function evaluateAntisymmetricHead(
-  pairFeatures: Float64Array,
-  head: ResidualMlpHead,
+export function evaluateScalarHead(
+  pairComponents: Float64Array,
+  head: ScalarTexelHead,
   applyTanh = false,
-  anchorDiff = 0,
+  scaleDivisor = 1.0,
 ): number {
-  const c = compileHead(head);
-  const D = c.D;
-  const linIdx = c.linIdx;
-  const linVal = c.linVal;
-  const hCount = c.hCount;
-
-  if (linIdx.length === 0 && hCount === 0) {
-    const raw = c.anchorWeight * anchorDiff;
-    return applyTanh ? Math.tanh(raw) : raw;
-  }
-
+  const c = compileScalarHead(head);
+  const D = c.dim;
+  const w = c.weights;
   let sMe = 0;
   let sOpp = 0;
-  for (let i = 0; i < linIdx.length; i++) {
-    const d = linIdx[i];
-    const w = linVal[i];
-    sMe += w * pairFeatures[d];
-    sOpp += w * pairFeatures[D + d];
-  }
-
-  if (hCount > 0) {
-    const bHidden = c.bHidden;
-    const wOut = c.wOut;
-    const rowOffsets = c.rowOffsets;
-    const colIdx = c.colIdx;
-    const colVal = c.colVal;
-    for (let h = 0; h < hCount; h++) {
-      let zMe = bHidden[h];
-      let zOpp = zMe;
-      const start = rowOffsets[h];
-      const end = rowOffsets[h + 1];
-      for (let k = start; k < end; k++) {
-        const d = colIdx[k];
-        const w = colVal[k];
-        zMe += w * pairFeatures[d];
-        zOpp += w * pairFeatures[D + d];
-      }
-      const wo = wOut[h];
-      sMe += wo * Math.tanh(zMe);
-      sOpp += wo * Math.tanh(zOpp);
+  for (let i = 0; i < D; i++) {
+    const wi = w[i];
+    if (wi !== 0) {
+      sMe += wi * pairComponents[i];
+      sOpp += wi * pairComponents[D + i];
     }
   }
-
-  const raw = c.anchorWeight * anchorDiff + c.outputScale * (sMe - sOpp);
+  const raw = (c.logisticScale * (sMe - sOpp)) / scaleDivisor;
   return applyTanh ? Math.tanh(raw) : raw;
 }
 
 /**
- * Checks whether loaded weights contain non-zero trained parameters (O(1) cached).
+ * Checks whether a scalar Texel head has empirically trained weights enabled (O(1) cached).
  */
-export function hasTrainedWeights(head: ResidualMlpHead): boolean {
-  return compileHead(head).trained;
+export function hasTrainedWeights(head: ScalarTexelHead): boolean {
+  return compileScalarHead(head).trained;
 }

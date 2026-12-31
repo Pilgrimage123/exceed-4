@@ -75,26 +75,47 @@ test('StandeeLab replaces PortraitTester in exceed_poc.html and exposes full lab
   const snap = ctx.StandeeStage.getStateSnapshot();
   assert.ok('stageClockSec' in snap && 'fps' in snap && 'stageParticles' in snap && 'stageVfx' in snap);
 
-  // HitParticleEngine board scope hook
+  // HitParticleEngine board scope hook & dedup bypass in lab mode
   const hitFx = vm.runInContext('HitParticleEngine', ctx);
   assert.equal(typeof hitFx.setBoardScope, 'function');
+  hitFx.setBoardScope({ querySelector: () => null, querySelectorAll: () => [] });
+  const b1 = hitFx.triggerHit({ kind: 'hit', actor: 'p1', defenderId: 'p2', damage: 4, roundNum: 7 });
+  const b2 = hitFx.triggerHit({ kind: 'hit', actor: 'p1', defenderId: 'p2', damage: 4, roundNum: 7 });
+  assert.ok(b1 && b2 && b2.id > b1.id, 'Lab boardScope must bypass HitParticleEngine replay dedup');
+  hitFx.setBoardScope(null);
 });
 
-test('StandeeLab fighter roster filtering distinguishes Multi-Frame, Single-Pose, and Plaque tiers', () => {
+test('StandeeLab roster is Standee-only (all 18) with accurate multi/custom/generic filters', () => {
   const ctx = loadGameSandbox();
-  const standeeOnly = ctx.StandeeLab.getFighterChoices(false);
   const standeeKeys = Object.keys(vm.runInContext('FIGHTER_STANDEES', ctx));
-  assert.equal(standeeOnly.length, standeeKeys.length);
-  assert.equal(standeeOnly.length, 9, 'Expected 9 FIGHTER_STANDEES fighters by default');
-  assert.ok(standeeOnly.every((f: { hasStandee: boolean }) => f.hasStandee));
-  const multi = standeeOnly.filter((f: { tier: string }) => f.tier === 'multi');
-  const single = standeeOnly.filter((f: { tier: string }) => f.tier === 'single');
-  assert.ok(multi.length >= 5, `Expected at least 5 multi-frame fighters, got ${multi.length}`);
-  assert.ok(single.length >= 1, `Expected at least 1 single-pose fighter, got ${single.length}`);
+  assert.equal(standeeKeys.length, 18, 'Expected 18 FIGHTER_STANDEES fighters');
 
-  const allRoster = ctx.StandeeLab.getFighterChoices(true);
-  assert.ok(allRoster.length > standeeOnly.length, 'All-roster mode must include plaque fighters');
-  assert.ok(allRoster.some((f: { tier: string }) => f.tier === 'plaque'));
+  const all = ctx.StandeeLab.getFighterChoices('all');
+  const multi = ctx.StandeeLab.getFighterChoices('multi');
+  const custom = ctx.StandeeLab.getFighterChoices('custom');
+  const generic = ctx.StandeeLab.getFighterChoices('generic');
+  const counts = ctx.StandeeLab.getRosterCounts();
+
+  assert.equal(all.length, standeeKeys.length);
+  assert.ok(all.every((f: { hasStandee: boolean }) => f.hasStandee));
+  assert.equal(counts.all, 18);
+  assert.equal(counts.multi, multi.length);
+  assert.equal(counts.custom, custom.length);
+  assert.equal(counts.generic, generic.length);
+  assert.ok(multi.length >= 5, `Expected >= 5 multi-frame fighters, got ${multi.length}`);
+  assert.equal(custom.length, 8, `Expected 8 custom-choreo fighters, got ${custom.length}`);
+  assert.equal(generic.length, 10, `Expected 10 generic-rig fighters, got ${generic.length}`);
+});
+
+test('StandeeLab uses each fighter real card pool (GG_NORMALS, GORO_NORMALS, Specials/Ultras)', () => {
+  const ctx = loadGameSandbox();
+  const potCards = ctx.StandeeLab.getCardsForFighter('potemkin');
+  assert.ok(potCards.some((c: { key: string }) => c.key === 'gg_sweep' || c.key === 'gg_grasp' || c.key === 'gg_dust' || c.key.startsWith('gg_')),
+    'Potemkin must receive GG_NORMALS cards');
+  assert.ok(potCards.some((c: { key: string }) => c.key === 'potemkin_buster'), 'Potemkin must include signature specials');
+
+  const goroCards = ctx.StandeeLab.getCardsForFighter('goro');
+  assert.ok(goroCards.some((c: { key: string; type?: string }) => c.key.includes('goro') || c.type === 'ultra'), 'Goro must include real specials/ultras');
 });
 
 test('StandeeLab ships 6 QA presets covering core standee invariants', () => {
@@ -109,62 +130,80 @@ test('StandeeLab ships 6 QA presets covering core standee invariants', () => {
   }
 });
 
-test('StandeeLab buildSyntheticStrikeInfo constructs valid timelines for Hit, Whiff, Guard Held, Stun, Ultra Lethal, Retreat, and Cross-Up', () => {
+test('StandeeLab resolveStrikeViaEngine drives real headless Engine across standee fighters and outcome overrides', () => {
   const ctx = loadGameSandbox();
 
-  // Hit & Whiff
-  const hitInfo = ctx.StandeeLab.buildSyntheticStrikeInfo({
-    p1Char: 'ryu', p2Char: 'ken', p1Pos: 2, p2Pos: 5, p1Card: 'sweep', p2Card: 'block',
-    hitLanded: true, guardOutcome: 'normal', confirmedLethal: false,
-  });
-  assert.equal(hitInfo.timeline[0].phase, 'reveal');
-  assert.equal(hitInfo.timeline[hitInfo.timeline.length - 1].phase, 'cleanup');
-  assert.ok(hitInfo.timeline.some((s: { phase: string }) => s.phase === 'hit'));
+  // Multi-fighter headless Rules Oracle check
+  const sampleMatchups = [
+    { p1Char: 'ryu', p2Char: 'ken', p1Pos: 2, p2Pos: 5, p1Card: 'sweep', p2Card: 'block' },
+    { p1Char: 'cammy', p2Char: 'zangief', p1Pos: 3, p2Pos: 4, p1Card: 'cross', p2Card: 'block' },
+    { p1Char: 'tyris', p2Char: 'deathadder', p1Pos: 2, p2Pos: 4, p1Card: 'sweep', p2Card: 'block' },
+    { p1Char: 'potemkin', p2Char: 'may', p1Pos: 3, p2Pos: 4, p1Card: 'potemkin_buster', p2Card: 'gg_block' },
+    { p1Char: 'hakumen', p2Char: 'goro', p1Pos: 2, p2Pos: 4, p1Card: 'haku_zantetsu', p2Card: 'block' },
+  ];
+  for (const m of sampleMatchups) {
+    const info = ctx.StandeeLab.resolveStrikeViaEngine({ ...m, outcomeOverride: 'auto' });
+    assert.ok(info && Array.isArray(info.timeline) && info.timeline.length >= 3,
+      `Expected valid Engine timeline for ${m.p1Char} vs ${m.p2Char}`);
+    assert.equal(info.timeline[0].phase, 'reveal');
+    assert.equal(info.timeline[info.timeline.length - 1].phase, 'cleanup');
+  }
 
-  const whiffInfo = ctx.StandeeLab.buildSyntheticStrikeInfo({
-    p1Char: 'ryu', p2Char: 'ken', p1Pos: 2, p2Pos: 5, p1Card: 'sweep', p2Card: 'block',
-    hitLanded: false, guardOutcome: 'normal',
+  // Real Cross Backdash Retreat from Engine (After: Retreat 3)
+  const crossInfo = ctx.StandeeLab.resolveStrikeViaEngine({
+    p1Char: 'ryu', p2Char: 'ken', p1Pos: 4, p2Pos: 5, p1Card: 'cross', p2Card: 'block', outcomeOverride: 'auto',
+  });
+  const afterStep = crossInfo.timeline.find((s: { phase: string }) => s.phase === 'after');
+  assert.ok(afterStep && afterStep.p1Pos < 4, `Expected real Engine Cross after-step to retreat p1 from 4 (got ${afterStep?.p1Pos})`);
+
+  // Real Dive Cross-Up from Engine (Before: Advance 3)
+  const diveInfo = ctx.StandeeLab.resolveStrikeViaEngine({
+    p1Char: 'ken', p2Char: 'ryu', p1Pos: 3, p2Pos: 4, p1Card: 'dive', p2Card: 'block', outcomeOverride: 'auto',
+  });
+  const beforeStep = diveInfo.timeline.find((s: { phase: string }) => s.phase === 'before');
+  assert.ok(beforeStep && beforeStep.p1Pos > 4, `Expected real Engine Dive before-step to cross past p2 at 4 (got ${beforeStep?.p1Pos})`);
+
+  // Outcome overrides
+  const whiffInfo = ctx.StandeeLab.resolveStrikeViaEngine({
+    p1Char: 'ryu', p2Char: 'ken', p1Pos: 2, p2Pos: 5, p1Card: 'sweep', p2Card: 'block', outcomeOverride: 'force_whiff',
   });
   assert.ok(whiffInfo.timeline.some((s: { phase: string; hitLanded?: boolean }) => s.phase === 'range' && s.hitLanded === false));
   assert.ok(!whiffInfo.timeline.some((s: { phase: string }) => s.phase === 'hit'));
 
-  // Guard Held vs Stun
-  const guardInfo = ctx.StandeeLab.buildSyntheticStrikeInfo({
-    p1Char: 'ryu', p2Char: 'zangief', p1Pos: 3, p2Pos: 4, p1Card: 'assault', p2Card: 'sweep',
-    hitLanded: true, guardOutcome: 'guard_held',
+  const guardInfo = ctx.StandeeLab.resolveStrikeViaEngine({
+    p1Char: 'ryu', p2Char: 'zangief', p1Pos: 3, p2Pos: 4, p1Card: 'assault', p2Card: 'sweep', outcomeOverride: 'guard_held',
   });
   const firstHit = guardInfo.timeline.find((s: { phase: string }) => s.phase === 'hit');
   assert.ok(firstHit && firstHit.stunned === false && firstHit.guardBroken === false);
 
-  const stunInfo = ctx.StandeeLab.buildSyntheticStrikeInfo({
-    p1Char: 'ryu', p2Char: 'ken', p1Pos: 3, p2Pos: 4, p1Card: 'sweep', p2Card: 'assault',
-    hitLanded: true, guardOutcome: 'stun',
+  const stunInfo = ctx.StandeeLab.resolveStrikeViaEngine({
+    p1Char: 'ryu', p2Char: 'ken', p1Pos: 3, p2Pos: 4, p1Card: 'sweep', p2Card: 'assault', outcomeOverride: 'stun',
   });
   assert.ok(stunInfo.timeline.some((s: { phase: string; stunned?: boolean }) => s.phase === 'stunned' && s.stunned === true));
 
-  // Cross Backdash Retreat (After: Retreat 3)
-  const crossInfo = ctx.StandeeLab.buildSyntheticStrikeInfo({
-    p1Char: 'ryu', p2Char: 'ken', p1Pos: 4, p2Pos: 5, p1Card: 'cross', p2Card: 'block',
-    hitLanded: true, guardOutcome: 'normal',
+  const lethalInfo = ctx.StandeeLab.resolveStrikeViaEngine({
+    p1Char: 'ryu', p2Char: 'ken', p1Pos: 2, p2Pos: 5, p1Card: 'metsu_hadoken', p2Card: 'block', outcomeOverride: 'lethal',
   });
-  const afterStep = crossInfo.timeline.find((s: { phase: string }) => s.phase === 'after');
-  assert.ok(afterStep && afterStep.p1Pos < 4, `Expected Cross after-step to retreat p1 from 4 (got ${afterStep?.p1Pos})`);
+  assert.ok(lethalInfo.timeline.some((s: { phase: string; confirmedLethal?: boolean }) => s.phase === 'hit' && s.confirmedLethal === true));
+});
 
-  // Dive Cross-Up (Before: Advance 3)
-  const diveInfo = ctx.StandeeLab.buildSyntheticStrikeInfo({
-    p1Char: 'ken', p2Char: 'ryu', p1Pos: 3, p2Pos: 4, p1Card: 'dive', p2Card: 'block',
-    hitLanded: true, guardOutcome: 'normal',
-  });
-  const beforeStep = diveInfo.timeline.find((s: { phase: string }) => s.phase === 'before');
-  assert.ok(beforeStep && beforeStep.p1Pos > 4, `Expected Dive before-step to cross past p2 at 4 (got ${beforeStep?.p1Pos})`);
+test('StandeeLab Move Catalog and Auto-Showcase cover all 4 categories and auto-range placement', () => {
+  const ctx = loadGameSandbox();
+  const cat = ctx.StandeeLab.getMoveCatalog('ryu');
+  assert.ok(cat.strikes.length > 10, 'Expected full Ryu strikes list');
+  assert.ok(cat.boosts.length > 0, 'Expected Ryu boosts list');
+  assert.ok(cat.neutrals.length === 4, 'Expected 4 neutral/exceed items');
+  assert.ok(cat.moves.length === 5, 'Expected 5 board move items');
+  assert.ok(cat.cues.length === 4, 'Expected 4 telegraph cue items');
 
-  // Ultra Confirmed Lethal
-  const ultraInfo = ctx.StandeeLab.buildSyntheticStrikeInfo({
-    p1Char: 'ryu', p2Char: 'ken', p1Pos: 2, p2Pos: 5, p1Card: 'metsu_hadoken', p2Card: 'block',
-    hitLanded: true, guardOutcome: 'stun', confirmedLethal: true,
-  });
-  assert.equal(ultraInfo.sides.p1.cardType, 'ultra');
-  assert.ok(ultraInfo.timeline.some((s: { phase: string; confirmedLethal?: boolean }) => s.phase === 'hit' && s.confirmedLethal === true));
+  const strikesQueue = ctx.StandeeLab.buildShowcaseQueue('ryu', 'strikes');
+  const fullQueue = ctx.StandeeLab.buildShowcaseQueue('ryu', 'full');
+  assert.equal(strikesQueue.length, cat.strikes.length);
+  assert.ok(fullQueue.length > strikesQueue.length);
+
+  // Auto-range puts p2 within the card's printed Range
+  const autoP2 = ctx.StandeeLab.computeAutoRangePos(2, { range: [3, 5] });
+  assert.ok(Math.abs(autoP2 - 2) >= 3 && Math.abs(autoP2 - 2) <= 5);
 });
 
 test('StandeeLab Frame & Socket Inspector supports breakout detection, draft editing, JSON export, and reset', () => {
@@ -186,12 +225,10 @@ test('StandeeLab Frame & Socket Inspector supports breakout detection, draft edi
   assert.equal(exported.uvSockets.leadFoot.normX, 0.9123);
   assert.equal(exported.calibration.anchorXRatio, 0.42);
 
-  // Reset restores original spec values
   ctx.StandeeLab.resetFrameDraft('ryu', 'sweep_active');
   const resetDraft = ctx.StandeeLab.getFrameDraft('ryu', 'sweep_active');
   assert.equal(resetDraft.uvSockets.leadFoot.normX, origSock);
 
-  // StandeeStage lab hooks clean reset
   ctx.StandeeStage.setLabTimeControl({ speed: 0.25, paused: true });
   assert.equal(ctx.StandeeStage.getStateSnapshot().labTimeSpeed, 0.25);
   assert.equal(ctx.StandeeStage.getStateSnapshot().labPaused, true);

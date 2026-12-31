@@ -21,6 +21,7 @@
 import {
   canCardReachWithWindChoice,
   computeAdvanceAsFarPullDistance,
+  countHelpfulOwnBoosts,
   getBoostEffectSummary,
   isPullScalingAdvanceAsFarCard,
 } from '../calibration/features.ts';
@@ -433,6 +434,8 @@ export function resolveStrikeYield(
         ? [req.forceDirection]
         : ['retreat', 'advance'];
       const charDef = charactersMap ? (charactersMap[player.characterKey] as Record<string, any> | undefined) : undefined;
+      const pushDraw = Number(charDef?.pushDrawCards) || 0;
+      const pushDrawAlreadyUsed = !!(player.strikeState as Record<string, any> | undefined)?.pushDrawTriggeredThisStrike;
       const edgeBurn = req.edgePushDamage != null
         ? req.edgePushDamage
         : ((charDef && typeof charDef.edgePushLifeLoss === 'number') ? charDef.edgePushLifeLoss : 0);
@@ -508,6 +511,13 @@ export function resolveStrikeYield(
           }
           if (triggersEdge && edgeBurn > 0) {
             sc += edgeBurn >= opp.life ? 10_000 : Math.min(edgeBurn, opp.life) * oppHpSlope;
+          }
+          if (dir === 'retreat' && pushDraw > 0 && !oppPushImmune && !pushDrawAlreadyUsed) {
+            if (player.reshuffleUsed && player.deck.length <= 1) {
+              sc -= 8.0;
+            } else {
+              sc += (player.hand.length <= 5 ? 1.35 : 0.65) * pushDraw;
+            }
           }
           if (activePullScale > 0 && dir === 'advance') {
             const bonusPow = activePullScale * (req.powPerPullSpace ? pulledMoved : actualMoved);
@@ -1062,12 +1072,15 @@ export function resolveStrikeYield(
               (Array.isArray(player.gauge) ? player.gauge.find((c: any) => c && c.key === knownTopKey) : undefined);
             if (!kDef || !(kDef.boost && kDef.boost.continuous)) {
               sc = -3.0;
+            } else if (player.reshuffleUsed && (player.deck.length <= 4 || (player.deck.length <= 6 && player.life >= opp.life))) {
+              sc = -3.0;
             } else {
               const bVal = scoreContinuousBoostCard(kDef, distNow) + 0.35 * scoreBoostReachImpact(kDef, distNow, player, opp, charDef);
+              const helpfulBoosts = countHelpfulOwnBoosts(player, distNow);
               if (bVal <= -0.35 || (player.reshuffleUsed && player.deck.length <= 2)) {
                 sc = -2.0;
               } else {
-                sc = Math.max(0.45, 0.95 + bVal - (player.boostsInPlay.length >= 2 ? 0.45 : 0));
+                sc = Math.max(0.45, 0.95 + bVal - (helpfulBoosts >= 2 ? 0.65 : 0));
               }
             }
           } else {
@@ -1090,11 +1103,13 @@ export function resolveStrikeYield(
               } else {
                 const pCont = contCount / deckLen;
                 const avgContVal = contValSum / contCount;
-                const millCost = player.reshuffleUsed
-                  ? (deckLen <= 3 ? 6.0 : deckLen <= 5 ? 3.2 : deckLen <= 8 ? 1.45 : 0.75)
-                  : 0.15;
-                const stackDiscount = player.boostsInPlay.length >= 2 ? 0.55 : player.boostsInPlay.length === 1 ? 0.15 : 0;
-                sc = pCont * (0.85 + avgContVal - stackDiscount) - (1 - pCont) * millCost - (player.reshuffleUsed && deckLen <= 4 ? 1.5 : 0);
+                const helpfulBoosts = countHelpfulOwnBoosts(player, distNow);
+                const baseDeckBurn = player.reshuffleUsed
+                  ? (deckLen <= 4 ? 4.5 : deckLen <= 7 ? 2.1 : deckLen <= 11 ? 0.95 : 0.35)
+                  : (deckLen <= 4 ? 0.35 : 0.05);
+                const missPenalty = player.reshuffleUsed ? 1.25 : 0.35;
+                const stackDiscount = helpfulBoosts >= 2 ? 0.75 : helpfulBoosts === 1 ? 0.25 : 0;
+                sc = pCont * (0.75 + avgContVal - stackDiscount) - (1 - pCont) * missPenalty - baseDeckBurn;
               }
             }
           }

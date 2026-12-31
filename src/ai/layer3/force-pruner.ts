@@ -7,7 +7,9 @@
  */
 
 import {
+  cardHasHitExceedBonus,
   computeBoostPortfolioSynergy,
+  countHelpfulOwnBoosts,
   getEffectiveCardGaugeCost,
   isHighValueFreeContinuousBoost,
   probeOnExceedMeta,
@@ -152,6 +154,30 @@ function getMrvTextFlags(card: Layer2CardInstance): MrvTextFlags {
 }
 
 const BOOST_GATED_PASSIVE_CACHE = new WeakMap<object, boolean>();
+const R1_PASSIVE_SPIKE_CACHE = new WeakMap<object, { innate: number; exceeded: number }>();
+
+function getR1PassiveSpikeBonus(charDef: Record<string, any> | undefined, exceeded: boolean): number {
+  if (!charDef || typeof charDef.attackStatMods !== 'function') return 0;
+  let cached = R1_PASSIVE_SPIKE_CACHE.get(charDef);
+  if (!cached) {
+    const sample = { type: 'special', pow: 4, spd: 4, arm: 0, grd: 0, alwaysMiss: false };
+    const evalGap = (exc: boolean): number => {
+      try {
+        const m1 = (charDef.attackStatMods({ exceeded: exc, boostsInPlay: [] }, sample, { initiator: true, dist: 1 }) || {}) as Record<string, any>;
+        const m2 = (charDef.attackStatMods({ exceeded: exc, boostsInPlay: [] }, sample, { initiator: true, dist: 2 }) || {}) as Record<string, any>;
+        const powDiff = (Number(m1.pow) || 0) - (Number(m2.pow) || 0);
+        const iaGain = m1.ignoreArmor && !m2.ignoreArmor ? 1 : 0;
+        if (powDiff <= 0 && iaGain === 0) return 0;
+        return Math.min(0.85, (iaGain ? 0.40 : 0) + Math.max(0, powDiff) * 0.125);
+      } catch {
+        return 0;
+      }
+    };
+    cached = { innate: evalGap(false), exceeded: evalGap(true) };
+    R1_PASSIVE_SPIKE_CACHE.set(charDef, cached);
+  }
+  return exceeded ? cached.exceeded : cached.innate;
+}
 
 function hasBoostGatedCharPassive(charDef: Record<string, any> | undefined): boolean {
   if (!charDef) return false;
@@ -187,6 +213,33 @@ function hasBoostGatedCharPassive(charDef: Record<string, any> | undefined): boo
   return result;
 }
 
+const OPP_IGNORE_ARMOR_CACHE = new WeakMap<object, boolean>();
+
+function oppHasIgnoreArmorAttack(oppCharDef: Record<string, any> | undefined): boolean {
+  if (!oppCharDef) return false;
+  const cached = OPP_IGNORE_ARMOR_CACHE.get(oppCharDef);
+  if (cached !== undefined) return cached;
+  let found = false;
+  const lists = [oppCharDef.specials, oppCharDef.ultras];
+  for (const list of lists) {
+    if (!Array.isArray(list)) continue;
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i];
+      if (!c) continue;
+      if (
+        (c.hooks && c.hooks.ignoreArmor) ||
+        (typeof c.text === 'string' && /Ignore\s+Armor/i.test(c.text))
+      ) {
+        found = true;
+        break;
+      }
+    }
+    if (found) break;
+  }
+  OPP_IGNORE_ARMOR_CACHE.set(oppCharDef, found);
+  return found;
+}
+
 export function estimateQuickBoostValue(
   card: Layer2CardInstance,
   player: Layer2EnginePlayer,
@@ -194,6 +247,7 @@ export function estimateQuickBoostValue(
   dist: number,
   engine: Layer2EngineInstance,
   charDef?: Record<string, any>,
+  oppCharDef?: Record<string, any>,
 ): number {
   const b = card && card.boost;
   if (!b) return 0;
@@ -241,7 +295,7 @@ export function estimateQuickBoostValue(
     if (hasRealBoostEffect) v += 0.3;
     // Armory fighters whose cards scale off Boosts in play (e.g., Jack-O) value continuous boosts higher
     // only when deploying their initial boost, preventing endless passive boost stacking
-    if (hasBoostGatedCharPassive(charDef) && player.boostsInPlay.length === 0) {
+    if (hasBoostGatedCharPassive(charDef) && countHelpfulOwnBoosts(player, dist) === 0) {
       v += 0.45;
     }
     const gaugeNow = typeof engine.gaugeCount === 'function' ? engine.gaugeCount(player) : player.gauge.length;
@@ -316,6 +370,44 @@ export function estimateQuickBoostValue(
       }
       if (boostSpdMod > 0 && slowHeavyCount > 0) {
         v += 0.24 * Math.min(2, slowHeavyCount);
+      }
+    }
+    if (b.continuous && (b as Record<string, any>).targetPlayer !== 'opponent' && boostSpdMod <= -2) {
+      const resolvedOppDef =
+        oppCharDef || ((globalThis as Record<string, any>).CHARACTERS ? (globalThis as Record<string, any>).CHARACTERS[opp.characterKey] : undefined);
+      if (oppHasIgnoreArmorAttack(resolvedOppDef)) {
+        v -= 0.50;
+      }
+      if ((card as Record<string, any>).spdPerGaugeCard && gaugeNow >= 2 && canCardReachAtDist(card, dist, player, opp, charDef)) {
+        v -= 0.85;
+      }
+      const hasArmOrGrdBoost = player.boostsInPlay.some((be) => {
+        const bb = be && be.card && be.card.boost;
+        return !!bb && (((bb.statMods && bb.statMods.arm) || 0) > 0 || ((bb.statMods && bb.statMods.grd) || 0) >= 3);
+      });
+      let slowHandCount = 0;
+      for (let hi = 0; hi < player.hand.length; hi++) {
+        const hc = player.hand[hi];
+        if (!hc || hc.uid === card.uid || hc.alwaysMiss) continue;
+        if (getEffectiveCardGaugeCost(engine, player, hc) > gaugeNow) continue;
+        if ((hc.spd || 0) <= 3) slowHandCount++;
+      }
+      if (hasArmOrGrdBoost || slowHandCount >= 2) {
+        v -= 0.30;
+      }
+    }
+    if (b.continuous && (b as Record<string, any>).targetPlayer !== 'opponent' && !b.triggersStrike && !bSum.triggersStrike) {
+      const boostArmMod = Number((b.statMods && b.statMods.arm) || b.arm || 0);
+      if (dist >= 3 && boostArmMod >= 2 && boostPowMod <= 0 && boostSpdMod <= 0) {
+        v -= 0.70;
+      }
+      if (!b.bonusAction && card.type === 'ultra' && cardHasHitExceedBonus(card)) {
+        const effUltraCost = getEffectiveCardGaugeCost(engine, player, card);
+        if ((!player.exceeded && gaugeNow >= 2) || (player.exceeded && gaugeNow >= Math.max(0, effUltraCost - 1))) {
+          v -= 0.90;
+        } else if (dist >= 3) {
+          v -= 0.45;
+        }
       }
     }
     if (b.continuous && (b as Record<string, any>).targetPlayer !== 'opponent' && ((b.rangeMinBonus || 0) > 0 || (b.grantsBeforeRetreat || 0) > 0)) {
@@ -672,7 +764,36 @@ export function estimateQuickBoostValue(
   } else if (bSum.advance > 0 || bSum.close > 0 || bSum.retreat > 0 || bSum.push > 0 || bSum.pull > 0) {
     v += dist > 3 ? 0.38 : 0.2;
   }
-  if (bSum.gainGauge > 0) v += 0.35 * bSum.gainGauge;
+  if (dist >= 2 && (bSum.pull > 0 || bSum.close > 0)) {
+    const oppMoveImm = opp.boostsInPlay.some((be) => !!(be && be.card && be.card.boost && be.card.boost.movementImmune));
+    const effectiveGapClose = (oppMoveImm ? 0 : bSum.pull) + bSum.close;
+    if (effectiveGapClose > 0 && Math.max(1, dist - effectiveGapClose) === 1) {
+      const r1Spike = getR1PassiveSpikeBonus(charDef, !!player.exceeded);
+      if (r1Spike > 0) v += r1Spike;
+    }
+  }
+  if (bSum.gainGauge > 0) {
+    v += 0.35 * bSum.gainGauge;
+    const gaugeNowG = typeof engine.gaugeCount === 'function' ? engine.gaugeCount(player) : player.gauge.length;
+    const excCostG = typeof engine.exceedCostFor === 'function' ? engine.exceedCostFor(player) : 3;
+    if (!player.exceeded && gaugeNowG < excCostG) {
+      v += 0.25 * bSum.gainGauge;
+      if (excCostG >= 4 || gaugeNowG + bSum.gainGauge >= excCostG) {
+        v += 0.25;
+      }
+      if ((Number(b.force) || 0) === 0 && drawAmt >= 1 && !(player.reshuffleUsed && player.deck.length <= 3)) {
+        v += 0.35;
+      }
+    }
+  }
+  if ((b.triggersStrike || bSum.triggersStrike) && (bSum.close > 0 || bSum.pull > 0) && dist >= 2) {
+    if ((Number(b.force) || 0) === 0) {
+      v += 0.45;
+      if (charDef && typeof charDef.selfMoveCap === 'function' && charDef.selfMoveCap(player) != null) {
+        v += 0.25;
+      }
+    }
+  }
   if (bSum.revivesContinuousBoost && player.discard.some((dc) => dc && dc.boost && dc.boost.continuous)) {
     v += 0.65;
   }
@@ -757,10 +878,12 @@ export function estimateQuickBoostValue(
   }
   if (b.choice && b.choice.kind === 'life_for_draw') {
     const maxHand = typeof engine.getMaxHandSize === 'function' ? engine.getMaxHandSize(player.characterKey) : 7;
-    const handRoom = Math.max(0, maxHand + 1 - Math.max(0, player.hand.length - 1));
+    const handAfterBoost = Math.max(0, player.hand.length - 1);
+    const handRoom = Math.max(0, maxHand - handAfterBoost);
+    const handDeficit = Math.max(0, Math.min(handRoom, 5 - handAfterBoost));
     const deckSafe = !player.reshuffleUsed || player.deck.length >= 4;
-    if (player.life >= 12 && handRoom >= 1 && deckSafe) {
-      v += 0.35 * Math.min(3, handRoom, Math.floor((player.life - 9) / 3));
+    if (player.life >= 13 && handDeficit >= 1 && deckSafe) {
+      v += 0.35 * Math.min(3, handDeficit, Math.floor((player.life - 10) / 3));
     }
   }
   if (b.choice && b.choice.kind === 'gauge_or_move') {
@@ -846,7 +969,7 @@ export function computeHandCardMrv(card: Layer2CardInstance, ctx: ForceMrvContex
     scalingTerm += 0.3;
   }
   if (affordable && ctx.gaugeCount >= 2 && mrvFlags.gaugeScaleSpd) {
-    scalingTerm += 0.18 * Math.min(4, ctx.gaugeCount);
+    scalingTerm += reaches ? 0.26 * Math.min(5, ctx.gaugeCount) : 0.18 * Math.min(4, ctx.gaugeCount);
   }
   if (affordable && ctx.player.discard.length >= 6 && mrvFlags.discardScalePow) {
     scalingTerm += 0.1 * Math.min(10, ctx.player.discard.length - 4);
@@ -876,9 +999,15 @@ export function computeHandCardMrv(card: Layer2CardInstance, ctx: ForceMrvContex
   // Mild extra retention for playable 2-Force Ultras so we don't pitch live finishers carelessly
   const playableUltraGuard = fVal >= 2 && affordable && !card.isAstral ? 0.65 : 0;
 
+  // Protect "Hit, Exceed:" Ultras (e.g., Magna Tech Wheel) from being pitched as Force near/in Exceed
+  const hitExceedUltraGuard =
+    card.type === 'ultra' && !card.isAstral && cardHasHitExceedBonus(card) && (ctx.player.exceeded || ctx.gaugeCount >= 3)
+      ? 0.85
+      : 0;
+
   return Math.max(
     0.05,
-    reachTerm + pairTerm + defTerm + boostTerm + scalingTerm + astralGuard + sealUltraGuard + playableUltraGuard - spilloverDiscount - lowHandDiscount,
+    reachTerm + pairTerm + defTerm + boostTerm + scalingTerm + astralGuard + sealUltraGuard + playableUltraGuard + hitExceedUltraGuard - spilloverDiscount - lowHandDiscount,
   );
 }
 
@@ -1531,15 +1660,14 @@ export function buildCanonicalBoostChoice(
     const maxHand = typeof engine.getMaxHandSize === 'function' ? engine.getMaxHandSize(player.characterKey) : 7;
     const deckSafe = player.reshuffleUsed ? Math.max(0, player.deck.length - 2) : 5;
     const handAfterBoost = Math.max(0, player.hand.length - 1);
-    const handRoom = Math.max(0, maxHand + 1 - handAfterBoost);
+    const handRoom = Math.max(0, maxHand - handAfterBoost);
+    const handDeficit = Math.max(0, Math.min(handRoom, 5 - handAfterBoost));
     let safeLifeBudget = 0;
-    if (player.life >= 26 && handAfterBoost <= 2) safeLifeBudget = 5;
-    else if (player.life >= 24 && handAfterBoost <= 3) safeLifeBudget = 4;
-    else if (player.life >= 21) safeLifeBudget = 3;
-    else if (player.life >= 16) safeLifeBudget = 2;
-    else if (player.life >= 11) safeLifeBudget = 1;
-    const handDeficit = player.life >= 12 ? Math.max(0, 5 - handAfterBoost) : 0;
-    const rawSpend = Math.max(0, Math.min(maxLifeSpend, deckSafe * step, handRoom * step, Math.max(handDeficit, safeLifeBudget)));
+    if (player.life >= 24 && handAfterBoost <= 2) safeLifeBudget = 4;
+    else if (player.life >= 20 && handAfterBoost <= 3) safeLifeBudget = 3;
+    else if (player.life >= 16 && handAfterBoost <= 4) safeLifeBudget = 2;
+    else if (player.life >= 13 && handAfterBoost <= 4) safeLifeBudget = 1;
+    const rawSpend = Math.max(0, Math.min(maxLifeSpend, deckSafe * step, handDeficit * step, safeLifeBudget));
     choice.lifeSpendForDraw = Math.floor(rawSpend / step) * step;
   } else if (choiceKind === 'gauge_or_move') {
     const amt = Number((b.choice as Record<string, any>).amount) || 1;
@@ -1771,6 +1899,30 @@ export function enumerateCanonicalNeutralMacros(
   for (const c of player.hand) {
     if (!handCardByKey.has(c.key)) handCardByKey.set(c.key, c);
   }
+
+  // Skip strictly-dominated paid Move when an equivalent cheaper bidirectional self-move Character Action is legal
+  const hasLegalCharAction = rawLegal.some((a) => a.type === 'action');
+  const charAct = hasLegalCharAction && charDef && charDef.action ? charDef.action : null;
+  const charActForceCost = charAct
+    ? (typeof charAct.cost?.force === 'number'
+        ? charAct.cost.force
+        : (typeof charAct.forceCost === 'number' ? charAct.forceCost : 0))
+    : Infinity;
+  const charActMoveAmt =
+    charAct && charAct.needsDirection && charAct.planning && typeof charAct.planning.moveAmount === 'number'
+      ? charAct.planning.moveAmount
+      : 0;
+  const charActResolveSrc = charAct && typeof charAct.resolve === 'function' ? String(charAct.resolve) : '';
+  const charActIsSelfBidirectionalMove =
+    charActMoveAmt > 0 && charActResolveSrc.includes('advanceSelf') && charActResolveSrc.includes('retreatSelf');
+  const charActMillUnsafe = !!(
+    player.exceeded &&
+    Number(charAct?.planning?.exceededDraws) > 0 &&
+    player.reshuffleUsed &&
+    player.deck.length <= 2
+  );
+  const freeBidirectionalSelfMoveSteps =
+    charActIsSelfBidirectionalMove && !charActMillUnsafe ? charActMoveAmt : 0;
 
   for (let i = 0; i < rawLegal.length; i++) {
     const act = rawLegal[i];
@@ -2028,6 +2180,15 @@ export function enumerateCanonicalNeutralMacros(
         typeof charDef.mayStrikeOnMovePassThrough === 'function' &&
         charDef.mayStrikeOnMovePassThrough(player)
       );
+      const moveSteps = act.steps || Math.abs(act.targetSpace - player.pos);
+      if (
+        !canPassThroughStrike &&
+        freeBidirectionalSelfMoveSteps > 0 &&
+        moveSteps === freeBidirectionalSelfMoveSteps &&
+        cost > charActForceCost
+      ) {
+        continue;
+      }
       if (canPassThroughStrike) {
         pushMacro({
           actionId: `move:${act.targetSpace}+strike`,
@@ -2310,8 +2471,9 @@ export function enumerateCanonicalNeutralMacros(
         const bb = be && be.card && be.card.boost;
         return !!bb && (((bb.statMods && bb.statMods.pow) || bb.pow || 0) > 0);
       });
+      const helpfulBoostCount = countHelpfulOwnBoosts(player, curDist);
       const isComplementaryPowSpdBoost = !!(
-        player.boostsInPlay.length < 2 &&
+        helpfulBoostCount < 2 &&
         ((card.boost.spdBonusIfBonusPowAtLeast && !player.boostsInPlay.some((be) => be.card.boost?.spdBonusIfBonusPowAtLeast) && (player.exceeded || hasDoublePowEngineBoostInPlay || hasPosPowBoostInPlay)) ||
           (card.boost.doublePositivePowBonuses && !player.boostsInPlay.some((be) => be.card.boost?.doublePositivePowBonuses)) ||
           ((((card.boost.statMods && card.boost.statMods.pow) || card.boost.pow || 0) > 0) && hasPowSpdEngineBoostInPlay))
@@ -2321,7 +2483,7 @@ export function enumerateCanonicalNeutralMacros(
       const isAtPassiveBoostCap = !!(
         card.boost.continuous &&
         card.boost.targetPlayer !== 'opponent' &&
-        player.boostsInPlay.length >= boostCapPruner &&
+        helpfulBoostCount >= boostCapPruner &&
         !card.boost.triggersStrike &&
         !card.boost.mayTriggerStrike &&
         !card.boost.conditionalMayTriggerStrike &&
@@ -2342,11 +2504,11 @@ export function enumerateCanonicalNeutralMacros(
         bSum.advance === 0 &&
         bSum.pull === 0 &&
         bSum.draw === 0 &&
-        !(charDef && charDef.gaugeIsBoostArmory && player.boostsInPlay.length < 3)
+        !(charDef && charDef.gaugeIsBoostArmory && helpfulBoostCount < 3)
       );
       const isRedundantPassiveCont = isAtPassiveBoostCap || isDuplicateStunImmune || !!(
         card.boost.continuous &&
-        player.boostsInPlay.length >= 1 &&
+        helpfulBoostCount >= 1 &&
         !isComplementaryPowSpdBoost &&
         !isLifeForDrawBoost &&
         !supportsMove1AfterContBoost &&
@@ -2357,7 +2519,7 @@ export function enumerateCanonicalNeutralMacros(
         !card.boost.expireToGaugeAfterTurns &&
         !card.boost.expireToGaugeAtStartOfNextTurn &&
         !card.boost.sustainedForever &&
-        !(charDef && charDef.gaugeIsBoostArmory && player.boostsInPlay.length < 3) &&
+        !(charDef && charDef.gaugeIsBoostArmory && helpfulBoostCount < 3) &&
         !(charDef && charDef.usesMines && ((player as unknown as Record<string, any>).mines?.length || 0) < 2) &&
         bSum.close === 0 &&
         bSum.advance === 0 &&

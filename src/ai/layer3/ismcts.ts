@@ -12,7 +12,12 @@
  *   - Bounded-rationality QRE Softmax root selection for difficulty tiers (Champion / Warrior / Student)
  */
 
-import { getEffectiveCardGaugeCost, getSetTimeOptionCombatInfo } from '../calibration/features.ts';
+import {
+  cardHasHitExceedBonus,
+  getCardBeforeMoveInfo,
+  getEffectiveCardGaugeCost,
+  getSetTimeOptionCombatInfo,
+} from '../calibration/features.ts';
 import {
   CompiledBeliefModel,
   buildOpponentBeliefForTier,
@@ -589,7 +594,52 @@ export function getArchetypePriorBonus(
   return (freq - 0.2) * 1.15;
 }
 
-function pickFastRolloutStrikeSelection(
+const ROLLOUT_HIT_PUSH_CACHE = new WeakMap<object, boolean>();
+const ROLLOUT_CHAR_WAS_HIT_CACHE = new WeakMap<object, { hasWasHit: boolean; hasCleanupBoost: boolean }>();
+
+function cardHasHitPush(card: Layer2CardInstance): boolean {
+  const hit = ROLLOUT_HIT_PUSH_CACHE.get(card);
+  if (hit !== undefined) return hit;
+  const k = card.key;
+  const res =
+    k === 'grasp' ||
+    k === 'gg_grasp' ||
+    (typeof card.text === 'string' && card.text.includes('Push') && /Hit:[^\n]*Push\s+\d/i.test(card.text));
+  ROLLOUT_HIT_PUSH_CACHE.set(card, res);
+  return res;
+}
+
+function getRolloutCharFlags(charDef: Record<string, any> | undefined): { hasWasHit: boolean; hasCleanupBoost: boolean } {
+  if (!charDef) return { hasWasHit: false, hasCleanupBoost: false };
+  const hit = ROLLOUT_CHAR_WAS_HIT_CACHE.get(charDef);
+  if (hit !== undefined) return hit;
+  const res = {
+    hasWasHit: typeof charDef.attackBeforeHook === 'function' && /wasHit/.test(String(charDef.attackBeforeHook)),
+    hasCleanupBoost: typeof charDef.onStrikeCleanup === 'function' && /boostsInPlay/.test(String(charDef.onStrikeCleanup)),
+  };
+  ROLLOUT_CHAR_WAS_HIT_CACHE.set(charDef, res);
+  return res;
+}
+
+function getCharWasHitCounterPow(
+  charDef: Record<string, any> | undefined,
+  player: Layer2EnginePlayer,
+  opp: Layer2EnginePlayer,
+  card: Layer2CardInstance,
+): number {
+  if (!charDef || !getRolloutCharFlags(charDef).hasWasHit || card.alwaysMiss) return 0;
+  try {
+    const baseCtx = { attacker: { ...player, strikeState: { ...(player.strikeState || {}), wasHit: false } }, attackerCard: card, defender: opp, powBonus: 0, engine: { logMsg() {} } };
+    charDef.attackBeforeHook(baseCtx);
+    const hitCtx = { attacker: { ...player, strikeState: { ...(player.strikeState || {}), wasHit: true } }, attackerCard: card, defender: opp, powBonus: 0, engine: { logMsg() {} } };
+    charDef.attackBeforeHook(hitCtx);
+    return Math.max(0, (Number(hitCtx.powBonus) || 0) - (Number(baseCtx.powBonus) || 0));
+  } catch {
+    return 0;
+  }
+}
+
+export function pickFastRolloutStrikeSelection(
   simEngine: Layer2EngineInstance,
   player: Layer2EnginePlayer,
   opp: Layer2EnginePlayer,
@@ -666,7 +716,32 @@ function pickFastRolloutStrikeSelection(
           setOptGaugeCost = Number(optCost.gauge) || 0;
           setOptForceCost = Number(optCost.force) || 0;
           const optLifeCost = Number(optCost.life) || 0;
+          const exceedCostRoll = typeof simEngine.exceedCostFor === 'function' ? simEngine.exceedCostFor(player) : 3;
+          const breaksHighExceed =
+            setOptGaugeCost > 0 &&
+            !player.exceeded &&
+            exceedCostRoll >= 4 &&
+            gaugeCount >= exceedCostRoll - 1 &&
+            gaugeCount - setOptGaugeCost < exceedCostRoll &&
+            opp.life > 12;
+          const pullsSafelyAndWell = (() => {
+            if (!(setOptInfo && setOptInfo.pullAmount > 0 && setOptInfo.rangeBonus === 0)) return true;
+            if (dist <= 1 || c.alwaysMiss) return false;
+            const actualPull = Math.min(setOptInfo.pullAmount, Math.max(0, dist - 1));
+            const pullDir = opp.pos > player.pos ? -1 : 1;
+            const simOppAfterPull = { ...opp, pos: opp.pos + pullDir * actualPull };
+            const postPullDist = Math.abs(player.pos - simOppAfterPull.pos);
+            if (!canCardReachAtDist(c, postPullDist, player, simOppAfterPull, charDef, undefined, true)) {
+              return false;
+            }
+            if (!player.exceeded && gaugeCount <= exceedCostRoll && setOptGaugeCost > 0) {
+              return (c.pow || 0) >= 5 || (c.pow || 0) >= opp.life || cardHasHitAdvantage(c);
+            }
+            return true;
+          })();
           if (
+            !breaksHighExceed &&
+            pullsSafelyAndWell &&
             effCardGauge + setOptGaugeCost <= gaugeCount &&
             setOptForceCost <= remForce &&
             (optLifeCost <= 0 || player.life > optLifeCost) &&
@@ -688,8 +763,31 @@ function pickFastRolloutStrikeSelection(
       const defSpdBonus = !isInitiator && hooks.spdBonusIfDefending ? Number(hooks.spdBonusIfDefending) || 0 : 0;
       const defArmBonus = !isInitiator && hooks.armBonusIfDefending ? Number(hooks.armBonusIfDefending) || 0 : 0;
       const defGrdBonus = !isInitiator && hooks.grdBonusIfDefending ? Number(hooks.grdBonusIfDefending) || 0 : 0;
+      const dynRangeChar = !!(charDef && charDef.attackStatModsDynamicRange === true);
+      let modEvalDist = dist;
+      let modOppAtEdge = opp.pos === 0 || opp.pos === 8;
+      if (dynRangeChar && c.type !== 'normal' && typeof charDef?.attackStatMods === 'function') {
+        const bm = getCardBeforeMoveInfo(c);
+        if (bm.close > 0) {
+          modEvalDist = Math.max(1, dist - bm.close);
+        } else if (bm.advance > 0) {
+          let advPos = player.pos;
+          const step = opp.pos > player.pos ? 1 : -1;
+          for (let s = 0; s < bm.advance; s++) {
+            let next = advPos + step;
+            if (next === opp.pos) next += step;
+            if (next < 0 || next > 8) break;
+            advPos = next;
+          }
+          modEvalDist = Math.abs(advPos - opp.pos);
+        } else if (bm.retreat > 0) {
+          const away = player.pos < opp.pos ? -1 : 1;
+          const landed = Math.max(0, Math.min(8, player.pos + away * bm.retreat));
+          modEvalDist = Math.abs(landed - opp.pos);
+        }
+      }
       const charMod = (charDef && typeof charDef.attackStatMods === 'function')
-        ? (charDef.attackStatMods(player, c, { initiator: isInitiator, dist, oppAtEdge: opp.pos === 0 || opp.pos === 8 }) as Record<string, number> | null | undefined)
+        ? (charDef.attackStatMods(player, c, { initiator: isInitiator, dist: modEvalDist, oppAtEdge: modOppAtEdge }) as Record<string, any> | null | undefined)
         : null;
       const normMod = (c.type === 'normal' && charDef && typeof charDef.normalsStatMods === 'function')
         ? (charDef.normalsStatMods(player) as Record<string, number> | null | undefined)
@@ -728,13 +826,59 @@ function pickFastRolloutStrikeSelection(
       }
       const isWasHitCounter =
         typeof c.text === 'string' && /Before:\s*If\s+you\s+were\s+hit\b/i.test(c.text) && (c.pow || 0) <= 2;
-      const effPowRoll = (c.pow || 0) + defPowBonus + mPow + setOptPowBonus;
-      const effSpdRoll = (c.spd || 0) + defSpdBonus + mSpd + setOptSpdBonus;
-      const effArmRoll = (c.arm || 0) + defArmBonus + mArm + setOptArmBonus;
-      const effGrdRoll = (c.grd || 0) + defGrdBonus + mGrd + setOptGrdBonus;
+      let liveModPow = 0;
+      let liveModSpd = 0;
+      let liveModArm = 0;
+      let liveModGrd = 0;
+      if (typeof hooks.liveStatMods === 'function') {
+        try {
+          const lm = hooks.liveStatMods(player, opp) as Record<string, number> | null | undefined;
+          if (lm) {
+            liveModPow = Number(lm.pow) || 0;
+            liveModSpd = Number(lm.spd) || 0;
+            liveModArm = Number(lm.arm) || 0;
+            liveModGrd = Number(lm.grd) || 0;
+          }
+        } catch {
+          // Ignore hooks needing extra strike state
+        }
+      }
+      const discardScalePowRoll =
+        typeof c.text === 'string' &&
+        c.text.includes('discard') &&
+        /Hit:\s*\+\d+\s*POW\s+for\s+each\s+card\s+in\s+(?:your\s+)?discard/i.test(c.text)
+          ? Math.min(12, Array.isArray(player.discard) ? player.discard.length : 0)
+          : 0;
+      const effPowRoll = (c.pow || 0) + defPowBonus + mPow + setOptPowBonus + liveModPow + discardScalePowRoll;
+      const effSpdRoll =
+        (c.spd || 0) +
+        defSpdBonus +
+        mSpd +
+        setOptSpdBonus +
+        liveModSpd +
+        ((c as Record<string, any>).spdPerGaugeCard ? gaugeCount : 0);
+      const remGaugeAfterReveal = Math.max(0, gaugeCount - effCardGauge - setOptGaugeCost);
+      const effArmRoll =
+        (c.arm || 0) +
+        defArmBonus +
+        mArm +
+        setOptArmBonus +
+        liveModArm +
+        (hooks.reactiveArmPerGauge ? Math.min(9, (Number(hooks.reactiveArmPerGauge) || 0) * remGaugeAfterReveal) : 0);
+      const effGrdRoll = (c.grd || 0) + defGrdBonus + mGrd + setOptGrdBonus + liveModGrd;
       let score = inRange
         ? 1.8 + 0.35 * effPowRoll + 0.32 * effSpdRoll + 0.2 * effArmRoll + 0.12 * effGrdRoll
         : -2.4 + 0.15 * effArmRoll + 0.1 * effGrdRoll;
+      if (inRange && !c.alwaysMiss && hooks.reactiveArmPerGauge && effSpdRoll <= 1 && effGrdRoll <= 4 && remGaugeAfterReveal <= 1) {
+        score -= 0.25 * Math.max(0, effPowRoll - 4);
+      }
+      if (inRange && !c.alwaysMiss && effCardGauge >= 3 && !player.exceeded && effPowRoll < opp.life) {
+        const excCostRoll = typeof simEngine.exceedCostFor === 'function' ? simEngine.exceedCostFor(player) : 3;
+        if (excCostRoll >= 4 && gaugeCount >= excCostRoll - 1 && gaugeCount - effCardGauge < excCostRoll) {
+          if (cardHasHitExceedBonus(c)) score -= 1.1;
+          else if (gaugeCount >= excCostRoll) score -= 0.65;
+        }
+      }
       if (c.alwaysMiss && !isInitiator) {
         // Defensive Block/Guard cards are viable only when holding solid ARM/GRD.
         score = Math.max(score, -0.15 + 0.22 * (c.arm || 0) + 0.18 * (c.grd || 0));
@@ -743,10 +887,21 @@ function pickFastRolloutStrikeSelection(
         if (hooks.beforeOptionalDiscardOwnBoost && player.boostsInPlay.length > 0) {
           score += 0.35 * (Number(hooks.beforeOptionalDiscardOwnBoost.powBonus) || 2);
         }
-        if (hooks.ignoreArmor) score += 0.3;
-        if (hooks.ignoreGuard) score += 0.4;
+        if (hooks.ignoreArmor || charMod?.ignoreArmor) score += 0.3;
+        if (hooks.ignoreGuard || charMod?.ignoreGuard) score += 0.4;
         if (hooks.hitImmuneToFasterAttacks) score += 1.1;
         if (hooks.beforeOptionalFreeBoost && player.hand.length >= 2) score += 0.55;
+        const myPushDraw = Number(charDef?.pushDrawCards) || 0;
+        const oppMoveImmRoll = opp.boostsInPlay.some((b) => !!(b && b.card && b.card.boost && b.card.boost.movementImmune));
+        if (myPushDraw > 0 && !oppMoveImmRoll && cardHasHitPush(c) && (!player.reshuffleUsed || player.deck.length > 1)) {
+          score += (player.hand.length >= 6 ? 0.15 : 0.45) * myPushDraw;
+        }
+        const charWasHitPow = getCharWasHitCounterPow(charDef, player, opp, c);
+        if (charWasHitPow > 0 && (effGrdRoll >= 4 || effArmRoll >= 1 || hooks.stunImmune || (c as Record<string, any>).stunImmune)) {
+          if (!isInitiator || effSpdRoll <= 3) {
+            score += 0.22 * charWasHitPow + (effArmRoll >= 1 && effGrdRoll >= 4 ? 0.15 : 0);
+          }
+        }
         const stunPayoff = Number(charDef?.stunGatedPayoff) || 0;
         if (stunPayoff > 0 && effSpdRoll >= 5 && (effPowRoll >= 3 || hooks.ignoreGuard)) {
           score += 0.4 * (player.exceeded ? 1.35 : 1.0);
@@ -766,6 +921,17 @@ function pickFastRolloutStrikeSelection(
           if (contInDiscard > 0) score += 0.55 * Math.min(2, contInDiscard);
         }
         const oppCharDefRoll = charactersMap ? charactersMap[opp.characterKey] : undefined;
+        if (oppCharDefRoll && Number(oppCharDefRoll.pushDrawCards) > 0 && hooks.movementImmune) {
+          score += 0.35;
+        }
+        if (oppCharDefRoll && opp.boostsInPlay.some((b) => {
+          const be = b as { card?: Layer2CardInstance; ownerId?: string } | undefined;
+          return !!(be && be.card && (be.ownerId == null || be.ownerId === opp.id) && be.card.boost && be.card.boost.sustainIfNotStunned);
+        })) {
+          if (effSpdRoll >= 4 && (effPowRoll >= 4 || hooks.ignoreGuard || charMod?.ignoreGuard)) {
+            score += getRolloutCharFlags(oppCharDefRoll).hasCleanupBoost ? 0.35 : 0.2;
+          }
+        }
         if (oppCharDefRoll && oppCharDefRoll.grantsMutualCriticalPow) {
           if (effSpdRoll >= 5) score += 0.25;
           if (effArmRoll > 0 || hooks.stunImmune || (c as Record<string, any>).stunImmune) score += 0.25;

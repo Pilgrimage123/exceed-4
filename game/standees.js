@@ -510,6 +510,261 @@ const FIGHTER_STANDEES = {
     vfxPolicy: 'procedural_exceed_only',
     visualProfile: { primary: '#f59e0b', secondary: '#38bdf8', trailColor: '#f59e0b', crossupColor: '#f59e0b', boostRingColor: '#f59e0b', dustColor: '#94a3b8', rimColor: '#f59e0b', rimSecondary: '#38bdf8' },
   },
+  chunli: {
+    src: '/assets/standees/chunli_standee.webp',
+    calibration: {"width":480,"height":640,"anchorXRatio":0.4436,"footBottomRatio":0.9719,"headTopRatio":0.05,"muzzleRel":{"dx":0.2764,"h":0.56},"impactRel":{"dx":0.0764,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 0.98,
+    aspectRatio: 480 / 640,
+    footOffsetPct: 2.8,
+    footCenterPct: 50,
+    shadowWidthPct: 74,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#3b82f6', secondary: '#38bdf8', trailColor: '#60a5fa', crossupColor: '#38bdf8', boostRingColor: '#3b82f6', dustColor: '#cbd5e1', rimColor: '#60a5fa', rimSecondary: '#e0f2fe' },
+    frames: {
+      idle: {
+        src: '/assets/standees/chunli_standee.webp',
+        calibration: {"width":480,"height":640,"anchorXRatio":0.4436,"footBottomRatio":0.9719,"headTopRatio":0.05,"muzzleRel":{"dx":0.2764,"h":0.56},"impactRel":{"dx":0.0764,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.86, h: 0.72 },
+          rearHand: { normX: 0.44, h: 0.56 },
+          leadFoot: { normX: 0.80, h: 0.08 },
+          rearFoot: { normX: 0.14, h: 0.08 },
+          chest: { normX: 0.49, h: 0.67 },
+          head: { normX: 0.52, h: 0.86 },
+        },
+      },
+    },
+  },
+  sagat: {
+    src: '/assets/standees/sagat_standee.webp',
+    calibration: {"width":480,"height":640,"anchorXRatio":0.4849,"footBottomRatio":0.9781,"headTopRatio":0.0328,"muzzleRel":{"dx":0.2351,"h":0.56},"impactRel":{"dx":0.0351,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.22,
+    aspectRatio: 480 / 640,
+    footOffsetPct: 2.2,
+    footCenterPct: 50,
+    shadowWidthPct: 84,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#f97316', secondary: '#ef4444', trailColor: '#fbbf24', crossupColor: '#f97316', boostRingColor: '#f97316', dustColor: '#d6b899', rimColor: '#fbbf24', rimSecondary: '#ef4444' },
+    frames: {
+      idle: {
+        src: '/assets/standees/sagat_standee.webp',
+        calibration: {"width":480,"height":640,"anchorXRatio":0.4849,"footBottomRatio":0.9781,"headTopRatio":0.0328,"muzzleRel":{"dx":0.2351,"h":0.56},"impactRel":{"dx":0.0351,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.82, h: 0.78 },
+          rearHand: { normX: 0.46, h: 0.75 },
+          leadFoot: { normX: 0.75, h: 0.08 },
+          rearFoot: { normX: 0.21, h: 0.07 },
+          chest: { normX: 0.52, h: 0.71 },
+          head: { normX: 0.54, h: 0.89 },
+        },
+      },
+    },
+  },
+  potemkin: {
+    src: '/assets/standees/potemkin_standee.webp',
+    calibration: {"width":640,"height":640,"anchorXRatio":0.4751,"footBottomRatio":0.9797,"headTopRatio":0.0453,"muzzleRel":{"dx":0.2449,"h":0.56},"impactRel":{"dx":0.0449,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.40,
+    aspectRatio: 640 / 640,
+    footOffsetPct: 2.0,
+    footCenterPct: 50,
+    shadowWidthPct: 108,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#d97706', secondary: '#f59e0b', trailColor: '#ef4444', crossupColor: '#f59e0b', boostRingColor: '#d97706', dustColor: '#a8a29e', rimColor: '#ef4444', rimSecondary: '#fbbf24' },
+    frames: {
+      idle: {
+        src: '/assets/standees/potemkin_standee.webp',
+        calibration: {"width":640,"height":640,"anchorXRatio":0.4751,"footBottomRatio":0.9797,"headTopRatio":0.0453,"muzzleRel":{"dx":0.2449,"h":0.56},"impactRel":{"dx":0.0449,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.80, h: 0.62 },
+          rearHand: { normX: 0.26, h: 0.51 },
+          leadFoot: { normX: 0.72, h: 0.09 },
+          rearFoot: { normX: 0.23, h: 0.08 },
+          chest: { normX: 0.49, h: 0.62 },
+          head: { normX: 0.56, h: 0.81 },
+        },
+      },
+    },
+  },
+  may: {
+    src: '/assets/standees/may_standee.webp',
+    calibration: {"width":640,"height":640,"anchorXRatio":0.4503,"footBottomRatio":0.9766,"headTopRatio":0.0422,"muzzleRel":{"dx":0.2697,"h":0.56},"impactRel":{"dx":0.0697,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 0.85,
+    aspectRatio: 640 / 640,
+    footOffsetPct: 2.3,
+    footCenterPct: 50,
+    shadowWidthPct: 78,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#f97316', secondary: '#38bdf8', trailColor: '#fb923c', crossupColor: '#38bdf8', boostRingColor: '#f97316', dustColor: '#cbd5e1', rimColor: '#fb923c', rimSecondary: '#38bdf8' },
+    frames: {
+      idle: {
+        src: '/assets/standees/may_standee.webp',
+        calibration: {"width":640,"height":640,"anchorXRatio":0.4503,"footBottomRatio":0.9766,"headTopRatio":0.0422,"muzzleRel":{"dx":0.2697,"h":0.56},"impactRel":{"dx":0.0697,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.69, h: 0.76 },
+          rearHand: { normX: 0.44, h: 0.53 },
+          weaponTip: { normX: 0.76, h: 0.88 },
+          leadFoot: { normX: 0.78, h: 0.11 },
+          rearFoot: { normX: 0.27, h: 0.09 },
+          chest: { normX: 0.50, h: 0.66 },
+          head: { normX: 0.50, h: 0.81 },
+        },
+      },
+    },
+  },
+  hakumen: {
+    src: '/assets/standees/hakumen_standee.webp',
+    calibration: {"width":480,"height":640,"anchorXRatio":0.4612,"footBottomRatio":0.9781,"headTopRatio":0.0344,"muzzleRel":{"dx":0.2588,"h":0.56},"impactRel":{"dx":0.0588,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.12,
+    aspectRatio: 480 / 640,
+    footOffsetPct: 2.2,
+    footCenterPct: 50,
+    shadowWidthPct: 82,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#e2e8f0', secondary: '#ef4444', trailColor: '#f8fafc', crossupColor: '#e2e8f0', boostRingColor: '#ef4444', dustColor: '#94a3b8', rimColor: '#f8fafc', rimSecondary: '#ef4444' },
+    frames: {
+      idle: {
+        src: '/assets/standees/hakumen_standee.webp',
+        calibration: {"width":480,"height":640,"anchorXRatio":0.4612,"footBottomRatio":0.9781,"headTopRatio":0.0344,"muzzleRel":{"dx":0.2588,"h":0.56},"impactRel":{"dx":0.0588,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.72, h: 0.62 },
+          rearHand: { normX: 0.20, h: 0.44 },
+          weaponTip: { normX: 0.91, h: 0.25 },
+          leadFoot: { normX: 0.72, h: 0.09 },
+          rearFoot: { normX: 0.16, h: 0.08 },
+          chest: { normX: 0.50, h: 0.65 },
+          head: { normX: 0.57, h: 0.79 },
+        },
+      },
+    },
+  },
+  goro: {
+    src: '/assets/standees/goro_standee.webp',
+    calibration: {"width":640,"height":640,"anchorXRatio":0.5015,"footBottomRatio":0.9734,"headTopRatio":0.0344,"muzzleRel":{"dx":0.2185,"h":0.56},"impactRel":{"dx":0.0185,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.34,
+    aspectRatio: 640 / 640,
+    footOffsetPct: 2.7,
+    footCenterPct: 50,
+    shadowWidthPct: 98,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#22c55e', secondary: '#eab308', trailColor: '#16a34a', crossupColor: '#22c55e', boostRingColor: '#eab308', dustColor: '#a8a29e', rimColor: '#16a34a', rimSecondary: '#eab308' },
+    frames: {
+      idle: {
+        src: '/assets/standees/goro_standee.webp',
+        calibration: {"width":640,"height":640,"anchorXRatio":0.5015,"footBottomRatio":0.9734,"headTopRatio":0.0344,"muzzleRel":{"dx":0.2185,"h":0.56},"impactRel":{"dx":0.0185,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.75, h: 0.69 },
+          rearHand: { normX: 0.27, h: 0.79 },
+          leadFoot: { normX: 0.68, h: 0.08 },
+          rearFoot: { normX: 0.26, h: 0.07 },
+          chest: { normX: 0.50, h: 0.67 },
+          head: { normX: 0.55, h: 0.80 },
+        },
+      },
+    },
+  },
+  guile: {
+    src: '/assets/standees/guile_standee.webp',
+    calibration: {"width":480,"height":640,"anchorXRatio":0.4917,"footBottomRatio":0.9828,"headTopRatio":0.025,"muzzleRel":{"dx":0.2283,"h":0.56},"impactRel":{"dx":0.0283,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.05,
+    aspectRatio: 480 / 640,
+    footOffsetPct: 1.7,
+    footCenterPct: 50,
+    shadowWidthPct: 76,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#eab308', secondary: '#84cc16', trailColor: '#facc15', crossupColor: '#fde047', boostRingColor: '#eab308', dustColor: '#a8a29e', rimColor: '#facc15', rimSecondary: '#84cc16' },
+    frames: {
+      idle: {
+        src: '/assets/standees/guile_standee.webp',
+        calibration: {"width":480,"height":640,"anchorXRatio":0.4917,"footBottomRatio":0.9828,"headTopRatio":0.025,"muzzleRel":{"dx":0.2283,"h":0.56},"impactRel":{"dx":0.0283,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.85, h: 0.77 },
+          rearHand: { normX: 0.56, h: 0.76 },
+          leadFoot: { normX: 0.75, h: 0.07 },
+          rearFoot: { normX: 0.14, h: 0.07 },
+          chest: { normX: 0.51, h: 0.70 },
+          head: { normX: 0.54, h: 0.89 },
+        },
+      },
+    },
+  },
+  akuma: {
+    src: '/assets/standees/akuma_standee.webp',
+    calibration: {"width":480,"height":640,"anchorXRatio":0.4931,"footBottomRatio":0.9781,"headTopRatio":0.0078,"muzzleRel":{"dx":0.2269,"h":0.56},"impactRel":{"dx":0.0269,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.03,
+    aspectRatio: 480 / 640,
+    footOffsetPct: 2.2,
+    footCenterPct: 50,
+    shadowWidthPct: 78,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#dc2626', secondary: '#7c3aed', trailColor: '#ef4444', crossupColor: '#a855f7', boostRingColor: '#dc2626', dustColor: '#78716c', rimColor: '#ef4444', rimSecondary: '#a855f7' },
+    frames: {
+      idle: {
+        src: '/assets/standees/akuma_standee.webp',
+        calibration: {"width":480,"height":640,"anchorXRatio":0.4931,"footBottomRatio":0.9781,"headTopRatio":0.0078,"muzzleRel":{"dx":0.2269,"h":0.56},"impactRel":{"dx":0.0269,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.87, h: 0.80 },
+          rearHand: { normX: 0.55, h: 0.76 },
+          leadFoot: { normX: 0.74, h: 0.06 },
+          rearFoot: { normX: 0.15, h: 0.06 },
+          chest: { normX: 0.52, h: 0.69 },
+          head: { normX: 0.54, h: 0.86 },
+        },
+      },
+    },
+  },
+  vega: {
+    src: '/assets/standees/vega_standee.webp',
+    calibration: {"width":480,"height":640,"anchorXRatio":0.4454,"footBottomRatio":0.9766,"headTopRatio":0.0406,"muzzleRel":{"dx":0.2746,"h":0.56},"impactRel":{"dx":0.0746,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.06,
+    aspectRatio: 480 / 640,
+    footOffsetPct: 2.3,
+    footCenterPct: 50,
+    shadowWidthPct: 74,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#9333ea', secondary: '#e11d48', trailColor: '#f43f5e', crossupColor: '#c084fc', boostRingColor: '#9333ea', dustColor: '#cbd5e1', rimColor: '#c084fc', rimSecondary: '#f43f5e' },
+    frames: {
+      idle: {
+        src: '/assets/standees/vega_standee.webp',
+        calibration: {"width":480,"height":640,"anchorXRatio":0.4454,"footBottomRatio":0.9766,"headTopRatio":0.0406,"muzzleRel":{"dx":0.2746,"h":0.56},"impactRel":{"dx":0.0746,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.69, h: 0.69 },
+          rearHand: { normX: 0.84, h: 0.86 },
+          weaponTip: { normX: 0.94, h: 0.77 },
+          leadFoot: { normX: 0.73, h: 0.06 },
+          rearFoot: { normX: 0.14, h: 0.06 },
+          chest: { normX: 0.49, h: 0.72 },
+          head: { normX: 0.55, h: 0.86 },
+        },
+      },
+    },
+  },
 };
 
 function normalizeFacingDirection(facing) {
@@ -618,6 +873,183 @@ function matteStandeeRgba(data, width, height, opts = {}) {
   const holeAvgMin = opts.holeAvgMin != null ? opts.holeAvgMin : 247;
   const holeAvgSat = opts.holeAvgSat != null ? opts.holeAvgSat : 6;
   const bgRef = 252;
+
+  // Detect chroma-green (#00D856 family) backdrop on perimeter or explicit opts.backdrop
+  let useGreenBackdrop = opts.backdrop === 'green';
+  if (!useGreenBackdrop && opts.backdrop !== 'white') {
+    let sampled = 0;
+    let greenMatches = 0;
+    const isGreenBorder = (x, y) => {
+      const p = (y * width + x) * 4;
+      const r = data[p], g = data[p + 1], b = data[p + 2], a = data[p + 3];
+      if (a < 16) return false;
+      const maxRB = r > b ? r : b;
+      return g >= 145 && (g - maxRB) >= 40 && r <= 130 && b <= 150;
+    };
+    for (let x = 0; x < width; x += 2) {
+      sampled++;
+      if (isGreenBorder(x, 0)) greenMatches++;
+      if (height > 1) {
+        sampled++;
+        if (isGreenBorder(x, height - 1)) greenMatches++;
+      }
+    }
+    for (let y = 1; y < height - 1; y += 2) {
+      sampled++;
+      if (isGreenBorder(0, y)) greenMatches++;
+      if (width > 1) {
+        sampled++;
+        if (isGreenBorder(width - 1, y)) greenMatches++;
+      }
+    }
+    if (sampled > 0 && greenMatches / sampled >= 0.45) {
+      useGreenBackdrop = true;
+    }
+  }
+
+  if (useGreenBackdrop) {
+    const isCandG = new Uint8Array(n);
+    for (let i = 0; i < n; i++) {
+      const p = i * 4;
+      const r = data[p], g = data[p + 1], b = data[p + 2], a = data[p + 3];
+      if (a < 16) {
+        isCandG[i] = 1;
+        continue;
+      }
+      const maxRB = r > b ? r : b;
+      if (g >= 115 && (g - maxRB) >= 30 && r <= 155 && b <= 170) {
+        isCandG[i] = 1;
+      }
+    }
+
+    const visitedG = new Uint8Array(n);
+    const bgMaskG = new Uint8Array(n);
+    const queueG = new Int32Array(n);
+    let clearedG = 0;
+
+    for (let i = 0; i < n; i++) {
+      if (!isCandG[i] || visitedG[i]) continue;
+      let head = 0;
+      let tail = 0;
+      queueG[tail++] = i;
+      visitedG[i] = 1;
+      let touchesBorder = false;
+      let sumExcess = 0;
+
+      while (head < tail) {
+        const cur = queueG[head++];
+        const cx = cur % width;
+        const cy = (cur / width) | 0;
+        if (cx === 0 || cy === 0 || cx === width - 1 || cy === height - 1) {
+          touchesBorder = true;
+        }
+        const p = cur * 4;
+        const r = data[p], g = data[p + 1], b = data[p + 2];
+        const maxRB = r > b ? r : b;
+        sumExcess += (g - maxRB);
+
+        if (cx > 0) {
+          const nb = cur - 1;
+          if (isCandG[nb] && !visitedG[nb]) { visitedG[nb] = 1; queueG[tail++] = nb; }
+        }
+        if (cx < width - 1) {
+          const nb = cur + 1;
+          if (isCandG[nb] && !visitedG[nb]) { visitedG[nb] = 1; queueG[tail++] = nb; }
+        }
+        if (cy > 0) {
+          const nb = cur - width;
+          if (isCandG[nb] && !visitedG[nb]) { visitedG[nb] = 1; queueG[tail++] = nb; }
+        }
+        if (cy < height - 1) {
+          const nb = cur + width;
+          if (isCandG[nb] && !visitedG[nb]) { visitedG[nb] = 1; queueG[tail++] = nb; }
+        }
+      }
+
+      const avgExcess = sumExcess / tail;
+      const isHole = !touchesBorder && tail >= 8 && avgExcess >= 38;
+      if (touchesBorder || isHole) {
+        for (let k = 0; k < tail; k++) {
+          const idx = queueG[k];
+          bgMaskG[idx] = 1;
+          data[idx * 4 + 3] = 0;
+        }
+        clearedG += tail;
+      }
+    }
+
+    if (clearedG === 0) {
+      return { clearedPixels: 0, matted: false };
+    }
+
+    const distG = new Uint8Array(n);
+    const maxBandG = 4;
+    let bfsHeadG = 0;
+    let bfsTailG = 0;
+
+    for (let i = 0; i < n; i++) {
+      if (bgMaskG[i]) continue;
+      const cx = i % width;
+      const cy = (i / width) | 0;
+      if (
+        (cx > 0 && bgMaskG[i - 1]) ||
+        (cx < width - 1 && bgMaskG[i + 1]) ||
+        (cy > 0 && bgMaskG[i - width]) ||
+        (cy < height - 1 && bgMaskG[i + width])
+      ) {
+        distG[i] = 1;
+        queueG[bfsTailG++] = i;
+      }
+    }
+
+    while (bfsHeadG < bfsTailG) {
+      const cur = queueG[bfsHeadG++];
+      const d = distG[cur];
+      if (d >= maxBandG) continue;
+      const cx = cur % width;
+      const cy = (cur / width) | 0;
+      const nextD = d + 1;
+      if (cx > 0) {
+        const nb = cur - 1;
+        if (!bgMaskG[nb] && distG[nb] === 0) { distG[nb] = nextD; queueG[bfsTailG++] = nb; }
+      }
+      if (cx < width - 1) {
+        const nb = cur + 1;
+        if (!bgMaskG[nb] && distG[nb] === 0) { distG[nb] = nextD; queueG[bfsTailG++] = nb; }
+      }
+      if (cy > 0) {
+        const nb = cur - width;
+        if (!bgMaskG[nb] && distG[nb] === 0) { distG[nb] = nextD; queueG[bfsTailG++] = nb; }
+      }
+      if (cy < height - 1) {
+        const nb = cur + width;
+        if (!bgMaskG[nb] && distG[nb] === 0) { distG[nb] = nextD; queueG[bfsTailG++] = nb; }
+      }
+    }
+
+    // Green spill suppression and smooth edge alpha attenuation on 4 px fringe
+    for (let k = 0; k < bfsTailG; k++) {
+      const idx = queueG[k];
+      const d = distG[idx];
+      const p = idx * 4;
+      const r = data[p], g = data[p + 1], b = data[p + 2];
+      const maxRB = r > b ? r : b;
+      const excess = g - maxRB;
+      if (excess > 0) {
+        data[p + 1] = maxRB;
+        if (d <= 2 && excess >= 14) {
+          const denom = d === 1 ? 65 : 95;
+          let alpha = 1 - excess / denom;
+          if (alpha < 0) alpha = 0;
+          else if (alpha > 1) alpha = 1;
+          const prevA = data[p + 3] / 255;
+          data[p + 3] = Math.round(prevA * alpha * 255);
+        }
+      }
+    }
+
+    return { clearedPixels: clearedG, matted: true, backdrop: 'green' };
+  }
 
   // 1. Mark bright neutral pixels as backdrop candidates
   const isCand = new Uint8Array(n);

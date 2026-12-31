@@ -1931,3 +1931,109 @@ test('Ryu torsoTorqueRad parity, Tyris Action Frame wiring, and tyris_fire_drago
     assert.ok(item.torsoTorqueRad > 0, `Ryu ${item.key} must have torsoTorqueRad > 0 (got ${item.torsoTorqueRad})`);
   }
 });
+
+test('matteStandeeRgba clears chroma-green (#00D856) backdrop, enclosed holes, preserves pure white armor, and despills green fringe', () => {
+  const ctx = loadGameSandbox();
+  const res = vm.runInContext(`(() => {
+    const w = 16, h = 16;
+    const data = new Uint8ClampedArray(w * h * 4);
+    const setPx = (x, y, r, g, b, a = 255) => {
+      const p = (y * w + x) * 4;
+      data[p] = r; data[p + 1] = g; data[p + 2] = b; data[p + 3] = a;
+    };
+    // Fill with chroma-green #00D856
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) setPx(x, y, 0, 216, 86, 255);
+    }
+    // Pure white armor box (3..12, 3..12)
+    for (let y = 3; y <= 12; y++) {
+      for (let x = 3; x <= 12; x++) setPx(x, y, 255, 255, 255, 255);
+    }
+    // Enclosed chroma-green hole inside armor (6..9, 6..9) = 16 px
+    for (let y = 6; y <= 9; y++) {
+      for (let x = 6; x <= 9; x++) setPx(x, y, 0, 216, 86, 255);
+    }
+    // Green-spilled white fringe pixel on outer border (3, 7)
+    setPx(3, 7, 200, 235, 205, 255);
+
+    const out = matteStandeeRgba(data, w, h);
+    const px = (x, y) => {
+      const p = (y * w + x) * 4;
+      return [data[p], data[p + 1], data[p + 2], data[p + 3]];
+    };
+    return {
+      out,
+      corner: px(0, 0),
+      hole: px(7, 7),
+      whiteArmor: px(4, 4),
+      fringe: px(3, 7),
+    };
+  })()`, ctx);
+
+  assert.equal(res.out.matted, true);
+  assert.equal(res.out.backdrop, 'green');
+  assert.equal(res.corner[3], 0, 'outer green border must be transparent');
+  assert.equal(res.hole[3], 0, 'enclosed green hole must be transparent');
+  assert.deepEqual(Array.from(res.whiteArmor), [255, 255, 255, 255], 'pure white armor must stay fully opaque and untouched');
+  assert.ok(res.fringe[1] <= Math.max(res.fringe[0], res.fringe[2]), `green fringe must be despilled (got ${res.fringe.join(',')})`);
+});
+
+test('Standee QA Gate: all registered FIGHTER_STANDEES have valid VP8X alpha WebP, scale bounds, calibration, visualProfile, and uvSockets', () => {
+  const ctx = loadGameSandbox();
+  const entries: Array<{ id: string; spec: any }> = vm.runInContext(
+    `Object.entries(FIGHTER_STANDEES).map(([id, spec]) => ({ id, spec }))`,
+    ctx
+  );
+  const hexRe = /^#[0-9a-fA-F]{6}$/;
+
+  for (const { id, spec } of entries) {
+    assert.ok(typeof spec.src === 'string' && spec.src.startsWith('/assets/standees/'), `${id}: invalid src ${spec.src}`);
+    const filePath = path.join(ROOT, 'public', spec.src.slice(1));
+    assert.ok(fs.existsSync(filePath), `${id}: missing standee file ${filePath}`);
+    const buf = fs.readFileSync(filePath);
+    assert.ok(buf.length >= 30, `${id}: WebP too small`);
+    assert.equal(buf.toString('ascii', 0, 4), 'RIFF', `${id}: missing RIFF header`);
+    assert.equal(buf.toString('ascii', 8, 12), 'WEBP', `${id}: missing WEBP signature`);
+    assert.equal(buf.toString('ascii', 12, 16), 'VP8X', `${id}: must be VP8X alpha WebP`);
+    assert.ok((buf[20] & 0x10) !== 0, `${id}: VP8X alpha flag must be set`);
+
+    assert.ok(
+      typeof spec.heightScale === 'number' && spec.heightScale >= 0.78 && spec.heightScale <= 1.40,
+      `${id}: heightScale ${spec.heightScale} out of [0.78, 1.40]`
+    );
+
+    const cal = spec.calibration;
+    assert.ok(cal && typeof cal === 'object', `${id}: missing calibration`);
+    assert.ok(cal.anchorXRatio >= 0.25 && cal.anchorXRatio <= 0.75, `${id}: anchorXRatio ${cal.anchorXRatio} out of [0.25, 0.75]`);
+    assert.ok(cal.footBottomRatio >= 0.80 && cal.footBottomRatio <= 1.0, `${id}: footBottomRatio ${cal.footBottomRatio} out of [0.80, 1.0]`);
+    assert.ok(cal.headTopRatio >= 0.0 && cal.headTopRatio <= 0.25, `${id}: headTopRatio ${cal.headTopRatio} out of [0.0, 0.25]`);
+
+    const vp = spec.visualProfile;
+    assert.ok(vp && typeof vp === 'object', `${id}: missing visualProfile`);
+    for (const k of ['primary', 'secondary', 'rimColor', 'trailColor']) {
+      assert.ok(typeof vp[k] === 'string' && hexRe.test(vp[k]), `${id}: visualProfile.${k} must be #rrggbb hex (got ${vp[k]})`);
+    }
+
+    const sockets = spec.frames && spec.frames.idle && spec.frames.idle.uvSockets;
+    if (sockets) {
+      for (const [sk, sv] of Object.entries(sockets) as Array<[string, any]>) {
+        assert.ok(
+          sv && typeof sv.normX === 'number' && sv.normX >= 0 && sv.normX <= 1 && typeof sv.h === 'number' && sv.h >= 0 && sv.h <= 1,
+          `${id}: uvSocket ${sk} out of [0,1] bounds (${JSON.stringify(sv)})`
+        );
+      }
+    }
+  }
+
+  const wave0 = ['chunli', 'sagat', 'potemkin', 'may', 'hakumen', 'goro', 'guile', 'akuma', 'vega'];
+  const byId = new Map(entries.map((e) => [e.id, e.spec]));
+  for (const id of wave0) {
+    const spec = byId.get(id);
+    assert.ok(spec, `Standee rollout fighter ${id} must be registered in FIGHTER_STANDEES`);
+    const sockets = spec.frames && spec.frames.idle && spec.frames.idle.uvSockets;
+    assert.ok(sockets, `Standee rollout fighter ${id} must have frames.idle.uvSockets populated`);
+    for (const reqKey of ['leadHand', 'rearHand', 'leadFoot', 'rearFoot', 'chest', 'head']) {
+      assert.ok(sockets[reqKey], `Wave 0 fighter ${id} missing uvSocket ${reqKey}`);
+    }
+  }
+});

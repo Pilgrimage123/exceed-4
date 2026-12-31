@@ -415,8 +415,48 @@ export function enumerateActorStrikeActions(
               (b) => !!(b && b.card && b.card.boost && (b.card.boost as Record<string, any>).movementImmune),
             );
             if (setOptInfo.pullAmount > 0 && setOptInfo.rangeBonus === 0) {
-              if (distNow <= 1 || oppMoveImmune) {
+              if (distNow <= 1 || oppMoveImmune || card.alwaysMiss) {
                 isProvableNoOp = true;
+              } else {
+                const actualPull = Math.min(setOptInfo.pullAmount, Math.max(0, distNow - 1));
+                const pullDir = opp.pos > player.pos ? -1 : 1;
+                const simOppAfterPull = { ...opp, pos: opp.pos + pullDir * actualPull };
+                const postPullDist = Math.abs(player.pos - simOppAfterPull.pos);
+                const reachesBase = canCardReachAtDist(card, distNow, player, opp, charDef, undefined, isInitiator);
+                const reachesPostPull = canCardReachAtDist(card, postPullDist, player, simOppAfterPull, charDef, undefined, isInitiator);
+                if (!reachesPostPull) {
+                  isProvableNoOp = true;
+                } else {
+                  const excCostOpt = typeof engine.exceedCostFor === 'function' ? engine.exceedCostFor(player) : 3;
+                  if (reachesBase) {
+                    if (!player.exceeded && excCostOpt >= 4 && gaugeCount <= excCostOpt && (card.pow || 0) < opp.life) {
+                      isProvableNoOp = true;
+                    } else if (!player.exceeded && gaugeCount <= excCostOpt && card.type === 'normal' && (card.pow || 0) < opp.life) {
+                      isProvableNoOp = true;
+                    }
+                  } else if (
+                    !player.exceeded &&
+                    excCostOpt >= 4 &&
+                    gaugeCount >= 2 &&
+                    gaugeCount <= excCostOpt &&
+                    card.type === 'normal' &&
+                    (card.pow || 0) < opp.life
+                  ) {
+                    if ((card.pow || 0) <= 3) {
+                      isProvableNoOp = true;
+                    } else if ((card.pow || 0) <= 4) {
+                      const hasOtherInRange = player.hand.some(
+                        (hc) =>
+                          hc &&
+                          hc.uid !== card.uid &&
+                          !hc.alwaysMiss &&
+                          getEffectiveCardGaugeCost(engine, player, hc) <= gaugeCount &&
+                          canCardReachAtDist(hc, distNow, player, opp, charDef, undefined, isInitiator),
+                      );
+                      if (hasOtherInRange) isProvableNoOp = true;
+                    }
+                  }
+                }
               }
             } else if (setOptInfo.rangeBonus > 0 && setOptInfo.pullAmount === 0) {
               if (card.alwaysMiss) {

@@ -2,12 +2,12 @@
 /**
  * scripts/selfplay-generate.mjs
  *
- * Milestone 4: Headless Multi-Core Self-Play Dataset Generator (`node:worker_threads`).
- * Runs 25,000–50,000 balanced headless games across all 41 fighters using the compiled
- * Modern AI Rules Oracle + Layer 1/2/3 bundle inside isolated Worker threads, logging
- * uncorrelated character-agnostic state feature tuples for:
- *   1. Post-Strike Potential Head `Phi_post(s')` (zero recursive Strike calls)
- *   2. Neutral Leaf Value Head `V_leaf(s)` (including Layer 2 `V*_Strike(s)` equilibrium)
+ * ADR-0027: Headless Multi-Core On-Policy Self-Play Dataset Generator (`node:worker_threads`).
+ * Defaults to zero-persona `champion` self-play over the 14-fighter ADR-0022 Balance Gauntlet,
+ * with `--pool=gauntlet|official|ood|all` support for out-of-distribution validation shards.
+ * Logs single-backbone named component vectors for:
+ *   1. Post-Strike Potential Head `Phi_post(s')` (17 components, zero recursive Strike calls)
+ *   2. Neutral Leaf Value Head `V_leaf(s)` (18 components incl. Layer 2 `V*_Strike(s)`)
  */
 
 import fs from 'node:fs';
@@ -22,6 +22,42 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '..');
 const gameDir = path.join(rootDir, 'game');
+
+export const GAUNTLET_FIGHTERS = Object.freeze([
+  'ragna',
+  'ramlethal',
+  'akuma',
+  'may',
+  'tager',
+  'zangief',
+  'axl',
+  'guile',
+  'bang',
+  'millia',
+  'hakumen',
+  'baiken',
+  'platinum',
+  'faust',
+]);
+
+function selectRoster(characters, pool) {
+  const all = Object.keys(characters).sort();
+  if (pool === 'all') return all;
+  const gauntletSet = new Set(GAUNTLET_FIGHTERS);
+  if (pool === 'gauntlet') {
+    const filtered = GAUNTLET_FIGHTERS.filter((k) => Boolean(characters[k]));
+    return filtered.length >= 2 ? filtered : all;
+  }
+  if (pool === 'official') {
+    const filtered = all.filter((k) => !characters[k]?.isCustom);
+    return filtered.length >= 2 ? filtered : all;
+  }
+  if (pool === 'ood') {
+    const filtered = all.filter((k) => !characters[k]?.isCustom && !gauntletSet.has(k));
+    return filtered.length >= 2 ? filtered : all;
+  }
+  throw new Error(`Unknown --pool value "${pool}". Expected gauntlet|official|ood|all.`);
+}
 
 function createWorkerSandbox(coreSources, modernBundle) {
   const sb = {
@@ -69,23 +105,17 @@ function runWorkerBatch(data) {
   const { Engine, CHARACTERS, NORMALS, GG_NORMALS, ExceedModernAI } = ctx;
   const {
     createModernAiPolicy,
-    enumerateCanonicalNeutralMacros,
-    isSuicidalNeutralAction,
-    scoreNeutralActionQuick,
-    resolveStrikeYield,
     solveStrike,
-    evaluatePostStrikeState,
     evaluateNormalizedUtility,
-    evaluateNeutralState,
     StrikeTranspositionCache,
-    extractPostStrikeSideFeatures,
-    extractNeutralLeafSideFeatures,
+    extractPostStrikeSideComponents,
+    extractNeutralLeafSideComponents,
     POST_STRIKE_FEATURE_DIM,
     NEUTRAL_LEAF_FEATURE_DIM,
   } = ExceedModernAI;
 
   const globals = { CHARACTERS, NORMALS, GG_NORMALS, Engine };
-  const fighters = Object.keys(CHARACTERS).sort();
+  const fighters = selectRoster(CHARACTERS, data.pool || 'gauntlet');
   const numFighters = fighters.length;
 
   const postLines = [];
@@ -118,7 +148,7 @@ function runWorkerBatch(data) {
     let lastActionWasStrike = false;
 
     const makeActorPolicy = (actorSeed) => {
-      const base = createModernAiPolicy('warrior', globals, {
+      const base = createModernAiPolicy(data.tier || 'champion', globals, {
         seed: actorSeed,
         rollouts: data.rollouts ?? 24,
         rootStrikeSamples: data.rootStrikeSamples ?? 12,
@@ -141,8 +171,8 @@ function runWorkerBatch(data) {
             postSeen++;
             const slot = postSeen <= 3 ? postSeen - 1 : Math.floor(gameRng() * postSeen);
             if (slot < 3) {
-              const b1 = extractPostStrikeSideFeatures(engine, p1, p2, nextAct, CHARACTERS, pFeat, 0);
-              const b2 = extractPostStrikeSideFeatures(engine, p2, p1, nextAct, CHARACTERS, pFeat, POST_STRIKE_FEATURE_DIM);
+              const b1 = extractPostStrikeSideComponents(engine, p1, p2, nextAct, CHARACTERS, pFeat, 0);
+              const b2 = extractPostStrikeSideComponents(engine, p2, p1, nextAct, CHARACTERS, pFeat, POST_STRIKE_FEATURE_DIM);
               postReservoir[slot] = {
                 g: gameId,
                 b: Math.round((b1 - b2) * 10000) / 10000,
@@ -211,8 +241,8 @@ function runWorkerBatch(data) {
       }
       const p1 = sim.P('p1');
       const p2 = sim.P('p2');
-      const b1 = extractNeutralLeafSideFeatures(sim, p1, p2, vStrikeP1, CHARACTERS, lFeat, 0);
-      const b2 = extractNeutralLeafSideFeatures(sim, p2, p1, -vStrikeP1, CHARACTERS, lFeat, NEUTRAL_LEAF_FEATURE_DIM);
+      const b1 = extractNeutralLeafSideComponents(sim, p1, p2, vStrikeP1, CHARACTERS, lFeat, 0);
+      const b2 = extractNeutralLeafSideComponents(sim, p2, p1, -vStrikeP1, CHARACTERS, lFeat, NEUTRAL_LEAF_FEATURE_DIM);
       leafLines.push(
         JSON.stringify({
           g: gameId,
@@ -226,6 +256,7 @@ function runWorkerBatch(data) {
 
   return {
     gamesCompleted: data.count,
+    rosterSize: numFighters,
     illegalFallbacks,
     postLines,
     leafLines,
@@ -238,12 +269,14 @@ if (!isMainThread && workerData) {
 }
 
 /**
- * Generates headless multi-core self-play tuples across all 41 fighters using `node:worker_threads`.
+ * Generates headless multi-core on-policy self-play tuples using `node:worker_threads`.
  */
 export async function generateSelfPlayDataset(opts = {}) {
   const totalGames = Math.max(1, opts.games || 25000);
   const startOffset = Math.max(0, opts.startIdx ?? 0);
   const append = !!opts.append;
+  const pool = opts.pool || 'gauntlet';
+  const tier = opts.tier || 'champion';
   const workers = Math.max(1, Math.min(opts.workers || os.cpus().length || 4, totalGames));
   const maxTurns = opts.maxTurns || 80;
   const baseSeed = opts.baseSeed || 42000;
@@ -282,6 +315,8 @@ export async function generateSelfPlayDataset(opts = {}) {
           workerData: {
             coreSources,
             modernBundle,
+            pool,
+            tier,
             startIdx: workerStart,
             count,
             maxTurns,
@@ -304,6 +339,7 @@ export async function generateSelfPlayDataset(opts = {}) {
   let postCount = 0;
   let leafCount = 0;
   let illegalFallbacks = 0;
+  const rosterSize = results[0]?.rosterSize ?? 0;
 
   for (const r of results) {
     illegalFallbacks += r.illegalFallbacks;
@@ -320,6 +356,9 @@ export async function generateSelfPlayDataset(opts = {}) {
   return {
     totalGames,
     startIdx: startOffset,
+    pool,
+    tier,
+    rosterSize,
     workers,
     postCount,
     leafCount,
@@ -333,23 +372,44 @@ if (isMainThread && process.argv[1] && path.resolve(process.argv[1]) === path.re
   const gamesArg = process.argv.find((a) => a.startsWith('--games='));
   const startArg = process.argv.find((a) => a.startsWith('--start-idx='));
   const workersArg = process.argv.find((a) => a.startsWith('--workers='));
+  const rolloutsArg = process.argv.find((a) => a.startsWith('--rollouts='));
+  const rootSamplesArg = process.argv.find((a) => a.startsWith('--root-strike-samples='));
+  const rootItersArg = process.argv.find((a) => a.startsWith('--root-strike-iterations='));
   const seedArg = process.argv.find((a) => a.startsWith('--seed='));
+  const poolArg = process.argv.find((a) => a.startsWith('--pool='));
   const outDirArg = process.argv.find((a) => a.startsWith('--out-dir='));
   const append = process.argv.includes('--append');
 
   const games = gamesArg ? parseInt(gamesArg.split('=')[1], 10) : 25000;
   const startIdx = startArg ? parseInt(startArg.split('=')[1], 10) : 0;
   const workers = workersArg ? parseInt(workersArg.split('=')[1], 10) : os.cpus().length;
+  const rollouts = rolloutsArg ? parseInt(rolloutsArg.split('=')[1], 10) : 24;
+  const rootStrikeSamples = rootSamplesArg ? parseInt(rootSamplesArg.split('=')[1], 10) : 12;
+  const rootStrikeIterations = rootItersArg ? parseInt(rootItersArg.split('=')[1], 10) : 40;
   const baseSeed = seedArg ? parseInt(seedArg.split('=')[1], 10) : 42000;
+  const pool = poolArg ? poolArg.split('=')[1] : 'gauntlet';
   const outDir = outDirArg ? path.resolve(rootDir, outDirArg.split('=')[1]) : undefined;
 
   const t0 = Date.now();
   console.log(
-    `[selfplay-generate] Starting ${games} headless games (startIdx=${startIdx}, append=${append}) across 41 fighters using ${workers} worker_threads...`,
+    `[selfplay-generate] Starting ${games} on-policy champion games (pool=${pool}, rollouts=${rollouts}, rootStrikeSamples=${rootStrikeSamples}, rootStrikeIterations=${rootStrikeIterations}, startIdx=${startIdx}, append=${append}) using ${workers} worker_threads...`,
   );
-  const summary = await generateSelfPlayDataset({ games, startIdx, append, workers, baseSeed, outDir });
+  const summary = await generateSelfPlayDataset({
+    games,
+    startIdx,
+    append,
+    pool,
+    rollouts,
+    rootStrikeSamples,
+    rootStrikeIterations,
+    workers,
+    baseSeed,
+    outDir,
+  });
   const dt = ((Date.now() - t0) / 1000).toFixed(2);
-  console.log(`[selfplay-generate] Completed ${summary.totalGames} games in ${dt}s (${(summary.totalGames / parseFloat(dt)).toFixed(1)} g/s).`);
+  console.log(
+    `[selfplay-generate] Completed ${summary.totalGames} games (${summary.rosterSize} fighters) in ${dt}s (${(summary.totalGames / Math.max(0.01, parseFloat(dt))).toFixed(1)} g/s).`,
+  );
   console.log(`- Post-Strike tuples:  ${summary.postCount} -> ${path.relative(rootDir, summary.outPostPath)}`);
   console.log(`- Neutral Leaf tuples: ${summary.leafCount} -> ${path.relative(rootDir, summary.outLeafPath)}`);
   console.log(`- Illegal Fallbacks:   ${summary.illegalFallbacks}`);

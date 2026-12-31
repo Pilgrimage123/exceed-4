@@ -184,6 +184,73 @@ Applied Category A + B fixes across `game/cards.js`, `game/engine.js`, `game/pre
 
 - **Key takeaways:** All three underperformer fixes hit their exact targets — **`axl` (`38.5% → 50.0%`)**, **`tager` (`34.6% → 50.0%`)**, **`millia` (`26.9% → 34.6% → 42.3%`)**, and **`platinum` deckouts dropped `4 → 0`**. Meanwhile anti-Zangief spacing pulled `zangief` from **`76.9% → 57.7% → 38.5%`** (now just `0.4` wins below `[40%, 60%]`). Ready for **Stage 2 full certification (`546` games, `runs=3, rollouts=64`)** on this exact pool to separate true balance from `runs=1` noise.
 
+### 1.10 Post-Round-4 Fast Screening (`14` Fighters, `182` Games — `rollouts=16`)
+- Command: `node scripts/benchmark-ai.mjs --mode=gauntlet-rr --fighters=ragna,ramlethal,akuma,may,tager,zangief,axl,guile,bang,millia,hakumen,baiken,platinum,faust --runs=1 --rollouts=16 --workers=8`
+- Result (`182/182` games in `1542.20s`, **`0` illegal fallbacks**, **`0/182` draws (`0.0%`)**, **`182` KOs / `0` deckouts**, exact seat balance `P1 91W (50.0%) / P2 91W (50.0%)`, avg `meanTurns = 31.8` [`28.5–37.0`, down from `37.5` in `v3`], spread `38.5 pp`, **`6/14` fighters in-band**, **`6/7` archetypes in-band**, `49` single-seed `2–0`/`0–2` pairs, **`CERTIFIED: NO`**):
+
+| # | Fighter | Archetype | Season | Record (`r4`) | WR (`r4`) | `v3 → r4` | Avg Life Diff | Mean Turns | Status (`[40%–60%]`) |
+| :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| 1 | `ramlethal` | `footsies` | GGST | `19–7–0` | `73.1%` | `46.2% → 73.1%` | `+4.96` | `29.7` | `[OUT-OF-BAND]` |
+| 2 | `faust` | `setup` | GGST | `18–8–0` | `69.2%` | `42.3% → 69.2%` | `+5.54` | `28.6` | `[OUT-OF-BAND]` |
+| 3 | `zangief` | `grappler` | SF | `17–9–0` | `65.4%` | `38.5% → 65.4%` | `+3.00` | `36.7` | `[OUT-OF-BAND]` |
+| 4 | `hakumen` | `counter` | BB | `15–11–0` | `57.7%` | `69.2% → 57.7%` | `+0.42` | `29.8` | In-band |
+| 5 | `axl` | `zoner` | GGST | `14–12–0` | `53.8%` | `50.0% → 53.8%` | `+0.65` | `37.0` | In-band |
+| 6 | `may` | `rushdown` | GGST | `14–12–0` | `53.8%` | `61.5% → 53.8%` | `+0.19` | `28.5` | In-band |
+| 7 | `guile` | `zoner` | SF | `14–12–0` | `53.8%` | `53.8% → 53.8%` | `+0.00` | `34.3` | In-band |
+| 8 | `bang` | `mixup` | BB | `13–13–0` | `50.0%` | `46.2% → 50.0%` | `-0.15` | `29.3` | In-band (exact center) |
+| 9 | `millia` | `mixup` | GGST | `12–14–0` | `46.2%` | `42.3% → 46.2%` | `-0.77` | `34.7` | In-band |
+| 10 | `platinum` | `setup` | BB | `10–16–0` | `38.5%` | `34.6% → 38.5%` | `-4.27` | `30.0` | `[OUT-OF-BAND]` (-0.4g) |
+| 11 | `akuma` | `rushdown` | SF | `9–17–0` | `34.6%` | `61.5% → 34.6%` | `+0.19` | `32.3` | `[OUT-OF-BAND]` |
+| 12 | `tager` | `grappler` | BB | `9–17–0` | `34.6%` | `50.0% → 34.6%` | `-1.77` | `32.0` | `[OUT-OF-BAND]` |
+| 13 | `ragna` | `footsies` | BB | `9–17–0` | `34.6%` | `53.8% → 34.6%` | `-3.69` | `29.3` | `[OUT-OF-BAND]` |
+| 14 | `baiken` | `counter` | GGST | `9–17–0` | `34.6%` | `50.0% → 34.6%` | `-4.31` | `32.7` | `[OUT-OF-BAND]` |
+
+| Archetype | Fighters | Seasons | Mean WR (`r4`) | `v3 → r4` | Status (`[45%–55%]`) |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| `counter` | `hakumen`, `baiken` | `BB/GGST` | **46.2%** | `59.6% → 46.2%` | In-band |
+| `footsies` | `ragna`, `ramlethal` | `BB/GGST` | **53.8%** | `50.0% → 53.8%` | In-band |
+| `grappler` | `tager`, `zangief` | `BB/SF` | **50.0%** | `44.2% → 50.0%` | In-band (exact center) |
+| `mixup` | `bang`, `millia` | `BB/GGST` | **48.1%** | `44.2% → 48.1%` | In-band |
+| `setup` | `faust`, `platinum` | `BB/GGST` | **53.8%** | `38.5% → 53.8%` | In-band |
+| `zoner` | `axl`, `guile` | `GGST/SF` | **53.8%** | `51.9% → 53.8%` | In-band |
+| `rushdown` | `akuma`, `may` | `GGST/SF` | **44.2%** | `61.5% → 44.2%` | `[OUT-OF-BAND]` (-0.8 pp) |
+
+- **Key takeaways:** Round 4 tempo improvements cut average match length by **`5.7` turns (`37.5 → 31.8`)** with **`182/182` clean KOs**, **`0` deckouts**, **`0` draws**, **`0` illegal fallbacks**, and exact **`50.0% / 50.0%` seat balance**. Archetype balance jumped from `2/7` in-band (`v3`) to **`6/7` in-band** (`rushdown` just `0.8 pp` below `[45%–55%]`). Single-seed `runs=1, rollouts=16` swings remain large (`ramlethal`, `faust`, `zangief` up `+26.9 pp` vs `v3`; `akuma` down `-26.9 pp` despite `+0.19` avg life diff; `49` `2–0`/`0–2` pairs), confirming **Stage 2 (`runs=3, rollouts=64`, `546` games)** is needed to separate true post-Round-4 balance from `runs=1`/`rollouts=16` noise.
+
+### 1.11 Stage 2 Full Certification (`14` Fighters, `546` Games — `runs=3, rollouts=64`)
+- Command: `node scripts/benchmark-ai.mjs --mode=gauntlet-rr --fighters=ragna,ramlethal,akuma,may,tager,zangief,axl,guile,bang,millia,hakumen,baiken,platinum,faust --runs=3 --rollouts=64 --workers=8 --checkpoint=.../gauntlet14_s2_r4.jsonl --out=.../gauntlet14_s2_r4.json` (resumed from `304/546` checkpoint; final segment `6479.95s`).
+- Result (`546/546` games `COMPLETE`, **`0` illegal fallbacks**, **`0/546` draws (`0.0%`)**, **`525` KOs / `21` deckouts** [losses: `platinum` 6, `zangief` 5, `tager` 3, `hakumen` 3, `ragna` 2, `akuma` 1, `may` 1], `P1 287W (52.6%) / P2 259W (47.4%)`, avg `meanTurns = 35.9` [`32.4–44.9`], spread `37.2 pp`, **`7/14` fighters in-band**, **`3/7` archetypes in-band**, `0` 95% Wilson CIs wholly outside `[35%, 65%]`, `0` same-season pairs, **`7` blowout pairs (`6–0`/`0–6`)**, **`CERTIFIED: NO`**):
+
+| # | Fighter | Archetype | Season | Record (`s2`) | WR (`s2`) | 95% Wilson CI | `r4-fast → s2` | Avg Life Diff | Mean Turns | Status (`[40%–60%]`) |
+| :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| 1 | `faust` | `setup` | GGST | `54–24–0` | `69.2%` | `[58.3%, 78.4%]` | `69.2% → 69.2%` | `+5.05` | `33.0` | `[OUT-OF-BAND]` |
+| 2 | `may` | `rushdown` | GGST | `51–27–0` | `65.4%` | `[54.3%, 75.0%]` | `53.8% → 65.4%` | `+3.12` | `32.4` | `[OUT-OF-BAND]` |
+| 3 | `bang` | `mixup` | BB | `51–27–0` | `65.4%` | `[54.3%, 75.0%]` | `50.0% → 65.4%` | `+2.76` | `36.2` | `[OUT-OF-BAND]` |
+| 4 | `hakumen` | `counter` | BB | `47–31–0` | `60.3%` | `[49.2%, 70.4%]` | `57.7% → 60.3%` | `+4.10` | `35.1` | `[OUT-OF-BAND]` (+0.2g) |
+| 5 | `zangief` | `grappler` | SF | `46–32–0` | `59.0%` | `[47.9%, 69.2%]` | `65.4% → 59.0%` | `+2.99` | `44.9` | In-band |
+| 6 | `baiken` | `counter` | GGST | `39–39–0` | `50.0%` | `[39.2%, 60.8%]` | `34.6% → 50.0%` | `-0.27` | `34.8` | In-band (exact center) |
+| 7 | `ramlethal` | `footsies` | GGST | `38–40–0` | `48.7%` | `[37.9%, 59.6%]` | `73.1% → 48.7%` | `+0.14` | `33.9` | In-band |
+| 8 | `millia` | `mixup` | GGST | `37–41–0` | `47.4%` | `[36.7%, 58.4%]` | `46.2% → 47.4%` | `-1.04` | `36.7` | In-band |
+| 9 | `axl` | `zoner` | GGST | `35–43–0` | `44.9%` | `[34.3%, 55.9%]` | `53.8% → 44.9%` | `-1.87` | `37.7` | In-band |
+| 10 | `guile` | `zoner` | SF | `35–43–0` | `44.9%` | `[34.3%, 55.9%]` | `53.8% → 44.9%` | `-2.42` | `37.5` | In-band |
+| 11 | `ragna` | `footsies` | BB | `32–46–0` | `41.0%` | `[30.8%, 52.1%]` | `34.6% → 41.0%` | `-0.97` | `34.8` | In-band |
+| 12 | `akuma` | `rushdown` | SF | `31–47–0` | `39.7%` | `[29.6%, 50.8%]` | `34.6% → 39.7%` | `-3.51` | `34.7` | `[OUT-OF-BAND]` (-0.2g) |
+| 13 | `platinum` | `setup` | BB | `25–53–0` | `32.1%` | `[22.7%, 43.0%]` | `38.5% → 32.1%` | `-3.59` | `35.2` | `[OUT-OF-BAND]` |
+| 14 | `tager` | `grappler` | BB | `25–53–0` | `32.1%` | `[22.7%, 43.0%]` | `34.6% → 32.1%` | `-4.47` | `35.7` | `[OUT-OF-BAND]` |
+
+| Archetype | Fighters | Seasons | Mean WR (`s2`) | `r4-fast → s2` | Status (`[45%–55%]`) |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| `rushdown` | `akuma`, `may` | `GGST/SF` | **52.6%** | `44.2% → 52.6%` | In-band |
+| `setup` | `platinum`, `faust` | `BB/GGST` | **50.6%** | `53.8% → 50.6%` | In-band |
+| `grappler` | `tager`, `zangief` | `BB/SF` | **45.5%** | `50.0% → 45.5%` | In-band |
+| `counter` | `hakumen`, `baiken` | `BB/GGST` | **55.1%** | `46.2% → 55.1%` | `[OUT-OF-BAND]` (+0.1 pp) |
+| `footsies` | `ragna`, `ramlethal` | `BB/GGST` | **44.9%** | `53.8% → 44.9%` | `[OUT-OF-BAND]` (-0.1 pp) |
+| `zoner` | `axl`, `guile` | `GGST/SF` | **44.9%** | `53.8% → 44.9%` | `[OUT-OF-BAND]` (-0.1 pp) |
+| `mixup` | `bang`, `millia` | `BB/GGST` | **56.4%** | `48.1% → 56.4%` | `[OUT-OF-BAND]` (+1.4 pp) |
+
+- **Blowout pairs (`6–0` / `0–6`):** `ramlethal vs tager (6-0)`, `akuma vs bang (0-6)`, `may vs axl (6-0)`, `may vs baiken (6-0)`, `tager vs hakumen (0-6)`, `axl vs bang (0-6)`, `platinum vs faust (0-6)`.
+- **Key takeaways:** At `n=78` games/fighter with `rollouts=64`, the true post-Round-4 gaps separate cleanly from `runs=1` variance: **`faust` (`69.2%`), `may` (`65.4%`), and `bang` (`65.4%`)** are genuine high outliers (with `hakumen` just over at `60.3%`), while **`platinum` (`32.1%`, `6` deckout losses) and `tager` (`32.1%`)** are genuine low outliers (with `akuma` just under at `39.7%`). Four of the `6` out-of-band/borderline signals on archetypes sit within **`0.1 pp`** of `[45%–55%]` (`counter 55.1%`, `footsies 44.9%`, `zoner 44.9%`). Note `ramlethal` regressed from its `r4-fast` spike (`73.1% → 48.7%`) and `baiken` stabilized at exact `50.0%`.
+
 ---
 
 ## 2. Remaining Benchmark & Certification Steps
@@ -193,15 +260,7 @@ Per [`docs/adr/0022-archetype-balanced-gauntlet-governance.md`](./adr/0022-arche
 1. **~~Stage 1 `v1` Screening (`182` games, `runs=1, rollouts=32`) with `faust` and `may`~~** — **Done (2026-12-27, see §1.6).** `CERTIFIED: NO` (`7/14` in-band, `meanTurns = 37.4`, `0` illegal fallbacks, `0` draws).
 2. **~~Replay Audit~~** — **Done (2026-12-27, see §1.7).** Identified systemic neutral boost-ping-pong (`11–16` Boosts/game, `37.4` avg turns) and persistent `zangief` overperformance (`36–16` / `69.2%` across `v0`+`v1`).
 3. **~~Neutral Tempo Tuning & Stage 1 Re-Screen (`v2`)~~** — **Done (2026-12-28, see §1.8).** Spread compressed `50.0 pp → 34.6 pp`, `zangief` normalized (`76.9% → 57.7%`, `diff -0.58`), `footsies`/`grappler`/`zoner` all in-band, `0` illegal fallbacks, `0` draws.
-4. **Stage 2 Full Certification (`546` games, `runs=3, rollouts=64`):**
-   ```bash
-   node scripts/benchmark-ai.mjs --mode=gauntlet-rr \
-     --fighters=ragna,ramlethal,akuma,may,tager,zangief,axl,guile,bang,millia,hakumen,baiken,platinum,faust \
-     --runs=3 --rollouts=64 --workers=8 \
-     --checkpoint=/tmp/gauntlet14_s2.jsonl \
-     --out=/tmp/gauntlet14_s2.json
-   ```
-   - Target bar: all 14 fighters inside `[40.0%, 60.0%]`, **every archetype's 2-fighter mean inside `[45.0%, 55.0%]`**, **2 distinct official seasons per archetype pair**, `0` illegal fallbacks, `<= 5%` draws, zero 95% Wilson CIs wholly outside `[35%, 65%]`.
+4. **~~Stage 2 Full Certification (`546` games, `runs=3, rollouts=64`)~~** — **Done (2026-12-30, see §1.11).** `CERTIFIED: NO` (`7/14` fighters in-band, `3/7` archetypes in-band [3 others within `0.1 pp`], `0` illegal fallbacks, `0` draws, `7` blowout pairs, `meanTurns = 35.9`). High outliers: `faust` (`69.2%`), `may` (`65.4%`), `bang` (`65.4%`), `hakumen` (`60.3%`); low outliers: `platinum` (`32.1%`), `tager` (`32.1%`), `akuma` (`39.7%`). Follow-up replay audit / AI or pool adjustment needed before re-running Stage 2.
 5. **Post-Certification External Probe:**
    - Run a held-out official-fighter probe across each **Fighter Archetype** against the certified 14-fighter pool to verify low external **Gauntlet Archetype Skew**.
 6. **Update Code & Docs after `CERTIFIED: YES`:**

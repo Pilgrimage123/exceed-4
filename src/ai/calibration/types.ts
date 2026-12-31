@@ -1,36 +1,28 @@
 /**
- * Exceed Fighting System — Milestone 4: Two-Head Non-Circular Calibration Types
+ * Exceed Fighting System — Direct Scalar Texel Calibration Types (ADR-0027)
  *
  * Defines the `< 10 KB` checked-in JSON weights format and `< 5 us` inference contract
- * for:
+ * for the single live evaluator backbones:
  *   1. Post-Strike Potential Head `Phi_post(s')` (`< 2 us`, zero recursive Strike calls)
  *   2. Neutral Leaf Value Head `V_leaf(s)` (`< 5 us`, incorporating cached `V*_Strike(s)`)
  *
  * Strictly zero-sum antisymmetric by algebraic construction:
- *   eval(p1, p2) = (w_lin . x_p1 + sum_h a_h tanh(W_h x_p1 + b_h))
- *                - (w_lin . x_p2 + sum_h a_h tanh(W_h x_p2 + b_h))
+ *   eval(p1, p2) = dot(w, x_p1) - dot(w, x_p2)
  */
 
-export interface ResidualMlpHead {
-  readonly inputDim: number;
-  readonly hiddenDim: number;
-  /** Weight on analytic backbone Phi_0 / H_neutral_raw (0 for pure MLP, >0 for residual calibration). */
-  readonly anchorWeight?: number;
-  readonly outputScale: number;
+export interface ScalarTexelHead {
+  readonly schema: 'scalar-v2';
+  readonly names: readonly string[];
+  readonly weights: readonly number[];
+  readonly priors: readonly number[];
   /** Logistic Texel calibration temperature fit against P(Win | s). */
   readonly logisticScale: number;
-  /** Linear skip weights [inputDim]. */
-  readonly wLin: readonly number[];
-  /** Hidden layer weights flattened row-major [hiddenDim * inputDim]. */
-  readonly wHidden: readonly number[];
-  /** Hidden layer biases [hiddenDim]. */
-  readonly bHidden: readonly number[];
-  /** Output projection weights [hiddenDim]. */
-  readonly wOut: readonly number[];
+  /** True only when empirically trained weights have cleared the ADR-0027 release gate. */
+  readonly trained: boolean;
 }
 
 export interface CalibratedWeightsArtifact {
-  readonly version: number;
+  readonly version: 2;
   readonly trainedAt: string;
   readonly selfPlayGames: number;
   readonly postStrikeSamples: number;
@@ -41,6 +33,19 @@ export interface CalibratedWeightsArtifact {
     readonly neutralLeafLogLoss: number;
     readonly neutralLeafBaselineLogLoss: number;
   };
-  readonly phiPost: ResidualMlpHead;
-  readonly vLeaf: ResidualMlpHead;
+  readonly oodValidationMetrics?: {
+    readonly postStrikeLogLoss: number;
+    readonly postStrikeBaselineLogLoss: number;
+    readonly neutralLeafLogLoss: number;
+    readonly neutralLeafBaselineLogLoss: number;
+    readonly postStrikeSamples: number;
+    readonly neutralLeafSamples: number;
+  };
+  readonly phiPost: ScalarTexelHead;
+  readonly vLeaf: ScalarTexelHead;
+}
+
+export interface ScalarWeightBound {
+  readonly min: number;
+  readonly max: number;
 }

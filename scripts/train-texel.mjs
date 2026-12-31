@@ -2,14 +2,15 @@
 /**
  * scripts/train-texel.mjs
  *
- * Milestone 4: Two-Head Non-Circular Texel / Antisymmetric Residual Tiny-MLP Calibrator.
- * Trains both:
- *   1. `phiPost`: Post-Strike Potential head (D=16 -> H=12 + linear skip)
- *   2. `vLeaf`:   Neutral Leaf Evaluator head (D=18 incl. V*_Strike -> H=12 + linear skip)
+ * ADR-0027: Direct Scalar Texel Calibrator over the single live evaluator backbones.
+ * Tunes:
+ *   1. `phiPost`: 17 named scalar component weights of `evaluateSinglePlayerPotential`
+ *   2. `vLeaf`:   18 named scalar component weights of `evaluateSinglePlayerNeutralEquity`
+ *                 (including `vStrikeStar` fusion weight and calibrated logistic temperature)
  *
- * Strictly splits train/validation by `gameId`, benchmarks against the best temperature-scaled
- * analytic baseline on held-out games, compresses to `< 10 KB` JSON, and writes
- * `src/ai/calibration/weights.json`.
+ * Uses prior-centered L2 regularization (`lambda * (w - w0)^2`) and sign-preserving bounds
+ * so Exceed's damage-to-Gauge / losing-side-resource confounders cannot invert causal signs.
+ * Writes `< 2 KB` human-readable `schema: 'scalar-v2'` JSON.
  */
 
 import fs from 'node:fs';
@@ -19,6 +20,96 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '..');
+
+export const POST_STRIKE_COMPONENT_NAMES = Object.freeze([
+  'life',
+  'logSurv',
+  'handUtil',
+  'handQuality',
+  'deckLen',
+  'gauge',
+  'livePairs',
+  'exceedReadiness',
+  'liveUltraBonus',
+  'deckDanger',
+  'center',
+  'corner',
+  'rangeFit',
+  'advantage',
+  'boostSum',
+  'exceededState',
+  'kitAndHazards',
+]);
+
+export const POST_STRIKE_PRIORS = Object.freeze([
+  1.0, 4.5, 1.0, 0.24, 0.3, 0.55, 0.45, 0.85, 1.0, 2.5, 0.6, 0.9, 0.8, 1.4, 1.0, 2.2, 1.0,
+]);
+
+export const POST_STRIKE_BOUNDS = Object.freeze([
+  { min: 0.25, max: 3.0 },
+  { min: 0.0, max: 12.0 },
+  { min: 0.0, max: 3.0 },
+  { min: 0.0, max: 1.5 },
+  { min: 0.2, max: 1.2 },
+  { min: 0.0, max: 2.5 },
+  { min: 0.0, max: 2.0 },
+  { min: 0.0, max: 3.0 },
+  { min: 0.0, max: 3.0 },
+  { min: 0.0, max: 8.0 },
+  { min: 0.0, max: 2.5 },
+  { min: 0.0, max: 3.0 },
+  { min: 0.0, max: 3.0 },
+  { min: 0.0, max: 4.5 },
+  { min: 0.0, max: 3.0 },
+  { min: 0.0, max: 6.0 },
+  { min: 0.0, max: 3.0 },
+]);
+
+export const NEUTRAL_LEAF_COMPONENT_NAMES = Object.freeze([
+  'life',
+  'logSurv',
+  'lethalThreat',
+  'handVal',
+  'deckFatigue',
+  'deckClock',
+  'exPairs',
+  'center',
+  'corner',
+  'rangeFit',
+  'posExtras',
+  'initiative',
+  'boostTerm',
+  'gaugeRaw',
+  'gaugeReadinessAndUltra',
+  'exceedTerm',
+  'kitActionsAndTokens',
+  'vStrikeStar',
+]);
+
+export const NEUTRAL_LEAF_PRIORS = Object.freeze([
+  1.0, 4.5, 1.0, 1.0, 14.0, 0.22, 1.0, 0.65, 1.0, 0.9, 1.0, 1.0, 1.0, 0.55, 1.0, 1.0, 1.0, 0.0,
+]);
+
+export const NEUTRAL_LEAF_BOUNDS = Object.freeze([
+  { min: 0.25, max: 3.0 },
+  { min: 0.0, max: 12.0 },
+  { min: 0.0, max: 3.0 },
+  { min: 0.0, max: 3.0 },
+  { min: 0.0, max: 40.0 },
+  { min: 0.0, max: 1.5 },
+  { min: 0.0, max: 3.0 },
+  { min: 0.0, max: 2.5 },
+  { min: 0.0, max: 3.0 },
+  { min: 0.0, max: 3.0 },
+  { min: 0.0, max: 3.0 },
+  { min: 0.0, max: 3.0 },
+  { min: 0.0, max: 3.0 },
+  { min: 0.0, max: 2.5 },
+  { min: 0.0, max: 3.0 },
+  { min: 0.0, max: 3.0 },
+  { min: 0.0, max: 3.0 },
+  { min: 0.0, max: 12.0 },
+]);
 
 function createPrng(seed = 1337) {
   let s = seed >>> 0 || 1;
@@ -41,6 +132,14 @@ function binaryCrossEntropy(p, y) {
   return -(y * Math.log(pc) + (1 - y) * Math.log(1 - pc));
 }
 
+function clamp(v, lo, hi) {
+  return v < lo ? lo : v > hi ? hi : v;
+}
+
+function round4(v) {
+  return Math.round(v * 10000) / 10000;
+}
+
 function loadNdjson(filePath, inputDim) {
   const raw = fs.readFileSync(filePath, 'utf8').trim();
   if (!raw) return [];
@@ -50,7 +149,7 @@ function loadNdjson(filePath, inputDim) {
     const obj = JSON.parse(lines[i]);
     const x = new Float64Array(obj.x);
     if (x.length !== inputDim * 2) {
-      throw new Error(`Expected ${inputDim * 2} features in ${filePath}:${i + 1}, got ${x.length}`);
+      throw new Error(`Expected ${inputDim * 2} components in ${filePath}:${i + 1}, got ${x.length}`);
     }
     samples[i] = { g: obj.g, b: obj.b, y: obj.y, x };
   }
@@ -61,14 +160,14 @@ function loadNdjson(filePath, inputDim) {
  * Finds best single-parameter logistic scaling `k` on held-out baseline scores `b`
  * so the analytic baseline comparison is strictly temperature-optimal.
  */
-function evaluateBestBaselineLogLoss(valSamples, transformFn = (b) => b) {
+function evaluateBestBaselineLogLoss(valSamples) {
   if (!valSamples.length) return { logLoss: 0.6931, acc: 0.5, bestK: 1.0 };
   let bestLoss = Infinity;
   let bestK = 1.0;
   let bestAcc = 0.5;
   const grid = [
     0.04, 0.06, 0.08, 0.1, 0.12, 0.14, 0.16, 0.18, 0.2, 0.25, 0.35, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5,
-    3.0, 3.5, 4.5,
+    3.0, 3.5, 4.5, 6.0,
   ];
   for (const k of grid) {
     let loss = 0;
@@ -76,8 +175,7 @@ function evaluateBestBaselineLogLoss(valSamples, transformFn = (b) => b) {
     let decisive = 0;
     for (let i = 0; i < valSamples.length; i++) {
       const s = valSamples[i];
-      const z = k * transformFn(s.b);
-      const p = sigmoid(z);
+      const p = sigmoid(k * s.b);
       loss += binaryCrossEntropy(p, s.y);
       if (s.y !== 0.5) {
         decisive++;
@@ -94,110 +192,61 @@ function evaluateBestBaselineLogLoss(valSamples, transformFn = (b) => b) {
   return { logLoss: bestLoss, acc: bestAcc, bestK };
 }
 
+function evalScalarSplit(samples, w, k, D, scaleDiv) {
+  if (!samples.length) return { logLoss: 0.6931, acc: 0.5 };
+  let loss = 0;
+  let correct = 0;
+  let decisive = 0;
+  for (let i = 0; i < samples.length; i++) {
+    const { x, y } = samples[i];
+    let diff = 0;
+    for (let d = 0; d < D; d++) {
+      diff += w[d] * (x[d] - x[D + d]);
+    }
+    const p = sigmoid((k * diff) / scaleDiv);
+    loss += binaryCrossEntropy(p, y);
+    if (y !== 0.5) {
+      decisive++;
+      if ((p >= 0.5 && y > 0.5) || (p < 0.5 && y < 0.5)) correct++;
+    }
+  }
+  return {
+    logLoss: loss / samples.length,
+    acc: decisive > 0 ? correct / decisive : 0.5,
+  };
+}
+
 /**
- * Trains a Residual Antisymmetric Tiny-MLP over analytic backbone `b` via mini-batch AdamW on Texel log-loss:
- *   z(x1, x2, b) = kAnchor * b
- *                + [wLin . x1 + sum_h wOut[h] tanh(W_h x1 + b_h)]
- *                - [wLin . x2 + sum_h wOut[h] tanh(W_h x2 + b_h)]
+ * Trains named scalar weights directly via mini-batch Adam on regularized Texel log-loss:
+ *   z = k * (dot(w, x1) - dot(w, x2)) / scaleDiv
+ *   loss = BCE(sigmoid(z), y) + 0.5 * lambda * sum((w[d] - prior[d])^2)
+ * with sign-preserving projection onto `bounds[d]`.
  */
-export function trainAntisymmetricHead(trainSamples, valSamples, opts = {}) {
-  const D = opts.inputDim;
-  const H = opts.hiddenDim ?? 12;
-  const epochs = opts.epochs ?? 28;
-  const batchSize = opts.batchSize ?? 128;
-  const baseLr = opts.lr ?? 0.01;
-  const weightDecay = opts.weightDecay ?? 3e-3;
-  const hiddenDecay = opts.hiddenDecay ?? 6e-4;
-  const useAnchor = opts.useAnchor !== false;
-  const initAnchorK = useAnchor ? (opts.initAnchorK ?? 0.1) : 0;
-  const minAnchorScale = opts.minAnchorScale ?? 0.96;
+export function trainScalarHead(trainSamples, valSamples, opts = {}) {
+  const names = opts.names;
+  const priors = opts.priors;
+  const bounds = opts.bounds;
+  const D = names.length;
+  const scaleDiv = opts.scaleDiv ?? 1.0;
+  const epochs = opts.epochs ?? 60;
+  const batchSize = Math.min(opts.batchSize ?? 128, Math.max(1, trainSamples.length));
+  const baseLr = opts.lr ?? 0.02;
+  const priorLambda = opts.priorLambda ?? 0.02;
   const dropoutFeatureIdx = typeof opts.dropoutFeatureIdx === 'number' ? opts.dropoutFeatureIdx : -1;
   const dropoutProb = opts.dropoutProb ?? 0.25;
-  const minLin = opts.minLin || null;
-  const maxLin = opts.maxLin || null;
-  const hiddenInputMask = opts.hiddenInputMask || null;
-  const maxHiddenOut = opts.maxHiddenOut ?? 0.18;
+  const minK = opts.minK ?? 0.02;
+  const maxK = opts.maxK ?? 8.0;
+  const storeLogisticAsHalfK = !!opts.storeLogisticAsHalfK;
   const rng = createPrng(opts.seed ?? 2026);
 
-  let kAnchor = initAnchorK;
-  let mAnc = 0;
-  let vAnc = 0;
+  const w = Float64Array.from(priors);
+  let k = clamp(opts.initK ?? 1.0, minK, maxK);
 
-  const wLin = new Float64Array(D);
-  const wHidden = new Float64Array(H * D);
-  const bHidden = new Float64Array(H);
-  const wOut = new Float64Array(H);
-
-  // Small deterministic initialization with active hidden neurons on unmasked physics features
-  const hScale = Math.sqrt(1 / D) * 0.45;
-  for (let h = 0; h < H; h++) {
-    const rb = h * D;
-    for (let d = 0; d < D; d++) {
-      wHidden[rb + d] = !hiddenInputMask || hiddenInputMask[d] ? (rng() * 2 - 1) * hScale : 0;
-    }
-    bHidden[h] = (rng() * 2 - 1) * 0.12;
-    wOut[h] = (rng() * 2 - 1) * 0.06;
-  }
-
-  // Adam state
-  const mLin = new Float64Array(D);
-  const vLin = new Float64Array(D);
-  const mHid = new Float64Array(H * D);
-  const vHid = new Float64Array(H * D);
-  const mB = new Float64Array(H);
-  const vB = new Float64Array(H);
-  const mOut = new Float64Array(H);
-  const vOut = new Float64Array(H);
-
-  const gLin = new Float64Array(D);
-  const gHid = new Float64Array(H * D);
-  const gB = new Float64Array(H);
-  const gOut = new Float64Array(H);
-
-  const act1 = new Float64Array(H);
-  const act2 = new Float64Array(H);
-  const xBuf = new Float64Array(D * 2);
-
-  const evalSplit = (samples) => {
-    if (!samples.length) return { logLoss: 0.6931, acc: 0.5, stdZ: 1.0 };
-    let loss = 0;
-    let correct = 0;
-    let decisive = 0;
-    let sumSq = 0;
-    for (let i = 0; i < samples.length; i++) {
-      const { x, b, y } = samples[i];
-      let s1 = 0;
-      let s2 = 0;
-      for (let d = 0; d < D; d++) {
-        s1 += wLin[d] * x[d];
-        s2 += wLin[d] * x[D + d];
-      }
-      for (let h = 0; h < H; h++) {
-        const rb = h * D;
-        let z1 = bHidden[h];
-        let z2 = bHidden[h];
-        for (let d = 0; d < D; d++) {
-          z1 += wHidden[rb + d] * x[d];
-          z2 += wHidden[rb + d] * x[D + d];
-        }
-        s1 += wOut[h] * Math.tanh(z1);
-        s2 += wOut[h] * Math.tanh(z2);
-      }
-      const z = (useAnchor ? kAnchor * b : 0) + (s1 - s2);
-      sumSq += z * z;
-      const p = sigmoid(z);
-      loss += binaryCrossEntropy(p, y);
-      if (y !== 0.5) {
-        decisive++;
-        if ((p >= 0.5 && y > 0.5) || (p < 0.5 && y < 0.5)) correct++;
-      }
-    }
-    return {
-      logLoss: loss / samples.length,
-      acc: decisive > 0 ? correct / decisive : 0.5,
-      stdZ: Math.sqrt(sumSq / samples.length),
-    };
-  };
+  const mW = new Float64Array(D);
+  const vW = new Float64Array(D);
+  const gW = new Float64Array(D);
+  let mK = 0;
+  let vK = 0;
 
   let bestValLoss = Infinity;
   let bestSnapshot = null;
@@ -205,7 +254,7 @@ export function trainAntisymmetricHead(trainSamples, valSamples, opts = {}) {
   const indices = new Int32Array(trainSamples.length);
   for (let i = 0; i < indices.length; i++) indices[i] = i;
 
-  let adamStep = 0;
+  let step = 0;
   const beta1 = 0.9;
   const beta2 = 0.999;
   const eps = 1e-8;
@@ -218,7 +267,7 @@ export function trainAntisymmetricHead(trainSamples, valSamples, opts = {}) {
       indices[j] = tmp;
     }
 
-    const cosineFactor = 0.12 + 0.88 * 0.5 * (1 + Math.cos((Math.PI * ep) / Math.max(1, epochs - 1)));
+    const cosineFactor = 0.1 + 0.9 * 0.5 * (1 + Math.cos((Math.PI * ep) / Math.max(1, epochs - 1)));
     const lr = baseLr * cosineFactor;
 
     for (let start = 0; start < indices.length; start += batchSize) {
@@ -226,154 +275,90 @@ export function trainAntisymmetricHead(trainSamples, valSamples, opts = {}) {
       const count = end - start;
       if (count <= 0) continue;
 
-      let gAnc = 0;
-      gLin.fill(0);
-      gHid.fill(0);
-      gB.fill(0);
-      gOut.fill(0);
+      gW.fill(0);
+      let gK = 0;
 
       for (let bi = start; bi < end; bi++) {
         const s = trainSamples[indices[bi]];
-        let x = s.x;
-        if (dropoutFeatureIdx >= 0 && rng() < dropoutProb) {
-          xBuf.set(s.x);
-          xBuf[dropoutFeatureIdx] = 0;
-          xBuf[D + dropoutFeatureIdx] = 0;
-          x = xBuf;
-        }
-        let s1 = 0;
-        let s2 = 0;
+        const dropFeat = dropoutFeatureIdx >= 0 && rng() < dropoutProb;
+        let diff = 0;
         for (let d = 0; d < D; d++) {
-          s1 += wLin[d] * x[d];
-          s2 += wLin[d] * x[D + d];
+          if (dropFeat && d === dropoutFeatureIdx) continue;
+          diff += w[d] * (s.x[d] - s.x[D + d]);
         }
-        for (let h = 0; h < H; h++) {
-          const rb = h * D;
-          let z1 = bHidden[h];
-          let z2 = bHidden[h];
-          for (let d = 0; d < D; d++) {
-            z1 += wHidden[rb + d] * x[d];
-            z2 += wHidden[rb + d] * x[D + d];
-          }
-          const a1 = Math.tanh(z1);
-          const a2 = Math.tanh(z2);
-          act1[h] = a1;
-          act2[h] = a2;
-          s1 += wOut[h] * a1;
-          s2 += wOut[h] * a2;
-        }
-        const z = (useAnchor ? kAnchor * s.b : 0) + (s1 - s2);
-        const p = sigmoid(z);
+        const scaledDiff = diff / scaleDiv;
+        const p = sigmoid(k * scaledDiff);
         const dz = p - s.y;
+        const dzOverScale = (dz * k) / scaleDiv;
 
-        if (useAnchor) gAnc += dz * s.b;
+        gK += dz * scaledDiff;
         for (let d = 0; d < D; d++) {
-          gLin[d] += dz * (x[d] - x[D + d]);
-        }
-        for (let h = 0; h < H; h++) {
-          const a1 = act1[h];
-          const a2 = act2[h];
-          gOut[h] += dz * (a1 - a2);
-          const dt1 = dz * wOut[h] * (1 - a1 * a1);
-          const dt2 = -dz * wOut[h] * (1 - a2 * a2);
-          gB[h] += dt1 + dt2;
-          const rb = h * D;
-          for (let d = 0; d < D; d++) {
-            if (!hiddenInputMask || hiddenInputMask[d]) {
-              gHid[rb + d] += dt1 * x[d] + dt2 * x[D + d];
-            }
-          }
+          if (dropFeat && d === dropoutFeatureIdx) continue;
+          gW[d] += dzOverScale * (s.x[d] - s.x[D + d]);
         }
       }
 
-      adamStep++;
+      step++;
       const invBatch = 1 / count;
-      const bc1 = 1 - Math.pow(beta1, adamStep);
-      const bc2 = 1 - Math.pow(beta2, adamStep);
+      const bc1 = 1 - Math.pow(beta1, step);
+      const bc2 = 1 - Math.pow(beta2, step);
 
-      if (useAnchor) {
-        const ga = gAnc * invBatch + 1e-2 * (kAnchor - initAnchorK);
-        mAnc = beta1 * mAnc + (1 - beta1) * ga;
-        vAnc = beta2 * vAnc + (1 - beta2) * ga * ga;
-        kAnchor -= lr * 0.25 * (mAnc / bc1 / (Math.sqrt(vAnc / bc2) + eps));
-        if (kAnchor < initAnchorK * minAnchorScale) kAnchor = initAnchorK * minAnchorScale;
-      }
-
-      const updateArr = (w, g, m, v, wd) => {
-        for (let i = 0; i < w.length; i++) {
-          const gi = g[i] * invBatch + wd * w[i];
-          m[i] = beta1 * m[i] + (1 - beta1) * gi;
-          v[i] = beta2 * v[i] + (1 - beta2) * gi * gi;
-          const mHat = m[i] / bc1;
-          const vHat = v[i] / bc2;
-          w[i] -= lr * (mHat / (Math.sqrt(vHat) + eps));
-        }
-      };
-
-      updateArr(wLin, gLin, mLin, vLin, weightDecay);
-      updateArr(wOut, gOut, mOut, vOut, hiddenDecay);
-      updateArr(wHidden, gHid, mHid, vHid, hiddenDecay);
-      updateArr(bHidden, gB, mB, vB, 0);
-
-      // Projected causal monotonicity constraints on linear skip & structural hidden mask
       for (let d = 0; d < D; d++) {
-        if (minLin && wLin[d] < minLin[d]) wLin[d] = minLin[d];
-        if (maxLin && wLin[d] > maxLin[d]) wLin[d] = maxLin[d];
+        const gi = gW[d] * invBatch + priorLambda * (w[d] - priors[d]);
+        mW[d] = beta1 * mW[d] + (1 - beta1) * gi;
+        vW[d] = beta2 * vW[d] + (1 - beta2) * gi * gi;
+        const mHat = mW[d] / bc1;
+        const vHat = vW[d] / bc2;
+        const b = bounds[d];
+        w[d] = clamp(w[d] - lr * (mHat / (Math.sqrt(vHat) + eps)), b.min, b.max);
       }
-      if (hiddenInputMask) {
-        for (let h = 0; h < H; h++) {
-          const rb = h * D;
-          for (let d = 0; d < D; d++) {
-            if (!hiddenInputMask[d]) wHidden[rb + d] = 0;
-          }
-        }
-      }
-      for (let h = 0; h < H; h++) {
-        if (wOut[h] > maxHiddenOut) wOut[h] = maxHiddenOut;
-        if (wOut[h] < -maxHiddenOut) wOut[h] = -maxHiddenOut;
-      }
+
+      const gkNorm = gK * invBatch;
+      mK = beta1 * mK + (1 - beta1) * gkNorm;
+      vK = beta2 * vK + (1 - beta2) * gkNorm * gkNorm;
+      k = clamp(k - lr * 0.5 * (mK / bc1 / (Math.sqrt(vK / bc2) + eps)), minK, maxK);
     }
 
-    const valMetrics = evalSplit(valSamples);
+    const valMetrics = evalScalarSplit(valSamples, w, k, D, scaleDiv);
     if (valMetrics.logLoss < bestValLoss) {
       bestValLoss = valMetrics.logLoss;
       bestSnapshot = {
-        kAnchor,
-        wLin: Array.from(wLin),
-        wHidden: Array.from(wHidden),
-        bHidden: Array.from(bHidden),
-        wOut: Array.from(wOut),
+        w: Array.from(w),
+        k,
         valMetrics,
       };
     }
   }
 
   const chosen = bestSnapshot || {
-    kAnchor,
-    wLin: Array.from(wLin),
-    wHidden: Array.from(wHidden),
-    bHidden: Array.from(bHidden),
-    wOut: Array.from(wOut),
-    valMetrics: evalSplit(valSamples),
+    w: Array.from(w),
+    k,
+    valMetrics: evalScalarSplit(valSamples, w, k, D, scaleDiv),
   };
-
-  // Convert logit = kAnchor * b + mlp_diff into target runtime scale:
-  //   out = (logitToOutScale * kAnchor) * b + logitToOutScale * mlp_diff
-  const logitToOutScale = opts.logitToOutScale ?? 1.0;
-  const round4 = (v) => Math.round(v * 10000) / 10000;
 
   return {
-    inputDim: D,
-    hiddenDim: H,
-    anchorWeight: round4(useAnchor ? logitToOutScale * chosen.kAnchor : 0),
-    outputScale: round4(logitToOutScale),
-    logisticScale: round4(1 / Math.max(1e-6, logitToOutScale)),
-    wLin: chosen.wLin.map(round4),
-    wHidden: chosen.wHidden.map(round4),
-    bHidden: chosen.bHidden.map(round4),
-    wOut: chosen.wOut.map(round4),
+    schema: 'scalar-v2',
+    names: [...names],
+    weights: chosen.w.map(round4),
+    priors: [...priors],
+    logisticScale: round4(storeLogisticAsHalfK ? 0.5 * chosen.k : 1.0),
+    fitLogitK: round4(chosen.k),
+    trained: true,
     metrics: chosen.valMetrics,
   };
+}
+
+function formatWeightTable(title, head) {
+  const lines = [`  [${title}] (fitLogitK=${head.fitLogitK}, storedLogisticScale=${head.logisticScale})`];
+  for (let i = 0; i < head.names.length; i++) {
+    const name = head.names[i].padEnd(23);
+    const p = head.priors[i];
+    const w = head.weights[i];
+    const delta = w - p;
+    const sign = delta >= 0 ? '+' : '';
+    lines.push(`    ${name} ${p.toFixed(4).padStart(7)} -> ${w.toFixed(4).padStart(7)} (${sign}${delta.toFixed(4)})`);
+  }
+  return lines.join('\n');
 }
 
 export function calibrateFromNdjson(opts = {}) {
@@ -381,8 +366,8 @@ export function calibrateFromNdjson(opts = {}) {
   const leafPath = opts.leafPath || path.join(rootDir, 'dist', 'selfplay-leaf.ndjson');
   const outWeightsPath = opts.outWeightsPath || path.join(rootDir, 'src', 'ai', 'calibration', 'weights.json');
 
-  const postAll = loadNdjson(postPath, 16);
-  const leafAll = loadNdjson(leafPath, 18);
+  const postAll = loadNdjson(postPath, POST_STRIKE_COMPONENT_NAMES.length);
+  const leafAll = loadNdjson(leafPath, NEUTRAL_LEAF_COMPONENT_NAMES.length);
 
   const splitByGame = (arr) => {
     const train = [];
@@ -391,68 +376,71 @@ export function calibrateFromNdjson(opts = {}) {
       if (arr[i].g % 7 === 0) val.push(arr[i]);
       else train.push(arr[i]);
     }
-    return { train, val: val.length > 0 ? val : train.slice(0, Math.max(1, Math.floor(train.length * 0.15))) };
+    return {
+      train,
+      val: val.length > 0 ? val : train.slice(0, Math.max(1, Math.floor(train.length * 0.25))),
+    };
   };
 
   const postSplit = splitByGame(postAll);
   const leafSplit = splitByGame(leafAll);
 
-  const postBase = evaluateBestBaselineLogLoss(postSplit.val, (b) => b);
-  const leafBase = evaluateBestBaselineLogLoss(leafSplit.val, (b) => b);
+  const postBase = evaluateBestBaselineLogLoss(postSplit.val);
+  const leafBase = evaluateBestBaselineLogLoss(leafSplit.val);
 
-  // Structural physics mask for Phi_post (D=16):
-  // Nonlinear hidden layer refines life/lethal/deck-cliff/boost interactions without inverting corner/rangeFit
-  // or eroding policy-dependent tactical resources (hand, EX, gauge, exceed, initiative).
-  const postHiddenMask = [1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0];
-  const postMinLin = [0, 0, -0.18, -0.22, 0, 0, 0, 0, 0, 0, -0.18, 0, 0, 0, 0, 0];
-  const postMaxLin = [0.2, 0.2, 0.0, 0.0, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.0, 0.15, 0.15, 0.18, 0.15, 0.15];
-
-  // Head 1 (Phi_post): Bounded Physics-Residual Tiny-MLP anchored on Phi_0 (preserving exact HP scale)
-  const postOutScale = Math.max(6.5, Math.min(10.0, 1 / Math.max(0.05, postBase.bestK)));
-  const trainedPost = trainAntisymmetricHead(postSplit.train, postSplit.val, {
-    inputDim: 16,
-    hiddenDim: opts.hiddenDim ?? 12,
-    epochs: opts.epochs ?? 28,
-    useAnchor: true,
-    initAnchorK: postBase.bestK,
-    minAnchorScale: 0.98,
-    logitToOutScale: postOutScale,
-    weightDecay: 0.008,
-    hiddenDecay: 0.0025,
-    maxHiddenOut: 0.045,
-    hiddenInputMask: postHiddenMask,
-    minLin: postMinLin,
-    maxLin: postMaxLin,
+  // Phi_post stays strictly in HP units (`logisticScale = 1.0`) so Layer 2 CFR+ remains calibrated to terminalBase.
+  const trainedPost = trainScalarHead(postSplit.train, postSplit.val, {
+    names: POST_STRIKE_COMPONENT_NAMES,
+    priors: POST_STRIKE_PRIORS,
+    bounds: POST_STRIKE_BOUNDS,
+    scaleDiv: 1.0,
+    initK: postBase.bestK,
+    minK: 0.02,
+    maxK: 2.0,
+    priorLambda: opts.priorLambda ?? 0.025,
+    epochs: opts.epochs ?? 60,
+    lr: opts.lr ?? 0.02,
+    storeLogisticAsHalfK: false,
     seed: 202601,
   });
 
-  // Structural physics + Layer 2 Equilibrium mask for V_leaf (D=18):
-  // Nonlinear hidden layer fuses life/lethal/cliff/rangeFit/boost + Layer 2 V*_Strike (idx 16),
-  // while policy-dependent tactical resources stay anchored to H_neutral without 1-ply dilution.
-  const leafHiddenMask = [1, 1, 1, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0];
-  const leafMinLin = [0, 0, -0.18, -0.22, 0, -0.22, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.02, -0.2];
-  const leafMaxLin = [0.2, 0.2, 0.0, 0.0, 0.15, 0.0, 0.15, 0.15, 0.2, 0.15, 0.15, 0.18, 0.15, 0.15, 0.15, 0.15, 0.45, 0.0];
-
-  // Head 2 (V_leaf): Bounded Physics-Residual + V*_Strike Equilibrium Tiny-MLP anchored on H_neutral_raw (/16)
-  // logitToOutScale = 0.5 => tanh(0.5 * logit) = 2*P(Win | s) - 1 on exact Bayes win-advantage scale!
-  const trainedLeaf = trainAntisymmetricHead(leafSplit.train, leafSplit.val, {
-    inputDim: 18,
-    hiddenDim: opts.hiddenDim ?? 12,
-    epochs: opts.epochs ?? 28,
-    useAnchor: true,
-    initAnchorK: leafBase.bestK,
-    minAnchorScale: 0.98,
-    logitToOutScale: 0.5,
-    weightDecay: 0.008,
-    hiddenDecay: 0.0025,
-    maxHiddenOut: 0.06,
-    hiddenInputMask: leafHiddenMask,
-    minLin: leafMinLin,
-    maxLin: leafMaxLin,
-    dropoutFeatureIdx: 16,
-    dropoutProb: 0.2,
+  // V_leaf maps to exact Bayes win-advantage: tanh(0.5 * logit) = 2 * P(Win | s) - 1.
+  const trainedLeaf = trainScalarHead(leafSplit.train, leafSplit.val, {
+    names: NEUTRAL_LEAF_COMPONENT_NAMES,
+    priors: NEUTRAL_LEAF_PRIORS,
+    bounds: NEUTRAL_LEAF_BOUNDS,
+    scaleDiv: 16.0,
+    initK: leafBase.bestK,
+    minK: 0.2,
+    maxK: 8.0,
+    priorLambda: opts.priorLambda ?? 0.025,
+    dropoutFeatureIdx: 17, // vStrikeStar dropout so uncached deep leaves stay well-calibrated
+    dropoutProb: 0.25,
+    epochs: opts.epochs ?? 60,
+    lr: opts.lr ?? 0.02,
+    storeLogisticAsHalfK: true,
     seed: 202602,
   });
+
+  let oodValidationMetrics;
+  if (opts.oodDir && fs.existsSync(path.join(opts.oodDir, 'selfplay-post.ndjson'))) {
+    const oodPost = loadNdjson(path.join(opts.oodDir, 'selfplay-post.ndjson'), POST_STRIKE_COMPONENT_NAMES.length);
+    const oodLeaf = fs.existsSync(path.join(opts.oodDir, 'selfplay-leaf.ndjson'))
+      ? loadNdjson(path.join(opts.oodDir, 'selfplay-leaf.ndjson'), NEUTRAL_LEAF_COMPONENT_NAMES.length)
+      : [];
+    const oodPostBase = evaluateBestBaselineLogLoss(oodPost);
+    const oodLeafBase = evaluateBestBaselineLogLoss(oodLeaf);
+    const oodPostEval = evalScalarSplit(oodPost, trainedPost.weights, trainedPost.fitLogitK, POST_STRIKE_COMPONENT_NAMES.length, 1.0);
+    const oodLeafEval = evalScalarSplit(oodLeaf, trainedLeaf.weights, trainedLeaf.fitLogitK, NEUTRAL_LEAF_COMPONENT_NAMES.length, 16.0);
+    oodValidationMetrics = {
+      postStrikeLogLoss: round4(oodPostEval.logLoss),
+      postStrikeBaselineLogLoss: round4(oodPostBase.logLoss),
+      neutralLeafLogLoss: round4(oodLeafEval.logLoss),
+      neutralLeafBaselineLogLoss: round4(oodLeafBase.logLoss),
+      postStrikeSamples: oodPost.length,
+      neutralLeafSamples: oodLeaf.length,
+    };
+  }
 
   const maxGameId = Math.max(
     postAll.reduce((m, s) => Math.max(m, s.g), 0),
@@ -460,38 +448,33 @@ export function calibrateFromNdjson(opts = {}) {
   );
 
   const artifact = {
-    version: 1,
+    version: 2,
     trainedAt: new Date().toISOString(),
     selfPlayGames: maxGameId + 1,
     postStrikeSamples: postAll.length,
     neutralLeafSamples: leafAll.length,
     validationMetrics: {
-      postStrikeLogLoss: Math.round(trainedPost.metrics.logLoss * 10000) / 10000,
-      postStrikeBaselineLogLoss: Math.round(postBase.logLoss * 10000) / 10000,
-      neutralLeafLogLoss: Math.round(trainedLeaf.metrics.logLoss * 10000) / 10000,
-      neutralLeafBaselineLogLoss: Math.round(leafBase.logLoss * 10000) / 10000,
+      postStrikeLogLoss: round4(trainedPost.metrics.logLoss),
+      postStrikeBaselineLogLoss: round4(postBase.logLoss),
+      neutralLeafLogLoss: round4(trainedLeaf.metrics.logLoss),
+      neutralLeafBaselineLogLoss: round4(leafBase.logLoss),
     },
+    ...(oodValidationMetrics ? { oodValidationMetrics } : {}),
     phiPost: {
-      inputDim: trainedPost.inputDim,
-      hiddenDim: trainedPost.hiddenDim,
-      anchorWeight: trainedPost.anchorWeight,
-      outputScale: trainedPost.outputScale,
+      schema: trainedPost.schema,
+      names: trainedPost.names,
+      weights: trainedPost.weights,
+      priors: trainedPost.priors,
       logisticScale: trainedPost.logisticScale,
-      wLin: trainedPost.wLin,
-      wHidden: trainedPost.wHidden,
-      bHidden: trainedPost.bHidden,
-      wOut: trainedPost.wOut,
+      trained: true,
     },
     vLeaf: {
-      inputDim: trainedLeaf.inputDim,
-      hiddenDim: trainedLeaf.hiddenDim,
-      anchorWeight: trainedLeaf.anchorWeight,
-      outputScale: trainedLeaf.outputScale,
+      schema: trainedLeaf.schema,
+      names: trainedLeaf.names,
+      weights: trainedLeaf.weights,
+      priors: trainedLeaf.priors,
       logisticScale: trainedLeaf.logisticScale,
-      wLin: trainedLeaf.wLin,
-      wHidden: trainedLeaf.wHidden,
-      bHidden: trainedLeaf.bHidden,
-      wOut: trainedLeaf.wOut,
+      trained: true,
     },
   };
 
@@ -501,8 +484,10 @@ export function calibrateFromNdjson(opts = {}) {
     throw new Error(`Calibrated weights JSON exceeded 10 KB budget (${bytes} bytes >= 10240)`);
   }
 
-  fs.mkdirSync(path.dirname(outWeightsPath), { recursive: true });
-  fs.writeFileSync(outWeightsPath, compactJson, 'utf8');
+  if (!opts.dryRun) {
+    fs.mkdirSync(path.dirname(outWeightsPath), { recursive: true });
+    fs.writeFileSync(outWeightsPath, compactJson, 'utf8');
+  }
 
   return {
     bytes,
@@ -511,30 +496,54 @@ export function calibrateFromNdjson(opts = {}) {
     leafBase,
     postVal: trainedPost.metrics,
     leafVal: trainedLeaf.metrics,
+    trainedPost,
+    trainedLeaf,
+    oodValidationMetrics,
     outWeightsPath,
   };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename)) {
-  const inDirArg = process.argv.find((a) => a.startsWith('--in-dir='));
+  const dataDirArg = process.argv.find((a) => a.startsWith('--data-dir=') || a.startsWith('--in-dir='));
+  const oodDirArg = process.argv.find((a) => a.startsWith('--ood-dir='));
   const outArg = process.argv.find((a) => a.startsWith('--out='));
-  const opts = {};
-  if (inDirArg) {
-    const dir = path.resolve(rootDir, inDirArg.split('=')[1]);
+  const epochsArg = process.argv.find((a) => a.startsWith('--epochs='));
+  const dryRun = process.argv.includes('--dry-run');
+
+  const opts = { dryRun };
+  if (dataDirArg) {
+    const dir = path.resolve(rootDir, dataDirArg.split('=')[1]);
     opts.postPath = path.join(dir, 'selfplay-post.ndjson');
     opts.leafPath = path.join(dir, 'selfplay-leaf.ndjson');
+  }
+  if (oodDirArg) {
+    opts.oodDir = path.resolve(rootDir, oodDirArg.split('=')[1]);
   }
   if (outArg) {
     opts.outWeightsPath = path.resolve(rootDir, outArg.split('=')[1]);
   }
+  if (epochsArg) {
+    opts.epochs = parseInt(epochsArg.split('=')[1], 10);
+  }
+
   const t0 = Date.now();
   const res = calibrateFromNdjson(opts);
   const dt = ((Date.now() - t0) / 1000).toFixed(2);
-  console.log(`[train-texel] Calibrated two-head Tiny-MLP in ${dt}s -> ${path.relative(rootDir, res.outWeightsPath)} (${res.bytes} bytes < 10 KB).`);
   console.log(
-    `- Phi_post (16->12, N=${res.artifact.postStrikeSamples}): valLogLoss=${res.postVal.logLoss.toFixed(4)} (acc ${(res.postVal.acc * 100).toFixed(1)}%) vs best baseline ${res.postBase.logLoss.toFixed(4)} (acc ${(res.postBase.acc * 100).toFixed(1)}%)`,
+    `[train-texel] Direct scalar calibration finished in ${dt}s (${dryRun ? 'dry-run' : path.relative(rootDir, res.outWeightsPath)}, ${res.bytes} bytes < 10 KB).`,
   );
   console.log(
-    `- V_leaf   (18->12, N=${res.artifact.neutralLeafSamples}): valLogLoss=${res.leafVal.logLoss.toFixed(4)} (acc ${(res.leafVal.acc * 100).toFixed(1)}%) vs best baseline ${res.leafBase.logLoss.toFixed(4)} (acc ${(res.leafBase.acc * 100).toFixed(1)}%)`,
+    `- Phi_post (17 scalars, N=${res.artifact.postStrikeSamples}): valLogLoss=${res.postVal.logLoss.toFixed(4)} (acc ${(res.postVal.acc * 100).toFixed(1)}%) vs best baseline ${res.postBase.logLoss.toFixed(4)} (acc ${(res.postBase.acc * 100).toFixed(1)}%)`,
   );
+  console.log(
+    `- V_leaf   (18 scalars, N=${res.artifact.neutralLeafSamples}): valLogLoss=${res.leafVal.logLoss.toFixed(4)} (acc ${(res.leafVal.acc * 100).toFixed(1)}%) vs best baseline ${res.leafBase.logLoss.toFixed(4)} (acc ${(res.leafBase.acc * 100).toFixed(1)}%)`,
+  );
+  if (res.oodValidationMetrics) {
+    const o = res.oodValidationMetrics;
+    console.log(
+      `- OOD Val  (Phi N=${o.postStrikeSamples}, Leaf N=${o.neutralLeafSamples}): Phi=${o.postStrikeLogLoss.toFixed(4)} vs ${o.postStrikeBaselineLogLoss.toFixed(4)} | Leaf=${o.neutralLeafLogLoss.toFixed(4)} vs ${o.neutralLeafBaselineLogLoss.toFixed(4)}`,
+    );
+  }
+  console.log(formatWeightTable('phiPost', res.trainedPost));
+  console.log(formatWeightTable('vLeaf', res.trainedLeaf));
 }
