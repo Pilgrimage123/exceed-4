@@ -875,7 +875,12 @@ class Engine {
             this.logMsg(`${player.name}'s deck is empty — automatic reshuffle.`, 'reshuffle', player.id);
             player.deck = shuffle(player.discard, this.rng);
             player.discard = [];
+            player.knownDeckTop = [];
+            player.publicKnownDeckTop = [];
+            player.knownDeckBottom = [];
             player.reshuffleUsed = true;
+            const rChar = CHARACTERS[player.characterKey];
+            if (rChar && rChar.onReshuffle) rChar.onReshuffle(this, player);
           }
         }
         if (player.deck.length > 0) {
@@ -3407,8 +3412,10 @@ class Engine {
   playForcedBoost(player, opponent, card, opts = {}) {
     if (!card || !card.boost || this.isFatalityCard(card)) return false;
     const need = opts.ignoreCost ? 0 : this.cardBoostForce(card);
-    const chosen = need > 0 ? this.pickExactForceCards(player, need, card.uid) : [];
-    if (!chosen) return false; // Can't afford the Boost
+    const chosen = Array.isArray(opts.forceUids)
+      ? opts.forceUids
+      : (need > 0 ? this.pickExactForceCards(player, need, card.uid) : []);
+    if (!chosen || (need > 0 && this.sumForceValue(player, chosen) < need)) return false; // Can't afford the Boost
     // Play it
     const forceUids = chosen;
     player.hand = player.hand.filter(c => c.uid !== card.uid);
@@ -3487,6 +3494,14 @@ class Engine {
       }
       if (ctx.gaugeInsteadOfDiscard) player.gauge.push(card);
       else player.discard.push(card);
+    }
+    if (opts.outFlags && !opts.suppressBonusActionAndStrike) {
+      const charDef = CHARACTERS[player.characterKey];
+      const mayStrike = !!(card.boost.continuous && charDef && charDef.mayStrikeAfterContinuousBoost) || !!card.boost.mayTriggerStrike || !!ctx.grantMayTriggerStrike;
+      opts.outFlags.triggersStrike = !!opts.outFlags.triggersStrike || !!card.boost.triggersStrike || !!ctx.grantTriggersStrike;
+      opts.outFlags.bonusAction = !!opts.outFlags.bonusAction || !!card.boost.bonusAction || !!ctx.grantBonusAction;
+      opts.outFlags.mayTriggerStrike = !!opts.outFlags.mayTriggerStrike || mayStrike;
+      opts.outFlags.freeCriticalOnFollowupStrike = !!opts.outFlags.freeCriticalOnFollowupStrike || !!(mayStrike && player.exceeded && charDef && charDef.mayStrikeAfterContinuousBoost);
     }
     return true;
   }
@@ -3657,9 +3672,19 @@ class Engine {
               const dIdx = player.discard.findIndex(c => c.uid === chosenCard.uid);
               if (dIdx !== -1) {
                 player.discard.splice(dIdx, 1);
-                const played = this.playForcedBoost(player, opponent, chosenCard, { fromZone: 'discard' });
+                const forcedFlags = {};
+                const played = this.playForcedBoost(player, opponent, chosenCard, {
+                  fromZone: 'discard',
+                  forceUids: extra && Array.isArray(extra.discardBoostForceUids) ? extra.discardBoostForceUids : undefined,
+                  outFlags: forcedFlags,
+                });
                 if (!played) {
                   player.discard.splice(dIdx, 0, chosenCard);
+                } else {
+                  if (forcedFlags.triggersStrike) triggersStrike = true;
+                  if (forcedFlags.bonusAction) bonusAction = true;
+                  if (forcedFlags.mayTriggerStrike) mayTriggerStrike = true;
+                  if (forcedFlags.freeCriticalOnFollowupStrike) freeCriticalOnFollowupStrike = true;
                 }
               }
             }
@@ -3735,6 +3760,7 @@ class Engine {
             if (ch.mayDiscard && extra && extra.discardDeckTop && topCard) {
               player.deck.pop();
               if (Array.isArray(player.knownDeckTop) && player.knownDeckTop.length > 0) player.knownDeckTop.pop();
+              if (Array.isArray(player.publicKnownDeckTop) && player.publicKnownDeckTop.length > 0) player.publicKnownDeckTop.pop();
               player.discard.push(topCard);
               this.logMsg(`${player.name} discards ${topCard.name} from the top of their deck.`, 'discard', player.id);
             } else if (extra && extra.strikeOrGaugeChoice === 'strike') {
@@ -3742,6 +3768,7 @@ class Engine {
             } else if (ch.mayStrikeOrGauge && topCard) {
               player.deck.pop();
               if (Array.isArray(player.knownDeckTop) && player.knownDeckTop.length > 0) player.knownDeckTop.pop();
+              if (Array.isArray(player.publicKnownDeckTop) && player.publicKnownDeckTop.length > 0) player.publicKnownDeckTop.pop();
               player.gauge.push(topCard);
               this.logMsg(`${player.name} adds ${topCard.name} from top of deck to Gauge.`, 'gauge', player.id);
             }
@@ -3807,9 +3834,22 @@ class Engine {
           if (opponent) {
             const normals = opponent.hand.filter(c => c.type === 'normal');
             const reqCount = ch.count || 3;
-            if (normals.length >= reqCount && extra && Array.isArray(extra.oppNormalDiscardUids) && extra.oppNormalDiscardUids.length === reqCount) {
-              for (const du of extra.oppNormalDiscardUids) {
-                this.discardFromHand(opponent, du);
+            if (normals.length >= reqCount) {
+              if (extra && extra.deferOppHandNormalsDiscard) {
+                pendingChoiceResult = { pendingOppHandNormalsDiscard: true, count: reqCount };
+              } else if (extra && Array.isArray(extra.oppNormalDiscardUids) && extra.oppNormalDiscardUids.length === reqCount) {
+                for (const du of extra.oppNormalDiscardUids) {
+                  this.discardFromHand(opponent, du);
+                }
+              } else {
+                const picked = normals
+                  .slice()
+                  .sort((a, b) => ((a.pow || 0) + (a.spd || 0) * 0.25) - ((b.pow || 0) + (b.spd || 0) * 0.25))
+                  .slice(0, reqCount);
+                for (const c of picked) {
+                  this.discardFromHand(opponent, c.uid);
+                }
+                this.logMsg(`${opponent.name} discards ${picked.length} Normals (without revealing hand).`, 'discard', opponent.id);
               }
             } else {
               this.recordHandReveal(opponent);
@@ -3976,10 +4016,9 @@ class Engine {
       spdBonusIfBonusPowAtLeast: null,
       conditionalAttackBuffs: [],
       afterLoseAllArmor: false,
-      // boostsInPlay only ever holds continuous boosts, so non-empty means "has a
-      // Continuous Boost in play" — feeds C. Viper's noHitWithoutContinuousBoost/
-      // powBonusIfOwnContinuousBoost in ai.js's evalMatchup.
-      hasOwnContinuousBoost: player.boostsInPlay.length > 0,
+      // boostsInPlay only ever holds continuous boosts, so checking own entries
+      // excludes hostile opponent-attached debuffs (e.g., Faust's Snip Snip Snip).
+      hasOwnContinuousBoost: (player.boostsInPlay || []).some(b => !b.ownerId || b.ownerId === player.id),
     };
     for (const b of player.boostsInPlay) {
       const sm = (b.card.boost && b.card.boost.statMods) || {};
@@ -4180,7 +4219,7 @@ class Engine {
         const cost = b.card.boost.sustainAtRangeIfCost.cost || 1;
         const uids = this.pickExactForceCards(player, cost);
         if (uids) {
-          const wantsSustain = yield { type: 'sustain_choice_paid', playerId: player.id, cardName: b.card.name, cost, currency: 'force' };
+          const wantsSustain = yield { type: 'sustain_choice_paid', playerId: player.id, cardName: b.card.name, cardKey: b.card.key, cost, currency: 'force' };
           if (wantsSustain) {
             this.payForceFromHandOrGauge(player, uids, `sustaining ${b.card.name}`);
             keep.push(b);
@@ -4191,7 +4230,7 @@ class Engine {
       } else if (paidGaugeSustainEligible) {
         const cost = b.card.boost.sustainOnHitGaugeCost;
         if (this.gaugeCount(player) >= cost) {
-          const wantsSustain = yield { type: 'sustain_choice_paid', playerId: player.id, cardName: b.card.name, cost, currency: 'gauge' };
+          const wantsSustain = yield { type: 'sustain_choice_paid', playerId: player.id, cardName: b.card.name, cardKey: b.card.key, cost, currency: 'gauge' };
           if (wantsSustain) {
             const spent = this.spendGauge(player, cost);
             owner.discard.push(...spent);
@@ -4204,7 +4243,7 @@ class Engine {
         const cost = b.card.boost.sustainIfNotStunnedCost;
         const uids = this.pickExactForceCards(player, cost);
         if (uids) {
-          const wantsSustain = yield { type: 'sustain_choice_paid', playerId: player.id, cardName: b.card.name, cost, currency: 'force' };
+          const wantsSustain = yield { type: 'sustain_choice_paid', playerId: player.id, cardName: b.card.name, cardKey: b.card.key, cost, currency: 'force' };
           if (wantsSustain) {
             this.payForceFromHandOrGauge(player, uids, `sustaining ${b.card.name}`);
             keep.push(b);
@@ -4896,7 +4935,7 @@ class Engine {
       // opponent, +1 Speed" — measured at SET time (before this Strike's own
       // Before-movement), same timing family as every other set-time bonus
       // above.
-      const rangeSpdBonus = (card.hooks && card.hooks.spdBonusPerRangeAtSetTime) ? this.range(owner, opponent) : 0;
+      const rangeSpdBonus = (card.hooks && card.hooks.spdBonusPerRangeAtSetTime) ? Math.max(0, this.range(owner, opponent) - 1) : 0;
       // Iron Tager's Spark Bolt: "For each card in Gauge, +1 SPD" — same live-value
       // shape as guardEqualsHandSize below, read here rather than baked into the
       // card's printed `spd`. A flat card-level flag (not a hook) so it is computed
@@ -5778,6 +5817,26 @@ class Engine {
       }
       if (attCard.hooks && attCard.hooks.beforePlayNestedAttack) {
         yield* engine.executeNestedAttack(attacker, defender, ctx);
+        if (ctx._nestedKoWinnerId) {
+          koWinnerId = ctx._nestedKoWinnerId;
+          if (whoTag === first) secondHappens = false;
+          return;
+        }
+        if (ctx._nestedStunnedDefender) {
+          stunnedPlayerId = defender.id;
+          if (whoTag === first) {
+            secondHappens = false;
+            if (defCard) {
+              if (engine.isFatalityCard(defCard)) {
+                engine.removeFatalityFromGame(defender, defCard._baseCard || defCard, 'Stunned');
+              } else if (defCard.neverLeavesPlay) {
+                if (defCard.key === 'hc_deus_ex_machina') defender._deusSummoned = false;
+              } else {
+                defender.discard.push(defCard._baseCard || defCard);
+              }
+            }
+          }
+        }
       }
       const postBeforeBoostSig = attacker.boostsInPlay.map(b => b.card && b.card.uid).join(',');
       if (postBeforeBoostSig !== preBeforeBoostSig) {
@@ -6270,7 +6329,7 @@ class Engine {
       const rangeImmune = minRangeImmune || !!(defender.strikeState.rangeImmune && defender.strikeState.rangeImmune.includes(rng));
       const passiveRangeInclude = !!(attChar.sideSwapRangeInclude && ctx.sideSwapped) ||
         !!(attCard.rangeIncludeIfSideSwapped && ctx.sideSwapped);
-      const burstTimeBlocked = !!(attCard.noHitWithoutContinuousBoost && attacker.boostsInPlay.length === 0);
+      const burstTimeBlocked = !!(attCard.noHitWithoutContinuousBoost && !(attacker.boostsInPlay || []).some(b => !b.ownerId || b.ownerId === attacker.id));
       const attHasRangeBoost = Array.isArray(attacker.boostsInPlay) && attacker.boostsInPlay.some(b =>
         b.card && b.card.boost && ((b.card.boost.rangeMaxBonus || 0) > 0 || (b.card.boost.rangeMinBonus || 0) < 0)
       );
@@ -6536,14 +6595,17 @@ class Engine {
         }
         if (defender.life > 0 && attCard.hooks && attCard.hooks.hitChoice) {
           const spec = attCard.hooks.hitChoice;
-          const choice = yield {
-            type: 'named_choice_effect',
-            playerId: attacker.id,
-            promptText: `${attCard.name} — Hit:`,
-            options: spec.options,
-            allowDecline: !!spec.allowDecline,
-          };
-          if (choice && spec.resolve) spec.resolve(ctx, choice);
+          const opts = typeof spec.options === 'function' ? spec.options(ctx) : spec.options;
+          if (Array.isArray(opts) && opts.length > 0) {
+            const choice = yield {
+              type: 'named_choice_effect',
+              playerId: attacker.id,
+              promptText: `${attCard.name} — Hit:`,
+              options: opts,
+              allowDecline: !!spec.allowDecline,
+            };
+            if (choice && spec.resolve) spec.resolve(ctx, choice);
+          }
         }
         for (const b of attacker.boostsInPlay) {
           if (defender.life > 0 && b.card && b.card.boost && b.card.boost.onHitChoice === 'push_pull_1') {
@@ -6983,6 +7045,41 @@ class Engine {
           const targetPos = (Number.isInteger(answer) && spaces.includes(answer)) ? answer : defaultSpace;
           const steps = stepBySpace[targetPos] != null ? stepBySpace[targetPos] : 0;
           if (steps > 0) engine.advanceSelf(attacker, defender, steps, true);
+        } else if (spec.mode === 'retreat_up_to') {
+          const { spaces, stepBySpace } = engine.getRetreatSpaces(attacker, defender, spec.min || 0, spec.max || 2);
+          const defaultSpace = engine.chooseDefaultTeleportSpace(attacker, defender, spaces, null);
+          const answer = yield {
+            type: 'self_move', timing: 'after', mode: 'retreat',
+            playerId: attacker.id, cardName: item.cardName, cardKey: item.cardKey,
+            spaces, stepBySpace, selfPos: attacker.pos, opponentPos: defender.pos, defaultSpace,
+          };
+          const targetPos = (Number.isInteger(answer) && spaces.includes(answer)) ? answer : defaultSpace;
+          const steps = stepBySpace[targetPos] != null ? stepBySpace[targetPos] : 0;
+          if (steps > 0) engine.retreatSelf(attacker, defender, steps);
+        } else if (spec.mode === 'close_up_to') {
+          const maxClose = Math.min(spec.max || 2, Math.max(0, engine.range(attacker, defender) - 1));
+          const minClose = Math.min(spec.min || 0, maxClose);
+          const closeDir = attacker.pos < defender.pos ? 1 : -1;
+          const spaces = [];
+          const stepBySpace = {};
+          for (let st = minClose; st <= maxClose; st++) {
+            const p = attacker.pos + closeDir * st;
+            if (p >= 0 && p < BOARD_SIZE && p !== defender.pos && !spaces.includes(p)) {
+              spaces.push(p);
+              stepBySpace[p] = st;
+            }
+          }
+          if (spaces.length > 0) {
+            const defaultSpace = engine.chooseDefaultTeleportSpace(attacker, defender, spaces, null);
+            const answer = yield {
+              type: 'self_move', timing: 'after', mode: 'close',
+              playerId: attacker.id, cardName: item.cardName, cardKey: item.cardKey,
+              spaces, stepBySpace, selfPos: attacker.pos, opponentPos: defender.pos, defaultSpace,
+            };
+            const targetPos = (Number.isInteger(answer) && spaces.includes(answer)) ? answer : defaultSpace;
+            const steps = stepBySpace[targetPos] != null ? stepBySpace[targetPos] : 0;
+            if (steps > 0) engine.closeSelf(attacker, defender, steps);
+          }
         } else if (spec.amount && !spec.max) {
           const amt = spec.amount;
           const choice = yield {
@@ -7036,6 +7133,22 @@ class Engine {
       if (attCriticalPaid && attCard.critical && attCard.critical.after) attCard.critical.after(ctx);
       if (attCard.hooks && attCard.hooks.afterOptionalForceSpend) {
         yield* spendForPow(attCard.hooks.afterOptionalForceSpend, 'after');
+      }
+      if (ctx && ctx.hitLanded && !koWinnerId && !engine.gameOver && attacker.life > 0 && defender.life > 0 &&
+          attCard.hooks && attCard.hooks.onHitOptionalReturnToDeckTopAndHandToGauge) {
+        const retPick = yield {
+          type: 'named_choice_effect',
+          playerId: attacker.id,
+          promptText: `${attCard.name} — After: Return to top of deck & add a card from hand to Gauge?`,
+          options: [{ key: 'return_and_gauge', label: 'Return to deck top & add hand card to Gauge' }],
+          allowDecline: true,
+        };
+        if (retPick === 'return_and_gauge') {
+          ctx._returnAttackToDeckTop = true;
+          if (attacker.hand.length > 0) {
+            yield* handleZonePick(attacker, { zone: 'hand', targetZone: 'gauge' }, attCard.name, ctx);
+          }
+        }
       }
       if (attCard.hooks && attCard.hooks.afterZonePick) {
         yield* handleZonePick(attacker, attCard.hooks.afterZonePick, attCard.name, ctx);
@@ -7303,18 +7416,22 @@ class Engine {
         return;
       }
       if (ctx && ctx.hitLanded && (
+          ctx._returnAttackToDeckTop ||
           (card.hooks && (card.hooks.onHitReturnAttackToDeckTop || card.hooks.onHitReturnAttackToDeckTopAndSelfToGauge)) ||
           (ctx.criticalPaid && card.critical && card.critical.onHitReturnAttackToDeckTop) ||
           player.boostsInPlay.some(b => b.card && b.card.boost && b.card.boost.onHitReturnAttackToDeckTopAndSelfToGauge))) {
         let doReturnToDeckTop = true;
         if (ctx.criticalPaid && card.critical && card.critical.sustainBoostIfReturned) {
-          const retOpts = player.boostsInPlay.length > 0
-            ? player.boostsInPlay.map((b, idx) => ({ key: `return_and_sustain_${idx}`, label: `Return to deck top & sustain ${b.card.name}` }))
+          const ownEntries = player.boostsInPlay
+            .map((b, idx) => ({ b, idx }))
+            .filter(({ b }) => !b.ownerId || b.ownerId === player.id);
+          const retOpts = ownEntries.length > 0
+            ? ownEntries.map(({ b, idx }) => ({ key: `return_and_sustain_${idx}`, label: `Return to deck top & sustain ${b.card.name}` }))
             : [{ key: 'return_only', label: 'Return to top of deck' }];
           const pick = yield {
             type: 'named_choice_effect',
             playerId: player.id,
-            promptText: `${card.name} (Critical) — Return to top of deck${player.boostsInPlay.length > 0 ? ' and sustain a Boost' : ''}?`,
+            promptText: `${card.name} (Critical) — Return to top of deck${ownEntries.length > 0 ? ' and sustain a Boost' : ''}?`,
             options: retOpts,
             allowDecline: true,
           };
@@ -7546,7 +7663,8 @@ class Engine {
   }
 
   *executeNestedAttack(attacker, defender, outerCtx) {
-    const validCards = attacker.hand.filter(c => this.isValidStrikeCard(attacker, c));
+    const isInit = outerCtx.strikeInitiator === attacker;
+    const validCards = attacker.hand.filter(c => this.isValidStrikeCard(attacker, c, { isInitiator: isInit }));
     if (validCards.length === 0) return;
     const answer = yield {
       type: 'nested_attack_select',
@@ -7561,42 +7679,213 @@ class Engine {
     if (idx === -1) return;
     const [nestedCard] = attacker.hand.splice(idx, 1);
     this.consumeKnownHandKey(attacker, nestedCard.key);
+    const ultraCost = nestedCard.type === 'ultra' ? this.effectiveUltraGaugeCost(attacker, nestedCard) : 0;
+    if (ultraCost > 0) {
+      const spent = this.spendGauge(attacker, ultraCost);
+      attacker.discard.push(...spent);
+    }
     this.logMsg(`${attacker.name} plays and executes nested attack: ${nestedCard.name}!`, 'strike', attacker.id);
+    const bMods = this.activeBoostMods(attacker);
+    const attChar = CHARACTERS[attacker.characterKey] || {};
+    const asm = attChar.attackStatMods
+      ? (attChar.attackStatMods(attacker, nestedCard, { initiator: isInit, fromWildSwing: false, dist: this.range(attacker, defender), oppAtEdge: this.isAtEdge(defender), oppPos: defender.pos, opponent: defender }) || {})
+      : {};
+    const lsm = (nestedCard.hooks && nestedCard.hooks.liveStatMods)
+      ? (nestedCard.hooks.liveStatMods(attacker, defender, this, { initiator: isInit, fromWildSwing: false, dist: this.range(attacker, defender) }) || {})
+      : {};
+    const nestedAttStats = {
+      pow: (nestedCard.pow || 0) + (bMods.pow || 0) + (asm.pow || 0) + (lsm.pow || 0),
+      spd: (nestedCard.spd || 0) + (bMods.spd || 0) + (asm.spd || 0) + (lsm.spd || 0),
+      arm: (nestedCard.arm || 0) + (bMods.arm || 0) + (asm.arm || 0) + (lsm.arm || 0),
+      grd: (nestedCard.grd || 0) + (bMods.grd || 0) + (asm.grd || 0) + (lsm.grd || 0),
+      ignoreArmor: !!(bMods.ignoreArmor || asm.ignoreArmor || lsm.ignoreArmor || (nestedCard.hooks && nestedCard.hooks.ignoreArmor)),
+      ignoreGuard: !!(bMods.ignoreGuard || asm.ignoreGuard || lsm.ignoreGuard || (nestedCard.hooks && nestedCard.hooks.ignoreGuard)),
+    };
     const nestedCtx = {
       engine: this, attacker, defender, player: attacker, opponent: defender,
       attackerCard: nestedCard, defenderCard: outerCtx.defenderCard,
-      sideSwapped: false, powBonus: 0, ignoreGuardThisHit: false, hitLanded: false,
-      strikeInitiator: attacker, attackGoesToGauge: true,
+      sideSwapped: false, selfCannotHit: false, powBonus: 0, ignoreGuardThisHit: false, hitLanded: false,
+      strikeInitiator: outerCtx.strikeInitiator, attackGoesToGauge: true,
       criticalPaid: false,
-      attStats: { pow: nestedCard.pow || 0, spd: nestedCard.spd || 0, arm: nestedCard.arm || 0, grd: nestedCard.grd || 0 },
+      attStats: nestedAttStats,
       defStats: outerCtx.defStats,
     };
+    const beforePos = attacker.pos;
     if (nestedCard.hooks && nestedCard.hooks.before) {
       const bRes = nestedCard.hooks.before(nestedCtx);
       if (bRes && typeof bRes[Symbol.iterator] === 'function') yield* bRes;
     }
+    if (nestedCard.hooks && nestedCard.hooks.beforeInteractiveMove) {
+      const spec = nestedCard.hooks.beforeInteractiveMove;
+      const moveSpacesObj = (spec.kind === 'retreat' || spec.kind === 'self_retreat')
+        ? this.getRetreatSpaces(attacker, defender, spec.min != null ? spec.min : 0, spec.max || 2)
+        : this.getAdvanceSpaces(attacker, defender, spec.min != null ? spec.min : 0, spec.max || 2);
+      const { spaces, stepBySpace } = moveSpacesObj;
+      if (spaces.length > 0) {
+        const defaultSpace = this.chooseDefaultTeleportSpace(attacker, defender, spaces, null);
+        const mAns = yield {
+          type: 'self_move', timing: 'before', mode: spec.kind === 'retreat' || spec.kind === 'self_retreat' ? 'retreat' : 'advance',
+          playerId: attacker.id, cardName: nestedCard.name, cardKey: nestedCard.key,
+          spaces, stepBySpace, selfPos: attacker.pos, opponentPos: defender.pos, defaultSpace,
+        };
+        const targetPos = (Number.isInteger(mAns) && spaces.includes(mAns)) ? mAns : defaultSpace;
+        const steps = stepBySpace[targetPos] != null ? stepBySpace[targetPos] : 0;
+        if (steps > 0) {
+          const prevSide = attacker.pos < defender.pos;
+          if (spec.kind === 'retreat' || spec.kind === 'self_retreat') this.retreatSelf(attacker, defender, steps);
+          else this.advanceSelf(attacker, defender, steps, true);
+          if (prevSide !== (attacker.pos < defender.pos)) {
+            nestedCtx.sideSwapped = true;
+            if (nestedCard.hooks.selfCannotHitIfSideSwap) nestedCtx.selfCannotHit = true;
+          }
+        }
+      }
+    }
+    if (nestedCard.hooks && nestedCard.hooks.optionalRetreat) {
+      const wantsRet = yield {
+        type: 'optional_retreat', timing: 'before', playerId: attacker.id,
+        cardName: nestedCard.name, cardKey: nestedCard.key,
+        cardRange: Array.isArray(nestedCard.range) ? nestedCard.range : null,
+        amount: nestedCard.hooks.optionalRetreat,
+      };
+      if (wantsRet) this.retreatSelf(attacker, defender, nestedCard.hooks.optionalRetreat);
+    }
+    if (beforePos < defender.pos !== (attacker.pos < defender.pos)) nestedCtx.sideSwapped = true;
     const rng = this.attackRange(attacker, defender, nestedCard);
-    const inRange = nestedCard.range && rng >= nestedCard.range[0] && rng <= nestedCard.range[1];
+    let minR = nestedCard.range ? nestedCard.range[0] + (bMods.rangeMinBonus || 0) : null;
+    let maxR = nestedCard.range ? nestedCard.range[1] + (bMods.rangeMaxBonus || 0) : null;
+    if (minR != null && nestedCard.range) minR = Math.max(nestedCard.range[0] === 0 ? 0 : 1, minR);
+    if (maxR != null && minR != null) maxR = Math.max(minR, maxR);
+    const defMinImm = !!(defender.strikeState && defender.strikeState.immuneToMinRangeAtLeast != null && minR != null && minR >= defender.strikeState.immuneToMinRangeAtLeast);
+    const defRngImm = defMinImm || !!(defender.strikeState && defender.strikeState.rangeImmune && defender.strikeState.rangeImmune.includes(rng));
+    const inRange = !defRngImm && !nestedCard.alwaysMiss && !nestedCtx.selfCannotHit && !(defender.strikeState && defender.strikeState.unhittable) &&
+      ((minR != null && maxR != null && rng >= minR && rng <= maxR) || (nestedCard.rangeIncludeIfSideSwapped && nestedCtx.sideSwapped));
     if (inRange) {
       nestedCtx.hitLanded = true;
-      if (nestedCard.hooks && nestedCard.hooks.hit) {
+      if (nestedCard.hooks && nestedCard.hooks.interactiveHit === 'grasp_move') {
+        const minM = nestedCard.hooks.moveMin != null ? nestedCard.hooks.moveMin : 1;
+        const maxM = nestedCard.hooks.moveMax != null ? nestedCard.hooks.moveMax : 2;
+        const mv = yield {
+          type: 'grasp_move', timing: 'hit', playerId: attacker.id,
+          min: minM, max: maxM, forceDirection: nestedCard.hooks.moveForceDirection || null,
+          cardName: nestedCard.name, cardKey: nestedCard.key,
+        };
+        const amt = Math.max(minM, Math.min(maxM, (mv && mv.amount != null) ? mv.amount : minM));
+        const dir = nestedCard.hooks.moveForceDirection || (mv && mv.direction) || 'away';
+        let moved = 0;
+        if (amt > 0) {
+          const prevOpp = defender.pos;
+          if (dir === 'advance') this.pullTowardWithoutPassing(defender, attacker, amt);
+          else this.pushAway(defender, attacker, amt);
+          moved = Math.abs(defender.pos - prevOpp);
+        }
+        if (nestedCard.hooks.afterInteractiveMove) {
+          nestedCard.hooks.afterInteractiveMove(nestedCtx, moved);
+        }
+      } else if (nestedCard.hooks && nestedCard.hooks.hit) {
         const hRes = nestedCard.hooks.hit(nestedCtx);
         if (hRes && typeof hRes[Symbol.iterator] === 'function') yield* hRes;
       }
-      const effPow = (nestedCard.pow || 0) + (nestedCtx.powBonus || 0);
-      const ignoreArm = !!((nestedCard.hooks && nestedCard.hooks.ignoreArmor) || (nestedCtx.attStats && nestedCtx.attStats.ignoreArmor));
+      if (nestedCard.hooks && nestedCard.hooks.hitChoice && defender.life > 0) {
+        const spec = nestedCard.hooks.hitChoice;
+        const opts = typeof spec.options === 'function' ? spec.options(nestedCtx) : spec.options;
+        if (Array.isArray(opts) && opts.length > 0) {
+          const ch = yield {
+            type: 'named_choice_effect', playerId: attacker.id,
+            promptText: `${nestedCard.name} — Hit:`, options: opts, allowDecline: !!spec.allowDecline,
+          };
+          if (ch && spec.resolve) spec.resolve(nestedCtx, ch);
+        }
+      }
+      for (const b of attacker.boostsInPlay) {
+        if ((!b.ownerId || b.ownerId === attacker.id) && b.card && b.card.boost && b.card.boost.onHit) {
+          b.card.boost.onHit(nestedCtx);
+        }
+      }
+      const effPow = Math.max(0, nestedAttStats.pow + (nestedCtx.powBonus || 0));
+      const ignoreArm = !!nestedAttStats.ignoreArmor;
       const effArm = ignoreArm ? 0 : (outerCtx.defStats.arm || 0);
       const rawDealt = Math.max(0, effPow - effArm);
       const lifeFloor = (defender.strikeState && defender.strikeState.lifeFloor != null) ? defender.strikeState.lifeFloor : 0;
       const newLife = Math.max(lifeFloor, defender.life - rawDealt);
       const dealt = defender.life - newLife;
       defender.life = newLife;
+      if (defender.strikeState) defender.strikeState.wasHit = true;
       this.logMsg(`${attacker.name}'s ${nestedCard.name} HITS for ${dealt} damage! ${defender.name}: ${defender.life}/${defender.maxLife} life.`, 'hit', defender.id);
+      if (defender.life <= 0) {
+        outerCtx._nestedKoWinnerId = attacker.id;
+      } else {
+        const defGrd = (nestedAttStats.ignoreGuard || nestedCtx.ignoreGuardThisHit) ? 0 : (outerCtx.defStats.grd || 0);
+        const defStunImm = !!(outerCtx.defenderCard && outerCtx.defenderCard.hooks && outerCtx.defenderCard.hooks.stunImmune) ||
+          defender.boostsInPlay.some(b => b.card && b.card.boost && b.card.boost.stunImmune);
+        if (dealt > defGrd && !defStunImm) {
+          outerCtx._nestedStunnedDefender = true;
+          this.logMsg(`${defender.name} is STUNNED (took ${dealt} > Guard ${defGrd})!`, 'stun', defender.id);
+        }
+      }
       if (nestedCard.hooks && nestedCard.hooks.after) {
         const aRes = nestedCard.hooks.after(nestedCtx);
         if (aRes && typeof aRes[Symbol.iterator] === 'function') yield* aRes;
       }
-      if (nestedCtx.attackGoesToGauge) attacker.gauge.push(nestedCard);
+      if (nestedCard.hooks && nestedCard.hooks.onHitOptionalReturnToDeckTopAndHandToGauge && !outerCtx._nestedKoWinnerId && defender.life > 0) {
+        const retPick = yield {
+          type: 'named_choice_effect',
+          playerId: attacker.id,
+          promptText: `${nestedCard.name} — After: Return to top of deck & add a card from hand to Gauge?`,
+          options: [{ key: 'return_and_gauge', label: 'Return to deck top & add hand card to Gauge' }],
+          allowDecline: true,
+        };
+        if (retPick === 'return_and_gauge') {
+          nestedCtx._returnAttackToDeckTop = true;
+          if (attacker.hand.length > 0) {
+            const zPick = yield {
+              type: 'zone_card_pick', playerId: attacker.id,
+              cardName: nestedCard.name, fromZone: 'hand', toZone: 'gauge',
+              cards: attacker.hand.map(c => ({ uid: c.uid, key: c.key, name: c.name, type: c.type, pow: c.pow, spd: c.spd })),
+            };
+            const zUid = (zPick && typeof zPick === 'object') ? zPick.uid : zPick;
+            const zIdx = zUid ? attacker.hand.findIndex(c => c.uid === zUid) : 0;
+            if (zIdx !== -1 && attacker.hand.length > 0) {
+              const [zc] = attacker.hand.splice(zIdx, 1);
+              this.consumeKnownHandKey(attacker, zc.key);
+              attacker.gauge.push(zc);
+            }
+          }
+        }
+      }
+      if (nestedCard.hooks && nestedCard.hooks.afterZonePick) {
+        const zSpec = nestedCard.hooks.afterZonePick;
+        const pool = zSpec.zone === 'hand' ? attacker.hand : attacker.discard;
+        if (pool.length > 0) {
+          const zPick = yield {
+            type: 'zone_card_pick', playerId: attacker.id,
+            cardName: nestedCard.name, fromZone: zSpec.zone, toZone: zSpec.targetZone,
+            cards: pool.map(c => ({ uid: c.uid, key: c.key, name: c.name, type: c.type, pow: c.pow, spd: c.spd })),
+          };
+          const zUid = (zPick && typeof zPick === 'object') ? zPick.uid : zPick;
+          const zIdx = zUid ? pool.findIndex(c => c.uid === zUid) : 0;
+          if (zIdx !== -1 && pool.length > 0) {
+            const [zc] = pool.splice(zIdx, 1);
+            if (zSpec.zone === 'hand') this.consumeKnownHandKey(attacker, zc.key);
+            if (zSpec.targetZone === 'deck_top') {
+              attacker.deck.push(zc);
+              if (!Array.isArray(attacker.knownDeckTop)) attacker.knownDeckTop = [];
+              attacker.knownDeckTop.push(zc.key);
+            } else if (zSpec.targetZone === 'gauge') {
+              attacker.gauge.push(zc);
+            } else {
+              attacker.discard.push(zc);
+            }
+          }
+        }
+      }
+      if (nestedCtx._returnAttackToDeckTop) {
+        attacker.deck.push(nestedCard);
+        if (!Array.isArray(attacker.knownDeckTop)) attacker.knownDeckTop = [];
+        attacker.knownDeckTop.push(nestedCard.key);
+        if (!Array.isArray(attacker.publicKnownDeckTop)) attacker.publicKnownDeckTop = [];
+        attacker.publicKnownDeckTop.push(nestedCard.key);
+      } else if (nestedCtx.attackGoesToGauge) attacker.gauge.push(nestedCard);
       else attacker.discard.push(nestedCard);
     } else {
       this.logMsg(`${attacker.name}'s ${nestedCard.name} misses.`, 'miss', defender.id);
@@ -8730,7 +9019,14 @@ class Engine {
     const maxHand = this.getMaxHandSize(player.characterKey);
 
     this.checkBoostExpiry(player);
-    this.endOfTurnDraw(player);
+    let eotDrawOpts = opts;
+    if (CHARACTERS[player.characterKey] && CHARACTERS[player.characterKey].endOfTurnDrawChoice && player.exceeded &&
+        !(player.turnState && player.turnState.skipDrawStep) && !player._astralPending &&
+        opts && typeof opts.chooseDanEotDraw === 'function') {
+      const picked = opts.chooseDanEotDraw(this, player, opp);
+      if (picked && typeof picked === 'object') eotDrawOpts = { ...opts, ...picked };
+    }
+    this.endOfTurnDraw(player, eotDrawOpts);
     if (this.gameOver || this.winner) {
       return { nextActive: null, sameTurnContinue: false, gameOver: true, winner: this.winner };
     }
@@ -8994,7 +9290,32 @@ class Engine {
             if (pickUid) this.setCardAsCharge(player, pickUid);
           }
         } else if (action.followUpAction) {
-          return runHandToGauge(action.handToGaugeUids || null);
+          const maxH2G = char.action && char.action.maxHandToGauge ? char.action.maxHandToGauge(player) : 1;
+          let chosenUids = Array.isArray(action.handToGaugeUids) ? action.handToGaugeUids.slice(0, maxH2G) : [];
+          if (chosenUids.length === 0 && Array.isArray(action.handToGaugeKeys)) {
+            const used = new Set();
+            for (const k of action.handToGaugeKeys) {
+              if (chosenUids.length >= maxH2G) break;
+              const found = player.hand.find(c => c.key === k && !used.has(c.uid));
+              if (found) { used.add(found.uid); chosenUids.push(found.uid); }
+            }
+          }
+          if (chosenUids.length === 0 && typeof opts.chooseHandToGaugeUids === 'function') {
+            const cnt = typeof opts.chooseHandToGaugeCount === 'function'
+              ? opts.chooseHandToGaugeCount(this, player, opp, maxH2G)
+              : Math.min(maxH2G, player.hand.length);
+            chosenUids = cnt > 0 ? opts.chooseHandToGaugeUids(this, player, opp, cnt) : [];
+          }
+          let moved = 0;
+          for (const uid of chosenUids) {
+            const hIdx = player.hand.findIndex(c => c.uid === uid);
+            if (hIdx === -1) continue;
+            const [c] = player.hand.splice(hIdx, 1);
+            player.gauge.push(c);
+            this.consumeKnownHandKey(player, c.key);
+            moved++;
+          }
+          if (moved > 0) this.draw(player, moved);
         }
       }
       const end = this.finishNonStrikeTurn(playerId, opts);
@@ -9330,6 +9651,19 @@ class Engine {
             type: 'boost',
             needsStrike: true,
             freeCritical: false,
+            canceled: false,
+            sameTurnContinue: false,
+            nextActive: playerId,
+            gameOver: this.gameOver,
+            winner: this.winner,
+          };
+        }
+        if (bRes.mayTriggerStrike && action.followUpStrike === true) {
+          return {
+            ok: true,
+            type: 'boost',
+            needsStrike: true,
+            freeCritical: !!bRes.freeCriticalOnFollowupStrike,
             canceled: false,
             sameTurnContinue: false,
             nextActive: playerId,
@@ -10241,7 +10575,13 @@ class Engine {
       const opp = e.P(e.other(pid));
       const maxHand = e.getMaxHandSize(player.characterKey);
       e.checkBoostExpiry(player);
-      e.endOfTurnDraw(player);
+      let eotDrawOpts = {};
+      if (CHARACTERS[player.characterKey] && CHARACTERS[player.characterKey].endOfTurnDrawChoice && player.exceeded &&
+          !(player.turnState && player.turnState.skipDrawStep) && !player._astralPending &&
+          policies[pid] && typeof policies[pid].chooseDanEotDraw === 'function') {
+        eotDrawOpts = policies[pid].chooseDanEotDraw(e, player, opp) || {};
+      }
+      e.endOfTurnDraw(player, eotDrawOpts);
       if (e.gameOver) return { nextActive: null, sameTurnContinue: false };
       if (player.hand.length > maxHand) {
         policies[pid].chooseDiscardToMaxHand(e, player, opp);

@@ -1115,5 +1115,44 @@ export function createModernAiPolicy(
         if (!uid || !engAny.discardFromHand(player, uid)) break;
       }
     },
+
+    chooseDanEotDraw(
+      engine: Layer2EngineInstance,
+      player: Layer2EnginePlayer,
+      opp: Layer2EnginePlayer,
+    ): { danDrawBottom: boolean; danDiscardUid: number | string | null } {
+      const charDef = globals.CHARACTERS[player.characterKey] as Record<string, any> | undefined;
+      const dist = Math.abs(player.pos - opp.pos);
+      const knownTop = Array.isArray(player.knownDeckTop) && player.knownDeckTop.length > 0
+        ? player.knownDeckTop[player.knownDeckTop.length - 1]
+        : null;
+      const knownBot = Array.isArray((player as Record<string, any>).knownDeckBottom) && (player as Record<string, any>).knownDeckBottom.length > 0
+        ? (player as Record<string, any>).knownDeckBottom[0]
+        : null;
+      let danDrawBottom = false;
+      const deck = Array.isArray(player.deck) ? player.deck : [];
+      if (deck.length > 1) {
+        const topDef = knownTop ? deck[deck.length - 1] : null;
+        const botDef = knownBot ? deck[0] : null;
+        if (botDef && botDef.key === knownBot && botDef.freeIfEmptyHand) {
+          danDrawBottom = true;
+        } else if (topDef && topDef.key === knownTop && (topDef.pow || 0) <= 2 && !topDef.freeIfEmptyHand) {
+          danDrawBottom = true;
+        }
+      }
+      let danDiscardUid: number | string | null = null;
+      const hand = Array.isArray(player.hand) ? player.hand : [];
+      // Only voluntarily discard if it trims down to 1 card while holding a freeIfEmptyHand Ultra (e.g., Haoh Gadouken / Shisso Buraiken)
+      if (hand.length === 1 && hand[0] && hand[0].freeIfEmptyHand) {
+        danDiscardUid = null;
+      } else if (hand.length === 2) {
+        const freeUltra = hand.find((c) => c && c.freeIfEmptyHand && canCardReachAtDist(c, dist, player, opp, charDef, undefined, true));
+        if (freeUltra) {
+          const other = hand.find((c) => c && c.uid !== freeUltra.uid && !c.isFatality && c.type !== 'fatality');
+          if (other) danDiscardUid = other.uid;
+        }
+      }
+      return { danDrawBottom, danDiscardUid };
+    },
   };
 }

@@ -837,7 +837,7 @@ function exPairTiles(hand, onClickFn, highlight = 'strike', dist = null, engine 
           ? engine.buildExCard(a, b)
           : { ...a, name: a.name, pow: a.pow + 1 + (a.exBonusPow || 0), spd: a.spd + 1, arm: a.arm + 1, grd: a.grd + 1, isEX: true };
         const exPreview = (infoSet && typeof SimulateStrikePreview !== 'undefined')
-          ? SimulateStrikePreview.run(infoSet, a, { isEX: true, isInitiator })
+          ? SimulateStrikePreview.run(infoSet, a, { isEX: true, isInitiator, freeCritical: !!(typeof G !== 'undefined' && G && G.pendingFreeCritical) })
           : null;
         const rangeChip = previewToRangeChip(exPreview, a, dist);
         tiles.push(cardTile(exCard, {
@@ -1332,7 +1332,7 @@ function handHTML(g, opts = {}) {
   let memoMap = null;
   if (typeof PreviewMemo !== 'undefined' && g && g.engine && typeof g.engine.getInformationSet === 'function') {
     const infoSet = g.engine.getInformationSet(g.humanId || 'p1');
-    memoMap = PreviewMemo.evaluateHand(infoSet, p.hand, g.engine, p, { isInitiator: g.mode !== 'defend_select' });
+    memoMap = PreviewMemo.evaluateHand(infoSet, p.hand, g.engine, p, { isInitiator: g.mode !== 'defend_select', freeCritical: !!g.pendingFreeCritical });
   }
   const hasScroll = p.hand.length > 7 || !!opts.exTiles;
   return `<div class="hand-row${hasScroll ? ' hand-row-scroll' : ''}">${p.hand.map(c => {
@@ -1840,6 +1840,7 @@ function inspectorCardViewHTML(g, card, rawCard, isEX) {
     const preview = SimulateStrikePreview.run(infoSet, rawCard || card, {
       isEX: effectiveIsEX,
       isInitiator: g.mode !== 'defend_select',
+      freeCritical: !!g.pendingFreeCritical,
       useOptionalBranch,
       criticalPaid,
       fuhaSpent,
@@ -2744,20 +2745,20 @@ function stagePromptBarHTML(g) {
     const req = g.sel.request || {};
     const cards = Array.isArray(req.cards) ? req.cards : [];
     content = `<div class="stage-prompt-inline">
-      <span class="stage-prompt-title">${esc(req.sourceName || 'Effect')}: Move ${req.count || 1} card from ${esc(req.fromZone || 'hand')} to ${esc(req.toZone || 'gauge')}</span>
+      <span class="stage-prompt-title">${esc(_t('prompt.zone_card_pick', { source: _cardName(req.sourceName || 'Effect'), count: req.count || 1, from: req.fromZone || 'hand', to: req.toZone || 'gauge' }))}</span>
       <div class="btn-row">
-        ${cards.map(c => `<button type="button" class="big-btn" onclick="G.resolveZoneCardPick('${c.uid}')">${esc(c.name)}</button>`).join('')}
-        ${req.allowDecline ? `<button type="button" class="cancel-btn" onclick="G.resolveZoneCardPick(null)">Skip</button>` : ''}
+        ${cards.map(c => `<button type="button" class="big-btn" onclick="G.resolveZoneCardPick('${c.uid}')">${esc(_cardName(c.key || c.name))}</button>`).join('')}
+        ${req.allowDecline ? `<button type="button" class="cancel-btn" onclick="G.resolveZoneCardPick(null)">${esc(_t('btn.skip'))}</button>` : ''}
       </div>
     </div>`;
   } else if (g.mode === 'nested_attack_select_choice') {
     const req = g.sel.request || {};
     const cards = Array.isArray(req.cards) ? req.cards : [];
     content = `<div class="stage-prompt-inline">
-      <span class="stage-prompt-title">${esc(req.cardName || 'Attack')}: Optionally play a nested attack</span>
+      <span class="stage-prompt-title">${esc(_t('prompt.nested_attack_select', { card: _cardName(req.cardName || 'Attack') }))}</span>
       <div class="btn-row">
-        ${cards.map(c => `<button type="button" class="big-btn" onclick="G.resolveNestedAttackSelect('${c.uid}')">${esc(c.name)}</button>`).join('')}
-        <button type="button" class="cancel-btn" onclick="G.resolveNestedAttackSelect(null)">Skip</button>
+        ${cards.map(c => `<button type="button" class="big-btn" onclick="G.resolveNestedAttackSelect('${c.uid}')">${esc(_cardName(c.key || c.name))}</button>`).join('')}
+        <button type="button" class="cancel-btn" onclick="G.resolveNestedAttackSelect(null)">${esc(_t('btn.skip'))}</button>
       </div>
     </div>`;
   } else if (g.mode === 'may_exceed_choice') {
@@ -2771,10 +2772,10 @@ function stagePromptBarHTML(g) {
     </div>`;
   } else if (g.mode === 'hadoken_recycle_choice') {
     content = `<div class="stage-prompt-inline">
-      <span class="stage-prompt-title">Hadoken hit — recycle to top of Deck?</span>
+      <span class="stage-prompt-title">${esc(_t('prompt.hadoken_recycle'))}</span>
       <div class="btn-row">
-        <button type="button" class="big-btn" onclick="G.resolveHadokenRecycle(true)">Recycle to Deck</button>
-        <button type="button" class="cancel-btn" onclick="G.resolveHadokenRecycle(false)">Keep in Gauge</button>
+        <button type="button" class="big-btn" onclick="G.resolveHadokenRecycle(true)">${esc(_t('btn.recycle_to_deck'))}</button>
+        <button type="button" class="cancel-btn" onclick="G.resolveHadokenRecycle(false)">${esc(_t('btn.keep_in_gauge'))}</button>
       </div>
     </div>`;
   } else if (g.mode === 'ice_ball_cleanup_boost_choice') {
@@ -2797,12 +2798,12 @@ function stagePromptBarHTML(g) {
     </div>`;
   } else if (g.mode === 'sustain_choice_paid') {
     const req = g.sel.request;
-    const cur = req.currency === 'gauge' ? 'Gauge' : 'Force';
+    const cur = req.currency === 'gauge' ? _t('res.gauge') : _t('res.force');
     content = `<div class="stage-prompt-inline">
-      <span class="stage-prompt-title">Sustain ${esc(req.cardName)} (${req.cost} ${cur})?</span>
+      <span class="stage-prompt-title">${esc(_t('prompt.sustain_paid', { card: _cardName(req.cardKey || req.cardName), cost: req.cost, cur }))}</span>
       <div class="btn-row">
-        <button type="button" class="big-btn" onclick="G.resolveSustainChoicePaid(true)">Spend ${req.cost} ${cur}</button>
-        <button type="button" class="cancel-btn" onclick="G.resolveSustainChoicePaid(false)">Let it go</button>
+        <button type="button" class="big-btn" onclick="G.resolveSustainChoicePaid(true)">${esc(_t('btn.spend_cost', { cost: req.cost, cur }))}</button>
+        <button type="button" class="cancel-btn" onclick="G.resolveSustainChoicePaid(false)">${esc(_t('btn.let_it_go'))}</button>
       </div>
     </div>`;
   } else if (g.mode === 'optional_force_spend_pow_choice') {
@@ -2887,10 +2888,77 @@ function stagePromptBarHTML(g) {
     </div>`;
   } else if (g.mode === 'may_strike_choice') {
     content = `<div class="stage-prompt-inline">
-      <span class="stage-prompt-title">Strike?${g.sel.freeCritical ? ' (Free Critical)' : ''}</span>
+      <span class="stage-prompt-title">${esc(_t(g.sel.freeCritical ? 'prompt.may_strike_free_crit' : 'prompt.may_strike'))}</span>
       <div class="btn-row">
-        <button type="button" class="big-btn" onclick="G.resolveMayStrikeChoice(true)">Strike</button>
-        <button type="button" class="cancel-btn" onclick="G.resolveMayStrikeChoice(false)">Don't Strike</button>
+        <button type="button" class="big-btn" onclick="G.resolveMayStrikeChoice(true)">${esc(_t('btn.strike'))}</button>
+        <button type="button" class="cancel-btn" onclick="G.resolveMayStrikeChoice(false)">${esc(_t('btn.dont_strike'))}</button>
+      </div>
+    </div>`;
+  } else if (g.mode === 'dan_eot_draw_choice') {
+    content = `<div class="stage-prompt-inline">
+      <span class="stage-prompt-title">${esc(_t('prompt.dan_eot_draw'))}</span>
+      <div class="btn-row">
+        <button type="button" class="big-btn" onclick="G.resolveDanEotDraw(false)">${esc(_t('btn.draw_top'))}</button>
+        <button type="button" class="big-btn" onclick="G.resolveDanEotDraw(true)">${esc(_t('btn.draw_bottom'))}</button>
+      </div>
+    </div>`;
+  } else if (g.mode === 'dan_eot_discard_choice') {
+    const cards = (g.human().hand || []).filter(c => !g.engine.isFatalityCard(c));
+    content = `<div class="stage-prompt-inline">
+      <span class="stage-prompt-title">${esc(_t('prompt.dan_eot_discard'))}</span>
+      <div class="btn-row">
+        ${cards.map(c => `<button type="button" class="big-btn" onclick="G.resolveDanEotDiscard('${c.uid}')">${esc(_cardName(c.key || c.name))}</button>`).join('')}
+        <button type="button" class="cancel-btn" onclick="G.resolveDanEotDiscard(null)">${esc(_t('btn.keep_all'))}</button>
+      </div>
+    </div>`;
+  } else if (g.mode === 'boost_deck_peek_choice') {
+    const pk = g.sel && g.sel.peeked;
+    content = `<div class="stage-prompt-inline">
+      <span class="stage-prompt-title">${esc(_t('prompt.deck_peek_choice', { card: pk ? _cardName(pk.key || pk.name) : '' }))}</span>
+      <div class="btn-row">
+        <button type="button" class="big-btn" onclick="G.resolveBoostDeckPeek('strike')">${esc(_t('btn.strike'))}</button>
+        <button type="button" class="big-btn" onclick="G.resolveBoostDeckPeek('gauge')">${esc(_t('btn.add_to_gauge'))}</button>
+      </div>
+    </div>`;
+  } else if (g.mode === 'boost_hand_to_deck_top_choice') {
+    const cands = (g.sel && g.sel.candidates) || [];
+    const maySkip = !!(g.sel && g.sel.maySkipDraw);
+    content = `<div class="stage-prompt-inline">
+      <span class="stage-prompt-title">${esc(_t('prompt.hand_to_deck_top'))}</span>
+      <div class="btn-row">
+        ${cands.map(c => `<button type="button" class="big-btn" onclick="G.pickBoostHandToDeckTop('${c.uid}', false)">${esc(_cardName(c.key || c.name))}</button>`).join('')}
+        ${maySkip ? cands.slice(0, 3).map(c => `<button type="button" class="cancel-btn" onclick="G.pickBoostHandToDeckTop('${c.uid}', true)">${esc(_cardName(c.key || c.name))} + ${esc(_t('btn.skip_draw'))}</button>`).join('') : ''}
+      </div>
+    </div>`;
+  } else if (g.mode === 'boost_multi_discard_choice') {
+    const cands = (g.sel && g.sel.candidates) || [];
+    const chosen = (g.sel && g.sel.chosenDiscards) || [];
+    content = `<div class="stage-prompt-inline">
+      <span class="stage-prompt-title">${esc(_t('prompt.hand_multi_discard', { count: chosen.length }))}</span>
+      <div class="btn-row">
+        ${cands.map(c => `<button type="button" class="${chosen.includes(c.uid) ? 'big-btn' : 'cancel-btn'}" onclick="G.toggleBoostMultiDiscard('${c.uid}')">${esc(_cardName(c.key || c.name))}</button>`).join('')}
+        <button type="button" class="big-btn" onclick="G.confirmBoostMultiDiscard()">${esc(_t('btn.confirm'))}</button>
+      </div>
+    </div>`;
+  } else if (g.mode === 'boost_deck_search_choice') {
+    const cands = (g.sel && g.sel.candidates) || [];
+    const seen = new Set();
+    const uniq = cands.filter(c => { if (seen.has(c.key)) return false; seen.add(c.key); return true; });
+    content = `<div class="stage-prompt-inline">
+      <span class="stage-prompt-title">${esc(_t('prompt.deck_search'))}</span>
+      <div class="btn-row">
+        ${uniq.map(c => `<button type="button" class="big-btn" onclick="G.pickBoostDeckSearch('${c.uid}', true)">${esc(_cardName(c.key || c.name))}</button>`).join('')}
+      </div>
+    </div>`;
+  } else if (g.mode === 'opp_normals_discard_select') {
+    const cards = (g.sel && g.sel.cards) || [];
+    const chosen = (g.sel && g.sel.chosen) || [];
+    const count = (g.sel && g.sel.count) || 3;
+    content = `<div class="stage-prompt-inline">
+      <span class="stage-prompt-title">${esc(_t('prompt.opp_normals_discard', { chosen: chosen.length, count }))}</span>
+      <div class="btn-row">
+        ${cards.map(c => `<button type="button" class="${chosen.includes(c.uid) ? 'big-btn' : 'cancel-btn'}" onclick="G.toggleOppNormalsDiscard('${c.uid}')">${esc(_cardName(c.key || c.name))}</button>`).join('')}
+        <button type="button" class="big-btn" ${chosen.length >= count ? '' : 'disabled'} onclick="G.confirmOppNormalsDiscard()">${esc(_t('btn.confirm'))}</button>
       </div>
     </div>`;
   } else if (g.mode === 'push_pull_choice') {
@@ -3208,10 +3276,10 @@ function stagePromptBarHTML(g) {
   } else if (g.mode === 'char_exceed_action_choice') {
     const player = g.human();
     content = `<div class="stage-prompt-inline">
-      <span class="stage-prompt-title">Exceeded ${esc(CHARACTERS[player.characterKey].name)}: take action now?</span>
+      <span class="stage-prompt-title">${esc(_t('prompt.exceed_action_now', { name: CHARACTERS[player.characterKey].name }))}</span>
       <div class="btn-row">
-        <button type="button" class="big-btn" onclick="G.actionSpecial()">Take action now</button>
-        <button type="button" class="cancel-btn" onclick="G.finishNonStrikeAction()">Skip — end turn</button>
+        <button type="button" class="big-btn" onclick="G.actionSpecial()">${esc(_t('btn.take_action_now'))}</button>
+        <button type="button" class="cancel-btn" onclick="G.finishNonStrikeAction()">${esc(_t('btn.skip_end_turn'))}</button>
       </div>
     </div>`;
   }
@@ -3450,13 +3518,13 @@ function actionPromptBarHTML(g) {
     const max = g.sel.max;
     const modeKind = g.sel && g.sel.modeKind;
     const isOptional = modeKind === 'exceed_hand_to_gauge' || modeKind === 'boost_hand_to_gauge';
-    const label = (g.sel && g.sel.label) || `Choose up to ${max} card${max === 1 ? '' : 's'} to add to Gauge`;
+    const label = (g.sel && g.sel.label) || _t('prompt.action_gauge_select', { max });
     return `<div class="action-prompt-row">
       <span class="prompt-label">${esc(label)}</span>
       <span class="prompt-counter">${chosen.length}/${max}</span>
-      <button type="button" class="big-btn" ${chosen.length > 0 ? '' : 'disabled'} onclick="G.confirmActionGaugeSelect()">Confirm</button>
-      ${isOptional ? `<button type="button" class="cancel-btn" onclick="G.skipActionGaugeSelect()">Skip</button>` : ''}
-      ${modeKind !== 'exceed_hand_to_gauge' ? `<button type="button" class="cancel-btn" onclick="G.mode='awaiting_action'; render();">Cancel</button>` : ''}
+      <button type="button" class="big-btn" ${chosen.length > 0 ? '' : 'disabled'} onclick="G.confirmActionGaugeSelect()">${esc(_t('btn.confirm'))}</button>
+      ${isOptional ? `<button type="button" class="cancel-btn" onclick="G.skipActionGaugeSelect()">${esc(_t('btn.skip'))}</button>` : ''}
+      ${modeKind !== 'exceed_hand_to_gauge' ? `<button type="button" class="cancel-btn" onclick="G.cancelActionGaugeSelect()">${esc(_t('btn.cancel'))}</button>` : ''}
     </div>`;
   }
   if (g.mode === 'range_discard_choice') {
@@ -4101,6 +4169,7 @@ function fullCardLightboxHTML(g) {
     const preview = SimulateStrikePreview.run(infoSet, rawCard || displayCard, {
       isEX: !!isEX,
       isInitiator: g.mode !== 'defend_select',
+      freeCritical: !!g.pendingFreeCritical,
     });
     if (preview && preview.effectiveStats) {
       const s = preview.effectiveStats;

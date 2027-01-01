@@ -22,5 +22,13 @@ All 32 **Custom Fighters** received P0 bugfixes, Modern Planner AI fixes, and Ti
 Five previously `rushdown` Custom Fighters were mechanically redesigned into less represented archetypes (`χ²: 7.45 → 0.93`, `R+M: 39.7% → 32.9%` across `N = 73`):
 - **Priority re-benchmark (Full Archetype Redesign):** `slayer` (`rushdown → counter`), `laura` (`rushdown → grappler`, `attackStatModsDynamicRange: true`), `johnnycage` (`rushdown → counter`), `makoto` (`rushdown → counter`, plus ADR-0020 boost & Astral Heat fixes), `juri` (`rushdown → setup`, `≥ 2` Fuha `+1 GRD` threshold).
 
+## 2026-12-31 — Golden Axe Quartet: Level 1 Ready-to-Play Certified (`4/4 ✅`)
+
+All four Golden Axe fighters completed cross-layer parity audits, **Hostile Boost** ownership fixes, **Strike Preview** parity (`effectiveStats.oppMovementImmune`), declarative **Modern Planner** updates, and Gilius's **Option A** tune, then passed **Level 1** screening against the 12-fighter **Balance Gauntlet** (`runs=1/seat, rollouts=16, n=24/fighter, 0 illegal fallbacks, 0 draws`; see [`docs/golden-axe-audit-experience-and-certification.md`](./golden-axe-audit-experience-and-certification.md)):
+- **`axbattler`** (`footsies`): `10–14–0` (**`41.7%`**, `P1 25.0% / P2 58.3%`, `avgLifeDiff -2.25`) — **Level 1 Certified ✅**
+- **`tyris`** (`setup`): `12–12–0` (**`50.0%`**, `P1 41.7% / P2 58.3%`, `avgLifeDiff +2.04`) — **Level 1 Certified ✅**
+- **`gilius`** (`counter`, post-Option A): `13–11–0` (**`54.2%`**, `P1 58.3% / P2 50.0%`, `avgLifeDiff +0.21`; up from `29.2%`) — **Level 1 Certified ✅**
+- **`deathadder`** (`grappler`): `14–10–0` (**`58.3%`**, `P1 41.7% / P2 75.0%`, `avgLifeDiff +1.46`) — **Level 1 Certified ✅**
+
 ## Recommended Follow-Up
 Run `npm run ai:benchmark` (`--mode=balance --runs=5 --rollouts=64`) once ready to establish fresh post-fix `Champion` win-rate baselines.

@@ -3949,7 +3949,12 @@
           "grd": 0,
           "text": "After: Move up to 2.",
           "boostText": "[+] +2 POW, +2 SPD.",
-          "hooks": {},
+          "hooks": {
+            "afterSelfMove": {
+              "min": 0,
+              "max": 2
+            }
+          },
           "boost": {
             "force": 1,
             "continuous": true,
@@ -4334,7 +4339,12 @@
           },
           "boost": {
             "force": 0,
-            "continuous": false
+            "continuous": false,
+            "choice": {
+              "kind": "self_retreat",
+              "min": 0,
+              "max": 4
+            }
           },
           "beforeMove": null
         },
@@ -4499,7 +4509,12 @@
           "boost": {
             "force": 1,
             "continuous": false,
-            "triggersStrike": true
+            "triggersStrike": true,
+            "choice": {
+              "kind": "self_retreat",
+              "min": 0,
+              "max": 3
+            }
           },
           "beforeMove": {
             "kind": "advance",
@@ -5351,7 +5366,12 @@
           "text": "After: Move up to 2.",
           "criticalText": "Critical: +3 SPD.",
           "boostText": "[+] +1 POW, +5 GRD.",
-          "hooks": {},
+          "hooks": {
+            "afterSelfMove": {
+              "min": 0,
+              "max": 2
+            }
+          },
           "critical": {
             "statMods": {
               "spd": 3
@@ -5575,7 +5595,12 @@
           "boost": {
             "force": 1,
             "continuous": false,
-            "triggersStrike": true
+            "triggersStrike": true,
+            "choice": {
+              "kind": "self_retreat",
+              "min": 0,
+              "max": 2
+            }
           },
           "beforeMove": {
             "kind": "close",
@@ -6360,7 +6385,10 @@
             }
           },
           "hooks": {
-            "afterLoseAllArmor": true
+            "afterLoseAllArmor": true,
+            "afterSelfMove": {
+              "amount": 1
+            }
           },
           "boost": {
             "force": 0,
@@ -6583,11 +6611,7 @@
           "text": "After: If you hit, you may return this card to the top of your deck. If you do, add a card from hand to Gauge.",
           "boostText": "Look at the opponent's hand. Discard any number of cards from your hand, then Strike.",
           "hooks": {
-            "onHitReturnAttackToDeckTop": true,
-            "hitZonePick": {
-              "zone": "hand",
-              "targetZone": "gauge"
-            }
+            "onHitOptionalReturnToDeckTopAndHandToGauge": true
           },
           "boost": {
             "force": 1,
@@ -6639,7 +6663,11 @@
           "grd": 0,
           "text": "Hit: Discard up to 3 cards at random from your hand. For each card discarded, Pull 1 and +1 POW.",
           "boostText": "Look at the top card of your deck. You may Strike. If you do not, add that card to your gauge.",
-          "hooks": {},
+          "hooks": {
+            "hitChoice": {
+              "allowDecline": true
+            }
+          },
           "boost": {
             "force": 0,
             "continuous": false,
@@ -6801,7 +6829,13 @@
               "amount": 3
             }
           },
-          "hooks": {},
+          "hooks": {
+            "afterSelfMove": {
+              "mode": "retreat_up_to",
+              "min": 0,
+              "max": 2
+            }
+          },
           "boost": {
             "force": 0,
             "continuous": false,
@@ -6968,7 +7002,13 @@
           "criticalText": "Critical, Hit: Opponent's attack doesn't hit, Advantage.",
           "boostText": "Reveal your hand. Add the top 3 cards of discard to Gauge.",
           "critical": {},
-          "hooks": {},
+          "hooks": {
+            "afterSelfMove": {
+              "mode": "close_up_to",
+              "min": 1,
+              "max": 2
+            }
+          },
           "boost": {
             "force": 0,
             "continuous": false
@@ -6992,11 +7032,22 @@
           "text": "Before: Close 2.\nAfter: Advance 1 or 2.",
           "criticalText": "Critical, Hit: +2 POW, Advantage.",
           "boostText": "Move up to 5.",
-          "hooks": {},
+          "hooks": {
+            "afterSelfMove": {
+              "mode": "advance_up_to",
+              "min": 1,
+              "max": 2
+            }
+          },
           "critical": {},
           "boost": {
             "force": 0,
-            "continuous": false
+            "continuous": false,
+            "choice": {
+              "kind": "self_move_up_to",
+              "min": 0,
+              "max": 5
+            }
           },
           "beforeMove": {
             "kind": "close",
@@ -7020,6 +7071,7 @@
         ]
       },
       "action": {
+        "label": "Hand to Gauge",
         "needsDirection": false,
         "needsHandToGaugeChoice": true,
         "planning": {
@@ -18531,8 +18583,8 @@
       "isMortalKombat": false,
       "isGoldenAxe": true,
       "isCustom": true,
-      "innateText": "Innate — When you defend with a Special or Ultra Attack, it has +1 GRD. Whenever you are hit by an attack and not Stunned, your Special or Ultra Attack has +2 POW.",
-      "exceedText": "Exceeded — When you Exceed, Close 2 and draw 1 card. When you defend with a Special or Ultra Attack, it has +1 ARM and +1 GRD. Whenever you are hit by an attack and not Stunned, your Special or Ultra Attack has +3 POW.",
+      "innateText": "Innate — Your Special and Ultra Attacks have +1 GRD (and +1 ARM when defending). Whenever you are hit by an attack and not Stunned, your Special or Ultra Attack has +2 POW.",
+      "exceedText": "Exceeded — When you Exceed, Close 2 and draw 1 card. Your Special and Ultra Attacks have +1 ARM and +1 GRD. Whenever you are hit by an attack and not Stunned, your Special or Ultra Attack has +3 POW.",
       "blurb": "Stubborn veteran dwarf wielding his double-headed battle-axe and snapping thunderbolts. Fortifies defending Specials and Ultras with Guard and answers every survived blow with brutal counter-swings.",
       "specials": [
         {
@@ -20956,7 +21008,13 @@
           "grd": 2,
           "text": "After: Retreat 2.",
           "boostText": "Push 2.",
-          "hooks": {},
+          "hooks": {
+            "afterSelfMove": {
+              "mode": "retreat_up_to",
+              "min": 0,
+              "max": 2
+            }
+          },
           "boost": {
             "force": 0,
             "continuous": false
@@ -23867,7 +23925,13 @@
           "grd": 1,
           "text": "After: Retreat 2.",
           "boostText": "[+] +1 SPD, +0~1 RNG. Sustain: If you were not Stunned.",
-          "hooks": {},
+          "hooks": {
+            "afterSelfMove": {
+              "mode": "retreat_up_to",
+              "min": 0,
+              "max": 2
+            }
+          },
           "boost": {
             "force": 1,
             "continuous": true,

@@ -958,6 +958,19 @@ export function resolveStrikeYield(
             const emptyHandPenalty = player.hand.length === 0 ? -0.65 : 0;
             sc = 2.85 + emptyHandPenalty + (hasReach ? 0.55 : 0) + (opp.life <= 10 ? 0.65 : 0);
           }
+        } else if (typeof opt.key === 'string' && opt.key.startsWith('saikyo_discard_')) {
+          const k = Math.max(0, parseInt(opt.key.slice('saikyo_discard_'.length), 10) || 0);
+          const oppDef = Number(opp.strikeState?.arm) || 0;
+          const baseDmg = Math.max(0, (Number(player.strikeState?.pow) || 2) - oppDef);
+          const lethalWithK = baseDmg + k >= opp.life && baseDmg + k - 1 < opp.life;
+          if (lethalWithK) sc = 5.0 + k * 0.2;
+          else if (player.hand.length >= 4) sc = 0.8 + k * 0.25;
+          else if (k === 1 && player.hand.length >= 2) sc = 0.55;
+          else sc = -0.35 * k;
+        } else if (opt.key === 'return_and_gauge') {
+          const needGauge = !player.exceeded && player.gauge.length < (typeof engine.exceedCostFor === 'function' ? engine.exceedCostFor(player) : 3);
+          const handLow = player.hand.length <= 1;
+          sc = handLow ? -0.8 : (needGauge ? 0.95 : 0.35);
         } else if (opt.key === 'discard_boost_bonus') {
           sc = opp.life <= 5 ? 0.2 : 3.2;
         } else if (opt.key === 'draw') {
@@ -1425,9 +1438,29 @@ export function resolveStrikeYield(
         if (toZone === 'gauge') {
           // Moving a card from discard into Gauge is free Gauge resource
           if (isArmory && c.boost && c.boost.continuous) return 3.0 + scoreContinuousBoostCard(c, distNow);
+          // For hand -> gauge, prefer pitching the lowest-value non-EX/non-lethal card
+          if (fromZone === 'hand') {
+            const exPenalty = (handCounts.get(c.key) || 0) >= 2 && !c.alwaysMiss ? 1.8 : 0;
+            const reachPenalty = canCardReachAtDist(c, distNow, player, opp, charDef) ? 0.9 : 0;
+            const ultraPenalty = c.type === 'ultra' && !c.freeIfEmptyHand ? 1.2 : (c.freeIfEmptyHand ? 1.6 : 0);
+            const boostPenalty = c.boost && (c.boost.force || 0) === 0 && c.boost.continuous ? 0.5 : 0;
+            return 2.0 - (exPenalty + reachPenalty + ultraPenalty + boostPenalty + (c.pow || 0) * 0.12);
+          }
           // Prefer putting weaker/low-value cards into Gauge rather than burying key reshuffle finishers unless reshuffleUsed
           const keepForReshuffle = !player.reshuffleUsed ? ((c.isAstral ? 2.5 : c.type === 'ultra' ? 1.2 : 0) + (c.pow || 0) * 0.08) : 0;
           return 1.5 - keepForReshuffle;
+        }
+        if (toZone === 'deck_top' && fromZone === 'hand') {
+          const holdsTopDeckPowAttack = player.hand.some((hc) =>
+            hc && !hc.alwaysMiss && (hc.pow || 0) === 0 && typeof hc.text === 'string' && /top card of your deck.*printed POW/i.test(hc.text),
+          );
+          if (holdsTopDeckPowAttack && (c.pow || 0) >= 5 && !c.freeIfEmptyHand && (handCounts.get(c.key) || 0) === 1) {
+            return 2.5 + (c.pow || 0) * 0.35;
+          }
+          const exPenalty = (handCounts.get(c.key) || 0) >= 2 && !c.alwaysMiss ? 1.6 : 0;
+          const reachPenalty = canCardReachAtDist(c, distNow, player, opp, charDef) ? 0.8 : 0;
+          const ultraKeep = c.freeIfEmptyHand ? 1.8 : 0;
+          return 1.8 - (exPenalty + reachPenalty + ultraKeep + (c.pow || 0) * 0.1);
         }
         const exBonus = handCounts.has(c.key) && !c.alwaysMiss ? 1.15 : 0;
         const reaches = canCardReachAtDist(c, distNow, player, opp, charDef) ? 0.55 : 0;
@@ -1442,9 +1475,26 @@ export function resolveStrikeYield(
       const cands = Array.isArray((req as any).cards) ? (req as any).cards : [];
       if (cands.length === 0) return null;
       const dist = Math.abs(player.pos - opp.pos);
-      const inRange = cands.filter((c: any) => c.range && dist >= c.range[0] && dist <= c.range[1]);
+      const estPow = (c: any): number => {
+        const live = player.hand.find((hc) => hc && hc.uid === c.uid) || c;
+        const base = Number(live.pow) || 0;
+        if (base === 0 && typeof live.text === 'string' && /top card of your deck.*printed POW/i.test(live.text)) {
+          const topKnown = Array.isArray(player.knownDeckTop) && player.knownDeckTop.length > 0 ? player.knownDeckTop[player.knownDeckTop.length - 1] : null;
+          if (topKnown && Array.isArray(player.deck) && player.deck.length > 0) {
+            const topCard = player.deck[player.deck.length - 1];
+            if (topCard && topCard.key === topKnown) return Number(topCard.pow) || 0;
+          }
+          return 4.5;
+        }
+        return base;
+      };
+      const inRange = cands.filter((c: any) => {
+        const live = player.hand.find((hc) => hc && hc.uid === c.uid) || c;
+        if (live.alwaysMiss) return false;
+        return canCardReachAtDist(live, dist, player, opp, charDef, undefined, true);
+      });
       if (inRange.length === 0) return null;
-      inRange.sort((a: any, b: any) => ((b.pow || 0) - (a.pow || 0)) || ((b.spd || 0) - (a.spd || 0)));
+      inRange.sort((a: any, b: any) => (estPow(b) - estPow(a)) || ((b.spd || 0) - (a.spd || 0)));
       return inRange[0].uid;
     }
 

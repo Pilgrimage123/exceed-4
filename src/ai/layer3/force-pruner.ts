@@ -834,6 +834,75 @@ export function estimateQuickBoostValue(
       v += 0.3;
     }
   }
+  if (b.choice && b.choice.kind === 'discard_boost') {
+    const paidForce = Number(b.force) || 0;
+    let totalF = 0;
+    for (const hc of player.hand) if (hc && hc.uid !== card.uid) totalF += (hc.isFatality || hc.type === 'fatality') ? 0 : (hc.type === 'ultra' ? 2 : 1);
+    for (const gc of player.gauge) if (gc) totalF += (gc.isFatality || gc.type === 'fatality') ? 0 : (gc.type === 'ultra' ? 2 : 1);
+    const remForce = Math.max(0, totalF - paidForce);
+    let bestCont = 0;
+    for (const dc of player.discard) {
+      if (!dc || !dc.boost || !dc.boost.continuous || dc.isFatality || dc.type === 'fatality') continue;
+      if ((Number(dc.boost.force) || 0) > remForce) continue;
+      const sv = scoreContinuousBoostCard(dc, dist);
+      if (sv > bestCont) bestCont = sv;
+    }
+    if (bestCont > 0) {
+      v += 0.35 + bestCont * 0.85 + (charDef && charDef.mayStrikeAfterContinuousBoost ? 0.55 : 0);
+    }
+  }
+  if (b.choice && b.choice.kind === 'opp_hand_normals_discard' && opp.hand.length > 0) {
+    const reqN = Number((b.choice as Record<string, any>).count) || 3;
+    v += opp.hand.length >= reqN ? 1.55 : 0.45 + 0.3 * opp.hand.length;
+  }
+  if (b.choice && b.choice.kind === 'deck_peek_choice') {
+    const deckLen = Array.isArray(player.deck) ? player.deck.length : 0;
+    const gaugeNow = typeof engine.gaugeCount === 'function' ? engine.gaugeCount(player) : player.gauge.length;
+    const excCost = typeof engine.exceedCostFor === 'function' ? engine.exceedCostFor(player) : 3;
+    const canHitNow = handRangeFitAtDist(player, opp, dist, charDef, card.uid, false, engine) > 0;
+    if (deckLen > 0) {
+      v += canHitNow ? 0.95 : ((!player.exceeded && gaugeNow < excCost) ? 0.78 : 0.48);
+    }
+  }
+  if (b.choice && b.choice.kind === 'deck_search') {
+    const deckLen = Array.isArray(player.deck) ? player.deck.length : 0;
+    const hasFreeEmptyUltra = deckLen > 0 && player.deck.some((dc) => dc && dc.freeIfEmptyHand);
+    if (deckLen > 0) {
+      const handLoss = Math.max(0, player.hand.length - 1 - ((b.choice as Record<string, any>).discardDownTo ?? 1));
+      v += (hasFreeEmptyUltra ? 1.45 : 0.95) - Math.min(0.85, handLoss * 0.16);
+    }
+  }
+  if (b.choice && b.choice.kind === 'hand_to_deck_top' && player.hand.length >= 2) {
+    const holdsTopDeckPowAttack = player.hand.some((hc) =>
+      hc && hc.uid !== card.uid && !hc.alwaysMiss && (hc.pow || 0) === 0 && typeof hc.text === 'string' && /top card of your deck.*printed POW/i.test(hc.text),
+    );
+    v += holdsTopDeckPowAttack ? 0.85 : 0.35;
+  }
+  if (b.powPerGaugeCardMax) {
+    const gaugeNow = typeof engine.gaugeCount === 'function' ? engine.gaugeCount(player) : player.gauge.length;
+    const maxP = Number(b.powPerGaugeCardMax) || 5;
+    const effP = Math.min(maxP, gaugeNow);
+    // Replace flat 0.65 credit from scoreContinuousBoostCard with live Gauge scaling
+    v += -0.65 + effP * 0.34;
+  }
+  if (b.conditionalAttackBuff) {
+    const targetKey = typeof b.conditionalAttackBuff === 'string' ? b.conditionalAttackBuff : null;
+    const hasTarget = targetKey ? player.hand.some((hc) => hc && hc.key === targetKey && hc.uid !== card.uid) : false;
+    v += -0.5 + (hasTarget ? (dist <= 2 ? 1.25 : 0.55) : 0.0);
+  }
+  if (isRequiresEdgeBlocked) {
+    v = 0;
+  } else if (b.choice && b.choice.kind === 'teleport_space' && b.choice.requiresEdge) {
+    v += charDef && charDef.specialsUltrasStatModsIfAtEdge ? 1.15 : 0.55;
+  }
+  if (b.resolve && (bSum.retreat > 0) && typeof (card as Record<string, any>).boostText === 'string' && /If\s+(?:you\s+are\s+)?at\s+range\s+3,\s*take\s+another\s+action/i.test((card as Record<string, any>).boostText)) {
+    const retDir = player.pos <= opp.pos ? -1 : 1;
+    const landedPos = Math.max(0, Math.min(8, player.pos + retDir * bSum.retreat));
+    const landedDist = Math.abs(landedPos - opp.pos);
+    if (landedDist !== 3 && bSum.bonusAction) {
+      v -= 0.70;
+    }
+  }
   if (b.choice && b.choice.kind === 'deck_arrange') {
     v += 0.25;
     if ((b.force || 0) === 0 && b.bonusAction) {
@@ -948,7 +1017,13 @@ export function computeHandCardMrv(card: Layer2CardInstance, ctx: ForceMrvContex
 
   let threat = 0;
   if (!card.alwaysMiss) {
-    const rawThreat = (0.4 * (card.pow || 0) + 0.4 * (card.spd || 0) + 0.15 * (card.arm || 0)) / 4.0;
+    let effPowMrv = card.pow || 0;
+    if (effPowMrv === 0 && typeof card.text === 'string' && /top card of your deck.*printed POW/i.test(card.text)) {
+      const topKnown = Array.isArray(ctx.player.knownDeckTop) && ctx.player.knownDeckTop.length > 0 ? ctx.player.knownDeckTop[ctx.player.knownDeckTop.length - 1] : null;
+      const topCard = topKnown && Array.isArray(ctx.player.deck) && ctx.player.deck.length > 0 ? ctx.player.deck[ctx.player.deck.length - 1] : null;
+      effPowMrv = topCard && topCard.key === topKnown ? (Number(topCard.pow) || 0) : 4.5;
+    }
+    const rawThreat = (0.4 * effPowMrv + 0.4 * (card.spd || 0) + 0.15 * (card.arm || 0)) / 4.0;
     threat = affordable ? rawThreat : rawThreat * 0.25;
   }
   const reachTerm = 2.2 * (reaches ? 1.0 : 0.2) * threat;
@@ -1009,6 +1084,46 @@ export function computeHandCardMrv(card: Layer2CardInstance, ctx: ForceMrvContex
     0.05,
     reachTerm + pairTerm + defTerm + boostTerm + scalingTerm + astralGuard + sealUltraGuard + playableUltraGuard + hitExceedUltraGuard - spilloverDiscount - lowHandDiscount,
   );
+}
+
+function buildMrvContext(
+  engine: Layer2EngineInstance,
+  player: Layer2EnginePlayer,
+  opp: Layer2EnginePlayer,
+  targetDist: number,
+  charDef?: Record<string, any>,
+): ForceMrvContext {
+  const gaugeCount = typeof engine.gaugeCount === 'function' ? engine.gaugeCount(player) : player.gauge.length;
+  const exceedCost = typeof engine.exceedCostFor === 'function' ? engine.exceedCostFor(player) : 3;
+  const maxHandSize = typeof engine.getMaxHandSize === 'function' ? engine.getMaxHandSize(player.characterKey) : 7;
+  const handCounts = new Map<string, number>();
+  let totalForce = 0;
+  for (const c of player.hand) {
+    if (!c) continue;
+    handCounts.set(c.key, (handCounts.get(c.key) || 0) + 1);
+    if (c.isFatality || c.type === 'fatality') continue;
+    const fv = typeof engine.forceValueOfCard === 'function' ? engine.forceValueOfCard(c) : (c.type === 'ultra' ? 2 : 1);
+    if (fv > 0) totalForce += fv;
+  }
+  for (const gc of player.gauge) {
+    if (!gc || gc.isFatality || gc.type === 'fatality') continue;
+    const fv = typeof engine.forceValueOfCard === 'function' ? engine.forceValueOfCard(gc) : (gc.type === 'ultra' ? 2 : 1);
+    if (fv > 0) totalForce += fv;
+  }
+  return {
+    engine,
+    player,
+    opp,
+    targetDist,
+    handCounts,
+    gaugeCount,
+    exceedCost,
+    maxHandSize,
+    afterEndTurnDraw: false,
+    lethalDanger: player.life <= 8,
+    totalForce,
+    charDef,
+  };
 }
 
 /**
@@ -1358,7 +1473,7 @@ export function buildCanonicalBoostChoice(
         ? canCardReachAtDist(def, dist, opp, player, oppCharDef, undefined, false)
         : false;
       const inRange = reachesNow ? 1.5 : 0.4;
-      const confirmedBoost = isConfirmed ? 5.0 : 1.0;
+      const confirmedBoost = isConfirmed ? 24.0 : 1.0;
       const score = confirmedBoost * unseen * inRange * ((def.pow || 0) * 0.5 + (def.spd || 0) * 0.35 + 1);
       if (score > bestScore) {
         bestScore = score;
@@ -1605,7 +1720,11 @@ export function buildCanonicalBoostChoice(
     for (const sp of spaces) {
       const d = Math.abs(sp - opp.pos);
       let fit = handRangeFitAtDist(player, opp, d, charDef, card.uid) + rangeThreatAdjustment(d, opp, charDef, oppCharDef);
-      if (sp === 0 || sp === 8) fit -= 0.15;
+      if (charDef && charDef.specialsUltrasStatModsIfAtEdge) {
+        if (sp === 0 || sp === 8) fit += 0.35;
+      } else if (sp === 0 || sp === 8) {
+        fit -= 0.15;
+      }
       if (fit > bestFit) { bestFit = fit; bestSpace = sp; }
     }
     choice.teleportSpace = bestSpace;
@@ -1704,10 +1823,26 @@ export function buildCanonicalBoostChoice(
     choiceKind === 'draw_or_strike'
   ) {
     if (choiceKind === 'discard_boost') {
-      const contInDiscard = player.discard.filter((c) => c && c.boost && c.boost.continuous);
-      if (contInDiscard.length > 0) {
-        choice.targetBoostUid = contInDiscard[contInDiscard.length - 1].uid;
-        choice.targetBoostKey = contInDiscard[contInDiscard.length - 1].key;
+      const excludeSet = new Set([card.uid, ...baseForceUids]);
+      let remForce = 0;
+      for (const hc of player.hand) if (hc && !excludeSet.has(hc.uid)) remForce += (hc.isFatality || hc.type === 'fatality') ? 0 : (hc.type === 'ultra' ? 2 : 1);
+      for (const gc of player.gauge) if (gc && !excludeSet.has(gc.uid)) remForce += (gc.isFatality || gc.type === 'fatality') ? 0 : (gc.type === 'ultra' ? 2 : 1);
+      let bestCard: Layer2CardInstance | null = null;
+      let bestScore = 0;
+      for (const dc of player.discard) {
+        if (!dc || !dc.boost || !dc.boost.continuous || dc.isFatality || dc.type === 'fatality') continue;
+        if ((Number(dc.boost.force) || 0) > remForce) continue;
+        const sv = scoreContinuousBoostCard(dc, dist);
+        if (sv > bestScore) {
+          bestScore = sv;
+          bestCard = dc;
+        }
+      }
+      if (bestCard) {
+        choice.targetBoostUid = bestCard.uid;
+        choice.targetBoostKey = bestCard.key;
+      } else {
+        choice.targetBoostUid = null;
       }
     } else if (choiceKind === 'discard_continuous_boost' || choiceKind === 'boost_target_bounce') {
       let bestEntry: { card: Layer2CardInstance } | null = null;
@@ -1741,7 +1876,15 @@ export function buildCanonicalBoostChoice(
       const inRangeNow = handRangeFitAtDist(player, opp, Math.max(1, dist - 1), charDef, card.uid, false, engine);
       choice.drawOrStrikeChoice = inRangeNow > 0 ? 'strike' : 'draw';
     } else if (choiceKind === 'deck_peek_choice') {
-      choice.strikeOrGaugeChoice = player.gauge.length < 2 ? 'gauge' : 'strike';
+      const canHitNow = handRangeFitAtDist(player, opp, dist, charDef, card.uid, false, engine) > 0;
+      const topKnown = Array.isArray(player.knownDeckTop) && player.knownDeckTop.length > 0 ? player.knownDeckTop[player.knownDeckTop.length - 1] : null;
+      const topCard = topKnown && Array.isArray(player.deck) && player.deck.length > 0 ? player.deck[player.deck.length - 1] : null;
+      const topIsFreeEmptyUltra = !!(topCard && topCard.key === topKnown && topCard.freeIfEmptyHand);
+      if (canHitNow && player.gauge.length >= 2 && !topIsFreeEmptyUltra) {
+        choice.strikeOrGaugeChoice = 'strike';
+      } else {
+        choice.strikeOrGaugeChoice = 'gauge';
+      }
     } else if (choiceKind === 'opp_deck_peek') {
       if (!(b.choice as Record<string, any>)?.peekOnly) {
         choice.discardOppDeckTop = true;
@@ -1753,9 +1896,62 @@ export function buildCanonicalBoostChoice(
     } else if (choiceKind === 'hand_to_deck_top') {
       const excludeSet = new Set([card.uid, ...baseForceUids]);
       const rem = player.hand.filter((c) => !excludeSet.has(c.uid));
-      if (rem.length > 0) choice.handToDeckTopUid = rem[rem.length - 1].uid;
+      if (rem.length > 0) {
+        const holdsTopDeckPowAttack = rem.some((hc) =>
+          hc && !hc.alwaysMiss && (hc.pow || 0) === 0 && typeof hc.text === 'string' && /top card of your deck.*printed POW/i.test(hc.text),
+        );
+        if (holdsTopDeckPowAttack) {
+          const rig = rem.slice().sort((a, b2) => (b2.pow || 0) - (a.pow || 0))[0];
+          choice.handToDeckTopUid = rig.uid;
+          choice.skipDrawStep = false;
+        } else {
+          const mrvCtx = buildMrvContext(engine, player, opp, dist, charDef);
+          const pick = rem.slice().sort((a, b2) => computeHandCardMrv(a, mrvCtx) - computeHandCardMrv(b2, mrvCtx))[0];
+          choice.handToDeckTopUid = pick.uid;
+          choice.skipDrawStep = rem.length - 1 <= 1 && player.hand.some((hc) => hc && hc.freeIfEmptyHand);
+        }
+      }
     } else if (choiceKind === 'hand_multi_discard') {
-      choice.discardUids = [];
+      const excludeSet = new Set([card.uid, ...baseForceUids]);
+      const rem = player.hand.filter((c) => !excludeSet.has(c.uid));
+      const hasFreeEmptyUltra = rem.some((hc) => hc && hc.freeIfEmptyHand && canCardReachAtDist(hc, dist, player, opp, charDef, undefined, true));
+      if (hasFreeEmptyUltra && rem.length > 1) {
+        const keep = rem.find((hc) => hc && hc.freeIfEmptyHand && canCardReachAtDist(hc, dist, player, opp, charDef, undefined, true));
+        choice.discardUids = keep ? rem.filter((c) => c.uid !== keep.uid).map((c) => c.uid) : [];
+      } else {
+        choice.discardUids = [];
+      }
+    } else if (choiceKind === 'deck_search') {
+      const deckCards = Array.isArray(player.deck) ? player.deck : [];
+      if (deckCards.length > 0) {
+        const bestDeckCard = deckCards.slice().sort((a, b2) => {
+          const scoreCard = (dc: Layer2CardInstance) =>
+            (dc.freeIfEmptyHand ? 10 : 0) +
+            (canCardReachAtDist(dc, dist, player, opp, charDef, undefined, true) ? 3 : 0) +
+            (dc.type === 'ultra' ? 2 : dc.type === 'special' ? 1 : 0) +
+            (dc.pow || 0) * 0.25;
+          return scoreCard(b2) - scoreCard(a);
+        })[0];
+        if (bestDeckCard) {
+          choice.deckSearchCardUid = bestDeckCard.uid;
+          const excludeSet = new Set([card.uid, ...baseForceUids]);
+          const remHand = player.hand.filter((c) => !excludeSet.has(c.uid));
+          const downTo = Number((b.choice as Record<string, any>)?.discardDownTo ?? 1);
+          if (downTo === 1 && remHand.length > 0) {
+            choice.discardUids = remHand.map((c) => c.uid);
+          }
+          choice.skipDrawStep = !!bestDeckCard.freeIfEmptyHand;
+        }
+      }
+    }
+    if ((b.choice as Record<string, any>)?.thenHandToGauge) {
+      const excludeSet = new Set([card.uid, ...baseForceUids]);
+      const rem = player.hand.filter((c) => !excludeSet.has(c.uid));
+      if (rem.length > 0) {
+        const mrvCtx = buildMrvContext(engine, player, opp, dist, charDef);
+        const pick = rem.slice().sort((a, b2) => computeHandCardMrv(a, mrvCtx) - computeHandCardMrv(b2, mrvCtx))[0];
+        choice.handToGaugeUid = pick.uid;
+      }
     }
   }
 
@@ -1999,13 +2195,14 @@ export function enumerateCanonicalNeutralMacros(
           ? actionDef.maxHandToGauge({ ...player, exceeded: true })
           : 3;
         const n = Math.min(maxH2G, Math.max(1, player.hand.length - 2));
-        const hPlan = selectCanonicalForce(engine, player, opp, n, {
-          targetDist: postExceedDist,
-          allowGauge: false,
-          charDef,
-        });
-        if (hPlan && hPlan.forceCardKeys.length > 0) {
-          exceedHandToGaugeKeys = hPlan.forceCardKeys.map((e) => e.key);
+        const mrvCtx = buildMrvContext(engine, player, opp, postExceedDist, charDef);
+        const picked = player.hand
+          .filter((c) => c && !c.isFatality && c.type !== 'fatality')
+          .slice()
+          .sort((a, b2) => computeHandCardMrv(a, mrvCtx) - computeHandCardMrv(b2, mrvCtx))
+          .slice(0, n);
+        if (picked.length > 0) {
+          exceedHandToGaugeKeys = picked.map((c) => c.key);
         }
       }
 
@@ -2570,7 +2767,7 @@ export function enumerateCanonicalNeutralMacros(
       // Explicit Boost -> immediate Strike variant for `mayStrikeAfterContinuousBoost`, `mayTriggerStrike`, or Range-1 `conditionalMayTriggerStrike`
       if (mayFollowupStrike) {
         const followupDist = card.boost.conditionalMayTriggerStrike ? postDistForFollowup : curDist;
-        const postFit = handRangeFitAtDist(player, opp, followupDist, charDef, card.uid, true);
+        const postFit = handRangeFitAtDist(player, opp, followupDist, charDef, card.uid, true, engine);
         if (postFit > 0) {
           pushMacro({
             actionId: `boost:${card.key}+strike`,
@@ -2794,12 +2991,13 @@ export function enumerateCanonicalNeutralMacros(
       let handToGaugeKeys: string[] | undefined;
       if (act.needsHandToGaugeChoice && act.maxHandToGauge) {
         const n = Math.min(act.maxHandToGauge, Math.max(1, player.hand.length - 2));
-        const hPlan = selectCanonicalForce(engine, player, opp, n, {
-          targetDist: curDist,
-          allowGauge: false,
-          charDef,
-        });
-        if (hPlan) handToGaugeKeys = hPlan.forceCardKeys.map((e) => e.key);
+        const mrvCtx = buildMrvContext(engine, player, opp, curDist, charDef);
+        const picked = player.hand
+          .filter((c) => c && !c.isFatality && c.type !== 'fatality')
+          .slice()
+          .sort((a, b2) => computeHandCardMrv(a, mrvCtx) - computeHandCardMrv(b2, mrvCtx))
+          .slice(0, n);
+        if (picked.length > 0) handToGaugeKeys = picked.map((c) => c.key);
       }
       let chargeCardKey: string | null | undefined;
       let fuhaCardKey: string | null | undefined;

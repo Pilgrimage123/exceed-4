@@ -346,20 +346,22 @@ test('Tyris Flare: Cleanup Dragon Kindle Gauge brew (sustained vs Stunned vs one
   assert.equal(res.potionExpiredToGauge, true, 'Magic Potion expires to Gauge at start of next turn');
 });
 
-test('Gilius Thunderhead: Defending Special/Ultra GRD/ARM, non-Stun wasHit +2/+3 POW (even on 0 dmg), Stun skips counter, Storm Brace -> Gauge', () => {
+test('Gilius Thunderhead: Special/Ultra GRD/ARM (Option A), non-Stun wasHit +2/+3 POW (even on 0 dmg), Stun skips counter, Storm Brace -> Gauge', () => {
   const { evalExpr } = loadGameSandbox();
   const res = evalExpr(`(() => {
-    // 1) Defending Special gets +1 GRD and answering a 0-damage Armor-blocked hit still triggers +2 POW (Dwarven Grit)!
+    // 1) Innate defending Special gets +1 ARM/+1 GRD and initiating gets +1 GRD (+0 ARM); Normals unaffected.
     const e1 = new Engine('tyris', 'gilius', () => 0.5);
     const ty1 = e1.P('p1'), gil1 = e1.P('p2');
     ty1.pos = 2; gil1.pos = 4; // dist 2 (Battle-Axe Cleave has movementImmune + R1-2 + SPD 2)
     const stormBrace = Engine.createCardInstance('gilius', 'gilius_storm_brace', () => e1.nextUid());
-    gil1.boostsInPlay.push({ card: stormBrace }); // +2 ARM -> Battle-Axe Cleave has 1 + 2 = 3 ARM, 5 + 1 = 6 GRD
+    gil1.boostsInPlay.push({ card: stormBrace }); // +2 ARM -> defending Cleave has 1 + 2 + 1 = 4 ARM, 5 + 1 = 6 GRD
     const battleAxe = Engine.createCardInstance('gilius', 'gilius_battle_axe_cleave', () => e1.nextUid()); // base 4 POW, 2 SPD, 1 ARM, 5 GRD
     const previewDef = SimulateStrikePreview.run(e1.getInformationSet('p2'), battleAxe, { isInitiator: false });
     const previewDefFocus = SimulateStrikePreview.run(e1.getInformationSet('p2'), Engine.createCardInstance('gilius', 'focus', () => e1.nextUid()), { isInitiator: false });
+    const previewInit = SimulateStrikePreview.run(e1.getInformationSet('p2'), battleAxe, { isInitiator: true });
+    const previewInitFocus = SimulateStrikePreview.run(e1.getInformationSet('p2'), Engine.createCardInstance('gilius', 'focus', () => e1.nextUid()), { isInitiator: true });
 
-    const tyEmber = Engine.createCardInstance('tyris', 'tyris_ember_bolt', () => e1.nextUid()); // R2-5, POW 3, SPD 4, Hit: Push 1 (blocked by Battle-Axe Cleave movementImmune -> stays at dist 2, 0 dmg!)
+    const tyEmber = Engine.createCardInstance('tyris', 'tyris_ember_bolt', () => e1.nextUid()); // R2-5, POW 4, SPD 4, Hit: Push 1 (blocked by movementImmune -> 0 dmg!)
     const oppLifeBefore = ty1.life;
     const gilLifeBefore = gil1.life;
     let gen = e1.resolveStrikeSteps({
@@ -371,13 +373,15 @@ test('Gilius Thunderhead: Defending Special/Ultra GRD/ARM, non-Stun wasHit +2/+3
     let step = gen.next();
     while (!step.done) step = gen.next(false);
 
-    // 2) Exceed defending Special (+1 ARM, +1 GRD) and Stunned (Ryu Spike SPD 3 > Battle-Axe Cleave SPD 2, Ignore Guard) skips counter (+0 damage back)
+    // 2) Exceed Special gets +1 ARM/+1 GRD both initiating and defending; Stunned skips counter (+0 damage back)
     const e2 = new Engine('ryu', 'gilius', () => 0.5);
     const ryu2 = e2.P('p1'), gil2 = e2.P('p2');
     ryu2.pos = 2; gil2.pos = 4; // dist 2 (Spike R2-3)
     gil2.exceeded = true;
-    const headbutt = Engine.createCardInstance('gilius', 'gilius_dwarven_headbutt', () => e2.nextUid()); // Exceed def: 2 ARM, 4 GRD
+    const headbutt = Engine.createCardInstance('gilius', 'gilius_dwarven_headbutt', () => e2.nextUid()); // Exceed: 2 ARM, 4 GRD
     const previewExDef = SimulateStrikePreview.run(e2.getInformationSet('p2'), headbutt, { isInitiator: false });
+    const previewExInit = SimulateStrikePreview.run(e2.getInformationSet('p2'), headbutt, { isInitiator: true });
+    const previewExFocus = SimulateStrikePreview.run(e2.getInformationSet('p2'), Engine.createCardInstance('gilius', 'focus', () => e2.nextUid()), { isInitiator: true });
     const axeCleave = Engine.createCardInstance('gilius', 'gilius_battle_axe_cleave', () => e2.nextUid()); // SPD 2, R1-2
     const ryuSpike = Engine.createCardInstance('ryu', 'spike', () => e2.nextUid()); // R2-3, POW 5, SPD 3, Ignore Guard & Armor -> faster & Stuns Gilius!
     const ryu2LifeBefore = ryu2.life;
@@ -391,24 +395,44 @@ test('Gilius Thunderhead: Defending Special/Ultra GRD/ARM, non-Stun wasHit +2/+3
     while (!step.done) step = gen.next(false);
 
     return {
+      defArm: previewDef.effectiveStats.arm,
       defGrd: previewDef.effectiveStats.grd,
+      defFocusArm: previewDefFocus.effectiveStats.arm,
       defFocusGrd: previewDefFocus.effectiveStats.grd,
+      initArm: previewInit.effectiveStats.arm,
+      initGrd: previewInit.effectiveStats.grd,
+      initFocusArm: previewInitFocus.effectiveStats.arm,
+      initFocusGrd: previewInitFocus.effectiveStats.grd,
       gilDamageTaken: gilLifeBefore - gil1.life,
       oppDamageTakenFrom0DmgHit: oppLifeBefore - ty1.life, // Battle-Axe Cleave 4 + 2 (wasHit) = 6 POW!
       stormBraceToGauge: gil1.gauge.some(c => c.key === 'gilius_storm_brace'),
       exDefArm: previewExDef.effectiveStats.arm,
       exDefGrd: previewExDef.effectiveStats.grd,
+      exInitArm: previewExInit.effectiveStats.arm,
+      exInitGrd: previewExInit.effectiveStats.grd,
+      exFocusArm: previewExFocus.effectiveStats.arm,
+      exFocusGrd: previewExFocus.effectiveStats.grd,
       ryu2DamageWhenStunned: ryu2LifeBefore - ryu2.life,
     };
   })()`);
 
+  assert.equal(res.defArm, 4, 'Defending Battle-Axe Cleave gets +1 ARM (1 + 2 Storm Brace + 1 Innate = 4)');
   assert.equal(res.defGrd, 6, 'Defending Battle-Axe Cleave gets +1 GRD (5 -> 6)');
-  assert.equal(res.defFocusGrd, 5, 'Defending Focus Normal (base 5 GRD) does NOT get Gilius Special/Ultra +1 GRD');
-  assert.equal(res.gilDamageTaken, 1, '3 ARM absorbs Tyris Ember Bolt 4 POW -> 1 damage');
-  assert.equal(res.oppDamageTakenFrom0DmgHit, 6, 'Surviving hit still triggers Gilius +2 POW retaliation (4 -> 6)');
+  assert.equal(res.defFocusArm, 4, 'Defending Focus Normal (2 base + 2 Storm Brace = 4 ARM) gets +0 from Gilius passive');
+  assert.equal(res.defFocusGrd, 5, 'Defending Focus Normal (base 5 GRD) unaffected');
+  assert.equal(res.initArm, 3, 'Initiating Innate Battle-Axe Cleave gets +0 ARM (1 + 2 Storm Brace = 3)');
+  assert.equal(res.initGrd, 6, 'Initiating Innate Battle-Axe Cleave gets +1 GRD (5 -> 6)');
+  assert.equal(res.initFocusArm, 4, 'Initiating Focus Normal (2 base + 2 Storm Brace = 4 ARM) gets +0 from Gilius passive');
+  assert.equal(res.initFocusGrd, 5, 'Initiating Focus Normal (base 5 GRD) unaffected');
+  assert.equal(res.gilDamageTaken, 0, '4 ARM fully absorbs Tyris Ember Bolt 4 POW -> 0 damage');
+  assert.equal(res.oppDamageTakenFrom0DmgHit, 6, 'Surviving 0-dmg hit still triggers Gilius +2 POW retaliation (4 -> 6)');
   assert.equal(res.stormBraceToGauge, true, 'Storm Brace boost goes to Gauge after being hit this Strike');
   assert.equal(res.exDefArm, 2, 'Exceeded defending Dwarven Headbutt gains +1 ARM (1 -> 2)');
   assert.equal(res.exDefGrd, 4, 'Exceeded defending Dwarven Headbutt gains +1 GRD (3 -> 4)');
+  assert.equal(res.exInitArm, 2, 'Exceeded initiating Dwarven Headbutt gains +1 ARM (1 -> 2)');
+  assert.equal(res.exInitGrd, 4, 'Exceeded initiating Dwarven Headbutt gains +1 GRD (3 -> 4)');
+  assert.equal(res.exFocusArm, 2, 'Exceeded Focus Normal (base 2 ARM) unaffected');
+  assert.equal(res.exFocusGrd, 5, 'Exceeded Focus Normal (base 5 GRD) unaffected');
   assert.equal(res.ryu2DamageWhenStunned, 0, 'Stunned Gilius skips counter-swing');
 });
 

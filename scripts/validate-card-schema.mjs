@@ -229,6 +229,7 @@ const ALLOWED_HOOK_KEYS = new Set([
   'beforeInteractiveDraw',
   'hitChoice',
   'onHitReturnAttackToDeckTop',
+  'onHitOptionalReturnToDeckTopAndHandToGauge',
   'sustainBoostIfReturned',
   'beforeOptionalDiscardOwnBoost',
   'beforeOptionalFreeBoost',

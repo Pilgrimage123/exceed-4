@@ -1,6 +1,7 @@
 # 14-Fighter Balance Gauntlet Recalibration — Status & Findings
 
 **Date:** 2026-12-28  
+**Individual Readiness:** All 14 fighters listed in [`./fighter-certification-registry.md`](./fighter-certification-registry.md) as **Level 2 — Ready-to-Play (Gauntlet-Vetted)** (`2026-12-31`); Stage 2 pool-wide convergence remains `CERTIFIED: NO` below.  
 **Goal:** Expand the certified **Balance Gauntlet** from 12 fighters (`0 setup`, `3 rushdown`, `3 mixup`) to a **14-fighter (`7 × 2`)** official-only pool covering all 7 canonical **Fighter Archetypes** (`GLOSSARY.md`) with `>= 3` representatives per official season (`SF`, `BB`, `GGST`).
 
 ---

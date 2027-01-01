@@ -845,9 +845,38 @@ export class CardPool {
       }
 
       const kind = spec ? spec.kind : (boostAdvance > 0 ? 'advance' : 'close');
+      // Sequential boost pre-move: simulate boostAdvance BEFORE a Before: Close card,
+      // and boostClose BEFORE a Before: Advance card (e.g., Cammy Dive Kick Boost + Assault).
       const preClose = spec && spec.kind === 'advance' ? boostClose : 0;
-      const preEffDist = preClose > 0 ? Math.max(1, cDist - preClose) : cDist;
-      const amount = Math.min(BOARD_SIZE, (spec ? spec.amount : 0) + (kind === 'advance' ? boostAdvance : kind === 'close' ? boostClose : 0));
+      const preBoostAdv = spec && spec.kind === 'close' ? boostAdvance : 0;
+      let preEffDist = preClose > 0 ? Math.max(1, cDist - preClose) : cDist;
+      let preAtkPos = atkNum;
+      let preBoostSwapped = false;
+      if (preBoostAdv > 0) {
+        if (preAtkPos !== null && defNum !== null && preAtkPos !== defNum) {
+          const bDir = preAtkPos < defNum ? 1 : -1;
+          let pCur = preAtkPos;
+          const bSteps = capSelfSteps(preBoostAdv);
+          for (let bs = 0; bs < bSteps; bs++) {
+            let next = pCur + bDir;
+            if (next === defNum) {
+              next += bDir;
+              if (next >= 0 && next < BOARD_SIZE) preBoostSwapped = true;
+            }
+            if (next < 0 || next >= BOARD_SIZE || next === defNum) break;
+            pCur = next;
+          }
+          preAtkPos = pCur;
+          preEffDist = Math.abs(preAtkPos - defNum);
+        } else {
+          const bSteps = capSelfSteps(preBoostAdv);
+          preBoostSwapped = bSteps > 0 && bSteps >= preEffDist;
+          preEffDist = distanceAfterFreeMove(preEffDist, bSteps, 'advance');
+        }
+      }
+      const addAdv = kind === 'advance' ? boostAdvance : 0;
+      const addClose = kind === 'close' ? boostClose : 0;
+      const amount = Math.min(BOARD_SIZE, (spec ? spec.amount : 0) + addAdv + addClose);
       const optional = spec ? spec.upTo : false;
       const hasWhirlwind = !!(this.usesWhirlwind && opts?.oppWhirlwindPos != null);
       const wPos = hasWhirlwind ? Number(opts!.oppWhirlwindPos) : -1;
@@ -858,7 +887,7 @@ export class CardPool {
       const startAmt = optional
         ? 1
         : (spec && spec.minAmount != null && spec.minAmount > 0 && spec.kind === kind
-            ? Math.min(amount, spec.minAmount + (kind === 'advance' ? boostAdvance : kind === 'close' ? boostClose : 0))
+            ? Math.min(amount, spec.minAmount + addAdv + addClose)
             : amount);
       const computeWWAdj = (pos: number, defPos: number, aSteps: number, allowPass: boolean): number => {
         if (!hasWhirlwind || aSteps <= 0) return aSteps;
@@ -882,9 +911,9 @@ export class CardPool {
       for (let a = startAmt; a <= amount; a++) {
         let landedBase: number;
         let swapped: boolean;
-        if (atkNum !== null && defNum !== null && atkNum !== defNum && kind === 'advance') {
-          const dir = atkNum < defNum ? 1 : -1;
-          let pos = atkNum;
+        if (preAtkPos !== null && defNum !== null && preAtkPos !== defNum && kind === 'advance') {
+          const dir = preAtkPos < defNum ? 1 : -1;
+          let pos = preAtkPos;
           if (preClose > 0) {
             for (let cs = 0; cs < preClose; cs++) {
               const next = pos + dir;
@@ -893,14 +922,20 @@ export class CardPool {
             }
           }
           const effA = computeWWAdj(pos, defNum, capSelfSteps(a), true);
-          swapped = false;
+          swapped = preBoostSwapped;
           for (let step = 0; step < effA; step++) {
             let next = pos + dir;
-            if (next === defNum) { next += dir; if (next >= 0 && next < BOARD_SIZE) swapped = true; }
+            if (next === defNum) {
+              next += dir;
+              if (next >= 0 && next < BOARD_SIZE) swapped = true;
+            }
             if (next < 0 || next >= BOARD_SIZE || next === defNum) break;
             pos = next;
           }
           landedBase = Math.abs(pos - defNum);
+        } else if (preBoostAdv > 0 && kind === 'close') {
+          swapped = preBoostSwapped;
+          landedBase = Math.max(1, preEffDist - capSelfSteps(a));
         } else if (atkNum !== null && defNum !== null && atkNum !== defNum && kind === 'close') {
           const effA = computeWWAdj(atkNum, defNum, a, false);
           landedBase = Math.max(1, preEffDist - effA);

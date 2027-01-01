@@ -122,6 +122,7 @@ export function scoreContinuousBoostCard(card: Layer2CardInstance, dist?: number
     }
   }
   if (b.toGaugeIfHitThisStrike || b.toGaugeIfWasHitThisStrike || b.toGaugeAfterStrike || b.expireToGaugeAtStartOfNextTurn || b.expireToGaugeAfterTurns) v += 0.25;
+  if (b.onHitReturnAttackToDeckTopAndSelfToGauge) v += 0.85;
   if (b.doublePositivePowBonuses) v += 1.15;
   if (b.spdBonusIfBonusPowAtLeast) v += 0.95;
   if (b.opponentSetsFirst) v += 0.35;
@@ -1152,7 +1153,7 @@ function canCardReachCore(
 ): boolean {
   const hasSideSwapIncludeCard = !!(card && (card as Record<string, any>).rangeIncludeIfSideSwapped);
   if (!card || (!card.range && !hasSideSwapIncludeCard) || card.alwaysMiss) return false;
-  if ((card as Record<string, any>).noHitWithoutContinuousBoost && player.boostsInPlay.length === 0) {
+  if ((card as Record<string, any>).noHitWithoutContinuousBoost && !(player.boostsInPlay || []).some((b) => !b.ownerId || b.ownerId === player.id)) {
     return false;
   }
   const cardText = (card as Record<string, any>).text;
@@ -2072,7 +2073,8 @@ export function getBoostEffectSummary(
 
   if (typeof b.resolve === 'function') {
     const dProbe = distBucket > 0 ? distBucket : 4;
-    const startP = Math.max(0, Math.min(4, ARENA_MAX_POS - dProbe));
+    const isEdgeReq = !!(b.choice && b.choice.requiresEdge);
+    const startP = isEdgeReq ? 0 : Math.max(0, Math.min(4, ARENA_MAX_POS - dProbe));
     const startO = startP + dProbe;
     const sentinelDiscard = [
       { uid: '__disc_0', _sentinel: true },
@@ -2125,7 +2127,9 @@ export function getBoostEffectSummary(
       peekTopN(_p: any, n: number) { return Array.from({ length: Number(n) || 0 }, (_, i) => ({ uid: `__peek_${i}` })); },
       addLowestCardFromHandToGauge() {},
       forceExceed() { forceExceed = true; },
-      randomDiscardFromHand() {},
+      randomDiscardFromHand(p: any, n: number) {
+        if (p === dummyOpp && Number(n) > 0) oppHandDiscard = true;
+      },
       getTeleportSpaces() { return []; },
       chooseDefaultTeleportSpace() { return null; },
       getAdjacentEmptySpaces() { return []; },

@@ -15,8 +15,8 @@
       },
       gilius: {
         blurb: 'Neústupný trpasličí veterán s dvoubřitou válečnou sekerou a bleskovou magií. Posiluje obranu Speciálních a Ultra útoků a každý přežitý zásah oplácí drtivým protiúderem.',
-        innateText: 'Základní — Když se bráníš Speciálním nebo Ultra útokem, má +1 Obrana. Kdykoli tě zasáhne útok a nejsi Omráčený, tvůj Speciální nebo Ultra útok má +2 Síla.',
-        exceedText: 'Exceed — Při aktivaci Exceedu Přiblížení 2 a dober 1 kartu. Když se bráníš Speciálním nebo Ultra útokem, má +1 Zbroj a +1 Obrana. Kdykoli tě zasáhne útok a nejsi Omráčený, tvůj Speciální nebo Ultra útok má +3 Síla.',
+        innateText: 'Základní — Tvé Speciální a Ultra útoky mají +1 Obrana (a při obraně navíc +1 Zbroj). Kdykoli tě zasáhne útok a nejsi Omráčený, tvůj Speciální nebo Ultra útok má +2 Síla.',
+        exceedText: 'Exceed — Při aktivaci Exceedu Přiblížení 2 a dober 1 kartu. Tvé Speciální a Ultra útoky mají +1 Zbroj a +1 Obrana. Kdykoli tě zasáhne útok a nejsi Omráčený, tvůj Speciální nebo Ultra útok má +3 Síla.',
       },
       deathadder: {
         blurb: 'Dobyvatel v obsidiánové zbroji třímající ukradenou Golden Axe. Přitahuje soupeře na Dosah 1, kde Speciální a Ultra útoky projdou skrz Zbroj, než udeří Wrath of the Golden Axe.',

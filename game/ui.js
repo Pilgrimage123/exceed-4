@@ -1458,9 +1458,50 @@ class GameController {
   // ----- end-of-turn helpers (human) -----
   finishNonStrikeAction() {
     const player = this.human();
+    const char = CHARACTERS[player.characterKey];
+    if (char && char.endOfTurnDrawChoice && player.exceeded &&
+        !(player.turnState && player.turnState.skipDrawStep) && !player._astralPending) {
+      this.engine.checkBoostExpiry(player);
+      this.mode = 'dan_eot_draw_choice';
+      this.sel = { cardName: char.name };
+      render();
+      return;
+    }
     const maxHand = this.engine.getMaxHandSize(player.characterKey);
     this.engine.checkBoostExpiry(player);
     this.engine.endOfTurnDraw(player); // Astral Heat swap / Hakumen's Gauge add live here
+    this.log('You end your turn (draw a card).');
+    if (player.hand.length > maxHand && player.hand.some(c => !this.engine.isFatalityCard(c))) {
+      this.mode = 'discard_to_seven';
+      this.sel = { who: 'human' };
+      render();
+      return;
+    }
+    this.maybeRevertOnNonStrikeEnd(player, true);
+    this.passOrContinue();
+  }
+  resolveDanEotDraw(drawBottom) {
+    const player = this.human();
+    this.engine.endOfTurnDraw(player, { danDrawBottom: !!drawBottom });
+    if (this.engine.gameOver) { this.mode = 'game_over'; render(); return; }
+    if (player.hand.length > 0 && player.hand.some(c => !this.engine.isFatalityCard(c))) {
+      this.mode = 'dan_eot_discard_choice';
+      this.sel = {};
+      render();
+      return;
+    }
+    this._afterDanEotDiscard();
+  }
+  resolveDanEotDiscard(uid) {
+    const player = this.human();
+    if (uid != null) {
+      this.engine.discardFromHand(player, Number(uid) || uid);
+    }
+    this._afterDanEotDiscard();
+  }
+  _afterDanEotDiscard() {
+    const player = this.human();
+    const maxHand = this.engine.getMaxHandSize(player.characterKey);
     this.log('You end your turn (draw a card).');
     if (player.hand.length > maxHand && player.hand.some(c => !this.engine.isFatalityCard(c))) {
       this.mode = 'discard_to_seven';
@@ -1777,6 +1818,7 @@ class GameController {
       const canAct = !(char && char.action && char.action.needsHandToChargeChoice && (player.chargedCard || player.hand.length === 0));
       if (canAct) {
         this.mode = 'char_exceed_action_choice';
+        this.sel = { fromExceed: true };
         render();
         this.emitActionCallout(this.humanId, 'exceed', 'EXCEED!', charName);
         return;
@@ -2029,8 +2071,9 @@ class GameController {
     }
     if (char.action.needsHandToGaugeChoice) {
       const max = char.action.maxHandToGauge(player);
+      const fromExceed = this.mode === 'char_exceed_action_choice' || !!(this.sel && this.sel.fromExceed);
       this.mode = 'action_gauge_select';
-      this.sel = { max, chosen: [] };
+      this.sel = { max, chosen: [], actionGaugeFromExceed: fromExceed };
       render();
       return;
     }
@@ -2088,11 +2131,13 @@ class GameController {
     const player = this.human();
     const uids = this.sel.chosen || [];
     const modeKind = this.sel && this.sel.modeKind;
+    const fromExceed = !!(this.sel && this.sel.actionGaugeFromExceed);
     if (modeKind === 'exceed_hand_to_gauge') {
       if (uids.length > 0) {
         const idx = player.hand.findIndex(c => c.uid === uids[0]);
         if (idx !== -1) {
           const [card] = player.hand.splice(idx, 1);
+          this.engine.consumeKnownHandKey(player, card.key);
           player.gauge.push(card);
           this.log(`You add ${card.name} to Gauge (Exceeded ${CHARACTERS[player.characterKey].name}).`, 'gauge', player.id);
         }
@@ -2102,16 +2147,22 @@ class GameController {
     }
     if (modeKind === 'boost_hand_to_gauge') {
       const chosenUid = uids.length > 0 ? uids[0] : null;
-      this.doBoost(this.sel.cardUid, this.sel.boostForceUids || [], null, null, null, null, null, null, null, chosenUid);
+      this.doBoost(this.sel.cardUid, this.sel.boostForceUids || [], null, null, null, null, this.sel.moveDirection || null, null, null, chosenUid);
       return;
     }
-    if (uids.length === 0) { this.mode = 'awaiting_action'; render(); return; }
+    if (uids.length === 0) {
+      if (fromExceed) { this.finishNonStrikeAction(); return; }
+      this.mode = 'awaiting_action';
+      render();
+      return;
+    }
     this.engine.startRound();
     const moved = [];
     for (const uid of uids) {
       const idx = player.hand.findIndex(c => c.uid === uid);
       if (idx === -1) continue;
       const [card] = player.hand.splice(idx, 1);
+      this.engine.consumeKnownHandKey(player, card.key);
       player.gauge.push(card);
       moved.push(card);
     }
@@ -2119,6 +2170,16 @@ class GameController {
     this.engine.draw(player, moved.length);
     this.finishNonStrikeAction();
     this.emitActionCallout(player.id, 'special', 'CHARACTER ACTION!', `+${moved.length} GAUGE · +${moved.length} CARD`);
+  }
+  cancelActionGaugeSelect() {
+    if (this.sel && this.sel.actionGaugeFromExceed) {
+      this.mode = 'char_exceed_action_choice';
+      this.sel = { fromExceed: true };
+      render();
+      return;
+    }
+    this.mode = 'awaiting_action';
+    render();
   }
   skipActionGaugeSelect() {
     const modeKind = this.sel && this.sel.modeKind;
@@ -2819,25 +2880,57 @@ class GameController {
       return this.doBoost(this.sel.cardUid, this.sel.chosen, null, null, targetUid);
     }
     if (choiceKind === 'discard_boost') {
-      const contInDiscard = player.discard.filter(c => c && c.boost && c.boost.continuous && !this.engine.isFatalityCard(c));
-      if (contInDiscard.length > 1) {
+      const paidSet = new Set([this.sel.cardUid, ...(this.sel.chosen || [])]);
+      const availPool = [...player.hand, ...player.gauge].filter(c => c && !paidSet.has(c.uid));
+      const availForce = availPool.reduce((s, c) => s + this.engine.forceValueOfCard(c), 0);
+      const contInDiscard = player.discard.filter(c =>
+        c && c.boost && c.boost.continuous && !this.engine.isFatalityCard(c) &&
+        availForce >= this.engine.cardBoostForce(c)
+      );
+      if (contInDiscard.length > 0) {
         this.mode = 'boost_target_choice';
-        this.sel = { ...this.sel, includeSelf: true, boostTargets: contInDiscard.map(c => ({ uid: c.uid, name: `${c.name} (Discard)`, owner: 'self' })) };
+        this.sel = {
+          ...this.sel,
+          includeSelf: true,
+          allowDecline: true,
+          boostTargets: contInDiscard.map(c => ({ uid: c.uid, name: `${c.name} (Discard)`, owner: 'self' })),
+        };
         return render();
       }
-      const targetUid = contInDiscard[0] ? contInDiscard[0].uid : null;
-      return this.doBoost(this.sel.cardUid, this.sel.chosen, null, null, targetUid);
+      return this.doBoost(this.sel.cardUid, this.sel.chosen, null, null, null);
     }
     if (choiceKind === 'draw_or_strike') {
       return this.doBoost(this.sel.cardUid, this.sel.chosen, null, null, null, null, null, null, null, undefined, { drawOrStrikeChoice: 'strike' });
     }
+    if (choiceKind === 'deck_peek_choice') {
+      return this.doBoost(this.sel.cardUid, this.sel.chosen, null, null, null, null, null, null, null, undefined, { deferDeckPeek: true });
+    }
+    if (choiceKind === 'hand_to_deck_top') {
+      const remHand = player.hand.filter(c => c.uid !== this.sel.cardUid && !(this.sel.chosen || []).includes(c.uid));
+      if (remHand.length > 0) {
+        this.mode = 'boost_hand_to_deck_top_choice';
+        this.sel = { ...this.sel, candidates: remHand, maySkipDraw: !!(card.boost.choice && card.boost.choice.maySkipDraw), optional: !!(card.boost.choice && card.boost.choice.optional) };
+        return render();
+      }
+      return this.doBoost(this.sel.cardUid, this.sel.chosen, null);
+    }
+    if (choiceKind === 'hand_multi_discard') {
+      const remHand = player.hand.filter(c => c.uid !== this.sel.cardUid && !(this.sel.chosen || []).includes(c.uid));
+      this.mode = 'boost_multi_discard_choice';
+      this.sel = { ...this.sel, candidates: remHand, chosenDiscards: [] };
+      return render();
+    }
+    if (choiceKind === 'deck_search') {
+      if (player.deck.length > 0) {
+        this.mode = 'boost_deck_search_choice';
+        this.sel = { ...this.sel, candidates: [...player.deck], discardDownTo: card.boost.choice.discardDownTo, maySkipDraw: !!card.boost.choice.maySkipDraw };
+        return render();
+      }
+      return this.doBoost(this.sel.cardUid, this.sel.chosen, null);
+    }
     if (
-      choiceKind === 'deck_peek_choice' ||
       choiceKind === 'opp_deck_peek' ||
-      choiceKind === 'hand_to_deck_top' ||
-      choiceKind === 'hand_multi_discard' ||
       choiceKind === 'opp_hand_normals_discard' ||
-      choiceKind === 'deck_search' ||
       choiceKind === 'zone_to_hand'
     ) {
       return this.doBoost(this.sel.cardUid, this.sel.chosen, null);
@@ -2879,8 +2972,92 @@ class GameController {
       render();
       return;
     }
-    // Normal boost case
+    // Normal boost case — if direction also requires thenHandToGauge, prompt for that card.
+    const player = this.human();
+    const boostCard = player.hand.find(c => c.uid === this.sel.cardUid);
+    if (boostCard && boostCard.boost && boostCard.boost.choice && boostCard.boost.choice.thenHandToGauge) {
+      const paidSet = new Set([this.sel.cardUid, ...(this.sel.chosen || [])]);
+      const remHand = player.hand.filter(c => !paidSet.has(c.uid));
+      if (remHand.length > 0) {
+        this.mode = 'action_gauge_select';
+        this.sel = {
+          cardUid: this.sel.cardUid,
+          boostForceUids: this.sel.chosen || [],
+          moveDirection: dir,
+          max: 1,
+          chosen: [],
+          modeKind: 'boost_hand_to_gauge',
+          label: `${boostCard.name}: choose 1 card from hand to add to Gauge`,
+        };
+        render();
+        return;
+      }
+    }
     this.doBoost(this.sel.cardUid, this.sel.chosen, null, null, null, null, dir);
+  }
+  resolveBoostDeckPeek(choice) {
+    const res = this.sel && this.sel.pendingBoostRes;
+    const player = this.human();
+    const peeked = this.sel && this.sel.peeked;
+    if (!res || !peeked) { this.mode = 'awaiting_action'; render(); return; }
+    if (choice === 'strike') {
+      res.triggersStrike = true;
+    } else if (choice === 'gauge') {
+      const top = player.deck.pop();
+      if (Array.isArray(player.knownDeckTop) && player.knownDeckTop.length > 0) player.knownDeckTop.pop();
+      if (Array.isArray(player.publicKnownDeckTop) && player.publicKnownDeckTop.length > 0) player.publicKnownDeckTop.pop();
+      if (top) player.gauge.push(top);
+    }
+    this.finishBoostContinuation(res);
+  }
+  pickBoostHandToDeckTop(uid, skipDraw) {
+    this.doBoost(this.sel.cardUid, this.sel.chosen, null, null, null, null, null, null, null, undefined, {
+      handToDeckTopUid: uid != null ? Number(uid) : null,
+      skipDrawStep: !!skipDraw,
+    });
+  }
+  toggleBoostMultiDiscard(uid) {
+    if (!this.sel) return;
+    const arr = this.sel.chosenDiscards = this.sel.chosenDiscards || [];
+    const nUid = Number(uid);
+    const idx = arr.indexOf(nUid);
+    if (idx !== -1) arr.splice(idx, 1);
+    else arr.push(nUid);
+    render();
+  }
+  confirmBoostMultiDiscard() {
+    const discUids = [...((this.sel && this.sel.chosenDiscards) || [])];
+    this.doBoost(this.sel.cardUid, this.sel.chosen, null, null, null, null, null, null, null, undefined, {
+      discardUids: discUids,
+    });
+  }
+  pickBoostDeckSearch(uid, skipDraw) {
+    this.doBoost(this.sel.cardUid, this.sel.chosen, null, null, null, null, null, null, null, undefined, {
+      deckSearchCardUid: uid != null ? Number(uid) : null,
+      skipDrawStep: !!skipDraw,
+    });
+  }
+  toggleOppNormalsDiscard(uid) {
+    if (!this.sel) return;
+    const arr = this.sel.chosen = this.sel.chosen || [];
+    const nUid = Number(uid);
+    const idx = arr.indexOf(nUid);
+    if (idx !== -1) arr.splice(idx, 1);
+    else if (arr.length < (this.sel.count || 3)) arr.push(nUid);
+    render();
+  }
+  confirmOppNormalsDiscard() {
+    const opp = this.human();
+    const chosen = (this.sel && this.sel.chosen) || [];
+    const reqCount = (this.sel && this.sel.count) || 3;
+    if (chosen.length < reqCount) return;
+    for (const u of chosen.slice(0, reqCount)) {
+      this.engine.discardFromHand(opp, u);
+    }
+    const done = this.sel && this.sel.onDone;
+    this.sel = null;
+    if (done) done();
+    else { this.mode = 'awaiting_action'; render(); }
   }
   toggleBonusForceCard(uid) {
     const player = this.human();
@@ -3050,9 +3227,24 @@ class GameController {
   }
 
   finishBoostContinuation(res) {
+    if (res && res.pendingDeckPeek) {
+      this.mode = 'boost_deck_peek_choice';
+      this.sel = { pendingBoostRes: res, peeked: res.peeked };
+      render();
+      return;
+    }
     const player = this.human(), opp = this.ai();
     const boostCardName = res.card ? res.card.name.toUpperCase() : '';
     const afterRetreatChoice = () => {
+      if (res.bonusAction && res.mayTriggerStrike) {
+        this.maybeAskMayStrike(res.freeCriticalOnFollowupStrike, () => {
+          this.log('You get to take another action.');
+          this.mode = 'awaiting_action';
+          render();
+        });
+        this.emitActionCallout(player.id, 'boost', 'BOOST!', boostCardName);
+        return;
+      }
       if (res.bonusAction) {
         this.log('You get to take another action.');
         this.mode = 'awaiting_action';
@@ -4285,8 +4477,7 @@ class GameController {
           chosen.push(match);
         }
       }
-    }
-    if (chosen.length < n) {
+    } else if (chosen.length < n) {
       const sorted = [...player.hand].filter(c => !usedUids.has(c.uid)).sort((a, b) => (
         computeForceDiscardCost(a, { player, zone: 'hand', dist, lethalEmergency: player.life <= 8 }) -
         computeForceDiscardCost(b, { player, zone: 'hand', dist, lethalEmergency: player.life <= 8 })
@@ -4301,6 +4492,7 @@ class GameController {
       const idx = player.hand.findIndex(c => c.uid === targetCard.uid);
       if (idx === -1) continue;
       const [card] = player.hand.splice(idx, 1);
+      this.engine.consumeKnownHandKey(player, card.key);
       player.gauge.push(card);
       moved.push(card);
     }
@@ -5043,12 +5235,16 @@ class GameController {
           }
         } else if (choiceKind === 'discard_boost') {
           const contInDiscard = player.discard.filter(c => c && c.boost && c.boost.continuous && !this.engine.isFatalityCard(c));
-          if (bc && (bc.targetBoostUid || bc.targetBoostKey)) {
-            const match = contInDiscard.find(c => c.uid === bc.targetBoostUid || c.key === bc.targetBoostKey);
-            if (match) targetBoostUid = match.uid;
-          }
-          if (!targetBoostUid && contInDiscard.length > 0) {
-            targetBoostUid = contInDiscard[contInDiscard.length - 1].uid;
+          if (bc && bc.targetBoostUid === null) {
+            targetBoostUid = null;
+          } else {
+            if (bc && (bc.targetBoostUid || bc.targetBoostKey)) {
+              const match = contInDiscard.find(c => c.uid === bc.targetBoostUid || c.key === bc.targetBoostKey);
+              if (match) targetBoostUid = match.uid;
+            }
+            if (targetBoostUid == null && contInDiscard.length > 0 && !(bc && 'targetBoostUid' in bc)) {
+              targetBoostUid = contInDiscard[contInDiscard.length - 1].uid;
+            }
           }
         }
         if (card.boost.optionalForceSpend) {
@@ -5077,6 +5273,7 @@ class GameController {
           namedCardKey: namedKey, namedRange, targetBoostUid, pushPullDirection, moveDirection,
           bonusForceUids, eddieSpace, handToGaugeUid, advanceSteps, teleportSpace, oppDiscardUid,
           whirlwindChoice, whirlwindDelta, poisonCloudSpaces, galsiaSpace, lifeSpendForDraw, gaugeOrMoveChoice,
+          deferOppHandNormalsDiscard: choiceKind === 'opp_hand_normals_discard' && opp.id === this.humanId,
         };
         const res = this.engine.playBoost(player, opp, card.uid, uids, extra);
         if (!res.ok) { this.engine.cancelRound(); this.aiFinishNonStrike(); return; }
@@ -5112,6 +5309,12 @@ class GameController {
           }
         }
         const continuation = () => {
+          if (wantsBoostFollowupStrike) {
+            if (res.freeCriticalOnFollowupStrike) this.pendingFreeCritical = true;
+            this.emitActionCallout(player.id, 'boost', 'BOOST!', card.name.toUpperCase());
+            this.aiInitiateStrike();
+            return;
+          }
           if (res.triggersStrike) {
             this.emitActionCallout(player.id, 'boost', 'BOOST!', card.name.toUpperCase());
             this.aiInitiateStrike();
@@ -5121,12 +5324,6 @@ class GameController {
             this.scheduleAITurn(400);
             render();
             this.emitActionCallout(player.id, 'boost', 'BOOST!', card.name.toUpperCase());
-            return;
-          }
-          if (wantsBoostFollowupStrike) {
-            if (res.freeCriticalOnFollowupStrike) this.pendingFreeCritical = true;
-            this.emitActionCallout(player.id, 'boost', 'BOOST!', card.name.toUpperCase());
-            this.aiInitiateStrike();
             return;
           }
           const wantsCancel = card.boost.cancelable && !res.cannotCancel && this.engine.gaugeCount(player) >= 1 && (
@@ -5159,7 +5356,14 @@ class GameController {
           this.aiFinishNonStrike();
           this.emitActionCallout(player.id, 'boost', 'BOOST!', card.name.toUpperCase());
         };
-        if (this.handlePendingRangeDiscard(continuation)) return; // paused, waiting on human choice
+        if (res && res.pendingOppHandNormalsDiscard) {
+        const normals = opp.hand.filter(c => c.type === 'normal');
+        this.mode = 'opp_normals_discard_select';
+        this.sel = { cards: normals, count: res.count || 3, chosen: [], onDone: continuation };
+        render();
+        return;
+      }
+      if (this.handlePendingRangeDiscard(continuation)) return; // paused, waiting on human choice
         continuation();
         return;
       }
@@ -5320,6 +5524,13 @@ class GameController {
         }
         this.aiFinishNonStrike();
       };
+      if (res && res.pendingOppHandNormalsDiscard) {
+        const normals = opp.hand.filter(c => c.type === 'normal');
+        this.mode = 'opp_normals_discard_select';
+        this.sel = { cards: normals, count: res.count || 3, chosen: [], onDone: continuation };
+        render();
+        return;
+      }
       if (this.handlePendingRangeDiscard(continuation)) return;
       continuation();
       return;
@@ -5332,7 +5543,34 @@ class GameController {
     const player = this.ai();
     const maxHand = this.engine.getMaxHandSize(player.characterKey);
     this.engine.checkBoostExpiry(player);
-    this.engine.endOfTurnDraw(player); // Astral Heat swap / Hakumen's Gauge add live here
+    let eotOpts = {};
+    const eotChar = CHARACTERS[player.characterKey];
+    if (eotChar && eotChar.endOfTurnDrawChoice && player.exceeded &&
+        !(player.turnState && player.turnState.skipDrawStep) && !player._astralPending) {
+      const opp = this.human();
+      const dist = Math.abs(player.pos - opp.pos);
+      const deck = Array.isArray(player.deck) ? player.deck : [];
+      const knownTop = Array.isArray(player.knownDeckTop) && player.knownDeckTop.length > 0 ? player.knownDeckTop[player.knownDeckTop.length - 1] : null;
+      const knownBot = Array.isArray(player.knownDeckBottom) && player.knownDeckBottom.length > 0 ? player.knownDeckBottom[0] : null;
+      let danDrawBottom = false;
+      if (deck.length > 1) {
+        const topDef = knownTop ? deck[deck.length - 1] : null;
+        const botDef = knownBot ? deck[0] : null;
+        if (botDef && botDef.key === knownBot && botDef.freeIfEmptyHand) danDrawBottom = true;
+        else if (topDef && topDef.key === knownTop && (topDef.pow || 0) <= 2 && !topDef.freeIfEmptyHand) danDrawBottom = true;
+      }
+      let danDiscardUid = null;
+      const hand = Array.isArray(player.hand) ? player.hand : [];
+      if (hand.length === 2) {
+        const freeUltra = hand.find(c => c && c.freeIfEmptyHand && Array.isArray(c.range) && dist >= c.range[0] && dist <= c.range[1]);
+        if (freeUltra) {
+          const other = hand.find(c => c && c.uid !== freeUltra.uid && !this.engine.isFatalityCard(c));
+          if (other) danDiscardUid = other.uid;
+        }
+      }
+      eotOpts = { danDrawBottom, danDiscardUid };
+    }
+    this.engine.endOfTurnDraw(player, eotOpts); // Astral Heat swap / Hakumen's Gauge add live here
     this.log('CPU ends its turn (draws a card).');
     if (player.hand.length > maxHand) this.aiDiscardToSeven();
     this.maybeRevertOnNonStrikeEnd(player, false);

@@ -1,6 +1,7 @@
 # Golden Axe — 4-Fighter Beginner Quartet Design (`Ax Battler`, `Tyris Flare`, `Gilius Thunderhead`, `Death Adder`)
 
-**Date:** 2026-12-25 (v2 Redesign — post-adversarial critique)  
+**Date:** 2026-12-25 (v2 Redesign — post-adversarial critique; synced 2026-12-31)  
+**Certification:** **Level 1 Ready-to-Play Certified (4/4 ✅, 2026-12-31)** — see [`./golden-axe-audit-experience-and-certification.md`](./golden-axe-audit-experience-and-certification.md)  
 **Franchise / Ruleset:** *Golden Axe* (1989 Arcade Classic) — **Standalone Core Exceed Rules (`isCustom: true`, zero extra season mechanic)**  
 **Complexity Target:** Strictly **simpler than Ryu** (`1.0 ★ – 1.25 ★` Mechanical Complexity vs. Ryu's `1.5 ★½`; `1.0 ★ – 1.5 ★½` Play Difficulty; **zero bespoke character prompts**, **zero custom zones/tokens**).  
 **Roster Balance Goal:** Directly fills the **4 most under-represented archetypes** in the current **69-fighter** roster (post-Wave 1: `counter 5`, `grappler 7`, `footsies 8`, `setup 8`) with **`0` new `rushdown` or `mixup` fighters**, dropping roster imbalance from `χ² = 14.49` (`p < 0.05`) down to statistically balanced **`χ² = 11.67`** (`p > 0.05`).
@@ -113,8 +114,8 @@ In *Exceed*, **Gauge → Exceed / Ultras** captures that exact *Golden Axe* asym
 - **Ratings:** Mechanical Complexity **`1.0 ★`** (simpler than Ryu `1.5 ★½`, and the simplest `Counter` fighter in the entire roster vs. `2.5–3.5 ★`!) | Play Difficulty **`1.0 ★`**
 
 ### Character Abilities
-- **Innate (*Dwarven Grit*):** When you **defend** with a **Special or Ultra Attack**, it has **`+1 GRD`**. Whenever you are hit by an attack and **not Stunned**, your **Special or Ultra Attack** has **`+2 POW`**.
-- **Exceed (`3` Gauge — *Thunderhead's Stand*):** When you Exceed, **Close `2`** and **draw `1` card**. When you **defend** with a **Special or Ultra Attack**, it has **`+1 ARM` and `+1 GRD`**. Whenever you are hit by an attack and **not Stunned**, your **Special or Ultra Attack** has **`+3 POW`**.
+- **Innate (*Dwarven Grit*):** Your **Special and Ultra Attacks** have **`+1 GRD`** (and **`+1 ARM`** when defending). Whenever you are hit by an attack and **not Stunned**, your **Special or Ultra Attack** has **`+2 POW`**.
+- **Exceed (`3` Gauge — *Thunderhead's Stand*):** When you Exceed, **Close `2`** and **draw `1` card**. Your **Special and Ultra Attacks** have **`+1 ARM` and `+1 GRD`**. Whenever you are hit by an attack and **not Stunned**, your **Special or Ultra Attack** has **`+3 POW`**.
 
 ### Signature Kit (7 Unique Cards × 2 Copies)
 

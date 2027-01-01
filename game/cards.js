@@ -111,6 +111,7 @@ const NORMALS = [
         const idx = ctx.opponent.hand.findIndex(c => c.key === name);
         if (idx !== -1) {
           const [c] = ctx.opponent.hand.splice(idx, 1);
+          ctx.engine.consumeKnownHandKey(ctx.opponent, c.key);
           ctx.opponent.discard.push(c);
           ctx.engine.logMsg(`${ctx.opponent.name} discards their ${c.name} (named by Block).`);
         } else {
@@ -256,6 +257,7 @@ const GG_NORMALS = [
         const idx = ctx.opponent.hand.findIndex(c => c.key === name);
         if (idx !== -1) {
           const [c] = ctx.opponent.hand.splice(idx, 1);
+          ctx.engine.consumeKnownHandKey(ctx.opponent, c.key);
           ctx.opponent.discard.push(c);
           ctx.engine.logMsg(`${ctx.opponent.name} discards their ${c.name} (named by Block).`);
         } else {
@@ -427,7 +429,7 @@ const RYU = [
     range: [3, 5], pow: 7, spd: 5, arm: 0, grd: 0,
     text: 'After: Move up to 2.',
     boostText: '[+] +2 POW, +2 SPD.',
-    hooks: { after(ctx) { ctx.engine.moveChoice(ctx.attacker, 2); ctx.engine.logMsg(`${ctx.attacker.name} moves up to ${ctx.engine.spaceWord(2)} (Metsu Hadoken).`); } },
+    hooks: { afterSelfMove: { min: 0, max: 2 } },
     boost: { force: 1, continuous: true, statMods: { pow: 2, spd: 2 } }
   },
   {
@@ -576,8 +578,11 @@ const CAMMY = [
     // activateStep) with a fixed amount (min===max===3) so only direction is
     // actually a choice — no new yield type needed for a fixed-distance push/pull.
     hooks: { interactiveHit: 'grasp_move', moveMin: 3, moveMax: 3 },
-    boost: { force: 0, continuous: false,
-      resolve(ctx) { ctx.engine.retreatSelf(ctx.player, ctx.opponent, 4); } }
+    boost: { force: 0, continuous: false, choice: { kind: 'self_retreat', min: 0, max: 4 },
+      resolve(ctx) {
+        const st = ctx.advanceSteps != null ? Math.max(0, Math.min(4, ctx.advanceSteps | 0)) : 4;
+        if (st > 0) ctx.engine.retreatSelf(ctx.player, ctx.opponent, st);
+      } }
   },
   {
     key: 'dive_kick', name: 'Dive Kick', type: 'special', owner: 'cammy',
@@ -655,8 +660,11 @@ const CAMMY = [
       // requested amount — see engine.js's afterInteractiveMove wiring.
       afterInteractiveMove(ctx, actualMoved) { ctx.powBonus = (ctx.powBonus || 0) + actualMoved; },
     },
-    boost: { force: 1, continuous: false, triggersStrike: true,
-      resolve(ctx) { ctx.engine.retreatSelf(ctx.player, ctx.opponent, 3); } }
+    boost: { force: 1, continuous: false, triggersStrike: true, choice: { kind: 'self_retreat', min: 0, max: 3 },
+      resolve(ctx) {
+        const st = ctx.advanceSteps != null ? Math.max(0, Math.min(3, ctx.advanceSteps | 0)) : 3;
+        if (st > 0) ctx.engine.retreatSelf(ctx.player, ctx.opponent, st);
+      } }
   },
 ];
 
@@ -937,7 +945,7 @@ const CVIPER = [
     hooks: {
       powBonusIfOwnContinuousBoost: 2, // Checked in ai.js evalMatchup
       before(ctx) {
-        if (ctx.attacker.boostsInPlay.length > 0) {
+        if (ctx.attacker.boostsInPlay.some(b => !b.ownerId || b.ownerId === ctx.attacker.id)) {
           ctx.powBonus = (ctx.powBonus || 0) + 2;
         }
       },
@@ -953,15 +961,7 @@ const CVIPER = [
     criticalText: 'Critical: +3 SPD.',
     boostText: '[+] +1 POW, +5 GRD.',
     hooks: {
-      after(ctx) {
-        const needsChoice = ctx.engine.range(ctx.attacker, ctx.defender) > 1;
-        if (needsChoice) {
-          // HARD PART: after-hook yielded choice isn't implemented
-          // For now, just auto-advance 2
-          ctx.engine.advanceSelf(ctx.attacker, ctx.defender, 2, true);
-          ctx.engine.logMsg(`${ctx.attacker.name}'s Seismic Hammer advances up to ${ctx.engine.spaceWord(2)}.`);
-        }
-      }
+      afterSelfMove: { min: 0, max: 2 },
     },
     critical: { statMods: { spd: 3 } },
     boost: { force: 1, continuous: true, statMods: { pow: 1, grd: 5 } }
@@ -1053,8 +1053,11 @@ const VEGA = [
       hit(ctx) { ctx.engine.randomDiscardFromHand(ctx.defender, 1); }
     },
     critical: { statMods: { arm: 2 } },
-    boost: { force: 1, continuous: false, triggersStrike: true,
-      resolve(ctx) { ctx.engine.retreatSelf(ctx.player, ctx.opponent, 2); } }
+    boost: { force: 1, continuous: false, triggersStrike: true, choice: { kind: 'self_retreat', min: 0, max: 2 },
+      resolve(ctx) {
+        const st = ctx.advanceSteps != null ? Math.max(0, Math.min(2, ctx.advanceSteps | 0)) : 2;
+        if (st > 0) ctx.engine.retreatSelf(ctx.player, ctx.opponent, st);
+      } }
   },
   {
     key: 'rolling_crystal_flash', name: 'Rolling Crystal Flash', type: 'special', owner: 'vega',
@@ -1415,7 +1418,7 @@ const CHUNLI = [
     critical: { statMods: { arm: 4 } },
     hooks: {
       afterLoseAllArmor: true,
-      after(ctx) { ctx.engine.retreatSelf(ctx.attacker, ctx.defender, 1); },
+      afterSelfMove: { amount: 1 },
     },
     boost: { force: 0, continuous: true, ignoreArmor: true, triggersStrike: true, toGaugeIfHitThisStrike: true }
   },
@@ -1506,8 +1509,7 @@ const DAN = [
     text: 'After: If you hit, you may return this card to the top of your deck. If you do, add a card from hand to Gauge.',
     boostText: "Look at the opponent's hand. Discard any number of cards from your hand, then Strike.",
     hooks: {
-      onHitReturnAttackToDeckTop: true,
-      hitZonePick: { zone: 'hand', targetZone: 'gauge' },
+      onHitOptionalReturnToDeckTopAndHandToGauge: true,
     },
     boost: { force: 1, continuous: false, choice: { kind: 'hand_multi_discard', revealOppHand: true }, triggersStrike: true }
   },
@@ -1521,8 +1523,8 @@ const DAN = [
         const top = ctx.attacker.deck[ctx.attacker.deck.length - 1];
         if (top) {
           ctx.attacker.deck.pop();
-          if (ctx.attacker.knownDeckTop && ctx.attacker.knownDeckTop.length > 0) ctx.attacker.knownDeckTop.shift();
-          if (ctx.attacker.publicKnownDeckTop && ctx.attacker.publicKnownDeckTop.length > 0) ctx.attacker.publicKnownDeckTop.shift();
+          if (ctx.attacker.knownDeckTop && ctx.attacker.knownDeckTop.length > 0) ctx.attacker.knownDeckTop.pop();
+          if (ctx.attacker.publicKnownDeckTop && ctx.attacker.publicKnownDeckTop.length > 0) ctx.attacker.publicKnownDeckTop.pop();
           ctx.attacker.discard.push(top);
           ctx.powBonus = (ctx.powBonus || 0) + (top.pow || 0);
           ctx.engine.logMsg(`${ctx.attacker.name}'s Koryuken discards ${top.name} from the deck for +${top.pow || 0} POW.`);
@@ -1537,17 +1539,30 @@ const DAN = [
     text: 'Hit: Discard up to 3 cards at random from your hand. For each card discarded, Pull 1 and +1 POW.',
     boostText: 'Look at the top card of your deck. You may Strike. If you do not, add that card to your gauge.',
     hooks: {
-      hit(ctx) {
-        const n = Math.min(3, ctx.attacker.hand.length);
-        if (n > 0) {
-          for (let i = 0; i < n; i++) {
-            const rFn = (ctx.engine && typeof ctx.engine.rng === 'function') ? ctx.engine.rng : Math.random;
-            const c = ctx.attacker.hand[Math.floor(rFn() * ctx.attacker.hand.length)];
-            ctx.engine.discardFromHand(ctx.attacker, c.uid);
+      hitChoice: {
+        allowDecline: true,
+        options(ctx) {
+          const maxN = Math.min(3, ctx.attacker.hand.length);
+          const out = [];
+          for (let k = maxN; k >= 1; k--) {
+            out.push({ key: `saikyo_discard_${k}`, label: `Discard ${k} random (${k} Pull, +${k} POW)` });
           }
-          ctx.engine.pullTowardWithoutPassing(ctx.defender, ctx.attacker, n);
-          ctx.powBonus = (ctx.powBonus || 0) + n;
-        }
+          return out;
+        },
+        resolve(ctx, choice) {
+          if (typeof choice !== 'string' || !choice.startsWith('saikyo_discard_')) return;
+          const req = parseInt(choice.slice('saikyo_discard_'.length), 10) || 0;
+          const n = Math.max(0, Math.min(3, Math.min(req, ctx.attacker.hand.length)));
+          if (n > 0) {
+            for (let i = 0; i < n; i++) {
+              const rFn = (ctx.engine && typeof ctx.engine.rng === 'function') ? ctx.engine.rng : Math.random;
+              const c = ctx.attacker.hand[Math.floor(rFn() * ctx.attacker.hand.length)];
+              ctx.engine.discardFromHand(ctx.attacker, c.uid);
+            }
+            ctx.engine.pullTowardWithoutPassing(ctx.defender, ctx.attacker, n);
+            ctx.powBonus = (ctx.powBonus || 0) + n;
+          }
+        },
       },
     },
     boost: { force: 0, continuous: false, choice: { kind: 'deck_peek_choice', mayStrikeOrGauge: true } }
@@ -1601,7 +1616,7 @@ const MBISON = [
       hitSelfMove: { amount: 3 },
     },
     hooks: {
-      after(ctx) { ctx.engine.retreatSelf(ctx.attacker, ctx.defender, 2); },
+      afterSelfMove: { mode: 'retreat_up_to', min: 0, max: 2 },
     },
     boost: { force: 0, continuous: false, toGaugeInstead: true,
       resolve(ctx) { if (ctx.opponent.hand.length > ctx.player.hand.length) ctx.engine.draw(ctx.player, 3); }
@@ -1668,6 +1683,7 @@ const MBISON = [
         const idx = ctx.opponent.hand.findIndex(c => c.key === name);
         if (idx !== -1) {
           const [c] = ctx.opponent.hand.splice(idx, 1);
+          ctx.engine.consumeKnownHandKey(ctx.opponent, c.key);
           ctx.opponent.discard.push(c);
           ctx.engine.logMsg(`${ctx.opponent.name} discards their ${c.name} (named by Somersault Skull Diver).`);
           ctx.grantTriggersStrike = true;
@@ -1690,8 +1706,7 @@ const MBISON = [
       }
     },
     hooks: {
-      after(ctx) { ctx.engine.closeSelf(ctx.attacker, ctx.defender, 2); },
-      // "1 or 2" auto-resolves to 2, same convention as above.
+      afterSelfMove: { mode: 'close_up_to', min: 1, max: 2 },
     },
     boost: { force: 0, continuous: false,
       resolve(ctx) {
@@ -1709,14 +1724,16 @@ const MBISON = [
     boostText: 'Move up to 5.',
     hooks: {
       before(ctx) { ctx.engine.closeSelf(ctx.attacker, ctx.defender, 2); },
-      after(ctx) { ctx.engine.advanceSelf(ctx.attacker, ctx.defender, 2, true); },
-      // "1 or 2" auto-resolves to 2, same convention as above.
+      afterSelfMove: { mode: 'advance_up_to', min: 1, max: 2 },
     },
     critical: { hit(ctx) { ctx.powBonus = (ctx.powBonus || 0) + 2; ctx.engine.grantAdvantage(ctx.attacker, 'Psycho Punisher'); } },
-    // "Move up to 5" (direction unstated) — auto-resolve toward the opponent
-    // (Advance), matching this codebase's "up to X" convention.
-    boost: { force: 0, continuous: false,
-      resolve(ctx) { ctx.engine.advanceSelf(ctx.player, ctx.opponent, 5, true); }
+    boost: { force: 0, continuous: false, choice: { kind: 'self_move_up_to', min: 0, max: 5 },
+      resolve(ctx) {
+        const steps = ctx.advanceSteps != null ? Math.max(0, Math.min(5, ctx.advanceSteps | 0)) : 5;
+        if (steps <= 0) return;
+        if (ctx.moveDirection === 'retreat') ctx.engine.retreatSelf(ctx.player, ctx.opponent, steps);
+        else ctx.engine.advanceSelf(ctx.player, ctx.opponent, steps, true);
+      }
     }
   },
 ];
@@ -7083,7 +7100,7 @@ const BELGER = [
     text: 'After: Retreat 2.',
     boostText: 'Push 2.',
     hooks: {
-      after(ctx) { ctx.engine.retreatSelf(ctx.attacker, ctx.defender, 2); },
+      afterSelfMove: { mode: 'retreat_up_to', min: 0, max: 2 },
     },
     boost: {
       force: 0, continuous: false,
@@ -8375,7 +8392,7 @@ const JET = [
     text: 'After: Retreat 2.',
     boostText: '[+] +1 SPD, +0~1 RNG. Sustain: If you were not Stunned.',
     hooks: {
-      after(ctx) { ctx.engine.retreatSelf(ctx.attacker, ctx.defender, 2); },
+      afterSelfMove: { mode: 'retreat_up_to', min: 0, max: 2 },
     },
     boost: { force: 1, continuous: true, statMods: { spd: 1 }, rangeMaxBonus: 1, sustainIfNotStunned: true },
   },
@@ -12298,7 +12315,7 @@ const CHARACTERS = {
     mayRetreatAfterBoost: true,
     // Exceeded: "For each Continuous Boost you have in play, your attacks have +0~1 RNG."
     attackRangeBonus(player) {
-      return player.exceeded ? player.boostsInPlay.length : 0;
+      return player.exceeded ? (player.boostsInPlay || []).filter(b => !b.ownerId || b.ownerId === player.id).length : 0;
     },
   },
 
@@ -12331,6 +12348,7 @@ const CHARACTERS = {
     // + `maxHandToGauge(player)` fields, dispatched via a dedicated UI flow
     // (`action_gauge_select` mode in ui.js/render.js) instead of `action.resolve`.
     action: {
+      label: 'Hand to Gauge',
       needsDirection: false,
       needsHandToGaugeChoice: true,
       maxHandToGauge(player) { return player.exceeded ? 3 : 1; },
@@ -12360,12 +12378,14 @@ const CHARACTERS = {
     faceUpStatBonus(player) {
       return player.exceeded ? { pow: 1, spd: 1 } : { spd: 1 };
     },
-    onExceed(engine, player, opponent) {
+    onExceed(engine, player, opponent, opts = {}) {
       engine.draw(player, 2);
-      // "Retreat up to 2" auto-resolves to the max, per this codebase's established
-      // "up to X" simplification (see cards.js's header comment) — not a real
-      // per-instance decision.
-      engine.retreatSelf(player, opponent, 2);
+      if (opts && opts.deferExceedRetreat) {
+        return { mayExceedRetreat: 2 };
+      }
+      const steps = (opts && opts.exceedRetreatSteps != null) ? Math.max(0, Math.min(2, opts.exceedRetreatSteps | 0)) : 2;
+      if (steps > 0) engine.retreatSelf(player, opponent, steps);
+      return {};
     },
   },
 
@@ -13842,17 +13862,17 @@ const CHARACTERS = {
 
   gilius: {
     key: 'gilius', name: 'Gilius Thunderhead', exceedCost: 3, isStreetFighter: false, isMortalKombat: false, isGoldenAxe: true, isCustom: true, normals: NORMALS,
-    innateText: 'Innate — When you defend with a Special or Ultra Attack, it has +1 GRD. Whenever you are hit by an attack and not Stunned, your Special or Ultra Attack has +2 POW.',
-    exceedText: 'Exceeded — When you Exceed, Close 2 and draw 1 card. When you defend with a Special or Ultra Attack, it has +1 ARM and +1 GRD. Whenever you are hit by an attack and not Stunned, your Special or Ultra Attack has +3 POW.',
+    innateText: 'Innate — Your Special and Ultra Attacks have +1 GRD (and +1 ARM when defending). Whenever you are hit by an attack and not Stunned, your Special or Ultra Attack has +2 POW.',
+    exceedText: 'Exceeded — When you Exceed, Close 2 and draw 1 card. Your Special and Ultra Attacks have +1 ARM and +1 GRD. Whenever you are hit by an attack and not Stunned, your Special or Ultra Attack has +3 POW.',
     blurb: 'Stubborn veteran dwarf wielding his double-headed battle-axe and snapping thunderbolts. Fortifies defending Specials and Ultras with Guard and answers every survived blow with brutal counter-swings.',
     specials: GILIUS,
     silhouettePose: 'grounded_guard',
     persona: { style: 'counter', preferredRanges: [1, 2], aggression: 0.48, defensiveHabit: 0.68, signatureKeys: ['gilius_battle_axe_cleave', 'gilius_storm_brace', 'gilius_thunder_bolt', 'gilius_thunderheads_wrath'] },
     preferredExceedReserveGauge: 2,
     attackStatMods(player, card, info = {}) {
-      if (!info || info.initiator !== false || !card) return {};
-      if (card.type !== 'special' && card.type !== 'ultra') return {};
-      return player && player.exceeded ? { arm: 1, grd: 1 } : { grd: 1 };
+      if (!card || (card.type !== 'special' && card.type !== 'ultra')) return {};
+      if (player && player.exceeded) return { arm: 1, grd: 1 };
+      return info && info.initiator === false ? { arm: 1, grd: 1 } : { grd: 1 };
     },
     attackBeforeHook(ctx) {
       if (!ctx || !ctx.attacker || !ctx.attacker.strikeState || !ctx.attacker.strikeState.wasHit) return;

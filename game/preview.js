@@ -443,7 +443,7 @@ const SimulateStrikePreview = (() => {
       ? (oppChar.opponentStatModsIfOwnContinuousBoost(simOpp, simMe, card) || {})
       : {};
 
-    const rangeSpdBonus = (card.hooks && card.hooks.spdBonusPerRangeAtSetTime) ? distNow : 0;
+    const rangeSpdBonus = (card.hooks && card.hooks.spdBonusPerRangeAtSetTime) ? Math.max(0, distNow - 1) : 0;
     const gaugeSpdBonus = card.spdPerGaugeCard ? simMe.gauge.length : 0;
 
     const fakeEngine = {
@@ -960,7 +960,7 @@ const SimulateStrikePreview = (() => {
       spendForceFromSimPlayer(simMe, forceCost);
     }
     const availableGaugeForCrit = simMe.gauge.length;
-    const criticalFree = hasFreeCriticalBoost(simMe, simOpp, rawCard);
+    const criticalFree = !!opts.freeCritical || hasFreeCriticalBoost(simMe, simOpp, rawCard);
     const hasCritEffect = !!(
       card.critical ||
       (char.extraCriticalStatsIfOpponentAtRange1 && initialDist === 1) ||
@@ -1261,13 +1261,32 @@ const SimulateStrikePreview = (() => {
         if (p && p.id === simMe.id) totalDraws += (n || 1);
       },
       randomDiscardFromHand: (p, n) => {
-        if (p && p.id === simOpp.id) oppDiscards += (n || 1);
+        const amt = Math.max(0, n | 0);
+        if (p && p.id === simOpp.id) oppDiscards += amt;
+        if (p && Array.isArray(p.hand) && amt > 0) {
+          const drop = Math.min(amt, p.hand.length);
+          for (let i = 0; i < drop; i++) {
+            const c = p.hand.pop();
+            if (c && Array.isArray(p.discard)) p.discard.push(c);
+          }
+        }
       },
       discardAllHand: (p) => {
         if (p && p.id === simOpp.id) effectsSet.add('CPU discards hand');
         if (p && p.id === simMe.id) effectsSet.add('You discard hand');
+        if (p && Array.isArray(p.hand)) {
+          if (Array.isArray(p.discard)) p.discard.push(...p.hand);
+          p.hand.length = 0;
+        }
       },
-      discardFromHand: () => null,
+      discardFromHand: (p, uid) => {
+        if (!p || !Array.isArray(p.hand)) return null;
+        const idx = p.hand.findIndex((c) => c && c.uid === uid);
+        if (idx === -1) return null;
+        const [removed] = p.hand.splice(idx, 1);
+        if (removed && Array.isArray(p.discard)) p.discard.push(removed);
+        return removed;
+      },
       sealCardFromHand: () => null,
       spendGaugeIfAble: (p, n) => {
         if (!p || p.gauge.length < n) return false;
@@ -1745,7 +1764,7 @@ const SimulateStrikePreview = (() => {
 
     const hitboxSpaces = computeHitboxSpaces(attackOrigin, stats.minRange, stats.maxRange, card);
     const passiveRangeInclude = !!(char.sideSwapRangeInclude && didCrossUp) || !!(card.rangeIncludeIfSideSwapped && didCrossUp);
-    const burstTimeBlocked = !!(card.noHitWithoutContinuousBoost && simMe.boostsInPlay.length === 0);
+    const burstTimeBlocked = !!(card.noHitWithoutContinuousBoost && !(simMe.boostsInPlay || []).some((b) => !b.ownerId || b.ownerId === simMe.id));
     const rangeImmune = stats.oppRangeImmune.includes(postBeforeDist);
 
     const attHasRangeBoost = Array.isArray(simMe.boostsInPlay) && simMe.boostsInPlay.some((b) =>
@@ -1870,7 +1889,7 @@ const SimulateStrikePreview = (() => {
           effectsSet.add(`Hit: Move up to ${hm.max || 2}`);
         }
       }
-      if (card.hooks && card.hooks.interactiveHit === 'grasp_move') {
+      if (card.hooks && card.hooks.interactiveHit === 'grasp_move' && (!card.hooks.interactiveHitOnlyIfSideSwapped || didCrossUp)) {
         const mMin = card.hooks.moveMin != null ? card.hooks.moveMin : 1;
         const mMax = card.hooks.moveMax != null ? card.hooks.moveMax : 2;
         const forceDir = card.hooks.moveForceDirection || null;
@@ -1904,6 +1923,13 @@ const SimulateStrikePreview = (() => {
         try { card.critical.hit(hitCtx); } catch (_) {}
       }
 
+      if (card.hooks && card.hooks.hitChoice && useOptionalBranch) {
+        const spec = card.hooks.hitChoice;
+        const hcOpts = typeof spec.options === 'function' ? spec.options(hitCtx) : spec.options;
+        if (Array.isArray(hcOpts) && hcOpts.length > 0 && spec.resolve) {
+          try { spec.resolve(hitCtx, hcOpts[0].key); } catch (_) {}
+        }
+      }
       if (simMe.exceeded && didCrossUp && char.exceededSideSwapHit) {
         try { char.exceededSideSwapHit(hitCtx); } catch (_) {}
       }
@@ -2350,7 +2376,8 @@ const PreviewMemo = (() => {
 
   function evaluateHand(infoSet, handCards, engine, player, opts = {}) {
     const isInitiator = opts.isInitiator !== false;
-    const fp = fingerprint(infoSet, isInitiator);
+    const freeCritical = !!opts.freeCritical;
+    const fp = `${fingerprint(infoSet, isInitiator)}|fc${freeCritical ? 1 : 0}`;
     if (fp && fp === lastFingerprint && cachedMap.size > 0) return cachedMap;
     const next = new Map();
     const counts = {};
@@ -2362,13 +2389,13 @@ const PreviewMemo = (() => {
         ? engine.canPayStrikeCard(player, c)
         : (typeof engine.canPayUltra !== 'function' || c.type !== 'ultra' || engine.canPayUltra(player, c)));
       const canPlay = validStrike && canPayBase;
-      const base = canPlay ? SimulateStrikePreview.run(infoSet, c, { isEX: false, isInitiator }) : null;
+      const base = canPlay ? SimulateStrikePreview.run(infoSet, c, { isEX: false, isInitiator, freeCritical }) : null;
       const secondCopy = counts[c.key] >= 2 ? (handCards || []).find(o => o && o.key === c.key && o !== c) : null;
       const canPayEx = !!(secondCopy && (!engine || !player || (typeof engine.canPayStrikeCard === 'function'
         ? engine.canPayStrikeCard(player, c, { isEX: true, secondCard: secondCopy })
         : canPayBase)));
       const exPlayable = validStrike && counts[c.key] >= 2 && canPayEx;
-      const ex = exPlayable ? SimulateStrikePreview.run(infoSet, c, { isEX: true, isInitiator }) : null;
+      const ex = exPlayable ? SimulateStrikePreview.run(infoSet, c, { isEX: true, isInitiator, freeCritical }) : null;
       next.set(c.uid || c.key, { base, ex, canPlay, exPlayable });
     }
     lastFingerprint = fp;
@@ -2401,6 +2428,7 @@ const StrikePreviewController = (() => {
       isEX: activeHover.isEX,
       useOptionalBranch: activeHover.useOptionalBranch,
       criticalPaid: activeHover.criticalPaid,
+      freeCritical: !!(G && G.pendingFreeCritical),
       fuhaSpent: activeHover.fuhaSpent || 0,
       kunaiMode: activeHover.kunaiMode || 'none',
       isInitiator: G.mode !== 'defend_select',

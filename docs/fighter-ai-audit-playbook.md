@@ -359,3 +359,21 @@ Never check `(c.gaugeCost || 0) <= gaugeCount` directly in Layer 1 (`CardPool.is
 3. **Push-Draw Engine (`pushDrawCards`), Character `wasHit` `attackBeforeHook`, & Cleanup Sustain Counterplay:**
    - Wire `pushDrawCards` into `yield-policy.ts` (`grasp_move` Push reward with `reshuffleUsed && deck.length <= 1` self-mill guard), `ismcts.ts` (`cardHasHitPush` + `movementImmune` counterplay), and `game/preview.js` (checking `!isPushPullImmune(simOpp)`, since `stats.oppMovementImmune` is undefined in `preview.js`!).
    - Probe character `attackBeforeHook` `wasHit` deltas (`gilius` `+2/+3 POW`) cleanly in `game/preview.js` and `ismcts.ts` (`WeakMap`-cached), add `toGaugeIfWasHitThisStrike` (`gilius_storm_brace`) and `sustainIfNotStunned` + `hasCleanupBoostEngine` (`tyris`) counterplay in `scoreOpponentBoostCounterplay` / `Dive` removal / rollout fast-Stun bonuses, and credit Range-1 passive grappler Pull/Close boost spikes via `getR1PassiveSpikeBonus` in `force-pruner.ts`.
+
+---
+
+## 11. Additional Failure Classes from Official Non-Gauntlet SF Deep Audit (`ryu`, `cammy`, `cviper`, `vega`, `chunli`, `dan`, `mbison`, `sagat`)
+
+1. **Nested-Attack Stun Card Conservation (`executeNestedAttack`, `game/engine.js:5825`):**
+   - When a nested attack (`dan.legendary_taunt`) Stuns the defender (`whoTag === first && ctx._nestedStunnedDefender`) and sets `secondHappens = false` before the defender's range check, mirror the main Strike path by discarding `defCard` immediately. Failing to discard vanishes 1 card from all zones and breaks `BeliefState.assertInvariants` (`unknownHand + unknownDeck !== unknownPool`) — caught by the 64-game `Modern Champion` telemetry probe even when isolated unit tests passed.
+2. **`spdBonusPerRangeAtSetTime` Off-by-1 (`vega.rolling_crystal_flash`):**
+   - `"For each space between you and opponent, +1 SPD"` is `Math.max(0, dist - 1)` (`0` at Range 1), not raw `dist`, in both `game/engine.js` and `game/preview.js`.
+3. **`playForcedBoost` Trigger Propagation (`cviper.temple_massage`):**
+   - Discarding a Continuous Boost to trigger its effect via `playForcedBoost` (`discard_boost`) must propagate `mayTriggerStrike`, `freeCriticalOnFollowupStrike`, and `bonusAction` via `opts.outFlags`, and UI handlers must expose Force-affordability filtering + Decline without overwriting an explicit CPU `null` decline.
+4. **`bonusAction` vs. `mayTriggerStrike` Priority (`cviper.burning_dance`):**
+   - Always check `if (bRes.mayTriggerStrike && action.followUpStrike === true)` **before** `if (bRes.bonusAction)` in `game/engine.js` (`applyNeutralStep`) and both human/CPU branches of `game/ui.js`, so Boosts with both flags do not suppress a free-Critical follow-up Strike.
+5. **ADR-0004 `freeIfEmptyHand` Isolation in `getPublicThreatProfile` (`dan`):**
+   - Never call `engine.effectiveUltraGaugeCost(opp, c)` inside `getPublicThreatProfile` (`src/ai/layer3/neutral-evaluator.ts`), because it inspects `opp.hand`. Derive `freeIfEmptyHand` strictly from public `oppHandCount <= 1` and include `oppAtEdgeNow` / `defOppPowMod` in `FastProfileEntry` cache keys.
+6. **Sequential `grantsNormalsBeforeAdvance` Before `Before: Close` (`cammy.dive_kick`):**
+   - In Layer 1 `CardPool.canReach` (`src/ai/layer1/types.ts`), simulate `boostAdvance` sequentially before `Before: Close` cards (tracking `preBoostSwapped`) instead of dropping `boostAdvance` when `spec.kind === 'close'` (which caused `24/72` reachability mismatches).
+

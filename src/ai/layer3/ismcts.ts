@@ -849,7 +849,22 @@ export function pickFastRolloutStrikeSelection(
         /Hit:\s*\+\d+\s*POW\s+for\s+each\s+card\s+in\s+(?:your\s+)?discard/i.test(c.text)
           ? Math.min(12, Array.isArray(player.discard) ? player.discard.length : 0)
           : 0;
-      const effPowRoll = (c.pow || 0) + defPowBonus + mPow + setOptPowBonus + liveModPow + discardScalePowRoll;
+      let topDeckPowRoll = 0;
+      if ((c.pow || 0) === 0 && typeof c.text === 'string' && /top card of your deck.*printed POW/i.test(c.text)) {
+        const topKnown = Array.isArray(player.knownDeckTop) && player.knownDeckTop.length > 0 ? player.knownDeckTop[player.knownDeckTop.length - 1] : null;
+        const topCard = topKnown && Array.isArray(player.deck) && player.deck.length > 0 ? player.deck[player.deck.length - 1] : null;
+        topDeckPowRoll = topCard && topCard.key === topKnown ? (Number(topCard.pow) || 0) : 4.5;
+      }
+      const saikyoDiscardPowRoll =
+        typeof c.text === 'string' && /Discard up to 3 cards at random/i.test(c.text)
+          ? Math.min(2, Math.max(0, player.hand.length - 1))
+          : 0;
+      const sideSwapExceedBonus =
+        player.exceeded && charDef && charDef.exceededSideSwapHit &&
+        typeof c.text === 'string' && /Before:\s*Advance/i.test(c.text) && dist <= 3
+          ? 0.55
+          : 0;
+      const effPowRoll = (c.pow || 0) + defPowBonus + mPow + setOptPowBonus + liveModPow + discardScalePowRoll + topDeckPowRoll + saikyoDiscardPowRoll;
       const effSpdRoll =
         (c.spd || 0) +
         defSpdBonus +
@@ -867,7 +882,7 @@ export function pickFastRolloutStrikeSelection(
         (hooks.reactiveArmPerGauge ? Math.min(9, (Number(hooks.reactiveArmPerGauge) || 0) * remGaugeAfterReveal) : 0);
       const effGrdRoll = (c.grd || 0) + defGrdBonus + mGrd + setOptGrdBonus + liveModGrd;
       let score = inRange
-        ? 1.8 + 0.35 * effPowRoll + 0.32 * effSpdRoll + 0.2 * effArmRoll + 0.12 * effGrdRoll
+        ? 1.8 + 0.35 * effPowRoll + 0.32 * effSpdRoll + 0.2 * effArmRoll + 0.12 * effGrdRoll + sideSwapExceedBonus
         : -2.4 + 0.15 * effArmRoll + 0.1 * effGrdRoll;
       if (inRange && !c.alwaysMiss && hooks.reactiveArmPerGauge && effSpdRoll <= 1 && effGrdRoll <= 4 && remGaugeAfterReveal <= 1) {
         score -= 0.25 * Math.max(0, effPowRoll - 4);

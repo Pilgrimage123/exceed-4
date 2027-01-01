@@ -455,14 +455,14 @@
       },
       gadouken: {
         text: 'Po: Pokud jsi zasáhl, můžeš tuto kartu vrátit na vršek Balíčku. Pokud tak učiníš, přidej kartu z Ruky do Ukazatele.',
-        boostText: 'Podívej se na soupeřovu Ruku. Odhodí libovolný počet karet ze své Ruky, poté proveď Úder.',
+        boostText: 'Podívej se na soupeřovu Ruku. Odhoď libovolný počet karet ze své Ruky, poté proveď Úder.',
       },
       koryuken: {
-        text: 'Zásah: Odhodí vrchní kartu Balíčku. Tento útok má +X Sílu, kde X je tištěná Síla odhozené karty.',
+        text: 'Zásah: Odhoď vrchní kartu Balíčku. Tento útok má +X Sílu, kde X je tištěná Síla odhozené karty.',
         boostText: '[+] Tvé útoky jsou Kritické.\nÚklid: Pokud nejsi Omráčen, můžeš toto Posílení Udržet.',
       },
       saikyo_haraigoshi: {
-        text: 'Zásah: Náhodně odhodí až 3 karty z Ruky. Za každou odhozenou kartu Přitažení 1 a +1 Síla.',
+        text: 'Zásah: Náhodně odhoď až 3 karty z Ruky. Za každou odhozenou kartu Přitažení 1 a +1 Síla.',
         boostText: 'Podívej se na vrchní kartu Balíčku. Můžeš provést Úder. Pokud tak neučiníš, přidej ji do Ukazatele.',
       },
       legendary_taunt: {

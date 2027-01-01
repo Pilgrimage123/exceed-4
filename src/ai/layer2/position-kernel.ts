@@ -49,8 +49,12 @@ function getEffCardGaugeCost(
   engine?: Layer2EngineInstance | null,
 ): number {
   if (!card || (card.type !== 'ultra' && !card.isFatality && card.type !== 'fatality')) return 0;
-  if (engine && typeof (engine as Record<string, any>).effectiveCardGaugeCost === 'function') {
-    return (engine as Record<string, any>).effectiveCardGaugeCost(player, card);
+  if (card.freeIfEmptyHand && Array.isArray(player.hand)) {
+    const rem = player.hand.length - (player.hand.some((hc) => hc && hc.uid === card.uid) ? 1 : 0);
+    if (rem <= 0) return 0;
+  }
+  if (engine && typeof (engine as Record<string, any>).effectiveUltraGaugeCost === 'function' && card.type === 'ultra') {
+    return (engine as Record<string, any>).effectiveUltraGaugeCost(player, card);
   }
   if (charDef && typeof charDef.gaugeCostsFree === 'function' && charDef.gaugeCostsFree(player)) return 0;
   if (charDef && typeof charDef.ultraCostAdjust === 'function' && card.type === 'ultra') {
@@ -135,22 +139,21 @@ export function evaluateRelativePosition(
   let exInRange = 0;
   let affordableUltraInRange = 0;
 
-  // Only clone opponent wrapper if opponent moved AND a token/Eddie range check depends on opponent.pos
-  const needsSimOpp = oppPos !== opponent.pos && !!(charDef && charDef.usesEddie && player.eddiePos != null);
-  const reachOpp = needsSimOpp ? ({ ...opponent, pos: oppPos } as Layer2EnginePlayer) : opponent;
+  const reachMe = myPos !== player.pos ? ({ ...player, pos: myPos } as Layer2EnginePlayer) : player;
+  const reachOpp = oppPos !== opponent.pos ? ({ ...opponent, pos: oppPos } as Layer2EnginePlayer) : opponent;
   const canUseMask = handLen <= 30;
   let seenMask = 0;
 
   for (let i = 0; i < handLen; i++) {
     const c = hand[i];
-    if (!c || c.alwaysMiss || !c.range) continue;
+    if (!c || c.alwaysMiss || (!c.range && !(c as Record<string, any>).rangeIncludeIfSideSwapped)) continue;
     if (excludeUids && excludeUids.has(c.uid)) continue;
     if (charDef && typeof charDef.invalidStrikeCard === 'function' && charDef.invalidStrikeCard(player, c)) continue;
     const gCost = getEffCardGaugeCost(c, player, charDef, engine);
     if (gCost > gaugeLen) continue;
 
     playable++;
-    const reaches = canCardReachAtDist(c, dist, player, reachOpp, charDef, undefined, true);
+    const reaches = canCardReachAtDist(c, dist, reachMe, reachOpp, charDef, undefined, true);
     if (reaches) {
       inRange++;
       const p = Number(c.pow) || 0;

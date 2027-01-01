@@ -241,7 +241,7 @@ export interface Layer2EnginePlayer {
   deck: Layer2CardInstance[];
   discard: Layer2CardInstance[];
   gauge: Layer2CardInstance[];
-  boostsInPlay: { card: Layer2CardInstance; turnsUntilExpire?: number | null }[];
+  boostsInPlay: { card: Layer2CardInstance; ownerId?: string; turnsUntilExpire?: number | null }[];
   overdrive: Layer2CardInstance[];
   sealedCards: Layer2CardInstance[];
   exceeded: boolean;
@@ -289,6 +289,7 @@ export interface Layer2CardInstance {
   grd: number;
   gaugeCost?: number;
   exExtraGaugeCost?: number;
+  freeIfEmptyHand?: boolean;
   alwaysMiss?: boolean;
   isAstral?: boolean;
   isFatality?: boolean;

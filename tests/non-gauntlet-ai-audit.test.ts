@@ -14,9 +14,17 @@ import {
 import { buildCardPoolFromRawData } from '../src/ai/layer1/roster-adapter.ts';
 import { enumerateActorStrikeActions } from '../src/ai/layer2/strike-resolver.ts';
 import { resolveStrikeYield } from '../src/ai/layer2/yield-policy.ts';
-import { estimateQuickBoostValue } from '../src/ai/layer3/force-pruner.ts';
-import { getPositioningTextFlags } from '../src/ai/layer3/neutral-evaluator.ts';
+import { buildCanonicalBoostChoice, estimateQuickBoostValue } from '../src/ai/layer3/force-pruner.ts';
+import {
+  evaluateNeutralState,
+  getPositioningTextFlags,
+  getPublicThreatProfile,
+  scoreNeutralActionQuick,
+  scoreOpponentBoostCounterplay,
+} from '../src/ai/layer3/neutral-evaluator.ts';
+import { evaluateRelativePosition } from '../src/ai/layer2/position-kernel.ts';
 import { resolveCharacterPersona } from '../src/ai/layer3/persona.ts';
+import { createModernAiPolicy } from '../src/ai/layer3/policy.ts';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -958,5 +966,383 @@ test('Wave 3 exhaustive 72-position reachability parity (15 Official GGST fighte
         }
       }
     }
+  }
+});
+
+test('Official SF deep audit: Category A mechanics, hostile boost ownership, InfoSet hygiene, and C1/C2 promotions', () => {
+  const globals = loadHeadlessGlobals();
+  const { Engine, CHARACTERS, NORMALS, SimulateStrikePreview } = globals;
+
+  // A1: Vega Rolling Crystal Flash adds dist - 1 SPD (0 at Range 1)
+  {
+    const eng = new Engine('vega', 'ryu', { silent: true, seed: 7 });
+    const p1 = eng.P('p1'), p2 = eng.P('p2');
+    p1.pos = 3; p2.pos = 4; // dist 1
+    const rcf = { ...findCard(CHARACTERS, 'vega', 'rolling_crystal_flash'), uid: 'rcf_1' };
+    const pv1 = SimulateStrikePreview.run(eng.getInformationSet('p1'), rcf, { isInitiator: true });
+    assert.equal(pv1.effectiveStats.spd, rcf.spd, 'RCF at Range 1 must gain +0 SPD');
+    p2.pos = 5; // dist 2
+    const pv2 = SimulateStrikePreview.run(eng.getInformationSet('p1'), rcf, { isInitiator: true });
+    assert.equal(pv2.effectiveStats.spd, rcf.spd + 1, 'RCF at Range 2 must gain +1 SPD');
+  }
+
+  // A2: Hostile boost (ownerId !== player.id) never activates C. Viper or Chun-Li boost-gated effects
+  {
+    const snip = findCard(CHARACTERS, 'faust', 'faust_snip_snip_snip');
+    const eng = new Engine('cviper', 'faust', { silent: true, seed: 8 });
+    const p1 = eng.P('p1'), p2 = eng.P('p2');
+    p1.pos = 2; p2.pos = 4;
+    p1.boostsInPlay = [{ card: { ...snip, uid: 'snip_1' }, ownerId: 'p2' }];
+    assert.equal(eng.activeBoostMods(p1).hasOwnContinuousBoost, false, 'Hostile boost must not count as own Continuous Boost');
+    const ec = { ...findCard(CHARACTERS, 'cviper', 'emergency_combination'), uid: 'ec_1' };
+    const bt = { ...findCard(CHARACTERS, 'cviper', 'burst_time'), uid: 'bt_1' };
+    assert.equal(canCardReachAtDist(bt, 2, p1, p2, CHARACTERS.cviper, undefined, true), false, 'Burst Time cannot hit with only hostile boost');
+    const pvBt = SimulateStrikePreview.run(eng.getInformationSet('p1'), bt, { isInitiator: true });
+    assert.equal(pvBt.willWhiff, true, 'Burst Time preview must whiff with only hostile boost');
+    // Engine Emergency Combination deals base 3 POW (no +2 own-boost bonus)
+    const dummy = { key: 'dummy', name: 'Dummy', type: 'normal', range: null, pow: 0, spd: 0, arm: 0, grd: 0, alwaysMiss: true, uid: 'd1' };
+    const gen = eng.resolveStrikeSteps({ initiator: 'p1', attackerSel: { card: ec }, defenderSel: { card: dummy } });
+    let st = gen.next();
+    while (!st.done) st = gen.next(null);
+    assert.equal(p2.life, 27, 'Emergency Combination must not gain +2 POW from hostile boost');
+
+    const engC = new Engine('chunli', 'faust', { silent: true, seed: 9 });
+    engC.P('p1').exceeded = true;
+    engC.P('p1').boostsInPlay = [{ card: { ...snip, uid: 'snip_2' }, ownerId: 'p2' }];
+    assert.equal(CHARACTERS.chunli.attackRangeBonus(engC.P('p1')), 0, 'Chun-Li Exceed range bonus must ignore hostile boosts');
+  }
+
+  // A3: C. Viper Temple Massage discard_boost propagates mayTriggerStrike & freeCriticalOnFollowupStrike
+  {
+    const eng = new Engine('cviper', 'ryu', { silent: true, seed: 10 });
+    const p1 = eng.P('p1'), p2 = eng.P('p2');
+    p1.exceeded = true;
+    const tm = { ...findCard(CHARACTERS, 'cviper', 'temple_massage'), uid: 'tm_1' };
+    const tk = { ...findCard(CHARACTERS, 'cviper', 'thunder_knuckle'), uid: 'tk_1' };
+    p1.hand = [tm, { ...NORMALS[0], uid: 'f1' }];
+    p1.discard = [tk];
+    const res = eng.playBoost(p1, p2, 'tm_1', [], { targetBoostUid: 'tk_1' });
+    assert.equal(res.ok, true);
+    assert.equal(res.mayTriggerStrike, true, 'Temple Massage playing a Continuous Boost from discard must propagate mayTriggerStrike');
+    assert.equal(res.freeCriticalOnFollowupStrike, true, 'Exceeded C. Viper must get freeCriticalOnFollowupStrike');
+  }
+
+  // A4: C. Viper Burning Dance Exceeded followUpStrike: true triggers free-Critical Strike before bonusAction
+  {
+    const eng = new Engine('cviper', 'ryu', { silent: true, seed: 11 });
+    const p1 = eng.P('p1');
+    p1.exceeded = true;
+    const bd = { ...findCard(CHARACTERS, 'cviper', 'burning_dance'), uid: 'bd_1' };
+    p1.hand = [bd];
+    const stepStrike = eng.applyNeutralStep('p1', { type: 'boost', uid: 'bd_1', cardKey: 'burning_dance', forceUids: [], followUpStrike: true });
+    assert.equal(stepStrike.needsStrike, true);
+    assert.equal(stepStrike.freeCritical, true);
+    const eng2 = new Engine('cviper', 'ryu', { silent: true, seed: 11 });
+    eng2.P('p1').exceeded = true;
+    eng2.P('p1').hand = [{ ...findCard(CHARACTERS, 'cviper', 'burning_dance'), uid: 'bd_2' }];
+    const stepBonus = eng2.applyNeutralStep('p1', { type: 'boost', uid: 'bd_2', cardKey: 'burning_dance', forceUids: [], followUpStrike: false });
+    assert.equal(stepBonus.sameTurnContinue, true);
+    assert.equal(stepBonus.needsStrike, false);
+  }
+
+  // A5: Dan Gadouken optional After: return & hand-to-gauge (never empties hand prematurely before haoh_gadouken Boost onHit)
+  {
+    const eng = new Engine('dan', 'ryu', { silent: true, seed: 12 });
+    const p1 = eng.P('p1'), p2 = eng.P('p2');
+    p1.pos = 2; p2.pos = 4;
+    const gad = { ...findCard(CHARACTERS, 'dan', 'gadouken'), uid: 'gad_1' };
+    const hg = { ...findCard(CHARACTERS, 'dan', 'haoh_gadouken'), uid: 'hg_1' };
+    p1.boostsInPlay = [{ card: hg, ownerId: 'p1' }];
+    p1.hand = [gad, { ...NORMALS[0], uid: 'spare_1' }];
+    const dummy = { key: 'dummy', name: 'Dummy', type: 'normal', range: null, pow: 0, spd: 0, arm: 0, grd: 0, alwaysMiss: true, uid: 'd1' };
+    const gen = eng.resolveStrikeSteps({ initiator: 'p1', attackerSel: { card: gad }, defenderSel: { card: dummy } });
+    let st = gen.next();
+    let sawAfterPrompt = false;
+    while (!st.done) {
+      if (st.value?.type === 'named_choice_effect' && String(st.value.promptText || '').includes('Gadouken')) {
+        sawAfterPrompt = true;
+        st = gen.next('return_and_gauge');
+      } else if (st.value?.type === 'zone_card_pick') {
+        st = gen.next('spare_1');
+      } else {
+        st = gen.next(false);
+      }
+    }
+    assert.equal(sawAfterPrompt, true, 'Gadouken must prompt optionally in After:');
+    assert.equal(p2.life, 26, 'Gadouken must deal 4 dmg (no premature +4 POW from Haoh Gadouken boost)');
+    assert.equal(p1.deck[p1.deck.length - 1].key, 'gadouken', 'Gadouken returns to deck top when accepted');
+    assert.equal(p1.gauge.length, 1, 'Chosen hand card moves to Gauge when accepted');
+  }
+
+  // A6: Dan Legendary Taunt nested attack enforces KO, Ultra Gauge cost, and selfCannotHit
+  {
+    const eng = new Engine('dan', 'ryu', { silent: true, seed: 13 });
+    const p1 = eng.P('p1'), p2 = eng.P('p2');
+    p1.pos = 3; p2.pos = 4; p2.life = 4;
+    p1.gauge = makeGauge(NORMALS, 2);
+    const lt = { ...findCard(CHARACTERS, 'dan', 'legendary_taunt'), uid: 'lt_1' };
+    const gad = { ...findCard(CHARACTERS, 'dan', 'gadouken'), uid: 'gad_n' };
+    const fastCounter = { key: 'counter', name: 'Counter', type: 'normal', range: [1, 4], pow: 10, spd: 1, arm: 0, grd: 0, uid: 'ctr' };
+    p1.hand = [lt, gad];
+    const gen = eng.resolveStrikeSteps({ initiator: 'p1', attackerSel: { card: lt }, defenderSel: { card: fastCounter } });
+    let st = gen.next();
+    while (!st.done) {
+      if (st.value?.type === 'self_move') st = gen.next(p1.pos);
+      else if (st.value?.type === 'nested_attack_select') st = gen.next('gad_n');
+      else st = gen.next(null);
+    }
+    assert.equal(p2.life, 0, 'Nested Gadouken must KO 4-HP defender');
+    assert.equal(p1.life, 30, 'KOed defender must NOT counterattack after nested KO');
+
+    // Card conservation check when Legendary Taunt nested attack STUNS (non-KO) faster defender
+    const engSt = new Engine('dan', 'ryu', { silent: true, seed: 13 });
+    const sp1 = engSt.P('p1'), sp2 = engSt.P('p2');
+    sp1.pos = 3; sp2.pos = 4; sp2.life = 20;
+    const sumZones = (p: any) => p.hand.length + p.deck.length + p.discard.length + p.gauge.length + p.boostsInPlay.length + (p.sealedCards?.length || 0);
+    const lt2 = sp1.hand[0] || sp1.deck.pop();
+    const ltCard = { ...findCard(CHARACTERS, 'dan', 'legendary_taunt'), uid: 'lt_st' };
+    const gadCard = { ...findCard(CHARACTERS, 'dan', 'gadouken'), uid: 'gad_st' };
+    const defCard = { key: 'sweep_st', name: 'Sweep', type: 'normal', range: [1, 4], pow: 2, spd: 1, arm: 0, grd: 0, uid: 'sw_st' };
+    sp1.hand = [ltCard, gadCard];
+    sp2.hand = [defCard];
+    const beforeTotal = sumZones(sp1) + sumZones(sp2);
+    sp1.hand.splice(0, 1); // commit ltCard
+    sp2.hand.splice(0, 1); // commit defCard
+    const genSt = engSt.resolveStrikeSteps({ initiator: 'p1', attackerSel: { card: ltCard }, defenderSel: { card: defCard } });
+    let st2 = genSt.next();
+    while (!st2.done) {
+      if (st2.value?.type === 'self_move') st2 = genSt.next(sp1.pos);
+      else if (st2.value?.type === 'nested_attack_select') st2 = genSt.next('gad_st');
+      else st2 = genSt.next(null);
+    }
+    const afterTotal = sumZones(sp1) + sumZones(sp2);
+    assert.equal(afterTotal, beforeTotal, 'Legendary Taunt nested Stun must conserve defender card (no zone leak)');
+  }
+
+  // A7: Chun-Li Hosenka discards 3 Normals without revealing hand when opp has >= 3 Normals
+  {
+    const eng = new Engine('chunli', 'ryu', { silent: true, seed: 14 });
+    const p1 = eng.P('p1'), p2 = eng.P('p2');
+    const hos = { ...findCard(CHARACTERS, 'chunli', 'hosenka'), uid: 'hos_1' };
+    const spec = { ...findCard(CHARACTERS, 'ryu', 'hadoken_ryu'), uid: 'spec_keep' };
+    p1.hand = [hos, { ...NORMALS[0], uid: 'f1' }, { ...NORMALS[1], uid: 'f2' }];
+    p2.hand = [
+      { ...NORMALS[0], uid: 'n1' },
+      { ...NORMALS[1], uid: 'n2' },
+      { ...NORMALS[2], uid: 'n3' },
+      { ...NORMALS[3], uid: 'n4' },
+      spec,
+    ];
+    p2.revealedHand = [];
+    eng.playBoost(p1, p2, 'hos_1', ['f1', 'f2'], {});
+    assert.equal(p2.hand.length, 2, 'Hosenka must discard exactly 3 Normals when opp holds >= 3');
+    assert.equal((p2.revealedHand || []).length, 0, 'Hosenka must NOT reveal opponent hand when opp has >= 3 Normals');
+  }
+
+  // A10 & A11: sustain_choice_paid cardKey + Dan koryuken LIFO pop + M. Bison consumeKnownHandKey
+  {
+    const eng = new Engine('dan', 'ryu', { silent: true, seed: 15 });
+    const p1 = eng.P('p1'), p2 = eng.P('p2');
+    p1.pos = 3; p2.pos = 4;
+    const kor = { ...findCard(CHARACTERS, 'dan', 'koryuken'), uid: 'kor_1' };
+    const d0 = { ...NORMALS[0], uid: 'd0', key: 'deep_key', pow: 2 };
+    const d1 = { ...NORMALS[1], uid: 'd1', key: 'top_key', pow: 5 };
+    p1.deck.push(d0, d1);
+    p1.knownDeckTop = ['deep_key', 'top_key'];
+    p1.publicKnownDeckTop = ['deep_key', 'top_key'];
+    const dummy = { key: 'dummy', name: 'Dummy', type: 'normal', range: null, pow: 0, spd: 0, arm: 0, grd: 0, alwaysMiss: true, uid: 'd1' };
+    const gen = eng.resolveStrikeSteps({ initiator: 'p1', attackerSel: { card: kor }, defenderSel: { card: dummy } });
+    let st = gen.next();
+    while (!st.done) st = gen.next(false);
+    assert.equal(p1.knownDeckTop[p1.knownDeckTop.length - 1], 'deep_key', 'Koryuken must pop LIFO top key, preserving deeper key');
+  }
+
+  // A12: SimulateStrikePreview freeCritical, Chun-Li spinning_bird_kick cross-up gate, Sagat deferExceedRetreat
+  {
+    const eng = new Engine('cviper', 'ryu', { silent: true, seed: 16 });
+    eng.P('p1').pos = 2; eng.P('p2').pos = 4;
+    const sh = { ...findCard(CHARACTERS, 'cviper', 'seismic_hammer'), uid: 'sh_1' };
+    const pv = SimulateStrikePreview.run(eng.getInformationSet('p1'), sh, { isInitiator: true, freeCritical: true });
+    assert.equal(pv.effectiveStats.spd, sh.spd + 3, 'freeCritical must activate Seismic Hammer +3 SPD in preview');
+
+    const engS = new Engine('sagat', 'ryu', { silent: true, seed: 17 });
+    engS.P('p1').gauge = makeGauge(NORMALS, 3);
+    const exRes = engS.doExceed(engS.P('p1'), { deferExceedRetreat: true });
+    assert.equal(exRes.mayExceedRetreat, 2, 'Sagat Exceed with deferExceedRetreat must yield mayExceedRetreat: 2');
+  }
+
+  // C1: Dan endOfTurnDrawChoice top/bottom draw + auto-reshuffle cleanup + ADR-0004 policy helper
+  {
+    const eng = new Engine('dan', 'ryu', { silent: true, seed: 18 });
+    const p1 = eng.P('p1'), p2 = eng.P('p2');
+    p1.exceeded = true;
+    const botCard = { ...NORMALS[0], uid: 'bot_1', key: 'bot_key' };
+    p1.deck = [botCard, { ...NORMALS[1], uid: 'top_1', key: 'top_key' }];
+    p1.knownDeckBottom = ['bot_key'];
+    eng.endOfTurnDraw(p1, { danDrawBottom: true });
+    assert.ok(p1.hand.some((c: any) => c.uid === 'bot_1'), 'Exceeded Dan must draw bottom card when danDrawBottom=true');
+    const pol = createModernAiPolicy('champion', globals);
+    assert.equal(typeof pol.chooseDanEotDraw, 'function');
+  }
+});
+
+test('Official SF deep audit: Modern Planner B1–B10 parity, ADR-0004 isolation, boost valuation, and antisymmetry', () => {
+  const globals = loadHeadlessGlobals();
+  const { Engine, CHARACTERS, NORMALS } = globals;
+
+  // B1: Cammy + dive_kick Boost (grantsNormalsBeforeAdvance: 3) on assault (Before: Close 2) — 72-pos L1 parity
+  {
+    const pool = buildCardPoolFromRawData(CHARACTERS.cammy, NORMALS);
+    const diveKick = findCard(CHARACTERS, 'cammy', 'dive_kick');
+    const assaultDesc = pool.getByKey('assault');
+    const assaultRaw = NORMALS.find((c: any) => c.key === 'assault');
+    assert.ok(assaultDesc && assaultRaw);
+    let mismatches = 0;
+    for (let p1Pos = 0; p1Pos <= 8; p1Pos++) {
+      for (let p2Pos = 0; p2Pos <= 8; p2Pos++) {
+        if (p1Pos === p2Pos) continue;
+        const dist = Math.abs(p1Pos - p2Pos);
+        const eng = new Engine('cammy', 'ryu', { silent: true, seed: 21 });
+        const p1 = eng.P('p1'), p2 = eng.P('p2');
+        p1.pos = p1Pos; p2.pos = p2Pos;
+        p1.boostsInPlay = [{ card: { ...diveKick, uid: 'dk_b' }, ownerId: 'p1' }];
+        const fReach = canCardReachAtDist(assaultRaw, dist, p1, p2, CHARACTERS.cammy, undefined, true);
+        const l1Reach = pool.canReach(assaultDesc, dist, {
+          isInitiating: true,
+          attackerPos: p1Pos,
+          defenderPos: p2Pos,
+          oppBoostCount: 1,
+          boostMods: { grantsNormalsBeforeAdvance: 3 },
+        });
+        if (fReach !== l1Reach) mismatches++;
+      }
+    }
+    assert.equal(mismatches, 0, 'Cammy dive_kick Boost + assault must have 0 L1 parity mismatches across all 72 positions');
+  }
+
+  // B2 & B3: ADR-0004 Proxy on getPublicThreatProfile for Dan + Vega edge + C. Viper burning_dance
+  {
+    const engDan = new Engine('ryu', 'dan', { silent: true, seed: 22 });
+    const danOpp = engDan.P('p2');
+    danOpp.gauge = [];
+    const handProxy = new Proxy([] as any[], {
+      get(target, prop) {
+        if (prop === 'length') return 1;
+        throw new Error(`ADR-0004 violation: read opp.hand.${String(prop)}`);
+      },
+    });
+    const danProxy = { ...danOpp, hand: handProxy };
+    const profDan1 = getPublicThreatProfile(danProxy, CHARACTERS, engDan, engDan.P('p1'), 1);
+    assert.equal(profDan1.affordableUltraByRange[1], true, 'Dan with 0G and 1 public card must show freeIfEmptyHand Ultra threat');
+    const profDan3 = getPublicThreatProfile(danProxy, CHARACTERS, engDan, engDan.P('p1'), 3);
+    assert.equal(profDan3.affordableUltraByRange[1], false, 'Dan with 0G and 3 public cards must NOT show freeIfEmptyHand Ultra threat');
+
+    const engVega = new Engine('ryu', 'vega', { silent: true, seed: 23 });
+    engVega.P('p2').pos = 8;
+    engVega.P('p2').exceeded = true;
+    engVega.P('p2').gauge = makeGauge(NORMALS, 4);
+    const profVegaEdge = getPublicThreatProfile(engVega.P('p2'), CHARACTERS, engVega, engVega.P('p1'));
+    assert.ok(profVegaEdge.maxPowByRange[2] >= 10, `Exceeded Vega at edge must project >=10 POW (got ${profVegaEdge.maxPowByRange[2]})`);
+
+    const engCv = new Engine('cviper', 'ryu', { silent: true, seed: 24 });
+    engCv.P('p1').boostsInPlay = [{ card: { ...findCard(CHARACTERS, 'cviper', 'burning_dance'), uid: 'bd_b' }, ownerId: 'p1' }];
+    const profRyuVsBd = getPublicThreatProfile(engCv.P('p2'), CHARACTERS, engCv, engCv.P('p1'));
+    assert.ok(profRyuVsBd.maxPowByRange[2] >= 9, `Opponent threat vs Burning Dance (+3 POW) must include +3 (got ${profRyuVsBd.maxPowByRange[2]})`);
+  }
+
+  // B4: scoreOpponentBoostCounterplay covers Burning Dance (+), Dive Kick (-), Lightning Legs (-), Psycho Crusher (-)
+  {
+    const eng = new Engine('ryu', 'cviper', { silent: true, seed: 25 });
+    eng.P('p2').boostsInPlay = [{ card: { ...findCard(CHARACTERS, 'cviper', 'burning_dance'), uid: 'bd' }, ownerId: 'p2' }];
+    assert.ok(scoreOpponentBoostCounterplay(eng.P('p2'), 2, true, CHARACTERS.cviper) > 0, 'Initiating into Burning Dance must be positively rewarded');
+
+    const engCam = new Engine('ryu', 'cammy', { silent: true, seed: 25 });
+    engCam.P('p2').boostsInPlay = [{ card: { ...findCard(CHARACTERS, 'cammy', 'dive_kick'), uid: 'dk' }, ownerId: 'p2' }];
+    assert.ok(scoreOpponentBoostCounterplay(engCam.P('p2'), 3, true, CHARACTERS.cammy) < 0, 'Dive Kick boost must impose initiating counterplay penalty');
+
+    const engCl = new Engine('ryu', 'chunli', { silent: true, seed: 25 });
+    engCl.P('p2').boostsInPlay = [{ card: { ...findCard(CHARACTERS, 'chunli', 'lightning_legs'), uid: 'll' }, ownerId: 'p2' }];
+    assert.ok(scoreOpponentBoostCounterplay(engCl.P('p2'), 2, true, CHARACTERS.chunli) < 0, 'Lightning Legs boost must impose counterplay penalty');
+
+    const engMb = new Engine('ryu', 'mbison', { silent: true, seed: 25 });
+    engMb.P('p2').gauge = makeGauge(NORMALS, 4);
+    engMb.P('p2').boostsInPlay = [{ card: { ...findCard(CHARACTERS, 'mbison', 'psycho_crusher'), uid: 'pc' }, ownerId: 'p2' }];
+    assert.ok(scoreOpponentBoostCounterplay(engMb.P('p2'), 2, true, CHARACTERS.mbison) < -0.5, 'Psycho Crusher boost at 4G must penalize initiation');
+  }
+
+  // B5: position-kernel keeps chunli.head_stomp_chunli and respects freeIfEmptyHand
+  {
+    const eng = new Engine('chunli', 'ryu', { silent: true, seed: 26 });
+    const hs = { ...findCard(CHARACTERS, 'chunli', 'head_stomp_chunli'), uid: 'hs_1' };
+    eng.P('p1').pos = 2; eng.P('p2').pos = 4;
+    eng.P('p1').hand = [hs];
+    const sAt2 = evaluateRelativePosition(2, 4, eng.P('p1'), eng.P('p2'), CHARACTERS.chunli, CHARACTERS.ryu, { engine: eng });
+    const sAt6 = evaluateRelativePosition(0, 6, eng.P('p1'), eng.P('p2'), CHARACTERS.chunli, CHARACTERS.ryu, { engine: eng });
+    assert.ok(sAt2 > sAt6, 'Chun-Li Head Stomp (range:null side-swap) must boost close-range position score');
+  }
+
+  // B6: Previously 0.00 boosts now score honestly positive
+  {
+    const engS = new Engine('sagat', 'ryu', { silent: true, seed: 27 });
+    engS.P('p1').pos = 3; engS.P('p2').pos = 4;
+    engS.P('p2').hand = [{ ...NORMALS[0], uid: 'o1' }, { ...NORMALS[1], uid: 'o2' }];
+    const tu = findCard(CHARACTERS, 'sagat', 'tiger_uppercut');
+    assert.equal(getBoostEffectSummary(tu, 1).oppHandDiscard, true, 'Tiger Uppercut boost summary must detect oppHandDiscard at Range 1');
+    assert.ok(estimateQuickBoostValue(tu, engS.P('p1'), engS.P('p2'), 1, engS, CHARACTERS.sagat) > 0, 'Tiger Uppercut boost must score > 0 at Range 1');
+    assert.ok(scoreContinuousBoostCard(findCard(CHARACTERS, 'chunli', 'lightning_legs'), 2) > 0, 'Chun-Li Lightning Legs boost must score > 0');
+
+    const engCl = new Engine('chunli', 'ryu', { silent: true, seed: 28 });
+    engCl.P('p2').hand = [{ ...NORMALS[0], uid: 'n1' }, { ...NORMALS[1], uid: 'n2' }, { ...NORMALS[2], uid: 'n3' }];
+    assert.ok(estimateQuickBoostValue(findCard(CHARACTERS, 'chunli', 'hosenka'), engCl.P('p1'), engCl.P('p2'), 2, engCl, CHARACTERS.chunli) > 1.0, 'Hosenka boost must score > 1.0');
+
+    const engCv = new Engine('cviper', 'ryu', { silent: true, seed: 29 });
+    engCv.P('p1').discard = [findCard(CHARACTERS, 'cviper', 'burst_time')];
+    const tm = findCard(CHARACTERS, 'cviper', 'temple_massage');
+    assert.ok(estimateQuickBoostValue(tm, engCv.P('p1'), engCv.P('p2'), 2, engCv, CHARACTERS.cviper) > 0.5, 'Temple Massage boost must score > 0.5 with valid discard boost');
+    const bdChoice = buildCanonicalBoostChoice(engCv, engCv.P('p1'), engCv.P('p2'), tm, [], globals);
+    assert.equal(bdChoice.targetBoostKey, 'burst_time', 'Temple Massage must pick positive affordable Continuous Boost');
+
+    // A8: M. Bison Exceed follow-up action does not double-startRound and consumes knownHandKeys
+    const engMb = new Engine('mbison', 'ryu', { silent: true, seed: 31 });
+    engMb.P('p1').gauge = makeGauge(NORMALS, 3);
+    const h0 = { ...NORMALS[0], uid: 'mb_h0', key: 'sweep' };
+    engMb.P('p1').hand = [h0, { ...NORMALS[1], uid: 'mb_h1', key: 'strike' }];
+    engMb.P('p1').knownHandKeys = ['sweep'];
+    const exStep = engMb.applyNeutralStep('p1', { type: 'exceed', followUpAction: true, handToGaugeUids: ['mb_h0'] });
+    assert.equal(exStep.ok, true);
+    assert.equal((engMb.P('p1').knownHandKeys || []).includes('sweep'), false, 'M. Bison Exceed follow-up must consume knownHandKeys');
+
+    // A13/C2: afterSelfMove retreat_up_to/close_up_to + saikyo_haraigoshi hitChoice
+    const devRev = findCard(CHARACTERS, 'mbison', 'devil_reverse');
+    assert.equal(devRev.hooks.afterSelfMove.mode, 'retreat_up_to');
+    const nmBoost = findCard(CHARACTERS, 'mbison', 'nightmare_booster');
+    assert.equal(nmBoost.hooks.afterSelfMove.mode, 'close_up_to');
+    const saikyo = findCard(CHARACTERS, 'dan', 'saikyo_haraigoshi');
+    assert.equal(typeof saikyo.hooks.hitChoice.options, 'function');
+
+    // B8: card_name weights confirmed revealedHand card at 24x
+    const engCn = new Engine('mbison', 'ryu', { silent: true, seed: 32 });
+    engCn.P('p1').pos = 2; engCn.P('p2').pos = 4;
+    const revKey = 'hadoken_ryu';
+    engCn.P('p2').revealedHand = [{ key: revKey }];
+    const ssd = findCard(CHARACTERS, 'mbison', 'somersault_skull_diver');
+    const cnChoice = buildCanonicalBoostChoice(engCn, engCn.P('p1'), engCn.P('p2'), ssd, [], globals);
+    assert.equal(cnChoice.namedCardKey, revKey, 'card_name must prefer confirmed revealedHand card');
+
+    // B6: Dan boosts score > 0
+    const engDanB = new Engine('dan', 'ryu', { silent: true, seed: 33 });
+    engDanB.P('p1').pos = 3; engDanB.P('p2').pos = 4;
+    engDanB.P('p1').hand = [{ ...NORMALS[0], uid: 'dh1' }, { ...findCard(CHARACTERS, 'dan', 'koryuken'), uid: 'dh2' }];
+    assert.ok(estimateQuickBoostValue(findCard(CHARACTERS, 'dan', 'saikyo_haraigoshi'), engDanB.P('p1'), engDanB.P('p2'), 1, engDanB, CHARACTERS.dan) > 0);
+    assert.ok(estimateQuickBoostValue(findCard(CHARACTERS, 'dan', 'legendary_taunt'), engDanB.P('p1'), engDanB.P('p2'), 1, engDanB, CHARACTERS.dan) > 0);
+    assert.ok(estimateQuickBoostValue(findCard(CHARACTERS, 'dan', 'shisso_buraiken'), engDanB.P('p1'), engDanB.P('p2'), 1, engDanB, CHARACTERS.dan) > 0);
+
+    // Antisymmetry check with active SF8 boosts
+    const engSym = new Engine('cviper', 'vega', { silent: true, seed: 30 });
+    engSym.P('p1').boostsInPlay = [{ card: { ...findCard(CHARACTERS, 'cviper', 'burning_dance'), uid: 'bd' }, ownerId: 'p1' }];
+    engSym.P('p2').pos = 8;
+    const v1 = evaluateNeutralState(engSym, 'p1', CHARACTERS);
+    const v2 = evaluateNeutralState(engSym, 'p2', CHARACTERS);
+    assert.ok(Math.abs(v1 + v2) < 1e-12, `Antisymmetry violated: v1=${v1}, v2=${v2}`);
   }
 });
