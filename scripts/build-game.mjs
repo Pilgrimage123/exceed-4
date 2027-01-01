@@ -12,6 +12,7 @@ const GAME_DIR = path.join(ROOT, 'game');
 const SHELL_PATH = path.join(GAME_DIR, 'shell.html');
 const OUT_PATH = path.join(ROOT, 'exceed_poc.html');
 const MANIFEST_PATH = path.join(ROOT, 'assets', 'portraits', 'manifest.json');
+const CERT_MANIFEST_PATH = path.join(GAME_DIR, 'certification-manifest.json');
 const MODERN_BUNDLE_CACHE = path.join(import.meta.dirname, 'modern-ai-bundle.js');
 const AI_WORKER_ENTRY = path.join(ROOT, 'src', 'ai', 'worker', 'index.ts');
 const MARKER = '<!-- EXCEED_BUNDLE_SCRIPTS -->';
@@ -267,6 +268,10 @@ export function buildGame() {
   const revScriptLines = [];
   if (portraitRev) revScriptLines.push(`const PORTRAIT_ASSET_REV = '${portraitRev}';`);
   if (staticAssetRev) revScriptLines.push(`const STATIC_ASSET_REV = '${staticAssetRev}';`);
+  if (fs.existsSync(CERT_MANIFEST_PATH)) {
+    const certManifest = JSON.parse(fs.readFileSync(CERT_MANIFEST_PATH, 'utf8'));
+    revScriptLines.push(`const CERTIFICATION_MANIFEST = ${JSON.stringify(certManifest)};`);
+  }
   const revScript = revScriptLines.length ? [`<script>\n${revScriptLines.join('\n')}\n</script>`] : [];
 
   const scriptTags = [

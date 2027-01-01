@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
 import {
   DEFAULT_CARD_DSL_PATH,
   DEFAULT_MANIFEST_PATH,
@@ -106,4 +108,76 @@ test('validator rejects active balanced fighter with drifted kitHash until marke
   fx.manifest.fighters.guile.balanceStatus = 'stale';
   const markedStale = validateCertificationManifest(fx);
   assert.equal(markedStale.ok, true, `Expected stale entry to pass, got: ${markedStale.errors.join('; ')}`);
+});
+
+test('built exceed_poc.html embeds CERTIFICATION_MANIFEST and Readiness UI controls', () => {
+  const root = path.resolve(import.meta.dirname, '..');
+  const htmlPath = path.join(root, 'exceed_poc.html');
+  const html = fs.readFileSync(htmlPath, 'utf8');
+  const match = html.match(/const CERTIFICATION_MANIFEST = (\{.*?\});/s);
+  assert.ok(match, 'exceed_poc.html must embed const CERTIFICATION_MANIFEST = {...};');
+  const embedded = JSON.parse(match[1]);
+  assert.equal(Object.keys(embedded.fighters).length, 94);
+  assert.equal(embedded.currentCalibrationEpoch, 'gauntlet14-v1');
+  assert.ok(html.includes('data-roster-tier="playable"'), 'Missing Playable+ filter button');
+  assert.ok(html.includes('data-roster-tier="vetted"'), 'Missing Vetted+ filter button');
+  assert.ok(html.includes('data-roster-tier="gold"'), 'Missing Gold filter button');
+  assert.ok(html.includes('fighter-card-cert-badge'), 'Missing fighter-card-cert-badge style/markup');
+  assert.ok(html.includes('fp-cert-strip'), 'Missing fp-cert-strip dossier section');
+});
+
+test('Czech UI locale defines all Readiness certification keys', () => {
+  const root = path.resolve(import.meta.dirname, '..');
+  const ctx: Record<string, any> = {
+    console,
+    Math,
+    Set,
+    Map,
+    Array,
+    Object,
+    Number,
+    String,
+    Boolean,
+    RegExp,
+    JSON,
+    Error,
+    localStorage: { getItem: () => null, setItem: () => {} },
+    navigator: { language: 'en' },
+    window: { location: { search: '' } },
+  };
+  ctx.globalThis = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(root, 'game/i18n.js'), 'utf8'), ctx, { filename: 'game/i18n.js' });
+  vm.runInContext(fs.readFileSync(path.join(root, 'game/locales/cs-ui.js'), 'utf8'), ctx, { filename: 'game/locales/cs-ui.js' });
+  const ui = vm.runInContext('I18n.getLocaleData("cs").ui', ctx) as Record<string, string>;
+  const requiredKeys = [
+    'roster.readiness',
+    'roster.readiness_aria',
+    'roster.tier_all',
+    'roster.tier_playable_plus',
+    'roster.tier_vetted_plus',
+    'roster.tier_gold',
+    'roster.empty_filter',
+    'roster.reset_filter',
+    'cert.tier.unverified',
+    'cert.tier.playable',
+    'cert.tier.vetted',
+    'cert.tier.gold',
+    'cert.tier_title.playable',
+    'cert.tier_title.vetted',
+    'cert.tier_title.gold',
+    'cert.balance.unscreened',
+    'cert.balance.screened',
+    'cert.balance.balanced',
+    'cert.balance.watchlist',
+    'cert.balance.stale',
+    'fp.cert_title',
+    'fp.cert_readiness',
+    'fp.cert_balance',
+    'fp.cert_epoch',
+    'fp.cert_audited',
+    'fp.cert_deferred_n',
+  ];
+  const missing = requiredKeys.filter((k) => typeof ui[k] !== 'string' || !ui[k].trim());
+  assert.deepEqual(missing, [], `Missing Czech UI keys: ${missing.join(', ')}`);
 });

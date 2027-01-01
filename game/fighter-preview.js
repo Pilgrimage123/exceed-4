@@ -618,14 +618,84 @@ var FighterPreview = (() => {
     return null;
   }
 
+  function getCertificationInfo(charKey) {
+    const manifest = typeof CERTIFICATION_MANIFEST !== 'undefined' ? CERTIFICATION_MANIFEST : null;
+    const entry = manifest && manifest.fighters ? manifest.fighters[charKey] : null;
+    return {
+      readinessTier: (entry && entry.readinessTier) || 'unverified',
+      balanceStatus: (entry && entry.balanceStatus) || 'unscreened',
+      calibrationEpoch: (entry && entry.calibrationEpoch) || null,
+      currentEpoch: (manifest && manifest.currentCalibrationEpoch) || null,
+      lastAuditedAt: (entry && entry.lastAuditedAt) || null,
+      deferredClauses: (entry && Array.isArray(entry.deferredClauses)) ? entry.deferredClauses : [],
+      balance: (entry && entry.balance) || null,
+    };
+  }
+
+  function certTierLabel(tier) {
+    const fb = tier === 'gold' ? 'Gold' : (tier === 'vetted' ? 'Vetted' : (tier === 'playable' ? 'Playable' : 'Unverified'));
+    return _fpT(`cert.tier.${tier}`, {}, fb);
+  }
+
+  function certBalanceLabel(status) {
+    const map = {
+      unscreened: 'Unscreened',
+      screened: 'Screened',
+      balanced: 'Balanced',
+      watchlist: 'Watchlist',
+      stale: 'Stale',
+    };
+    return _fpT(`cert.balance.${status}`, {}, map[status] || status);
+  }
+
+  function certStripHTML(charKey) {
+    const cert = getCertificationInfo(charKey);
+    const b = cert.balance;
+    const wrPct = b && typeof b.winRate === 'number' ? `${(b.winRate * 100).toFixed(1)}%` : null;
+    const lifeDiff = b && typeof b.avgLifeDiff === 'number' ? `${b.avgLifeDiff >= 0 ? '+' : ''}${b.avgLifeDiff.toFixed(2)}` : null;
+    const metaParts = [];
+    if (b) {
+      metaParts.push(`<span><strong>${esc(wrPct)}</strong> WR · n=${b.sampleSize} · r=${b.rollouts}${lifeDiff ? ` · ΔHP ${esc(lifeDiff)}` : ''}</span>`);
+    }
+    if (cert.calibrationEpoch) {
+      metaParts.push(`<span>${esc(_fpT('fp.cert_epoch', {}, 'Epoch'))}: <strong>${esc(cert.calibrationEpoch)}</strong></span>`);
+    }
+    if (cert.lastAuditedAt) {
+      metaParts.push(`<span>${esc(_fpT('fp.cert_audited', {}, 'Audited'))}: <strong>${esc(cert.lastAuditedAt)}</strong></span>`);
+    }
+    const noteHTML = b && b.note ? `<div class="fp-cert-note">${esc(b.note)}</div>` : '';
+    const deferredHTML = cert.deferredClauses.length > 0
+      ? `<div class="fp-cert-note">${esc(_fpT('fp.cert_deferred_n', { count: cert.deferredClauses.length }, `${cert.deferredClauses.length} documented deferred clause(s)`))}</div>`
+      : '';
+    return `
+      <div class="fp-cert-strip" data-cert-tier="${esc(cert.readinessTier)}" data-balance-status="${esc(cert.balanceStatus)}">
+        <div class="fp-cert-strip-head">
+          <span class="fp-cert-title">${esc(_fpT('fp.cert_title', {}, 'Certification & Balance'))}</span>
+          <span class="fp-cert-badges">
+            <span class="fp-cert-pill tier-${esc(cert.readinessTier)}" title="${esc(_fpT('fp.cert_readiness', {}, 'Readiness Tier'))}">${esc(certTierLabel(cert.readinessTier))}</span>
+            <span class="fp-bal-pill bal-${esc(cert.balanceStatus)}" title="${esc(_fpT('fp.cert_balance', {}, 'Balance Status'))}">${esc(certBalanceLabel(cert.balanceStatus))}</span>
+          </span>
+        </div>
+        ${metaParts.length ? `<div class="fp-cert-meta">${metaParts.join('')}</div>` : ''}
+        ${noteHTML}
+        ${deferredHTML}
+      </div>
+    `;
+  }
+
   function portraitStageHTML(stats, popout) {
     const c = stats.char;
     const cplx = stats.complexity;
     const diff = stats.difficulty;
+    const cert = getCertificationInfo(c.key);
+    const showCertPill = ['playable', 'vetted', 'gold'].includes(cert.readinessTier);
+    const hudCertHTML = showCertPill
+      ? ` <span class="fp-cert-pill tier-${esc(cert.readinessTier)}">${esc(certTierLabel(cert.readinessTier))}</span>`
+      : '';
     const hudHTML = `
       <div class="fp-portrait-hud">
         <div class="fp-portrait-hud-row">
-          <span class="fp-portrait-season">${esc(stats.season)}${stats.isCustom ? ' <span class="fp-portrait-custom-badge" title="Custom Fighter">CUSTOM</span>' : ''}</span>
+          <span class="fp-portrait-season">${esc(stats.season)}${stats.isCustom ? ` <span class="fp-portrait-custom-badge" title="${esc(_fpT('roster.custom_fighter', {}, 'Custom Fighter'))}">${esc(_fpT('roster.custom_badge', {}, 'CUSTOM'))}</span>` : ''}${hudCertHTML}</span>
           <span class="fp-portrait-delta delta-${esc(diff.deltaType)}" title="${esc(diff.divergenceLabel)}">Δ ${esc(diff.deltaFormatted)}</span>
         </div>
         <div class="fp-portrait-meters">
@@ -859,6 +929,7 @@ var FighterPreview = (() => {
             <span class="fp-divergence-text">${esc(_fpT(`fp.divergence.${diff.deltaType}`, {}, diff.divergenceLabel))}</span>
           </div>
         </div>
+        ${certStripHTML(c.key)}
 
         <div class="fp-core-stats">
           <div class="fp-core-cell">

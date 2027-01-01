@@ -342,10 +342,34 @@
   .fighter-card-rec-badge{position:absolute;top:8px;left:8px;z-index:10;
     background:var(--you);color:#02231f;padding:4px 8px;border-radius:4px;font-size:11px;font-weight:800;}
   .fighter-card.is-custom{border-color:rgba(192,132,252,.55);box-shadow:0 0 0 1px rgba(192,132,252,.2);}
-  .fighter-card-custom-badge{position:absolute;top:8px;right:8px;z-index:10;
+  .fighter-card-top-right{position:absolute;top:8px;right:8px;z-index:10;display:flex;flex-direction:column;align-items:flex-end;gap:4px;pointer-events:none;}
+  .fighter-card-custom-badge{position:static;
     background:rgba(168,85,247,.92);color:#faf5ff;padding:4px 8px;border-radius:4px;font-size:10.5px;font-weight:800;letter-spacing:.06em;box-shadow:0 2px 6px rgba(0,0,0,.4);}
+  .fighter-card-cert-badge{position:static;padding:3px 7px;border-radius:4px;font-size:9.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;box-shadow:0 2px 6px rgba(0,0,0,.4);}
+  .fighter-card-cert-badge.tier-playable{background:rgba(16,185,129,.92);color:#022c22;}
+  .fighter-card-cert-badge.tier-vetted{background:rgba(56,189,248,.92);color:#082f49;}
+  .fighter-card-cert-badge.tier-gold{background:rgba(250,204,21,.95);color:#422006;}
   .fp-portrait-custom-badge{display:inline-block;vertical-align:middle;margin-left:6px;padding:1px 6px;border-radius:4px;
     background:rgba(168,85,247,.26);border:1px solid rgba(192,132,252,.65);color:#e9d5ff;font-size:10px;font-weight:800;letter-spacing:.06em;}
+  .fp-cert-pill,.fp-bal-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:4px;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;border:1px solid transparent;vertical-align:middle;}
+  .fp-portrait-hud-row .fp-cert-pill{margin-left:6px;padding:1px 6px;font-size:9.5px;}
+  .fp-cert-pill.tier-unverified{background:rgba(100,116,139,.22);border-color:rgba(148,163,184,.4);color:#cbd5e1;}
+  .fp-cert-pill.tier-playable{background:rgba(16,185,129,.22);border-color:rgba(16,185,129,.65);color:#6ee7b7;}
+  .fp-cert-pill.tier-vetted{background:rgba(56,189,248,.22);border-color:rgba(56,189,248,.65);color:#7dd3fc;}
+  .fp-cert-pill.tier-gold{background:rgba(250,204,21,.22);border-color:rgba(250,204,21,.7);color:#fde047;}
+  .fp-bal-pill.bal-unscreened{background:rgba(100,116,139,.18);border-color:rgba(148,163,184,.35);color:#94a3b8;}
+  .fp-bal-pill.bal-screened{background:rgba(45,212,191,.18);border-color:rgba(45,212,191,.55);color:#5eead4;}
+  .fp-bal-pill.bal-balanced{background:rgba(34,197,94,.2);border-color:rgba(74,222,128,.55);color:#86efac;}
+  .fp-bal-pill.bal-watchlist{background:rgba(245,158,11,.2);border-color:rgba(251,191,36,.6);color:#fcd34d;}
+  .fp-bal-pill.bal-stale{background:rgba(244,63,94,.18);border-color:rgba(251,113,133,.55);color:#fda4af;}
+  .fp-cert-strip{margin-top:10px;padding:10px 12px;border-radius:10px;background:#111726;border:1px solid #26334d;display:flex;flex-direction:column;gap:6px;}
+  .fp-cert-strip-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 10px;}
+  .fp-cert-title{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#93a7cb;}
+  .fp-cert-badges{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px;}
+  .fp-cert-meta{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11.5px;color:#b8c7e0;}
+  .fp-cert-meta strong{color:#e2ebff;}
+  .fp-cert-note{font-size:11px;color:#8fa3c7;line-height:1.35;}
+  .roster-empty-state{margin:24px auto;max-width:420px;padding:18px 20px;border-radius:12px;background:#141a28;border:1.5px dashed var(--line);text-align:center;color:var(--text-dim);display:flex;flex-direction:column;align-items:center;gap:10px;}
   .roster-controls-bar{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px 14px;margin:4px auto 6px;max-width:960px;}
   .roster-dir-btn,.roster-hide-btn{min-height:36px;padding:5px 11px;border:1.5px solid var(--line);border-radius:8px;background:#141a28;
     color:var(--text-dim);font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background .12s,color .12s,border-color .12s;}
@@ -2299,7 +2323,9 @@
     .fighter-card-subtitle{font-size:9.5px;margin:1px 0 2px;}
     .fighter-card-blurb{font-size:10px;line-height:1.24;-webkit-line-clamp:3;}
     .fighter-card-rec-badge{font-size:9px;padding:2px 5px;top:5px;left:5px;}
-    .fighter-card-custom-badge{font-size:8.5px;padding:2px 5px;top:5px;right:5px;}
+    .fighter-card-top-right{top:5px;right:5px;gap:3px;}
+    .fighter-card-custom-badge{font-size:8.5px;padding:2px 5px;}
+    .fighter-card-cert-badge{font-size:8px;padding:2px 5px;}
     #aiCharSelect .opponent-line,#aiCharSelect p{margin:0;font-size:11.5px;}
     #diffSelect .opponent-line,#diffSelect p{margin:0 auto 2px !important;font-size:11.5px !important;}
     #diffSelect .char-card{width:min(228px,30vw);padding:8px 10px;border-radius:11px;}
@@ -2352,7 +2378,9 @@
     .fighter-card-subtitle{font-size:9.5px;line-height:1.25;margin:2px 0 0;}
     .fighter-card-blurb{font-size:10.5px;line-height:1.3;-webkit-line-clamp:3;}
     .fighter-card-rec-badge{font-size:9.5px;padding:3px 6px;top:6px;left:6px;}
-    .fighter-card-custom-badge{font-size:9px;padding:3px 6px;top:6px;right:6px;}
+    .fighter-card-top-right{top:6px;right:6px;gap:3px;}
+    .fighter-card-custom-badge{font-size:9px;padding:3px 6px;}
+    .fighter-card-cert-badge{font-size:8.5px;padding:2px 5px;}
     .roster-toggle-btn{width:100%;margin:12px auto 8px;padding:10px 16px;min-height:42px;text-align:center;}
     .roster-set-header{text-align:left;width:100%;margin:14px 0 6px;padding-left:2px;}
     #diffSelect .char-cards{grid-template-columns:1fr !important;display:grid !important;gap:10px !important;}
@@ -2523,7 +2551,9 @@
     .fighter-card-subtitle{font-size:9.5px;margin:1px 0 0;line-height:1.2;}
     .fighter-card-blurb{font-size:10px;line-height:1.22;-webkit-line-clamp:2;}
     .fighter-card-rec-badge{font-size:8.5px;padding:2px 5px;top:5px;left:5px;}
-    .fighter-card-custom-badge{font-size:8.5px;padding:2px 5px;top:5px;right:5px;}
+    .fighter-card-top-right{top:5px;right:5px;gap:3px;}
+    .fighter-card-custom-badge{font-size:8.5px;padding:2px 5px;}
+    .fighter-card-cert-badge{font-size:8px;padding:2px 5px;}
     .roster-toggle-btn{
       width:auto;min-width:220px;margin:8px auto 4px;padding:7px 16px;min-height:36px;font-size:12px;
     }
@@ -3728,7 +3758,8 @@
     display:flex;
     align-items:flex-start;
     justify-content:space-between;
-    gap:14px;
+    flex-wrap:wrap;
+    gap:10px 14px;
     padding:18px 22px 13px;
     border-bottom:1px solid #253352;
     background:
@@ -3741,7 +3772,7 @@
     letter-spacing:.04em;line-height:.85;white-space:nowrap;
     color:rgba(255,255,255,.035);
   }
-  .fp-header-main{position:relative;z-index:1;min-width:0;display:flex;flex-direction:column;gap:4px;}
+  .fp-header-main{position:relative;z-index:1;flex:1 1 200px;min-width:0;display:flex;flex-direction:column;gap:4px;}
   .fp-kicker{
     display:flex;align-items:center;flex-wrap:wrap;gap:6px;
     font-size:12.5px;font-weight:700;color:#b4c2df;line-height:1.3;
@@ -3762,7 +3793,7 @@
     text-shadow:0 2px 14px rgba(var(--fp-accent-rgb), .26);
   }
   .fp-header-actions{
-    position:relative;z-index:1;
+    position:relative;z-index:1;margin-left:auto;
     display:flex;align-items:center;gap:8px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end;
   }
   .fp-fighter-stepper{
@@ -3894,13 +3925,14 @@
   /* Core fighter stats strip (4 symmetrical tabletop attributes) */
   .fp-core-stats{display:grid;grid-template-columns:repeat(4, minmax(0, 1fr));gap:10px;}
   .fp-core-cell{
+    min-width:0;
     background:linear-gradient(180deg, #151f34 0%, #101726 100%);
     border:1px solid #2b3a5c;border-radius:8px;padding:10px 12px;
     display:flex;flex-direction:column;justify-content:space-between;gap:4px;
     box-shadow:inset 0 1px 0 rgba(255,255,255,.06);
   }
   .fp-core-top{display:flex;align-items:center;justify-content:space-between;gap:4px;}
-  .fp-core-k{font-size:10.5px;font-weight:800;color:#a5b4d4;text-transform:uppercase;letter-spacing:.035em;white-space:nowrap;}
+  .fp-core-k{font-size:10.5px;font-weight:800;color:#a5b4d4;text-transform:uppercase;letter-spacing:.035em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .fp-cplx-stars{
     font-size:11.5px;font-weight:800;letter-spacing:.4px;color:#fcd34d;line-height:1;white-space:nowrap;
   }
@@ -3929,8 +3961,15 @@
   .fp-ratings-split{
     display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:12px;align-items:stretch;
   }
+  @media (max-width: 1120px) and (min-width: 901px){
+    .fp-step-full{display:none;}
+    .fp-step-short{display:inline;}
+    .fp-core-stats{grid-template-columns:repeat(2, minmax(0, 1fr));gap:8px;}
+    .fp-ratings-split{grid-template-columns:1fr;gap:8px;}
+  }
   .fp-rating-pane{
     position:relative;
+    min-width:0;
     background:linear-gradient(180deg, rgba(16,24,41,.92) 0%, rgba(10,15,27,.95) 100%);
     border:1px solid #293859;
     border-top:3px solid #4d679a;
@@ -3955,7 +3994,7 @@
     background:linear-gradient(180deg, rgba(255,95,109,.1) 0%, rgba(10,16,28,.96) 44%);
   }
   .fp-complexity-banner-head{
-    display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:22px;
+    display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;min-height:22px;
   }
   .fp-complexity-title{
     font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:800;
@@ -3971,7 +4010,7 @@
     padding:2px 7px;border-radius:4px;white-space:nowrap;flex-shrink:0;
   }
   .fp-rating-hero{
-    display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:30px;
+    display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;min-height:30px;
   }
   .fp-rating-score-group{
     display:inline-flex;align-items:baseline;gap:7px;min-width:0;
@@ -5403,6 +5442,15 @@
         <button type="button" class="roster-hide-btn" data-hide-custom-btn role="switch" aria-checked="false" onclick="toggleHideCustomFighters()" title="Hide community/custom fighters" data-i18n-title="roster.hide_custom_title">Hide Custom</button>
       </div>
       <div class="portrait-style-bar">
+        <span class="portrait-style-label" data-i18n="roster.readiness">Readiness</span>
+        <div class="portrait-seg" role="radiogroup" aria-label="Readiness tier filter" data-i18n-aria="roster.readiness_aria">
+          <button type="button" class="portrait-seg-btn active" role="radio" aria-checked="true" data-roster-tier="all" onclick="setRosterTierFilter('all')" data-i18n="roster.tier_all">All</button>
+          <button type="button" class="portrait-seg-btn" role="radio" aria-checked="false" data-roster-tier="playable" onclick="setRosterTierFilter('playable')" data-i18n="roster.tier_playable_plus">Playable+</button>
+          <button type="button" class="portrait-seg-btn" role="radio" aria-checked="false" data-roster-tier="vetted" onclick="setRosterTierFilter('vetted')" data-i18n="roster.tier_vetted_plus">Vetted+</button>
+          <button type="button" class="portrait-seg-btn" role="radio" aria-checked="false" data-roster-tier="gold" onclick="setRosterTierFilter('gold')" data-i18n="roster.tier_gold">Gold</button>
+        </div>
+      </div>
+      <div class="portrait-style-bar">
         <span class="portrait-style-label" data-i18n="roster.portraits">Portraits</span>
         <div class="portrait-seg" role="radiogroup" aria-label="Portrait framing" data-i18n-aria="roster.portraits_aria">
           <button type="button" class="portrait-seg-btn active" role="radio" aria-checked="true" data-portrait-choice="full" onclick="setHeadshotPortraits(false)" data-i18n="roster.full_portraits">Full Portraits</button>
@@ -5429,6 +5477,15 @@
         </div>
         <button type="button" class="roster-dir-btn" data-roster-dir style="display:none;" onclick="toggleRosterSortDir()" title="Toggle sort direction" data-i18n-title="roster.sort_dir_title">↑ Low→High</button>
         <button type="button" class="roster-hide-btn" data-hide-custom-btn role="switch" aria-checked="false" onclick="toggleHideCustomFighters()" title="Hide community/custom fighters" data-i18n-title="roster.hide_custom_title">Hide Custom</button>
+      </div>
+      <div class="portrait-style-bar">
+        <span class="portrait-style-label" data-i18n="roster.readiness">Readiness</span>
+        <div class="portrait-seg" role="radiogroup" aria-label="Readiness tier filter" data-i18n-aria="roster.readiness_aria">
+          <button type="button" class="portrait-seg-btn active" role="radio" aria-checked="true" data-roster-tier="all" onclick="setRosterTierFilter('all')" data-i18n="roster.tier_all">All</button>
+          <button type="button" class="portrait-seg-btn" role="radio" aria-checked="false" data-roster-tier="playable" onclick="setRosterTierFilter('playable')" data-i18n="roster.tier_playable_plus">Playable+</button>
+          <button type="button" class="portrait-seg-btn" role="radio" aria-checked="false" data-roster-tier="vetted" onclick="setRosterTierFilter('vetted')" data-i18n="roster.tier_vetted_plus">Vetted+</button>
+          <button type="button" class="portrait-seg-btn" role="radio" aria-checked="false" data-roster-tier="gold" onclick="setRosterTierFilter('gold')" data-i18n="roster.tier_gold">Gold</button>
+        </div>
       </div>
       <div class="portrait-style-bar">
         <span class="portrait-style-label" data-i18n="roster.portraits">Portraits</span>
@@ -5827,6 +5884,8 @@ const RECOMMENDED_BEGINNER_KEYS = ['ryu', 'ken', 'giovanna', 'potemkin', 'may', 
 let rosterExpanded = false;
 let rosterSort = 'default'; // 'default' | 'set' | 'difficulty' | 'complexity'
 let rosterSortDir = 'asc';  // 'asc' | 'desc'
+let rosterTierFilter = 'all'; // 'all' | 'playable' | 'vetted' | 'gold'
+const READINESS_TIER_RANK = { unverified: 0, playable: 1, vetted: 2, gold: 3 };
 const SET_ORDER = [
   { key: 'sf', label: 'Street Fighter' },
   { key: 'gg', label: 'Guilty Gear Strive' },
@@ -5836,13 +5895,35 @@ const SET_ORDER = [
   { key: 'ff', label: 'Final Fight' },
   { key: 'sor', label: 'Streets of Rage' },
 ];
+function getFighterCertification(charKey){
+  if (typeof CERTIFICATION_MANIFEST !== 'undefined' && CERTIFICATION_MANIFEST && CERTIFICATION_MANIFEST.fighters) {
+    const entry = CERTIFICATION_MANIFEST.fighters[charKey];
+    if (entry) return entry;
+  }
+  return {
+    readinessTier: 'unverified',
+    balanceStatus: 'unscreened',
+    calibrationEpoch: null,
+    lastAuditedAt: null,
+    deferredClauses: [],
+    balance: null,
+  };
+}
 function isHideCustomEnabled(){
   return typeof UXSettings !== 'undefined' && typeof UXSettings.get === 'function' && !!UXSettings.get('hideCustomFighters');
 }
 function visibleRosterChars(){
-  const all = Object.values(CHARACTERS);
-  if (!isHideCustomEnabled()) return all;
-  return all.filter(c => !c.isCustom);
+  const hideCustom = isHideCustomEnabled();
+  const minRank = READINESS_TIER_RANK[rosterTierFilter] || 0;
+  return Object.values(CHARACTERS).filter(c => {
+    if (hideCustom && c.isCustom) return false;
+    if (minRank > 0) {
+      const cert = getFighterCertification(c.key);
+      const rank = READINESS_TIER_RANK[cert.readinessTier] || 0;
+      if (rank < minRank) return false;
+    }
+    return true;
+  });
 }
 function fighterMeta(c){
   if (typeof FighterPreview !== 'undefined' && typeof FighterPreview.computeFighterStats === 'function') {
@@ -5884,6 +5965,21 @@ function syncRosterControlsUI(){
         ? _t('roster.custom_hidden_n', { count: customCount }, `Custom Hidden (${customCount})`)
         : _t('roster.hide_custom', {}, 'Hide Custom');
     });
+    document.querySelectorAll('[data-roster-tier]').forEach(btn => {
+      const active = btn.getAttribute('data-roster-tier') === rosterTierFilter;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-checked', active ? 'true' : 'false');
+    });
+  }
+}
+function setRosterTierFilter(mode){
+  if (!['all', 'playable', 'vetted', 'gold'].includes(mode)) return;
+  rosterTierFilter = mode;
+  if (mode !== 'all') rosterExpanded = true;
+  syncRosterControlsUI();
+  if (typeof document !== 'undefined') {
+    if (document.getElementById('charCards')) renderCharSelect();
+    if (document.getElementById('aiCharCards')) renderAiCharSelect();
   }
 }
 function setRosterSort(mode){
@@ -5965,7 +6061,7 @@ function _tUi(k, p, fb){
 }
 function _tierLabel(tier){
   if (!tier) return '';
-  return _tUi(`tier.${String(tier).toLowerCase()}`, {}, tier);
+  return _tUi(`tier.${String(tier).toLowerCase().replace(/\s+/g, '_')}`, {}, tier);
 }
 function fighterCardSubtitle(c){
   const st = fighterMeta(c);
@@ -5989,6 +6085,23 @@ function fighterCardHTML(c, onclick, isRecommended, opts){
   const hasPhoto = !!(FIGHTER_PHOTOS[c.key] || (typeof FIGHTER_HEADSHOTS !== 'undefined' && FIGHTER_HEADSHOTS[c.key]));
   const sub = fighterCardSubtitle(c);
   const customCls = c.isCustom ? ' is-custom' : '';
+  const cert = getFighterCertification(c.key);
+  const certTier = cert && ['playable', 'vetted', 'gold'].includes(cert.readinessTier) ? cert.readinessTier : null;
+  const certDefaultLabel = certTier === 'gold' ? 'Gold' : (certTier === 'vetted' ? 'Vetted' : 'Playable');
+  const certDefaultTitle = certTier === 'gold'
+    ? 'Gold Certified — full rules, AI, localization, and Standee sign-off'
+    : (certTier === 'vetted'
+      ? 'Vetted — two-pass audit and high-sample Champion verification'
+      : 'Playable — 6-layer parity, portrait, and EN/CS verified');
+  const certBadgeHTML = certTier
+    ? `<div class="fighter-card-cert-badge tier-${certTier}" title="${esc(_tUi(`cert.tier_title.${certTier}`, {}, certDefaultTitle))}">${esc(_tUi(`cert.tier.${certTier}`, {}, certDefaultLabel))}</div>`
+    : '';
+  const customBadgeHTML = c.isCustom
+    ? `<div class="fighter-card-custom-badge" title="${esc(_tUi('roster.custom_fighter', {}, 'Custom Fighter'))}">${esc(_tUi('roster.custom_badge', {}, 'CUSTOM'))}</div>`
+    : '';
+  const topRightHTML = (customBadgeHTML || certBadgeHTML)
+    ? `<div class="fighter-card-top-right">${customBadgeHTML}${certBadgeHTML}</div>`
+    : '';
   const imgOpts = { card: true, loading: (opts && opts.lazy) ? 'lazy' : undefined, fetchPriority: (opts && opts.priority) || undefined };
   const blurb = typeof I18n !== 'undefined' ? I18n.charField(c.key, 'blurb', c.blurb || '') : (c.blurb || '');
   return `
@@ -5996,7 +6109,7 @@ function fighterCardHTML(c, onclick, isRecommended, opts){
       <div class="fighter-card-bg${hasPhoto ? '' : ' pictogram-bg'}">${fighterSilhouette(c.key, '', imgOpts)}</div>
       <div class="fighter-card-scrim"></div>
       ${isRecommended ? `<div class="fighter-card-rec-badge">${esc(_tUi('roster.recommended', {}, 'Recommended'))}</div>` : ''}
-      ${c.isCustom ? `<div class="fighter-card-custom-badge" title="${esc(_tUi('roster.custom_fighter', {}, 'Custom Fighter'))}">${esc(_tUi('roster.custom_badge', {}, 'CUSTOM'))}</div>` : ''}
+      ${topRightHTML}
       <div class="fighter-card-text">
         <h2 class="fighter-card-name" style="color:#f87171;">${esc(c.name)}</h2>
         ${sub ? `<div class="fighter-card-subtitle">${esc(sub)}</div>` : ''}
@@ -6044,13 +6157,25 @@ function renderOrderedRosterHTML(chars, clickFnName, recSet){
   });
   return `<div class="char-cards">${sorted.map((c, idx) => fighterCardHTML(c, `${clickFnName}('${c.key}')`, recSet.has(c.key), cardLoadOpts(idx))).join('')}</div>`;
 }
+function rosterEmptyStateHTML(){
+  return `<div class="roster-empty-state"><p>${esc(_tUi('roster.empty_filter', {}, 'No fighters match the current filter.'))}</p><button type="button" class="roster-toggle-btn" onclick="setRosterTierFilter('all')">${esc(_tUi('roster.reset_filter', {}, 'Show all tiers'))}</button></div>`;
+}
 function renderCharSelect(){
   const chars = visibleRosterChars();
   const byKey = {}; chars.forEach(c => { byKey[c.key] = c; });
   const recSet = new Set(RECOMMENDED_BEGINNER_KEYS);
   const container = document.getElementById('charCards');
+  if (chars.length === 0) {
+    container.innerHTML = rosterEmptyStateHTML();
+    return;
+  }
   if (rosterSort !== 'default') {
     container.innerHTML = renderOrderedRosterHTML(chars, 'selectCharacter', recSet);
+    return;
+  }
+  if (rosterTierFilter !== 'all') {
+    const ordered = [...chars].sort((a, b) => a.name.localeCompare(b.name));
+    container.innerHTML = `<div class="char-cards">${ordered.map((c, idx) => fighterCardHTML(c, `selectCharacter('${c.key}')`, recSet.has(c.key), cardLoadOpts(idx))).join('')}</div>`;
     return;
   }
   const recommended = RECOMMENDED_BEGINNER_KEYS.map(k => byKey[k]).filter(Boolean);
@@ -6078,8 +6203,17 @@ function renderAiCharSelect(){
   const byKey = {}; chars.forEach(c => { byKey[c.key] = c; });
   const recSet = new Set(RECOMMENDED_BEGINNER_KEYS);
   const container = document.getElementById('aiCharCards');
+  if (chars.length === 0) {
+    container.innerHTML = rosterEmptyStateHTML();
+    return;
+  }
   if (rosterSort !== 'default') {
     container.innerHTML = renderOrderedRosterHTML(chars, 'selectAiCharacter', recSet);
+    return;
+  }
+  if (rosterTierFilter !== 'all') {
+    const ordered = [...chars].sort((a, b) => a.name.localeCompare(b.name));
+    container.innerHTML = `<div class="char-cards">${ordered.map((c, idx) => fighterCardHTML(c, `selectAiCharacter('${c.key}')`, recSet.has(c.key), cardLoadOpts(idx))).join('')}</div>`;
     return;
   }
   // CPU-pick screen shows everything (no expand/collapse) — just put the same
