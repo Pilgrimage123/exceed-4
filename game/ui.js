@@ -96,7 +96,7 @@ const INTERACTION_MODES = new Set([
   'push_pull_choice', 'raiden_exceed_push_choice', 'range_discard_choice', 'retreat_after_boost_choice',
   'scorpion_exceed_pull_choice', 'self_move_choice', 'set_time_option_choice', 'set_time_option_force_select', 'special_move1', 'strike',
   'strike_result', 'strike_select', 'sustain_choice',
-  'sustain_choice_paid', 'teleport_space_choice', 'whirlwind_scouter_choice', 'wind_draft_choice', 'wind_enhanced_choice',
+  'sustain_choice_paid', 'teleport_space_choice', 'whirlwind_scouter_choice', 'wild_swing_validate_choice', 'wind_draft_choice', 'wind_enhanced_choice',
 ]);
 
 class GameController {
@@ -2566,6 +2566,14 @@ class GameController {
       this.sel = { ...this.sel, pushAmount: amt, pullAmount: pullAmt, promptText: `Push ${amt} or Pull ${pullAmt} (${card.name})?` };
       return render();
     }
+    if (choiceKind === 'optional_opp_move') {
+      const dir = (card.boost.choice && card.boost.choice.direction) || 'push';
+      const amt = (card.boost.choice && card.boost.choice.amount) || 1;
+      const label = dir === 'pull' ? 'Pull' : 'Push';
+      this.mode = 'push_pull_choice';
+      this.sel = { ...this.sel, optional: true, direction: dir, pushAmount: amt, pullAmount: amt, promptText: `${label} ${amt} (${card.name})?` };
+      return render();
+    }
     // Zato-1's Invite Hell boost: "Place Eddie in any space." — same up-front-choice
     // shape again, answered with a board space instead of a direction.
     if (choiceKind === 'eddie_space') {
@@ -4003,6 +4011,7 @@ class GameController {
           : req.type === 'self_move' ? 'self_move_choice'
           : req.type === 'zone_card_pick' ? 'zone_card_pick_choice'
           : req.type === 'nested_attack_select' ? 'nested_attack_select_choice'
+          : req.type === 'wild_swing_validate' ? 'wild_swing_validate_choice'
           : (() => { throw new Error('driveStrikeGen: unhandled yield type ' + req.type); })();
         render();
         return;
@@ -4259,6 +4268,7 @@ class GameController {
   resolveSelfMoveChoice(pos) { this.driveStrikeGen(this.pendingGen, pos == null ? null : Number(pos)); }
   resolveZoneCardPick(uid) { this.driveStrikeGen(this.pendingGen, uid ? [uid] : []); }
   resolveNestedAttackSelect(uid) { this.driveStrikeGen(this.pendingGen, uid || null); }
+  resolveWildSwingValidate(keep) { this.driveStrikeGen(this.pendingGen, keep !== false); }
   aiChooseSelfMoveSpace(req, aiP, oppP) {
     const spaces = Array.isArray(req.spaces) ? req.spaces : [];
     if (spaces.length === 0) return req.defaultSpace != null ? req.defaultSpace : aiP.pos;
@@ -5011,6 +5021,11 @@ class GameController {
                 card,
                 boostMods: this.engine.activeBoostMods(player),
               });
+        } else if (choiceKind === 'optional_opp_move') {
+          const dir = (card.boost.choice && card.boost.choice.direction) || 'push';
+          pushPullDirection = (bc && (bc.pushPullDirection === 'skip' || bc.pushPullDirection === 'push' || bc.pushPullDirection === 'pull'))
+            ? bc.pushPullDirection
+            : dir;
         } else if (choiceKind === 'direction') {
           moveDirection = (bc && (bc.moveDirection === 'advance' || bc.moveDirection === 'retreat'))
             ? bc.moveDirection

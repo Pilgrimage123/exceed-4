@@ -3455,6 +3455,9 @@ function resolveAIStrikeRequest(request, rng, randomness = 0, ctx = null) {
     inRange.sort((a, b) => ((b.pow || 0) - (a.pow || 0)) || ((b.spd || 0) - (a.spd || 0)));
     return inRange[0].uid;
   }
+  if (request.type === 'wild_swing_validate') {
+    return true;
+  }
   return null;
 }
 

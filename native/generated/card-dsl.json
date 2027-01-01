@@ -519,13 +519,20 @@
           "grd": 4,
           "text": "Hit: Push 1.\nAfter: Close 1 or 2.",
           "boostText": "[+] +1 SPD.\nHit: Push 1 or 2.",
-          "hooks": {},
+          "hooks": {
+            "afterSelfMove": {
+              "mode": "close_up_to",
+              "min": 1,
+              "max": 2
+            }
+          },
           "boost": {
             "force": 0,
             "continuous": true,
             "statMods": {
               "spd": 1
-            }
+            },
+            "onHitChoice": "push_1_or_2"
           },
           "beforeMove": null
         },
@@ -1013,7 +1020,7 @@
         },
         {
           "key": "noel_muzzle_filter",
-          "name": "Muzzle Filter",
+          "name": "Muzzle Flitter",
           "type": "special",
           "owner": "noel",
           "range": [
@@ -1203,7 +1210,12 @@
           "text": "Stun Immunity.\nBefore: If you were hit, +4 POW and you may draw 1-4.",
           "boostText": "Draw 2. Seal this and take another action.",
           "hooks": {
-            "stunImmune": true
+            "stunImmune": true,
+            "beforeInteractiveDraw": {
+              "min": 0,
+              "max": 4,
+              "ifWasHit": true
+            }
           },
           "boost": {
             "force": 0,
@@ -1515,7 +1527,11 @@
           "grd": 3,
           "text": "Before: Pull 2.\nHit: Pull 1 or 2.",
           "boostText": "[+] +2 POW.\nNow: Strike.",
-          "hooks": {},
+          "hooks": {
+            "hitChoice": {
+              "allowDecline": false
+            }
+          },
           "boost": {
             "force": 1,
             "continuous": true,
@@ -1782,7 +1798,11 @@
           "grd": 0,
           "text": "Hit: If you are at Range 5+, Advantage. Otherwise, Push or Pull 2.",
           "boostText": "[+] +1 SPD.\nHit: You may Push or Pull 1.",
-          "hooks": {},
+          "hooks": {
+            "hitChoice": {
+              "allowDecline": false
+            }
+          },
           "boost": {
             "force": 0,
             "continuous": true,
@@ -1943,7 +1963,12 @@
               6,
               7,
               8
-            ]
+            ],
+            "hitSelfMove": {
+              "mode": "retreat_up_to",
+              "min": 0,
+              "max": 8
+            }
           },
           "boost": {
             "force": 2,
@@ -2011,7 +2036,7 @@
     "bang": {
       "key": "bang",
       "name": "Bang Shishigami",
-      "exceedCost": 3,
+      "exceedCost": 4,
       "isStreetFighter": false,
       "specials": [
         {
@@ -2822,7 +2847,13 @@
           "grd": 0,
           "text": "Before, Range 1: Push 3.\nHit: Draw 2. Add a card from your hand to your Gauge.",
           "boostText": "[+] +4 GRD.\nNow: Retreat up to 2.",
-          "hooks": {},
+          "hooks": {
+            "hitZonePick": {
+              "zone": "hand",
+              "targetZone": "gauge",
+              "optional": false
+            }
+          },
           "boost": {
             "cancelable": true,
             "force": 0,
@@ -3651,6 +3682,11 @@
             "continuous": true,
             "statMods": {
               "spd": 1
+            },
+            "choice": {
+              "kind": "optional_opp_move",
+              "direction": "pull",
+              "amount": 1
             }
           },
           "beforeMove": {
@@ -6299,7 +6335,7 @@
       "specials": [
         {
           "key": "flipping_axe_kick",
-          "name": "Flipping Axe Kick",
+          "name": "Flipping Ax Kick",
           "type": "special",
           "owner": "chunli",
           "range": [
@@ -9908,7 +9944,12 @@
           "grd": 0,
           "text": "Hit: Advantage.\nAfter: You may Advance 3.",
           "boostText": "[+] Now: Retreat 2.\nBefore: If you are at the edge of the arena, Advance 3.",
-          "hooks": {},
+          "hooks": {
+            "afterSelfMove": {
+              "mode": "optional_advance",
+              "amount": 3
+            }
+          },
           "boost": {
             "cancelable": true,
             "force": 0,
@@ -10488,7 +10529,7 @@
         },
         {
           "key": "anji_kachofuugetsu_kai",
-          "name": "Kachofuugetsu Kai",
+          "name": "Kachoufuugetsu Kai",
           "type": "ultra",
           "owner": "anji",
           "gaugeCost": 2,
@@ -10862,7 +10903,13 @@
           "grd": 0,
           "text": "Before: Close 2.\nHit: Draw 2. Add a card from your hand to your Gauge.",
           "boostText": "[+] Now: Draw 2.\nHit: Push 1; if the opponent was Pushed fewer than 1 space, +2 POW.",
-          "hooks": {},
+          "hooks": {
+            "hitZonePick": {
+              "zone": "hand",
+              "targetZone": "gauge",
+              "optional": false
+            }
+          },
           "boost": {
             "force": 0,
             "continuous": true,
@@ -11269,9 +11316,23 @@
           "spd": 5,
           "arm": 0,
           "grd": 0,
-          "text": "Hit: Pull 2 without Pulling past yourself. You may Advance 2 and gain Advantage; otherwise, +2 POW.",
+          "text": "Hit: Pull 3 without Pulling past yourself. You may Advance 2 and gain Advantage; otherwise, +2 POW.",
           "boostText": "[+] +1 SPD.\nNow: You may add a card from your hand to Gauge.",
-          "hooks": {},
+          "hooks": {
+            "hitChoice": {
+              "allowDecline": false,
+              "options": [
+                {
+                  "key": "advance_advantage",
+                  "label": "Advance 2 & Advantage"
+                },
+                {
+                  "key": "pow_bonus",
+                  "label": "+2 POW"
+                }
+              ]
+            }
+          },
           "boost": {
             "cancelable": true,
             "force": 0,
@@ -11752,7 +11813,7 @@
           "arm": 0,
           "grd": 0,
           "text": "After: Advance or Retreat 1.",
-          "boostText": "Now: Draw 1.\nBefore: Close 1.",
+          "boostText": "[+] Now: Draw 1.\nBefore: Close 1.",
           "hooks": {
             "afterSelfMove": {
               "amount": 1
@@ -11761,9 +11822,9 @@
           "boost": {
             "cancelable": true,
             "force": 0,
-            "continuous": false,
+            "continuous": true,
             "nowDraw": 1,
-            "nowClose": 1
+            "grantsBeforeClose": 1
           },
           "beforeMove": null
         },
@@ -12280,7 +12341,7 @@
         },
         {
           "key": "jacko_servant_shout",
-          "name": "Servant Shout",
+          "name": "Servant Shoot",
           "type": "special",
           "owner": "jacko",
           "range": [
@@ -12320,7 +12381,12 @@
           "hooks": {},
           "boost": {
             "force": 0,
-            "continuous": true
+            "continuous": true,
+            "onHitZonePick": {
+              "zone": "hand",
+              "targetZone": "gauge",
+              "optional": false
+            }
           },
           "beforeMove": null
         },
@@ -12633,6 +12699,11 @@
             "continuous": true,
             "statMods": {
               "pow": 1
+            },
+            "choice": {
+              "kind": "optional_opp_move",
+              "direction": "push",
+              "amount": 1
             }
           },
           "beforeMove": null
@@ -12725,7 +12796,8 @@
             "continuous": false,
             "choice": {
               "kind": "direction",
-              "amount": 1
+              "amount": 1,
+              "thenHandToGauge": true
             }
           },
           "beforeMove": null

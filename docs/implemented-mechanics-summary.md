@@ -172,14 +172,14 @@ This document records all deferred card effects and engine mechanics implemented
 
 ---
 
-## 5. Preserved Audit §4 Items (Intentionally Unchanged)
+## 5. Vetted Audit §4 Resolutions (Applied 2027-01-01)
 
-Per `docs/cards-and-rules-external-audit.md §4`:
-- **Bang Shishigami** `exceedCost` remains `3`.
-- **Baiken — *Kabari*** Hit Pull remains `2`.
-- **Giovanna — *Sol Nascente*** remains `continuous: false, nowClose: 1`.
-- **GG Grasp** boost `statMods` remains flat `{ pow: 1 }`.
-- Minor card title spelling variants remain unchanged.
+Per `docs/cards-and-rules-external-audit.md §4` and `docs/adr/0029-tactical-choice-boundary-and-wild-swing-validation.md`:
+- **Bang Shishigami** `exceedCost` updated to `4`.
+- **Baiken — *Kabari*** Hit Pull updated to `3` (and either/or promoted to interactive `hitChoice`).
+- **Giovanna — *Sol Nascente*** updated to `continuous: true, cancelable: true, nowDraw: 1, grantsBeforeClose: 1`.
+- Minor card title spellings updated (keys unchanged): `Muzzle Flitter`, `Kachoufuugetsu Kai`, `Servant Shoot`, `Flipping Ax Kick`.
+- **GG Grasp** boost `statMods` intentionally remains flat `{ pow: 1 }` per ADR-0029 (alongside `+0~1`/`+0~2` max Range formalities).
 
 ---
 

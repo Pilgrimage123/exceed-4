@@ -2131,6 +2131,7 @@ export function getBoostEffectSummary(
         if (p === dummyOpp && Number(n) > 0) oppHandDiscard = true;
       },
       getTeleportSpaces() { return []; },
+      isAtEdge(p: any) { return !!(p && (p.pos === 0 || p.pos === ARENA_MAX_POS)); },
       chooseDefaultTeleportSpace() { return null; },
       getAdjacentEmptySpaces() { return []; },
       chooseDefaultAdjacentTeleportSpace() { return null; },

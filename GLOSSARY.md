@@ -189,7 +189,7 @@ Setting two matching copies of the same card together for `+1` Power, `+1` Speed
 _Avoid_: Double attack, pair strike
 
 **Wild Swing**:
-Setting the top card of the deck face-down sight unseen as a Strike; always legal and mandatory when hand is empty or a set attack is unaffordable/illegal.
+Setting the top card of the deck face-down sight unseen as a Strike; always legal and mandatory when hand is empty or a set attack is unaffordable/illegal. If the revealed card is an affordable Force Special or Ultra, the player may decline to pay its cost to invalidate it and Wild Swing again.
 _Avoid_: Blind attack, topdeck strike
 
 **Turn**:
@@ -307,3 +307,19 @@ _Avoid_: Threat band, danger zone, enemy range
 **Texel Calibration**:
 Empirical tuning of the **Modern Planner**'s scalar evaluation weights and win-probability scale against on-policy self-play outcomes using regularized logistic log-loss, preserving causal signs and a single evaluator backbone.
 _Avoid_: MLP tuning, weight hacking, neural eval
+
+**Fighter Readiness Tier**:
+One of the four monotonic certification levels (`Unverified`, `Playable`, `Vetted`, `Gold`) measuring a fighter's cross-layer rules, AI, localization, and presentation readiness.
+_Avoid_: cert level, quality grade, readiness rank
+
+**Balance Status**:
+An orthogonal **Balance Gauntlet** measurement state (`unscreened`, `screened`, `balanced`, `watchlist`, `stale`) tracking a fighter's empirical win-rate stability independently of its **Fighter Readiness Tier**.
+_Avoid_: WR badge, tier status, balance grade
+
+**Certification Manifest**:
+The checked-in machine-readable source of truth recording every fighter's **Fighter Readiness Tier**, **Balance Status**, evidence links, and **Calibration Epoch** stamp.
+_Avoid_: cert JSON, registry table, status file
+
+**Calibration Epoch**:
+A versioned identifier for the **Balance Gauntlet** pool and **Modern Planner** evaluator snapshot used to detect when recorded **Balance Status** results have become `stale`.
+_Avoid_: gauntlet version, AI era, benchmark run

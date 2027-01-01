@@ -14,7 +14,11 @@ import {
 import { buildCardPoolFromRawData } from '../src/ai/layer1/roster-adapter.ts';
 import { enumerateActorStrikeActions } from '../src/ai/layer2/strike-resolver.ts';
 import { resolveStrikeYield } from '../src/ai/layer2/yield-policy.ts';
-import { buildCanonicalBoostChoice, estimateQuickBoostValue } from '../src/ai/layer3/force-pruner.ts';
+import {
+  buildCanonicalBoostChoice,
+  enumerateCanonicalNeutralMacros,
+  estimateQuickBoostValue,
+} from '../src/ai/layer3/force-pruner.ts';
 import {
   evaluateNeutralState,
   getPositioningTextFlags,
@@ -1344,5 +1348,21 @@ test('Official SF deep audit: Modern Planner B1–B10 parity, ADR-0004 isolation
     const v1 = evaluateNeutralState(engSym, 'p1', CHARACTERS);
     const v2 = evaluateNeutralState(engSym, 'p2', CHARACTERS);
     assert.ok(Math.abs(v1 + v2) < 1e-12, `Antisymmetry violated: v1=${v1}, v2=${v2}`);
+
+    // Follow-up AI outlier fixes: cviper burning_dance+strike & vega scarlet_terror triggersStrike
+    const engCvBd = new Engine('cviper', 'ragna', { silent: true, seed: 34 });
+    engCvBd.P('p1').pos = 2;
+    engCvBd.P('p2').pos = 4;
+    engCvBd.P('p1').exceeded = true;
+    engCvBd.P('p1').hand = [
+      { ...findCard(CHARACTERS, 'cviper', 'burning_dance'), uid: 'cv_bd_1' },
+      { ...findCard(CHARACTERS, 'cviper', 'burning_kick'), uid: 'cv_bk_1' },
+    ];
+    const cvMacros = enumerateCanonicalNeutralMacros(engCvBd, 'p1', globals, { maxMacros: 40 });
+    const bdStrike = cvMacros.find((m) => m.actionId === 'boost:burning_dance+strike');
+    assert.ok(bdStrike && bdStrike.payload.followUpStrike === true, 'Exceeded C. Viper must enumerate boost:burning_dance+strike macro');
+
+    const stSummary = getBoostEffectSummary(findCard(CHARACTERS, 'vega', 'scarlet_terror'), 2);
+    assert.equal(stSummary.triggersStrike, true, 'Vega Scarlet Terror boost summary must report triggersStrike=true at edge probe');
   }
 });

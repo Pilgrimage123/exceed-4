@@ -64,14 +64,13 @@ test('Deferred mechanics - Card definitions exist and have required hooks', () =
 
     // Chun-Li
     assertOk(ALL_CARDS.kikoken.hooks.afterLoseAllArmor, 'kikoken has afterLoseAllArmor');
-    assertEq(typeof ALL_CARDS.kikoken.hooks.after, 'function', 'kikoken has after hook');
+    assertOk(ALL_CARDS.kikoken.hooks.afterSelfMove, 'kikoken has afterSelfMove hook');
     assertOk(ALL_CARDS.lightning_legs.critical.onHitReturnAttackToDeckTop, 'lightning_legs crit returns to deck top');
     assertOk(ALL_CARDS.lightning_legs.boost.onHitReturnAttackToDeckTopAndSelfToGauge, 'lightning_legs boost onHit returns');
     assertDeep(ALL_CARDS.hosenka.boost.choice, { kind: 'opp_hand_normals_discard', count: 3 }, 'hosenka boost choice');
 
     // Dan
-    assertOk(ALL_CARDS.gadouken.hooks.onHitReturnAttackToDeckTop, 'gadouken onHitReturnAttackToDeckTop');
-    assertDeep(ALL_CARDS.gadouken.hooks.hitZonePick, { zone: 'hand', targetZone: 'gauge' }, 'gadouken hitZonePick');
+    assertOk(ALL_CARDS.gadouken.hooks.onHitOptionalReturnToDeckTopAndHandToGauge, 'gadouken onHitOptionalReturnToDeckTopAndHandToGauge');
     assertDeep(ALL_CARDS.gadouken.boost.choice, { kind: 'hand_multi_discard', revealOppHand: true }, 'gadouken boost choice');
     assertOk(ALL_CARDS.gadouken.boost.triggersStrike, 'gadouken triggersStrike');
     assertDeep(ALL_CARDS.saikyo_haraigoshi.boost.choice, { kind: 'deck_peek_choice', mayStrikeOrGauge: true }, 'saikyo_haraigoshi boost choice');
@@ -143,7 +142,7 @@ test('Deferred mechanics - Card definitions exist and have required hooks', () =
   })()`, ctx);
 });
 
-test('Audit §4 Intentional Omissions preserved', () => {
+test('Audit §4 Vetted Resolutions applied (2027-01-01) and GG Grasp simplification preserved', () => {
   const ctx = loadGameSandbox();
   const res = vm.runInContext(`(() => {
     const ALL_CARDS = {};
@@ -155,19 +154,33 @@ test('Audit §4 Intentional Omissions preserved', () => {
     return {
       bangExceedCost: CHARACTERS.bang.exceedCost,
       kabariHitSrc: ALL_CARDS.baiken_kabari && ALL_CARDS.baiken_kabari.hooks && ALL_CARDS.baiken_kabari.hooks.hit ? ALL_CARDS.baiken_kabari.hooks.hit.toString() : '',
+      kabariHasHitChoice: !!(ALL_CARDS.baiken_kabari && ALL_CARDS.baiken_kabari.hooks && ALL_CARDS.baiken_kabari.hooks.hitChoice),
       solNascente: ALL_CARDS.gio_sol_nascente,
       ggGraspBoost: ggGrasp && ggGrasp.boost,
+      names: {
+        noel: ALL_CARDS.noel_muzzle_filter && ALL_CARDS.noel_muzzle_filter.name,
+        anji: ALL_CARDS.anji_kachofuugetsu_kai && ALL_CARDS.anji_kachofuugetsu_kai.name,
+        jacko: ALL_CARDS.jacko_servant_shout && ALL_CARDS.jacko_servant_shout.name,
+        chunli: ALL_CARDS.flipping_axe_kick && ALL_CARDS.flipping_axe_kick.name,
+      },
     };
   })()`, ctx) as any;
 
-  assert.equal(res.bangExceedCost, 3, 'Bang exceedCost must remain 3 per §4');
-  assert.match(res.kabariHitSrc, /pullTowardWithoutPassing\([^,]+,[^,]+,\s*2\)/, 'baiken_kabari hitPull must remain 2 per §4');
+  assert.equal(res.bangExceedCost, 4, 'Bang exceedCost updated to 4 per vetted §4');
+  assert.match(res.kabariHitSrc, /pullTowardWithoutPassing\([^,]+,[^,]+,\s*3\)/, 'baiken_kabari hitPull updated to 3 per vetted §4');
+  assert.equal(res.kabariHasHitChoice, true, 'baiken_kabari has interactive hitChoice');
   assert.ok(res.solNascente && res.solNascente.boost, 'gio_sol_nascente exists');
-  assert.equal(res.solNascente.boost.continuous, false, 'gio_sol_nascente continuous must remain false per §4');
-  assert.equal(res.solNascente.boost.nowClose, 1, 'gio_sol_nascente nowClose must remain 1 per §4');
+  assert.equal(res.solNascente.boost.continuous, true, 'gio_sol_nascente is continuous per vetted §4');
+  assert.equal(res.solNascente.boost.cancelable, true, 'gio_sol_nascente is cancelable per vetted §4');
+  assert.equal(res.solNascente.boost.nowDraw, 1, 'gio_sol_nascente has nowDraw 1');
+  assert.equal(res.solNascente.boost.grantsBeforeClose, 1, 'gio_sol_nascente has grantsBeforeClose 1');
+  assert.equal(res.names.noel, 'Muzzle Flitter');
+  assert.equal(res.names.anji, 'Kachoufuugetsu Kai');
+  assert.equal(res.names.jacko, 'Servant Shoot');
+  assert.equal(res.names.chunli, 'Flipping Ax Kick');
   assert.ok(res.ggGraspBoost, 'gg_grasp boost exists');
-  assert.equal(res.ggGraspBoost.statMods.pow, 1, 'gg_grasp boost statMods pow is 1 per §4');
-  assert.equal(Object.keys(res.ggGraspBoost.statMods).length, 1, 'gg_grasp boost statMods has only pow per §4');
+  assert.equal(res.ggGraspBoost.statMods.pow, 1, 'gg_grasp boost statMods pow remains 1 per ADR-0029');
+  assert.equal(Object.keys(res.ggGraspBoost.statMods).length, 1, 'gg_grasp boost statMods has only pow per ADR-0029');
 });
 
 test('Rules Engine - Hakumen lifeFloor preserves life at 1', () => {
@@ -797,5 +810,385 @@ test('Turn 3 fixes - Tager, Dan, Bang, Platinum, Taokaka, Nagoriyuki, Anji, Leo,
   assert.equal(res.bisonPsychoCritOk, true, 'mbison:psycho_crusher critical advances/retreats 3 and draws 1');
   assert.equal(res.danExceedFlagOk, true, 'CHARACTERS.dan enables endOfTurnDrawChoice');
   assert.equal(res.danDankukyakuOk, true, 'dan:dankukyaku boost places chosen hand card into Gauge');
+});
+
+test('Optional Wild Swing decline (wild_swing_validate) & Bucket A 14 tactical choices + gio_sol_nascente 72-pos parity', () => {
+  const ctx = loadGameSandbox();
+  const res = vm.runInContext(`(() => {
+    const mk = (charKey, cardKey, uid) => {
+      const ch = CHARACTERS[charKey];
+      const def = (ch.specials || []).find(c => c.key === cardKey)
+        || (ch.normals || NORMALS).find(c => c.key === cardKey)
+        || NORMALS.find(c => c.key === cardKey);
+      return { ...def, uid: uid || (cardKey + '_' + Math.random()) };
+    };
+    const mkBlank = (id, key, uid) => ({ ...NORMALS.find(c => c.key === key), uid });
+
+    // 1. wild_swing_validate: accept vs decline (firing drawIfInvalid)
+    const eWS = new Engine('leo', 'ryu', () => 0.5);
+    eWS.silent = true;
+    const leo = eWS.P('p1'), ryu = eWS.P('p2');
+    leo.pos = 1; ryu.pos = 6;
+    leo.gauge = [mkBlank('p1', 'block', 'lg1'), mkBlank('p1', 'block', 'lg2'), mkBlank('p1', 'block', 'lg3'), mkBlank('p1', 'block', 'lg4')];
+    const stahl = mk('leo', 'stahlwirbel', 'sw_u');
+    const freeN = mkBlank('p1', 'sweep', 'sw_n');
+    const extraDraw = mkBlank('p1', 'cross', 'sw_d');
+    leo.deck = [extraDraw, freeN, stahl]; // top = stahl (pop)
+    leo.hand = [mkBlank('p1', 'block', 'lh1')];
+    ryu.hand = [mkBlank('p2', 'block', 'rh1')];
+    const yieldedWS = [];
+    eWS.runStrikeAuto({
+      initiator: 'p1',
+      attackerSel: eWS.resolveStrikeCardSelection(leo, { type: 'wildswing' }),
+      defenderSel: eWS.resolveStrikeCardSelection(ryu, { type: 'hand', uid: 'rh1' }),
+      gaugePay: { p1: false, p2: false },
+    }, (req) => {
+      if (req.type === 'wild_swing_validate') {
+        yieldedWS.push({ key: req.cardKey, gCost: req.gaugeCost, draw: req.drawIfInvalid });
+        return false; // Decline Stahlwirbel -> re-swing Sweep
+      }
+      return true;
+    });
+    const wsDeclineOk = yieldedWS.length === 1 && yieldedWS[0].key === 'stahlwirbel' &&
+      leo.discard.some(c => c.uid === 'sw_u') &&
+      leo.gauge.length === 4; // Saved all 4 Gauge!
+
+    // 2. wild_swing_validate: accepting pays cost
+    const eWS2 = new Engine('ryu', 'ken', () => 0.5);
+    eWS2.silent = true;
+    const r1 = eWS2.P('p1'), k1 = eWS2.P('p2');
+    r1.pos = 2; k1.pos = 3;
+    r1.gauge = [mkBlank('p1', 'block', 'rg1'), mkBlank('p1', 'block', 'rg2'), mkBlank('p1', 'block', 'rg3'), mkBlank('p1', 'block', 'rg4')];
+    const metsu = mk('ryu', 'metsu_shoryuken', 'ms_u');
+    r1.deck = [mkBlank('p1', 'block', 'rd1'), metsu];
+    k1.hand = [mkBlank('p2', 'block', 'kh1')];
+    let sawKeepPrompt = false;
+    eWS2.runStrikeAuto({
+      initiator: 'p1',
+      attackerSel: eWS2.resolveStrikeCardSelection(r1, { type: 'wildswing' }),
+      defenderSel: eWS2.resolveStrikeCardSelection(k1, { type: 'hand', uid: 'kh1' }),
+      gaugePay: { p1: false, p2: false },
+    }, (req) => {
+      if (req.type === 'wild_swing_validate') { sawKeepPrompt = true; return true; }
+      return null;
+    });
+    const wsAcceptOk = sawKeepPrompt && (r1.gauge.some(c => c.uid === 'ms_u') || r1.discard.some(c => c.uid === 'ms_u')) && r1.gauge.length <= 1;
+
+    // 3. baiken_kabari: Pull 3 + both hitChoice branches
+    const runKabari = (branch) => {
+      const e = new Engine('baiken', 'ryu', () => 0.5);
+      e.silent = true;
+      const p1 = e.P('p1'), p2 = e.P('p2');
+      p1.pos = 1; p2.pos = 5; // dist 4
+      const kab = mk('baiken', 'baiken_kabari', 'kab1');
+      p1.hand = [kab];
+      p2.hand = [mkBlank('p2', 'block', 'rb1')];
+      let sawChoice = false;
+      const out = e.runStrikeAuto({
+        initiator: 'p1',
+        attackerSel: e.resolveStrikeCardSelection(p1, { type: 'hand', uid: 'kab1' }),
+        defenderSel: e.resolveStrikeCardSelection(p2, { type: 'hand', uid: 'rb1' }),
+        gaugePay: { p1: false, p2: false },
+      }, (req) => {
+        if (req.type === 'named_choice_effect' && req.options.some(o => o.key === 'advance_advantage')) {
+          sawChoice = true;
+          return branch;
+        }
+        return null;
+      });
+      return { sawChoice, p1Pos: p1.pos, p2Pos: p2.pos, p2Life: p2.life, nextActive: out && out.nextActive };
+    };
+    const kabAdv = runKabari('advance_advantage');
+    const kabPow = runKabari('pow_bonus');
+    // At dist 4: Pull 3 -> p2 moves 5->2; advance_advantage advances p1 1->4 and keeps turn (nextActive p1); pow_bonus deals 3+2-2(Block ARM)=3 dmg -> 27 life.
+    const kabariOk = kabAdv.sawChoice && kabPow.sawChoice && kabAdv.p2Pos === 2 && kabAdv.p1Pos === 4 && kabAdv.nextActive === 'p1' && kabPow.p2Life === 27;
+
+    // 4. noel_valkyrie_veil: Before interactive draw 0..4 (decline draws 0, draw_2 draws 2)
+    const runValk = (pickKey) => {
+      const e = new Engine('noel', 'ryu', () => 0.5);
+      e.silent = true;
+      const p1 = e.P('p1'), p2 = e.P('p2');
+      p1.pos = 2; p2.pos = 3;
+      const vv = mk('noel', 'noel_valkyrie_veil', 'vv1');
+      const rFast = mkBlank('p2', 'cross', 'rc1'); // spd 6 > vv spd
+      p1.hand = [vv];
+      p1.gauge = [mkBlank('p1', 'block', 'ng1'), mkBlank('p1', 'block', 'ng2'), mkBlank('p1', 'block', 'ng3')];
+      p1.deck = [mkBlank('p1','block','nd1'), mkBlank('p1','block','nd2'), mkBlank('p1','block','nd3'), mkBlank('p1','block','nd4'), mkBlank('p1','block','nd5')];
+      p2.hand = [rFast];
+      let sawDraw = false;
+      e.runStrikeAuto({
+        initiator: 'p2',
+        attackerSel: e.resolveStrikeCardSelection(p2, { type: 'hand', uid: 'rc1' }),
+        defenderSel: e.resolveStrikeCardSelection(p1, { type: 'hand', uid: 'vv1' }),
+        gaugePay: { p1: false, p2: false },
+      }, (req) => {
+        if (req.type === 'named_choice_effect' && req.options.some(o => o.key === 'draw_4')) {
+          sawDraw = true;
+          return pickKey;
+        }
+        return null;
+      });
+      return { sawDraw, handLen: p1.hand.length };
+    };
+    const vv0 = runValk(null);
+    const vv2 = runValk('draw_2');
+    const noelValkOk = vv0.sawDraw && vv0.handLen === 0 && vv2.handLen === 2;
+
+    // 5. nu_sickle_storm: push_2 vs pull_2 at range < 5
+    const runSickle = (pickKey) => {
+      const e = new Engine('nu13', 'ryu', () => 0.5);
+      e.silent = true;
+      const p1 = e.P('p1'), p2 = e.P('p2');
+      p1.pos = 3; p2.pos = 6; // dist 3 (<5)
+      const ss = mk('nu13', 'nu_sickle_storm', 'ss1');
+      p1.hand = [ss];
+      p2.hand = [mkBlank('p2', 'block', 'rb1')];
+      let saw = false;
+      e.runStrikeAuto({
+        initiator: 'p1',
+        attackerSel: e.resolveStrikeCardSelection(p1, { type: 'hand', uid: 'ss1' }),
+        defenderSel: e.resolveStrikeCardSelection(p2, { type: 'hand', uid: 'rb1' }),
+        gaugePay: { p1: false, p2: false },
+      }, (req) => {
+        if (req.type === 'named_choice_effect' && req.options.some(o => o.key === 'push_2')) { saw = true; return pickKey; }
+        return null;
+      });
+      return { saw, p2Pos: p2.pos };
+    };
+    const ssPush = runSickle('push_2'), ssPull = runSickle('pull_2');
+    const sickleOk = ssPush.saw && ssPush.p2Pos === 8 && ssPull.p2Pos === 4;
+
+    // 6. nu_legacy_edge: hitSelfMove retreat_up_to 0..8
+    const eLeg = new Engine('nu13', 'ryu', () => 0.5);
+    eLeg.silent = true;
+    const lp1 = eLeg.P('p1'), lp2 = eLeg.P('p2');
+    lp1.pos = 4; lp2.pos = 8; // dist 4 (nu_legacy_edge range is [4, 8])
+    const leg = mk('nu13', 'nu_legacy_edge', 'leg1');
+    lp1.hand = [leg];
+    lp1.gauge = [mkBlank('p1', 'block', 'lg1'), mkBlank('p1', 'block', 'lg2'), mkBlank('p1', 'block', 'lg3')];
+    lp2.hand = [mkBlank('p2', 'block', 'rb1')];
+    let sawLegMove = false;
+    eLeg.runStrikeAuto({
+      initiator: 'p1',
+      attackerSel: eLeg.resolveStrikeCardSelection(lp1, { type: 'hand', uid: 'leg1' }),
+      defenderSel: eLeg.resolveStrikeCardSelection(lp2, { type: 'hand', uid: 'rb1' }),
+      gaugePay: { p1: false, p2: false },
+    }, (req) => {
+      if (req.type === 'self_move' && req.timing === 'hit' && req.mode === 'retreat') {
+        sawLegMove = true;
+        return 2; // Retreat only 2 spaces (4 -> 2), not all the way to 0
+      }
+      return null;
+    });
+    const legacyOk = sawLegMove && lp1.pos === 2;
+
+    // 7. tager_atomic_collider: Pull 1 vs Pull 2
+    const eTag = new Engine('tager', 'ryu', () => 0.5);
+    eTag.silent = true;
+    const tp1 = eTag.P('p1'), tp2 = eTag.P('p2');
+    tp1.pos = 1; tp2.pos = 5; // dist 4 -> Before Pull 2 -> dist 2 (pos 3) -> Hit Pull 1 -> dist 1 (pos 2)
+    const ac = mk('tager', 'tager_atomic_collider', 'ac1');
+    tp1.hand = [ac];
+    tp2.hand = [mkBlank('p2', 'block', 'rb1')];
+    let sawPullChoice = false;
+    eTag.runStrikeAuto({
+      initiator: 'p1',
+      attackerSel: eTag.resolveStrikeCardSelection(tp1, { type: 'hand', uid: 'ac1' }),
+      defenderSel: eTag.resolveStrikeCardSelection(tp2, { type: 'hand', uid: 'rb1' }),
+      gaugePay: { p1: false, p2: false },
+    }, (req) => {
+      if (req.type === 'named_choice_effect' && req.options.some(o => o.key === 'pull_1')) {
+        sawPullChoice = true;
+        return 'pull_1';
+      }
+      return null;
+    });
+    const tagerAcOk = sawPullChoice && tp2.pos === 2;
+
+    // 8. ragna_dead_spike: After Close 1 or 2 + Boost Hit Push 1 or 2
+    const eRag = new Engine('ragna', 'ryu', () => 0.5);
+    eRag.silent = true;
+    const rg1 = eRag.P('p1'), rg2 = eRag.P('p2');
+    rg1.pos = 1; rg2.pos = 5;
+    const ds = mk('ragna', 'ragna_dead_spike', 'ds1');
+    const dsB = mk('ragna', 'ragna_dead_spike', 'dsb');
+    rg1.boostsInPlay = [{ card: dsB, ownerId: 'p1' }];
+    rg1.hand = [ds];
+    rg2.hand = [mkBlank('p2', 'block', 'rb1')];
+    let sawPush12 = false, sawClose12 = false;
+    eRag.runStrikeAuto({
+      initiator: 'p1',
+      attackerSel: eRag.resolveStrikeCardSelection(rg1, { type: 'hand', uid: 'ds1' }),
+      defenderSel: eRag.resolveStrikeCardSelection(rg2, { type: 'hand', uid: 'rb1' }),
+      gaugePay: { p1: false, p2: false },
+    }, (req) => {
+      if (req.type === 'named_choice_effect' && req.options.some(o => o.key === 'push_1')) { sawPush12 = true; return 'push_1'; }
+      if (req.type === 'self_move' && req.timing === 'after' && req.mode === 'close') { sawClose12 = true; return 2; }
+      return null;
+    });
+    const ragnaDsOk = sawPush12 && sawClose12 && rg1.pos === 2;
+
+    // 9. chipp_gamma_blade & nu13 Exceed optional Advance 3
+    const eCh = new Engine('chipp', 'ryu', () => 0.5);
+    eCh.silent = true;
+    const cp1 = eCh.P('p1'), cp2 = eCh.P('p2');
+    cp1.pos = 2; cp2.pos = 5;
+    cp1.hand = [mk('chipp', 'chipp_gamma_blade', 'gb1')];
+    cp2.hand = [mkBlank('p2', 'block', 'rb1')];
+    let sawChippAdv = false;
+    eCh.runStrikeAuto({
+      initiator: 'p1',
+      attackerSel: eCh.resolveStrikeCardSelection(cp1, { type: 'hand', uid: 'gb1' }),
+      defenderSel: eCh.resolveStrikeCardSelection(cp2, { type: 'hand', uid: 'rb1' }),
+      gaugePay: { p1: false, p2: false },
+    }, (req) => {
+      if (req.type === 'named_choice_effect' && req.options.some(o => o.key === 'advance')) { sawChippAdv = true; return null; }
+      return null;
+    });
+    const chippOk = sawChippAdv && cp1.pos === 2;
+
+    const eNu = new Engine('nu13', 'ryu', () => 0.5);
+    eNu.silent = true;
+    const np1 = eNu.P('p1'), np2 = eNu.P('p2');
+    np1.exceeded = true; np1.pos = 2; np2.pos = 4;
+    np1.hand = [mkBlank('p1', 'sweep', 'ns1')];
+    np2.hand = [mkBlank('p2', 'block', 'rb1')];
+    let sawNuAdv = false;
+    eNu.runStrikeAuto({
+      initiator: 'p1',
+      attackerSel: eNu.resolveStrikeCardSelection(np1, { type: 'hand', uid: 'ns1' }),
+      defenderSel: eNu.resolveStrikeCardSelection(np2, { type: 'hand', uid: 'rb1' }),
+      gaugePay: { p1: false, p2: false },
+    }, (req) => {
+      if (req.type === 'named_choice_effect' && req.options.some(o => o.key === 'advance_3')) { sawNuAdv = true; return null; }
+      return null;
+    });
+    const nuExceedOk = sawNuAdv && np1.pos === 2;
+
+    // 10. hand-to-Gauge picks: grave_reaper, ram_erarlumo, jacko_throw_servant, zato_oppose
+    const checkHitZone = (charKey, cardKey) => {
+      const e = new Engine(charKey, 'ryu', () => 0.5);
+      e.silent = true;
+      const p1 = e.P('p1'), p2 = e.P('p2');
+      p1.pos = 2; p2.pos = 3;
+      const c = mk(charKey, cardKey, 'hc1');
+      p1.hand = [c, mkBlank('p1', 'focus', 'pick_me')];
+      p1.deck = [mkBlank('p1', 'block', 'd1'), mkBlank('p1', 'block', 'd2')];
+      p2.hand = [mkBlank('p2', 'block', 'rb1')];
+      let sawPick = false;
+      e.runStrikeAuto({
+        initiator: 'p1',
+        attackerSel: e.resolveStrikeCardSelection(p1, { type: 'hand', uid: 'hc1' }),
+        defenderSel: e.resolveStrikeCardSelection(p2, { type: 'hand', uid: 'rb1' }),
+        gaugePay: { p1: false, p2: false },
+      }, (req) => {
+        if (req.type === 'zone_card_pick') { sawPick = true; return ['pick_me']; }
+        return null;
+      });
+      return sawPick && p1.gauge.some(x => x.uid === 'pick_me');
+    };
+    const graveOk = checkHitZone('testament', 'grave_reaper');
+    const ramOk = checkHitZone('ramlethal', 'ram_erarlumo');
+
+    const eJo = new Engine('jacko', 'ryu', () => 0.5);
+    eJo.silent = true;
+    const jp1 = eJo.P('p1'), jp2 = eJo.P('p2');
+    jp1.pos = 2; jp2.pos = 3;
+    jp1.boostsInPlay = [{ card: mk('jacko', 'jacko_throw_servant', 'jts_b'), ownerId: 'p1' }];
+    jp1.hand = [mkBlank('p1', 'cross', 'jc1'), mkBlank('p1', 'focus', 'j_pick')];
+    jp1.deck = [mkBlank('p1', 'block', 'jd1')];
+    jp2.hand = [mkBlank('p2', 'block', 'rb1')];
+    let sawJackoPick = false;
+    eJo.runStrikeAuto({
+      initiator: 'p1',
+      attackerSel: eJo.resolveStrikeCardSelection(jp1, { type: 'hand', uid: 'jc1' }),
+      defenderSel: eJo.resolveStrikeCardSelection(jp2, { type: 'hand', uid: 'rb1' }),
+      gaugePay: { p1: false, p2: false },
+    }, (req) => {
+      if (req.type === 'zone_card_pick') { sawJackoPick = true; return ['j_pick']; }
+      return null;
+    });
+    const jackoOk = sawJackoPick && jp1.gauge.some(x => x.uid === 'j_pick');
+
+    const eZo = new Engine('zato1', 'ryu', () => 0.5);
+    eZo.silent = true;
+    const zp1 = eZo.P('p1'), zp2 = eZo.P('p2');
+    zp1.pos = 2; zp2.pos = 5;
+    const zOppCard = mk('zato1', 'zato_oppose', 'zo1');
+    const zGaugePick = mkBlank('p1', 'focus', 'z_pick');
+    zp1.hand = [zOppCard, zGaugePick];
+    eZo.playBoost(zp1, zp2, 'zo1', [], { direction: 'advance', handToGaugeUid: 'z_pick' });
+    const zatoOpposeOk = zp1.gauge.some(x => x.uid === 'z_pick') && zp1.pos === 3;
+
+    // 11. optional_opp_move: millia swing_braid & zato_pierce + zangief deferExceedPull
+    const eSb = new Engine('millia', 'ryu', () => 0.5);
+    eSb.silent = true;
+    const mp1 = eSb.P('p1'), mp2 = eSb.P('p2');
+    mp1.pos = 2; mp2.pos = 5;
+    const sbCard = mk('millia', 'swing_braid', 'sb1');
+    mp1.hand = [sbCard];
+    eSb.playBoost(mp1, mp2, 'sb1', [], { pushPullDirection: 'skip' });
+    const sbSkipOk = mp2.pos === 5;
+    mp2.pos = 5;
+    mp1.hand = [mk('millia', 'swing_braid', 'sb2')];
+    eSb.playBoost(mp1, mp2, 'sb2', [], { pushPullDirection: 'pull' });
+    const sbPullOk = mp2.pos === 4;
+
+    const eZp = new Engine('zato1', 'ryu', () => 0.5);
+    eZp.silent = true;
+    const pp1 = eZp.P('p1'), pp2 = eZp.P('p2');
+    pp1.pos = 2; pp2.pos = 3;
+    pp1.hand = [mk('zato1', 'zato_pierce', 'zp1')];
+    eZp.playBoost(pp1, pp2, 'zp1', [], { pushPullDirection: 'skip' });
+    const zpSkipOk = pp2.pos === 3;
+    pp1.hand = [mk('zato1', 'zato_pierce', 'zp2')];
+    eZp.playBoost(pp1, pp2, 'zp2', [], { pushPullDirection: 'push' });
+    const zpPushOk = pp2.pos === 4;
+
+    const eZan = new Engine('zangief', 'ryu', () => 0.5);
+    eZan.silent = true;
+    const znRes = CHARACTERS.zangief.onExceed(eZan, eZan.P('p1'), eZan.P('p2'), { deferExceedPull: true });
+    const zangiefOk = znRes && znRes.mayExceedPull === 2;
+
+    // 12. 72-position Engine vs Preview reachability parity for gio_sol_nascente boost in play
+    let gioMismatches = 0;
+    const gioBoostCard = mk('giovanna', 'gio_sol_nascente', 'gsn_b');
+    const gioStrikeCard = mk('giovanna', 'gg_grasp', 'gio_g'); // Range [1,1] -> with grantsBeforeClose:1 reaches dist 2
+    for (let p1Pos = 0; p1Pos <= 8; p1Pos++) {
+      for (let p2Pos = 0; p2Pos <= 8; p2Pos++) {
+        if (p1Pos === p2Pos) continue;
+        const eg = new Engine('giovanna', 'ryu', () => 0.5);
+        eg.silent = true;
+        const gp1 = eg.P('p1'), gp2 = eg.P('p2');
+        gp1.pos = p1Pos; gp2.pos = p2Pos;
+        gp1.boostsInPlay = [{ card: gioBoostCard, ownerId: 'p1' }];
+        gp1.hand = [{ ...gioStrikeCard }];
+        gp2.hand = [mkBlank('p2', 'block', 'rb1')];
+        const info = eg.getInformationSet('p1');
+        const prev = SimulateStrikePreview.run(info, gp1.hand[0], { oppCard: gp2.hand[0], isInitiator: true });
+        const prevHits = !!(prev && prev.willWhiff === false);
+        const startLife = gp2.life;
+        eg.runStrikeAuto({
+          initiator: 'p1',
+          attackerSel: eg.resolveStrikeCardSelection(gp1, { type: 'hand', uid: 'gio_g' }),
+          defenderSel: eg.resolveStrikeCardSelection(gp2, { type: 'hand', uid: 'rb1' }),
+          gaugePay: { p1: false, p2: false },
+        }, () => null);
+        const engHits = gp2.life < startLife;
+        if (prevHits !== engHits) gioMismatches++;
+      }
+    }
+
+    return {
+      wsDeclineOk, wsAcceptOk, kabariOk, noelValkOk, sickleOk, legacyOk,
+      tagerAcOk, ragnaDsOk, chippOk, nuExceedOk, graveOk, ramOk, jackoOk,
+      zatoOpposeOk, sbSkipOk, sbPullOk, zpSkipOk, zpPushOk, zangiefOk, gioMismatches,
+    };
+  })()`, ctx) as any;
+
+  for (const [k, v] of Object.entries(res)) {
+    if (k === 'gioMismatches') assert.equal(v, 0, 'gio_sol_nascente 72-position Preview vs Engine parity');
+    else assert.equal(v, true, `Expected ${k} to be true`);
+  }
 });
 

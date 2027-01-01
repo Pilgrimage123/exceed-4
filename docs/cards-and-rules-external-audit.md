@@ -103,16 +103,16 @@
 
 ---
 
-## 4. Source-Conflict Items Requiring User Vetting / Physical Card Check
+## 4. Source-Conflict Items (Vetted & Resolved 2027-01-01)
 
-Do **NOT** change these without explicit user confirmation (ideally checking physical card scans):
+All four §4 items below were explicitly vetted and approved on 2027-01-01:
 
-| Item | Local `cards.js` | `EXdata` Sheet | Fandom Wiki / Other Authoritative Sources |
+| Item | Resolution Applied | `EXdata` Sheet | Fandom Wiki / Other Authoritative Sources |
 | :--- | :--- | :--- | :--- |
-| **Bang Shishigami `exceedCost`** (`L5252`) | `3G` | `[3]` (`3G`) | **`r/eXceed` official preview + Fandom Wiki:** **`4G`** (`Exceed [4]`). |
-| **Baiken — *Kabari* Hit Pull** (`L3110`) | `Pull 2 without Pulling past yourself` | `Pull 2 without Pulling past yourself` | **Fandom Wiki + *Excess Exceed* Baiken guide (`doc_baiken.txt:239`):** **`Pull 3`** (explicitly used in guide's Range 4 math). |
-| **Giovanna — *Sol Nascente* (*Step Dash*)** (`L3431–3433`) | `boostText`: `Now: Draw 1.\nBefore: Close 1.`; code has `continuous: false, nowClose: 1` (closes on Boost play, not `Before:`) | `Now: Draw 1.\nBefore: Close 1.` (no `[+]`) | **Fandom Wiki:** `Cancel 1 Continuous` with `NOW: Draw 1. BEFORE: Close 1.` (Needs physical scan/sheet color check to verify whether `continuous: true` vs lingering instant trigger; current `nowClose: 1` triggers at wrong timing either way.) |
-| **Card Title Spelling Minor Variants** | `Muzzle Filter` (*Noel*), `Kachofuugetsu Kai` (*Anji*), `Servant Shout` (*Jack-O*), `Flipping Axe Kick` (*Chun-Li*) | Matches `cards.js` verbatim | **Wiki / BlazBlue / GGST / FAQ:** `Muzzle Flitter`, `Kachoufuugetsu Kai`, `Servant Shoot`, `Flipping Ax Kick`. |
+| **Bang Shishigami `exceedCost`** | **`4G`** (`exceedCost: 4`) | `[3]` (`3G`) | **`r/eXceed` official preview + Fandom Wiki:** **`4G`** (`Exceed [4]`). |
+| **Baiken — *Kabari* Hit Pull** | **`Pull 3`** | `Pull 2 without Pulling past yourself` | **Fandom Wiki + *Excess Exceed* Baiken guide (`doc_baiken.txt:239`):** **`Pull 3`** (explicitly used in guide's Range 4 math). |
+| **Giovanna — *Sol Nascente* (*Step Dash*)** | **`continuous: true, cancelable: true, nowDraw: 1, grantsBeforeClose: 1`** (`[+] Now: Draw 1.\nBefore: Close 1.`) | `Now: Draw 1.\nBefore: Close 1.` (no `[+]`) | **Fandom Wiki:** `Cancel 1 Continuous` with `NOW: Draw 1. BEFORE: Close 1.` |
+| **Card Title Spelling Minor Variants** | Display `name` updated (keys preserved): `Muzzle Flitter`, `Kachoufuugetsu Kai`, `Servant Shoot`, `Flipping Ax Kick` | Matches prior spelling | **Wiki / BlazBlue / GGST / FAQ:** `Muzzle Flitter`, `Kachoufuugetsu Kai`, `Servant Shoot`, `Flipping Ax Kick`. |
 
 ---
 

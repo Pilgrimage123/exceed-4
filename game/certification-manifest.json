@@ -1,0 +1,1157 @@
+{
+  "schemaVersion": 1,
+  "currentCalibrationEpoch": "gauntlet14-v1",
+  "tiers": [
+    "unverified",
+    "playable",
+    "vetted",
+    "gold"
+  ],
+  "balanceStatuses": [
+    "unscreened",
+    "screened",
+    "balanced",
+    "watchlist",
+    "stale"
+  ],
+  "fighters": {
+    "ragna": {
+      "readinessTier": "vetted",
+      "balanceStatus": "stale",
+      "calibrationEpoch": "gauntlet14-v1",
+      "kitHash": "9906f1e1cb3d54d2a2a7eb0722d565fea1aecb1e875b4397772ff5b4c427bd28",
+      "lastAuditedAt": "2026-12-31",
+      "deferredClauses": [],
+      "balance": {
+        "sampleSize": 78,
+        "rollouts": 64,
+        "winRate": 0.41,
+        "avgLifeDiff": -0.97,
+        "illegalFallbacks": 0,
+        "draws": 0,
+        "note": "Stage 2 32-46-0 (in-band); Dead Spike Close 1-2 / Boost Push 1-2 promoted to interactive — awaiting re-run"
+      },
+      "evidence": [
+        "docs/gauntlet14-recalibration-status.md",
+        "docs/fighter-audit-experience-and-methodology.md"
+      ]
+    },
+    "jin": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "noel": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "taokaka": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "tager": {
+      "readinessTier": "vetted",
+      "balanceStatus": "stale",
+      "calibrationEpoch": "gauntlet14-v1",
+      "kitHash": "4d61cec41a60522fb96a6e935b691d7f4a67b5ebe0946cddc7e9bee29778a3b8",
+      "lastAuditedAt": "2026-12-31",
+      "deferredClauses": [],
+      "balance": {
+        "sampleSize": 78,
+        "rollouts": 64,
+        "winRate": 0.321,
+        "avgLifeDiff": -4.47,
+        "illegalFallbacks": 0,
+        "draws": 0,
+        "note": "Stage 2 25-53-0; post-Stage-2 AI fix reached 50.0% (13-13) in 26-gm paired re-test — awaiting full Stage 2 re-run"
+      },
+      "evidence": [
+        "docs/gauntlet14-recalibration-status.md",
+        "docs/fighter-audit-experience-and-methodology.md"
+      ]
+    },
+    "nu13": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "bang": {
+      "readinessTier": "vetted",
+      "balanceStatus": "stale",
+      "calibrationEpoch": "gauntlet14-v1",
+      "kitHash": "0df1a934530be7d31b2997563ce8464a747d3ab597650f59997c7f886e151cdb",
+      "lastAuditedAt": "2026-12-31",
+      "deferredClauses": [],
+      "balance": {
+        "sampleSize": 78,
+        "rollouts": 64,
+        "winRate": 0.654,
+        "avgLifeDiff": 2.76,
+        "illegalFallbacks": 0,
+        "draws": 0,
+        "note": "Stage 2 51-27-0 — high outlier; exceedCost updated 3->4 per vetted §4 — awaiting re-run"
+      },
+      "evidence": [
+        "docs/gauntlet14-recalibration-status.md",
+        "docs/fighter-audit-experience-and-methodology.md"
+      ]
+    },
+    "hakumen": {
+      "readinessTier": "vetted",
+      "balanceStatus": "watchlist",
+      "calibrationEpoch": "gauntlet14-v1",
+      "kitHash": "4913801406460f35e6c16b5f9681e686967b64410dbc5c56046c663f72d57cfc",
+      "lastAuditedAt": "2026-12-31",
+      "deferredClauses": [],
+      "balance": {
+        "sampleSize": 78,
+        "rollouts": 64,
+        "winRate": 0.603,
+        "avgLifeDiff": 4.1,
+        "illegalFallbacks": 0,
+        "draws": 0,
+        "note": "Stage 2 47-31-0 — borderline (+0.2g above 60%)"
+      },
+      "evidence": [
+        "docs/gauntlet14-recalibration-status.md",
+        "docs/fighter-audit-experience-and-methodology.md"
+      ]
+    },
+    "platinum": {
+      "readinessTier": "vetted",
+      "balanceStatus": "stale",
+      "calibrationEpoch": "gauntlet14-v1",
+      "kitHash": "30cf6cac9f3a0f358238ff40e29adf542a8bf7fcf5583b543dc710dcf5712883",
+      "lastAuditedAt": "2026-12-31",
+      "deferredClauses": [],
+      "balance": {
+        "sampleSize": 78,
+        "rollouts": 64,
+        "winRate": 0.321,
+        "avgLifeDiff": -3.59,
+        "illegalFallbacks": 0,
+        "draws": 0,
+        "note": "Stage 2 25-53-0; post-Stage-2 outlier fix probe 2-0 vs faust — awaiting full Stage 2 re-run"
+      },
+      "evidence": [
+        "docs/gauntlet14-recalibration-status.md",
+        "docs/fighter-audit-experience-and-methodology.md"
+      ]
+    },
+    "testament": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "potemkin": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "leo": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "millia": {
+      "readinessTier": "vetted",
+      "balanceStatus": "stale",
+      "calibrationEpoch": "gauntlet14-v1",
+      "kitHash": "b440424804bdd4068760a17b50b9cc79b7d51f4bb83dfbce99411b8da2017b02",
+      "lastAuditedAt": "2026-12-31",
+      "deferredClauses": [],
+      "balance": {
+        "sampleSize": 78,
+        "rollouts": 64,
+        "winRate": 0.474,
+        "avgLifeDiff": -1.04,
+        "illegalFallbacks": 0,
+        "draws": 0,
+        "note": "Stage 2 37-41-0 (in-band); Swing Braid optional Pull 1 promoted to interactive — awaiting re-run"
+      },
+      "evidence": [
+        "docs/gauntlet14-recalibration-status.md",
+        "docs/fighter-audit-experience-and-methodology.md"
+      ]
+    },
+    "ryu": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "ken": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "cammy": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "zangief": {
+      "readinessTier": "vetted",
+      "balanceStatus": "balanced",
+      "calibrationEpoch": "gauntlet14-v1",
+      "kitHash": "97c32853355065e23b45082098dbd539caffb1d5f7f211aee8cf3607ae6cbed2",
+      "lastAuditedAt": "2026-12-31",
+      "deferredClauses": [],
+      "balance": {
+        "sampleSize": 78,
+        "rollouts": 64,
+        "winRate": 0.59,
+        "avgLifeDiff": 2.99,
+        "illegalFallbacks": 0,
+        "draws": 0,
+        "note": "Stage 2 46-32-0 (in-band)"
+      },
+      "evidence": [
+        "docs/gauntlet14-recalibration-status.md",
+        "docs/fighter-audit-experience-and-methodology.md"
+      ]
+    },
+    "axl": {
+      "readinessTier": "vetted",
+      "balanceStatus": "balanced",
+      "calibrationEpoch": "gauntlet14-v1",
+      "kitHash": "8deefe4dadcd4cea5d3da800d4ddaf2fa300048eb891f2204e28ec460900372e",
+      "lastAuditedAt": "2026-12-31",
+      "deferredClauses": [],
+      "balance": {
+        "sampleSize": 78,
+        "rollouts": 64,
+        "winRate": 0.449,
+        "avgLifeDiff": -1.87,
+        "illegalFallbacks": 0,
+        "draws": 0,
+        "note": "Stage 2 35-43-0 (in-band)"
+      },
+      "evidence": [
+        "docs/gauntlet14-recalibration-status.md",
+        "docs/fighter-audit-experience-and-methodology.md"
+      ]
+    },
+    "sol": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "cviper": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "vega": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "akuma": {
+      "readinessTier": "vetted",
+      "balanceStatus": "watchlist",
+      "calibrationEpoch": "gauntlet14-v1",
+      "kitHash": "db4b2c0b16954b14654c6abadbc8389b61ee3ae1e2dd699baa4e16308a81dcab",
+      "lastAuditedAt": "2026-12-31",
+      "deferredClauses": [],
+      "balance": {
+        "sampleSize": 78,
+        "rollouts": 64,
+        "winRate": 0.397,
+        "avgLifeDiff": -3.51,
+        "illegalFallbacks": 0,
+        "draws": 0,
+        "note": "Stage 2 31-47-0 — borderline (-0.2g below 40%)"
+      },
+      "evidence": [
+        "docs/gauntlet14-recalibration-status.md",
+        "docs/fighter-audit-experience-and-methodology.md"
+      ]
+    },
+    "guile": {
+      "readinessTier": "vetted",
+      "balanceStatus": "balanced",
+      "calibrationEpoch": "gauntlet14-v1",
+      "kitHash": "c5238653684fc4b951980393e422b6dc8a46b280e9eb63283a1be61328332a73",
+      "lastAuditedAt": "2026-12-31",
+      "deferredClauses": [],
+      "balance": {
+        "sampleSize": 78,
+        "rollouts": 64,
+        "winRate": 0.449,
+        "avgLifeDiff": -2.42,
+        "illegalFallbacks": 0,
+        "draws": 0,
+        "note": "Stage 2 35-43-0 (in-band)"
+      },
+      "evidence": [
+        "docs/gauntlet14-recalibration-status.md",
+        "docs/fighter-audit-experience-and-methodology.md"
+      ]
+    },
+    "chunli": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "dan": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "mbison": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "sagat": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "blanka": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "dhalsim": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "balrog": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "juri": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "ehonda": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "ibuki": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "rashid": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "fang": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "kimberly": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "chipp": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "ky": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "anji": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "may": {
+      "readinessTier": "vetted",
+      "balanceStatus": "watchlist",
+      "calibrationEpoch": "gauntlet14-v1",
+      "kitHash": "c7b6be8d938f3fee5b7b9a55a15ba7ce79674e54b921ed28297557e22baaa51b",
+      "lastAuditedAt": "2026-12-31",
+      "deferredClauses": [],
+      "balance": {
+        "sampleSize": 78,
+        "rollouts": 64,
+        "winRate": 0.654,
+        "avgLifeDiff": 3.12,
+        "illegalFallbacks": 0,
+        "draws": 0,
+        "note": "Stage 2 51-27-0 — high outlier"
+      },
+      "evidence": [
+        "docs/gauntlet14-recalibration-status.md",
+        "docs/fighter-audit-experience-and-methodology.md"
+      ]
+    },
+    "ramlethal": {
+      "readinessTier": "vetted",
+      "balanceStatus": "stale",
+      "calibrationEpoch": "gauntlet14-v1",
+      "kitHash": "218f687435c531b15b8fc2acc0c21a876ee773d22737e6b295410168c4002ac4",
+      "lastAuditedAt": "2026-12-31",
+      "deferredClauses": [],
+      "balance": {
+        "sampleSize": 78,
+        "rollouts": 64,
+        "winRate": 0.487,
+        "avgLifeDiff": 0.14,
+        "illegalFallbacks": 0,
+        "draws": 0,
+        "note": "Stage 2 38-40-0 (in-band); Erarlumo hand-to-Gauge pick promoted to interactive — awaiting re-run"
+      },
+      "evidence": [
+        "docs/gauntlet14-recalibration-status.md",
+        "docs/fighter-audit-experience-and-methodology.md"
+      ]
+    },
+    "nagoriyuki": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "baiken": {
+      "readinessTier": "vetted",
+      "balanceStatus": "stale",
+      "calibrationEpoch": "gauntlet14-v1",
+      "kitHash": "9f89ce440761696a231eb04dea9a6f49c84a1a565e05086df9b079e73eb80989",
+      "lastAuditedAt": "2026-12-31",
+      "deferredClauses": [],
+      "balance": {
+        "sampleSize": 78,
+        "rollouts": 64,
+        "winRate": 0.5,
+        "avgLifeDiff": -0.27,
+        "illegalFallbacks": 0,
+        "draws": 0,
+        "note": "Stage 2 39-39-0 (in-band); Kabari updated to Pull 3 + interactive hitChoice per vetted §4 — awaiting re-run"
+      },
+      "evidence": [
+        "docs/gauntlet14-recalibration-status.md",
+        "docs/fighter-audit-experience-and-methodology.md"
+      ]
+    },
+    "faust": {
+      "readinessTier": "vetted",
+      "balanceStatus": "stale",
+      "calibrationEpoch": "gauntlet14-v1",
+      "kitHash": "3dc6bcf59d8394bdb3f0677d91231165eaac82f1ba87046fcba948774666681f",
+      "lastAuditedAt": "2026-12-31",
+      "deferredClauses": [],
+      "balance": {
+        "sampleSize": 78,
+        "rollouts": 64,
+        "winRate": 0.692,
+        "avgLifeDiff": 5.05,
+        "illegalFallbacks": 0,
+        "draws": 0,
+        "note": "Stage 2 54-24-0; high outlier + post-Stage-2 discard_opp_boost fix — awaiting full Stage 2 re-run"
+      },
+      "evidence": [
+        "docs/gauntlet14-recalibration-status.md",
+        "docs/fighter-audit-experience-and-methodology.md"
+      ]
+    },
+    "giovanna": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "ino": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "jacko": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "happychaos": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "zato1": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "goldlewis": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "scorpion": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "subzero": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "raiden": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "goro": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "johnnycage": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "sonya": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "liukang": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "rose": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "slayer": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "makoto": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "baraka": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "laura": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "birdie": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "gouken": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "kenshi": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "kitana": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "mai": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "urien": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "rachel": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "axbattler": {
+      "readinessTier": "playable",
+      "balanceStatus": "screened",
+      "calibrationEpoch": "gauntlet14-v1",
+      "kitHash": "102ec472cff5493573b19fad11abd4cde86d155b501e86e1f91bbc4737750d3f",
+      "lastAuditedAt": "2026-12-31",
+      "deferredClauses": [],
+      "balance": {
+        "sampleSize": 24,
+        "rollouts": 16,
+        "winRate": 0.417,
+        "avgLifeDiff": -2.25,
+        "illegalFallbacks": 0,
+        "draws": 0,
+        "note": "Screen 10-14-0 (P1 25.0% / P2 58.3%)"
+      },
+      "evidence": [
+        "docs/golden-axe-audit-experience-and-certification.md",
+        "docs/custom-fighter-wr-watchlist.md"
+      ]
+    },
+    "tyris": {
+      "readinessTier": "playable",
+      "balanceStatus": "screened",
+      "calibrationEpoch": "gauntlet14-v1",
+      "kitHash": "aa644d773ad4ee1effbee4488d6b6e30dc41d13001f6fd0b55a90c5ad7a417e4",
+      "lastAuditedAt": "2026-12-31",
+      "deferredClauses": [],
+      "balance": {
+        "sampleSize": 24,
+        "rollouts": 16,
+        "winRate": 0.5,
+        "avgLifeDiff": 2.04,
+        "illegalFallbacks": 0,
+        "draws": 0,
+        "note": "Screen 12-12-0 (P1 41.7% / P2 58.3%)"
+      },
+      "evidence": [
+        "docs/golden-axe-audit-experience-and-certification.md",
+        "docs/custom-fighter-wr-watchlist.md"
+      ]
+    },
+    "gilius": {
+      "readinessTier": "playable",
+      "balanceStatus": "screened",
+      "calibrationEpoch": "gauntlet14-v1",
+      "kitHash": "107aeb152717afa44597c5c141dccbb20854a36b78117b50f6d81dc0eb46f10f",
+      "lastAuditedAt": "2026-12-31",
+      "deferredClauses": [],
+      "balance": {
+        "sampleSize": 24,
+        "rollouts": 16,
+        "winRate": 0.542,
+        "avgLifeDiff": 0.21,
+        "illegalFallbacks": 0,
+        "draws": 0,
+        "note": "Screen 13-11-0 post-Option A tune (P1 58.3% / P2 50.0%; pre-tune 29.2%)"
+      },
+      "evidence": [
+        "docs/golden-axe-audit-experience-and-certification.md",
+        "docs/custom-fighter-wr-watchlist.md"
+      ]
+    },
+    "deathadder": {
+      "readinessTier": "playable",
+      "balanceStatus": "screened",
+      "calibrationEpoch": "gauntlet14-v1",
+      "kitHash": "3bbf4dcf0f6263fd46c69e4327b8c61470226a7acbed973f14c1553060305bac",
+      "lastAuditedAt": "2026-12-31",
+      "deferredClauses": [],
+      "balance": {
+        "sampleSize": 24,
+        "rollouts": 16,
+        "winRate": 0.583,
+        "avgLifeDiff": 1.46,
+        "illegalFallbacks": 0,
+        "draws": 0,
+        "note": "Screen 14-10-0 (P1 41.7% / P2 75.0%)"
+      },
+      "evidence": [
+        "docs/golden-axe-audit-experience-and-certification.md",
+        "docs/custom-fighter-wr-watchlist.md"
+      ]
+    },
+    "haggar": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "cody": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "guy": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "maki": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "poison": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "hugo": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "abigail": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "sodom": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "belger": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "rolento": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "axel": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "blaze": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "adam": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "maxthunder": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "skate": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "roo": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "ash": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "mrx": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "shiva": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "nora": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    },
+    "jet": {
+      "readinessTier": "unverified",
+      "balanceStatus": "unscreened",
+      "calibrationEpoch": null,
+      "kitHash": null,
+      "lastAuditedAt": null,
+      "deferredClauses": [],
+      "balance": null,
+      "evidence": []
+    }
+  }
+}

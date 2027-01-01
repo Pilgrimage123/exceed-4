@@ -142,6 +142,7 @@ export interface StrikeYieldRequest {
     | 'scorpion_exceed_pull_choice'
     | 'ice_ball_cleanup_boost_choice'
     | 'raiden_exceed_push_choice'
+    | 'wild_swing_validate'
     | string;
   readonly playerId: 'p1' | 'p2';
   readonly cardName?: string;
@@ -202,6 +203,11 @@ export interface StrikeYieldRequest {
   readonly perGauge?: number;
   readonly powPerGauge?: number;
   readonly isFatality?: boolean;
+  readonly gaugeCost?: number;
+  readonly forceCost?: number;
+  readonly drawIfInvalid?: number;
+  readonly deckCount?: number;
+  readonly reshuffleUsed?: boolean;
 }
 
 export interface StrikeTranspositionCacheLike {

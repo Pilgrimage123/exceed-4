@@ -491,7 +491,7 @@
         boostText: 'Ústup až o 2. Dober 1.',
       },
       baiken_kabari: {
-        text: 'Zásah: Přitažení 2 bez přitažení za sebe. Můžeš Postoupit o 2 a získat Výhodu; jinak +2 Síla.',
+        text: 'Zásah: Přitažení 3 bez přitažení za sebe. Můžeš Postoupit o 2 a získat Výhodu; jinak +2 Síla.',
         boostText: '[+] +1 Rychlost.\nIhned: Můžeš přidat kartu z Ruky do Ukazatele.',
       },
       baiken_karatakewari: {
@@ -552,7 +552,7 @@
       },
       gio_sol_nascente: {
         text: 'Po: Postup nebo Ústup 1.',
-        boostText: 'Ihned: Dober 1.\nPřed: Přiblížení 1.',
+        boostText: '[+] Ihned: Dober 1.\nPřed: Přiblížení 1.',
       },
       gio_sol_poente: {
         text: 'Před: Postup 1. Pokud jsi Postoupil přes soupeře, ignoruje Obranu.',

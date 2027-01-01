@@ -946,7 +946,7 @@ export function resolveStrikeYield(
 
       for (const opt of options) {
         let sc = -Infinity;
-        if (opt.key === 'advantage') {
+        if (opt.key === 'advantage' || opt.key === 'advance_advantage') {
           // Extra turn / Advantage is top value when holding playable cards and not already advantaged
           if (player.advantage) {
             sc = 0.1;
@@ -958,6 +958,46 @@ export function resolveStrikeYield(
             const emptyHandPenalty = player.hand.length === 0 ? -0.65 : 0;
             sc = 2.85 + emptyHandPenalty + (hasReach ? 0.55 : 0) + (opp.life <= 10 ? 0.65 : 0);
           }
+          if (opt.key === 'advance_advantage') {
+            const nextPos = simulateSelfMove(player.pos, opp.pos, 'advance', 2);
+            sc += (scoreBoardPosition(nextPos, opp.pos, player, opp, charactersMap) - curPosScore) * 0.5;
+          }
+        } else if (opt.key === 'pow_bonus') {
+          const oppArm = Number(opp.strikeState?.arm) || 0;
+          const oppGrd = Number(opp.strikeState?.grd) || 0;
+          const baseDmg = Math.max(0, (Number(player.strikeState?.pow) || 3) - oppArm);
+          const lethal = baseDmg + 2 >= opp.life;
+          const stuns = !opp.strikeState?.stunImmune && baseDmg <= oppGrd && baseDmg + 2 > oppGrd;
+          sc = lethal ? 8.0 : stuns ? 4.2 : 1.75;
+        } else if (typeof opt.key === 'string' && /^draw_(\d+)$/.test(opt.key)) {
+          const drawAmt = Math.max(1, parseInt(opt.key.slice(5), 10) || 1);
+          if (player.reshuffleUsed && player.deck.length < drawAmt) {
+            sc = -10.0; // NEVER voluntarily draw into fatal 2nd Reshuffle
+          } else if (player.reshuffleUsed && player.deck.length - drawAmt <= 1) {
+            sc = -3.0;
+          } else {
+            const hlAfter = player.hand.length + drawAmt;
+            const overflow = Math.max(0, hlAfter - maxHand);
+            const needCards = Math.max(0, Math.min(maxHand, 6) - player.hand.length);
+            const useful = Math.min(drawAmt, needCards + 1);
+            sc = useful * 0.75 - overflow * 0.45 - (player.reshuffleUsed ? drawAmt * 0.2 : 0);
+          }
+        } else if (typeof opt.key === 'string' && /^(push|pull)_(\d+)$/.test(opt.key)) {
+          const m = /^(push|pull)_(\d+)$/.exec(opt.key)!;
+          const dir = m[1];
+          const amt = parseInt(m[2], 10) || 1;
+          const nextOppPos = dir === 'push'
+            ? simulatePushTarget(opp.pos, player.pos, 'retreat', amt)
+            : Math.max(0, Math.min(8, opp.pos + (opp.pos > player.pos ? -1 : 1) * Math.min(amt, Math.max(0, Math.abs(opp.pos - player.pos) - 1))));
+          const nextScore = scoreBoardPosition(player.pos, nextOppPos, player, opp, charactersMap);
+          sc = nextScore - curPosScore;
+          if (dir === 'push' && player.life <= 7 && Math.abs(player.pos - nextOppPos) > Math.abs(player.pos - opp.pos)) {
+            sc += 0.45;
+          }
+        } else if (typeof opt.key === 'string' && /^advance_(\d+)$/.test(opt.key)) {
+          const amt = parseInt(opt.key.slice(8), 10) || 1;
+          const nextPos = simulateSelfMove(player.pos, opp.pos, 'advance', amt);
+          sc = scoreBoardPosition(nextPos, opp.pos, player, opp, charactersMap) - curPosScore;
         } else if (typeof opt.key === 'string' && opt.key.startsWith('saikyo_discard_')) {
           const k = Math.max(0, parseInt(opt.key.slice('saikyo_discard_'.length), 10) || 0);
           const oppDef = Number(opp.strikeState?.arm) || 0;
@@ -1496,6 +1536,41 @@ export function resolveStrikeYield(
       if (inRange.length === 0) return null;
       inRange.sort((a: any, b: any) => (estPow(b) - estPow(a)) || ((b.spd || 0) - (a.spd || 0)));
       return inRange[0].uid;
+    }
+
+    case 'wild_swing_validate': {
+      // NEVER decline into a fatal second Reshuffle loss.
+      if (player.reshuffleUsed && player.deck.length === 0) return true;
+      const gCost = Number(req.gaugeCost) || 0;
+      const fCost = Number(req.forceCost) || 0;
+      const drawIfInv = Number(req.drawIfInvalid) || 0;
+      const cardDef =
+        (req.cardKey && charDef && Array.isArray(charDef.specials)
+          ? charDef.specials.find((c: any) => c && c.key === req.cardKey)
+          : undefined) ||
+        (req.cardKey && Array.isArray(player.deck)
+          ? player.deck.find((c: any) => c && c.key === req.cardKey)
+          : undefined) ||
+        null;
+      const dist = Math.abs(player.pos - opp.pos);
+      const canReach = cardDef ? canCardReachAtDist(cardDef, dist, player, opp, charDef) : true;
+      const cardPow = cardDef ? Number(cardDef.pow) || 0 : 0;
+      const cardArm = cardDef ? Number(cardDef.arm) || 0 : 0;
+      const cardGrd = cardDef ? Number(cardDef.grd) || 0 : 0;
+      // Always keep if it looks likely to KO when in range.
+      if (canReach && cardPow > 0 && cardPow >= opp.life) return true;
+      // If card cannot reach and costs significant Gauge/Force (and doesn't protect us defensively), decline to save resources.
+      const totalCostVal = gCost * 1.35 + fCost * 0.9;
+      if (!canReach && totalCostVal >= 1.35 && cardArm < 2 && cardGrd < 5) return false;
+      // If declining draws extra cards (e.g. Leo Stahlwirbel) and card is out of range or expensive relative to payoff, decline.
+      if (drawIfInv > 0 && !canReach && !player.reshuffleUsed) return false;
+      if (drawIfInv > 0 && gCost >= 2 && cardPow < opp.life && !player.reshuffleUsed && player.hand.length <= 3) return false;
+      // Preserve Exceed threshold when Wild Swing revealed a costly low-value Ultra that whiffs.
+      const exceedCost = typeof engine.exceedCostFor === 'function' ? engine.exceedCostFor(player) : 3;
+      if (!player.exceeded && gCost >= 2 && player.gauge.length >= exceedCost && player.gauge.length - gCost < exceedCost && !canReach) {
+        return false;
+      }
+      return true;
     }
 
     default:

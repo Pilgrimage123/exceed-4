@@ -2426,6 +2426,7 @@ function promptCardModPreviewHTML(g) {
      mode === 'wind_enhanced_choice' ||
      mode === 'altair_consume_whirlwind_choice' ||
      mode === 'may_exceed_choice' ||
+     mode === 'wild_swing_validate_choice' ||
      mode === 'named_choice_effect') && card
   ) {
     titleText = card.name + (card.isEX ? ' (EX)' : '');
@@ -2455,6 +2456,11 @@ function promptCardModPreviewHTML(g) {
       tags.push('Before: Remove Whirlwind (+2 POW, Ignore Guard)');
     } else if (mode === 'may_exceed_choice') {
       tags.push('After: Free Exceed');
+    } else if (mode === 'wild_swing_validate_choice' && req) {
+      const parts = [];
+      if (req.gaugeCost > 0) parts.push(`${req.gaugeCost} Gauge`);
+      if (req.forceCost > 0) parts.push(`${req.forceCost} Force`);
+      tags.push(`Wild Swing: Pay ${parts.join(' + ')} or Re-swing`);
     } else if (mode === 'named_choice_effect' && req && req.promptText) {
       tags.push(req.promptText);
     }
@@ -2778,6 +2784,21 @@ function stagePromptBarHTML(g) {
         <button type="button" class="cancel-btn" onclick="G.resolveHadokenRecycle(false)">${esc(_t('btn.keep_in_gauge'))}</button>
       </div>
     </div>`;
+  } else if (g.mode === 'wild_swing_validate_choice') {
+    const req = g.sel.request || {};
+    const parts = [];
+    if (req.gaugeCost > 0) parts.push(`${req.gaugeCost} ${_t('res.gauge', null, 'Gauge')}`);
+    if (req.forceCost > 0) parts.push(`${req.forceCost} ${_t('res.force', null, 'Force')}`);
+    const costLabel = parts.join(' + ');
+    const cardDisp = _cardName(req.cardKey || req.cardName || 'Card', req.cardName || 'Card');
+    const warn = (req.reshuffleUsed && req.deckCount === 0) ? ` (${_t('prompt.wild_swing_deckout_warn', null, 're-swing loses!')})` : '';
+    content = `<div class="stage-prompt-inline">
+      <span class="stage-prompt-title">${esc(_t('prompt.wild_swing_validate', { card: cardDisp, cost: costLabel }, `Wild Swing revealed ${cardDisp} — pay ${costLabel}?`))}${esc(warn)}</span>
+      <div class="btn-row">
+        <button type="button" class="big-btn" onclick="G.resolveWildSwingValidate(true)">${esc(_t('btn.wild_swing_pay', { card: cardDisp, cost: costLabel }, `Pay ${costLabel} & Play`))}</button>
+        <button type="button" class="cancel-btn" onclick="G.resolveWildSwingValidate(false)">${esc(_t('btn.wild_swing_decline', null, 'Decline & Wild Swing Again'))}</button>
+      </div>
+    </div>`;
   } else if (g.mode === 'ice_ball_cleanup_boost_choice') {
     const req = g.sel.request;
     content = `<div class="stage-prompt-inline">
@@ -2964,13 +2985,26 @@ function stagePromptBarHTML(g) {
   } else if (g.mode === 'push_pull_choice') {
     const pushAmt = g.sel && g.sel.pushAmount != null ? g.sel.pushAmount : null;
     const pullAmt = g.sel && g.sel.pullAmount != null ? g.sel.pullAmount : pushAmt;
-    content = `<div class="stage-prompt-inline">
-      <span class="stage-prompt-title">${esc(g.sel.promptText || 'Push or Pull?')}</span>
-      <div class="btn-row">
-        <button type="button" class="big-btn" onclick="G.pickPushPullDirection('pull')">Pull${pullAmt != null ? ` ${pullAmt}` : ''}</button>
-        <button type="button" class="big-btn" onclick="G.pickPushPullDirection('push')">Push${pushAmt != null ? ` ${pushAmt}` : ''}</button>
-      </div>
-    </div>`;
+    if (g.sel && g.sel.optional) {
+      const dir = g.sel.direction === 'pull' ? 'pull' : 'push';
+      const amt = dir === 'pull' ? pullAmt : pushAmt;
+      const lbl = dir === 'pull' ? 'Pull' : 'Push';
+      content = `<div class="stage-prompt-inline">
+        <span class="stage-prompt-title">${esc(g.sel.promptText || `${lbl} ${amt}?`)}</span>
+        <div class="btn-row">
+          <button type="button" class="big-btn" onclick="G.pickPushPullDirection('${dir}')">${lbl}${amt != null ? ` ${amt}` : ''}</button>
+          <button type="button" class="cancel-btn" onclick="G.pickPushPullDirection('skip')">${esc(_t('btn.skip', null, 'Skip'))}</button>
+        </div>
+      </div>`;
+    } else {
+      content = `<div class="stage-prompt-inline">
+        <span class="stage-prompt-title">${esc(g.sel.promptText || 'Push or Pull?')}</span>
+        <div class="btn-row">
+          <button type="button" class="big-btn" onclick="G.pickPushPullDirection('pull')">Pull${pullAmt != null ? ` ${pullAmt}` : ''}</button>
+          <button type="button" class="big-btn" onclick="G.pickPushPullDirection('push')">Push${pushAmt != null ? ` ${pushAmt}` : ''}</button>
+        </div>
+      </div>`;
+    }
   } else if (g.mode === 'move_direction_choice') {
     const amt = (g.sel && g.sel.amount) || 1;
     content = `<div class="stage-prompt-inline">

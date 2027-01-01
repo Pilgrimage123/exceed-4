@@ -1373,7 +1373,7 @@ const GUILE = [
 // === CHUN-LI (owner: 'chunli') === Source: EXdata.xlsx "Chun-Li" sheet, verified 2026-08-13
 const CHUNLI = [
   {
-    key: 'flipping_axe_kick', name: 'Flipping Axe Kick', type: 'special', owner: 'chunli',
+    key: 'flipping_axe_kick', name: 'Flipping Ax Kick', type: 'special', owner: 'chunli',
     range: [1, 2], pow: 3, spd: 5, arm: 0, grd: 0,
     text: 'Before: Advance 2.',
     criticalText: 'Critical: +2 POW.',
@@ -8562,8 +8562,8 @@ const TESTAMENT = [
       },
       hit(ctx) {
         ctx.engine.draw(ctx.attacker, 2);
-        ctx.engine.addLowestCardFromHandToGauge(ctx.attacker, 'Grave Reaper');
       },
+      hitZonePick: { zone: 'hand', targetZone: 'gauge', optional: false },
     },
     boost: { cancelable: true, force: 0, continuous: true, statMods: { grd: 4 }, choice: { kind: 'self_retreat', min: 0, max: 2 },
       resolve(ctx) {
@@ -8949,8 +8949,7 @@ const MILLIA = [
       },
     },
     boost: { cancelable: true, force: 0, continuous: true, statMods: { spd: 1 },
-      // Note: auto-pulls 1 (close-range rushdown convention for "Now: You may Pull 1").
-      resolve(ctx) { ctx.engine.pullTowardWithoutPassing(ctx.opponent, ctx.player, 1); } }
+      choice: { kind: 'optional_opp_move', direction: 'pull', amount: 1 } }
   },
   {
     key: 'tandem_top', name: 'Tandem Top', type: 'special', owner: 'millia',
@@ -9071,9 +9070,7 @@ const CHIPP = [
     boostText: '[+] Now: Retreat 2.\nBefore: If you are at the edge of the arena, Advance 3.',
     hooks: {
       hit(ctx) { ctx.engine.grantAdvantage(ctx.attacker, 'Gamma Blade'); },
-      // "You may Advance 3" auto-resolves to taking it, per this file's "up to X"
-      // convention — advancing is never a cost here, the Strike is already resolved.
-      after(ctx) { ctx.engine.advanceSelf(ctx.attacker, ctx.defender, 3, true); },
+      afterSelfMove: { mode: 'optional_advance', amount: 3 },
     },
     boost: { cancelable: true, force: 0, continuous: true, grantsBeforeAdvanceIfAtEdge: 3,
       resolve(ctx) { ctx.engine.retreatSelf(ctx.player, ctx.opponent, 2); },
@@ -9297,7 +9294,7 @@ const ANJI = [
     boost: { cancelable: true, force: 0, continuous: true, choice: { kind: 'opp_deck_peek', peekOnly: true }, toGaugeIfHitThisStrike: true },
   },
   {
-    key: 'anji_kachofuugetsu_kai', name: 'Kachofuugetsu Kai', type: 'ultra', owner: 'anji', gaugeCost: 2,
+    key: 'anji_kachofuugetsu_kai', name: 'Kachoufuugetsu Kai', type: 'ultra', owner: 'anji', gaugeCost: 2,
     range: [1, 2], pow: 0, spd: 3, arm: 0, grd: 0,
     text: 'Stun Immunity.\nBefore: If you were hit, +6 POW and Close 3.',
     boostText: 'Name a Normal. Strike; the opponent must set that Normal or reveal a hand without it.',
@@ -9469,8 +9466,8 @@ const RAMLETHAL = [
       before(ctx) { ctx.engine.closeSelf(ctx.attacker, ctx.defender, 2); },
       hit(ctx) {
         ctx.engine.draw(ctx.attacker, 2);
-        ctx.engine.addLowestCardFromHandToGauge(ctx.attacker, 'Erarlumo');
       },
+      hitZonePick: { zone: 'hand', targetZone: 'gauge', optional: false },
     },
     boost: { force: 0, continuous: true, nowDraw: 2,
       onHit(ctx) {
@@ -9671,15 +9668,26 @@ const BAIKEN = [
   {
     key: 'baiken_kabari', name: 'Kabari', type: 'special', owner: 'baiken',
     range: [2, 4], pow: 3, spd: 5, arm: 0, grd: 0,
-    text: 'Hit: Pull 2 without Pulling past yourself. You may Advance 2 and gain Advantage; otherwise, +2 POW.',
+    text: 'Hit: Pull 3 without Pulling past yourself. You may Advance 2 and gain Advantage; otherwise, +2 POW.',
     boostText: '[+] +1 SPD.\nNow: You may add a card from your hand to Gauge.',
     hooks: {
       hit(ctx) {
-        ctx.engine.pullTowardWithoutPassing(ctx.defender, ctx.attacker, 2);
-        // The either/or resolves to the POW half: +2POW is unconditional value, while
-        // "Advance 2 and gain Advantage" is only better when the follow-up matters —
-        // and the engine has no yield for an in-Hit either/or that also moves.
-        ctx.powBonus = (ctx.powBonus || 0) + 2;
+        ctx.engine.pullTowardWithoutPassing(ctx.defender, ctx.attacker, 3);
+      },
+      hitChoice: {
+        allowDecline: false,
+        options: [
+          { key: 'advance_advantage', label: 'Advance 2 & Advantage' },
+          { key: 'pow_bonus', label: '+2 POW' },
+        ],
+        resolve(ctx, choice) {
+          if (choice === 'advance_advantage') {
+            ctx.engine.advanceSelf(ctx.attacker, ctx.defender, 2, true);
+            ctx.engine.grantAdvantage(ctx.attacker, 'Kabari');
+          } else {
+            ctx.powBonus = (ctx.powBonus || 0) + 2;
+          }
+        },
       },
     },
     boost: { cancelable: true, force: 0, continuous: true, statMods: { spd: 1 }, choice: { kind: 'optional_hand_to_gauge' },
@@ -10005,9 +10013,9 @@ const GIOVANNA = [
     key: 'gio_sol_nascente', name: 'Sol Nascente', type: 'special', owner: 'giovanna',
     range: [1, 2], pow: 3, spd: 6, arm: 0, grd: 0,
     text: 'After: Advance or Retreat 1.',
-    boostText: 'Now: Draw 1.\nBefore: Close 1.',
+    boostText: '[+] Now: Draw 1.\nBefore: Close 1.',
     hooks: { afterSelfMove: { amount: 1 } },
-    boost: { cancelable: true, force: 0, continuous: false, nowDraw: 1, nowClose: 1, resolve() {} },
+    boost: { cancelable: true, force: 0, continuous: true, nowDraw: 1, grantsBeforeClose: 1 },
   },
   {
     key: 'gio_sol_poente', name: 'Sol Poente', type: 'special', owner: 'giovanna',
@@ -10114,7 +10122,7 @@ const JACKO = [
     boost: { force: 0, continuous: true, statMods: { spd: 1 }, toGaugeIfHitThisStrike: true },
   },
   {
-    key: 'jacko_servant_shout', name: 'Servant Shout', type: 'special', owner: 'jacko',
+    key: 'jacko_servant_shout', name: 'Servant Shoot', type: 'special', owner: 'jacko',
     range: [1, 1], pow: 5, spd: 4, arm: 0, grd: 0,
     text: 'Before: If you have a Boost in play, +0~3 RNG.',
     boostText: '[+] +0~1 RNG.\nNow: Draw 1.',
@@ -10147,8 +10155,9 @@ const JACKO = [
       resolve(ctx) { ctx.engine.retreatSelf(ctx.player, ctx.opponent, 2); },
       onHit(ctx) {
         ctx.engine.draw(ctx.player, 1);
-        ctx.engine.addLowestCardFromHandToGauge(ctx.player, 'Throw Servant boost');
-      } },
+      },
+      onHitZonePick: { zone: 'hand', targetZone: 'gauge', optional: false },
+    },
   },
   {
     key: 'jacko_cheer_servant_on', name: 'Cheer Servant On', type: 'ultra', owner: 'jacko', gaugeCost: 3,
@@ -10436,10 +10445,8 @@ const ZATO = [
       interactiveHit: 'grasp_move', moveMin: 1, moveMax: 1,
       afterStunCheck(ctx, opponentStunned) { if (opponentStunned) ctx.engine.draw(ctx.attacker, 2); },
     },
-    // "You may Push 1" auto-resolves to taking it, per this file's "up to X"/"you may"
-    // convention for effects with no cost attached.
     boost: { cancelable: true, force: 0, continuous: true, statMods: { pow: 1 },
-      resolve(ctx) { ctx.engine.pushAway(ctx.opponent, ctx.player, 1); } },
+      choice: { kind: 'optional_opp_move', direction: 'push', amount: 1 } },
   },
   {
     key: 'zato_thats_a_lot', name: '"That’s a lot!"', type: 'special', owner: 'zato1',
@@ -10482,11 +10489,10 @@ const ZATO = [
       // true when their card was faster — exactly what "if you were hit" means here.
       before(ctx) { if (ctx.attacker.strikeState.wasHit) ctx.powBonus = (ctx.powBonus || 0) + 3; },
     },
-    boost: { cancelable: true, force: 0, continuous: false, choice: { kind: 'direction', amount: 1 },
+    boost: { cancelable: true, force: 0, continuous: false, choice: { kind: 'direction', amount: 1, thenHandToGauge: true },
       resolve(ctx) {
         if (ctx.moveDirection === 'retreat') ctx.engine.retreatSelf(ctx.player, ctx.opponent, 1);
         else ctx.engine.advanceSelf(ctx.player, ctx.opponent, 1, true);
-        ctx.engine.addLowestCardFromHandToGauge(ctx.player, 'Oppose boost');
       } },
   },
   {
@@ -10611,13 +10617,9 @@ const RAGNA = [
     boostText: '[+] +1 SPD.\nHit: Push 1 or 2.',
     hooks: {
       hit(ctx) { ctx.engine.pushAway(ctx.defender, ctx.attacker, 1); },
-      // "Close 1 or 2" auto-resolves to 2 (this codebase's "up to X" convention —
-      // see the header comment at the top of this file); closing is always what
-      // this card wants, so the choice is a formality rather than a real decision.
-      after(ctx) { ctx.engine.closeSelf(ctx.attacker, ctx.defender, 2); },
+      afterSelfMove: { mode: 'close_up_to', min: 1, max: 2 },
     },
-    boost: { force: 0, continuous: true, statMods: { spd: 1 },
-      onHit(ctx) { ctx.engine.pushAway(ctx.opponent, ctx.player, 2); } },
+    boost: { force: 0, continuous: true, statMods: { spd: 1 }, onHitChoice: 'push_1_or_2' },
   },
   {
     key: 'ragna_gauntlet_hades', name: 'Gauntlet Hades', type: 'special', owner: 'ragna',
@@ -10837,7 +10839,7 @@ const NOEL = [
       resolve(ctx) { ctx.engine.closeSelf(ctx.player, ctx.opponent, 1); } },
   },
   {
-    key: 'noel_muzzle_filter', name: 'Muzzle Filter', type: 'special', owner: 'noel',
+    key: 'noel_muzzle_filter', name: 'Muzzle Flitter', type: 'special', owner: 'noel',
     range: [1, 1], pow: 3, spd: 5, arm: 0, grd: 0,
     text: 'Before: Close 1.\nHit: You may spend {1}. If you do, Ignore Guard.',
     boostText: 'Draw 3 and Strike.',
@@ -10912,11 +10914,10 @@ const NOEL = [
     boostText: 'Draw 2. Seal this and take another action.',
     hooks: {
       stunImmune: true,
-      // "If you were hit" reads the same wasHit state Hakumen's cards use — see the
-      // ctx.defenderHitMe note in engine.js. Draw auto-resolves to the max of 4.
       before(ctx) {
-        if (ctx.attacker.strikeState.wasHit) { ctx.powBonus = (ctx.powBonus || 0) + 4; ctx.engine.draw(ctx.attacker, 4); }
+        if (ctx.attacker.strikeState.wasHit) { ctx.powBonus = (ctx.powBonus || 0) + 4; }
       },
+      beforeInteractiveDraw: { min: 0, max: 4, ifWasHit: true },
     },
     boost: { force: 0, continuous: false, bonusAction: true, sealAfterUse: true, resolve(ctx) { ctx.engine.draw(ctx.player, 2); } },
   },
@@ -11026,9 +11027,20 @@ const TAGER = [
     boostText: '[+] +2 POW.\nNow: Strike.',
     hooks: {
       before(ctx) { ctx.engine.pullTowardWithoutPassing(ctx.defender, ctx.attacker, 2); },
-      // "Pull 1 or 2" auto-resolves to 2 — pulling is the entire point of Tager's kit,
-      // so the smaller option is never the interesting one ("up to X" convention).
-      hit(ctx) { ctx.engine.pullTowardWithoutPassing(ctx.defender, ctx.attacker, 2); },
+      hitChoice: {
+        allowDecline: false,
+        options(ctx) {
+          if (ctx.engine.range(ctx.attacker, ctx.defender) <= 1) return [];
+          return [
+            { key: 'pull_1', label: 'Pull 1' },
+            { key: 'pull_2', label: 'Pull 2' },
+          ];
+        },
+        resolve(ctx, choice) {
+          const amt = choice === 'pull_1' ? 1 : 2;
+          ctx.engine.pullTowardWithoutPassing(ctx.defender, ctx.attacker, amt);
+        },
+      },
     },
     boost: { force: 1, continuous: true, statMods: { pow: 2 }, triggersStrike: true },
   },
@@ -11121,12 +11133,21 @@ const NU13 = [
       hit(ctx) {
         if (ctx.engine.range(ctx.attacker, ctx.defender) >= 5) {
           ctx.engine.grantAdvantage(ctx.attacker, 'Sickle Storm');
-        } else {
-          // Push/Pull choice auto-resolves to Push (Nu-13 wants distance — her whole
-          // kit is long-range), same "not a real decision for this character" call
-          // the file header describes.
-          ctx.engine.pushAway(ctx.defender, ctx.attacker, 2);
         }
+      },
+      hitChoice: {
+        allowDecline: false,
+        options(ctx) {
+          if (ctx.engine.range(ctx.attacker, ctx.defender) >= 5) return [];
+          return [
+            { key: 'push_2', label: 'Push 2' },
+            { key: 'pull_2', label: 'Pull 2' },
+          ];
+        },
+        resolve(ctx, choice) {
+          if (choice === 'pull_2') ctx.engine.pullTowardWithoutPassing(ctx.defender, ctx.attacker, 2);
+          else ctx.engine.pushAway(ctx.defender, ctx.attacker, 2);
+        },
       },
     },
     boost: { force: 0, continuous: true, statMods: { spd: 1 } },
@@ -11213,9 +11234,8 @@ const NU13 = [
       rangeImmuneRanges: [5, 6, 7, 8],
       hit(ctx) {
         ctx.engine.grantAdvantage(ctx.attacker, 'Legacy Edge');
-        // Nu-13 wants range, so the "up to 8" auto-resolves to a full retreat.
-        ctx.engine.retreatSelf(ctx.attacker, ctx.defender, 8);
       },
+      hitSelfMove: { mode: 'retreat_up_to', min: 0, max: 8 },
     },
     boost: { force: 2, continuous: false,
       resolve(ctx) {
@@ -11788,16 +11808,22 @@ const CHARACTERS = {
     },
     attackRangeBonus(player) { return player.exceeded ? 4 : 0; },
     *attackHitHook(ctx) {
-      // "Hit: You may Advance 3" — auto-taken while Exceeded. Closing is what every
-      // card in her Exceeded kit wants after a hit lands, so this is the same
-      // formality-level "may" the "up to X" convention already covers.
-      if (ctx.attacker.exceeded) ctx.engine.advanceSelf(ctx.attacker, ctx.defender, 3, true);
+      if (ctx.attacker.exceeded && ctx.attacker.life > 0 && ctx.defender.life > 0 && !ctx.engine.gameOver) {
+        const ch = yield {
+          type: 'named_choice_effect',
+          playerId: ctx.attacker.id,
+          promptText: 'Nu-13 Exceed — Hit: You may Advance 3:',
+          options: [{ key: 'advance_3', label: 'Advance 3' }],
+          allowDecline: true,
+        };
+        if (ch === 'advance_3') ctx.engine.advanceSelf(ctx.attacker, ctx.defender, 3, true);
+      }
     },
     onExceed(engine, player) { engine.draw(player, 1); return {}; },
   },
 
   bang: {
-    key: 'bang', name: 'Bang Shishigami', exceedCost: 3, isStreetFighter: false,
+    key: 'bang', name: 'Bang Shishigami', exceedCost: 4, isStreetFighter: false,
     specials: BANG,
     persona: { style: 'mixup', preferredRanges: [1, 3], aggression: 0.74, defensiveHabit: 0.36, signatureKeys: ['bang_palm_thrust', 'bang_void_tempest_kick', 'bang_shuriken', 'bang_fatal_eruption'] },
     overdrivePreference: 'discard_match',
@@ -12178,10 +12204,12 @@ const CHARACTERS = {
     extraCriticalStatsIfOpponentAtRange1(player) {
       return player.exceeded ? { pow: 3, spd: 1 } : { pow: 1, spd: 1 };
     },
-    // "When you Exceed, pull up to 2" \u2014 auto-resolved to the max (2), toward
-    // Zangief, per the established "up to X" simplification.
-    onExceed(engine, player, opponent) {
+    onExceed(engine, player, opponent, opts) {
+      if (opts && opts.deferExceedPull) {
+        return { mayExceedPull: 2 };
+      }
       engine.pushToward(opponent, player, 2);
+      return {};
     },
   },
   axl: {

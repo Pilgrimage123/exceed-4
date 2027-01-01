@@ -3900,6 +3900,16 @@ class Engine {
           }
           break;
         }
+        case 'optional_opp_move': {
+          const dir = ch.direction || 'push';
+          const amt = ch.amount || 1;
+          const chosenDir = extra && extra.pushPullDirection;
+          if (chosenDir !== 'skip' && chosenDir !== 'decline' && chosenDir !== null && opponent) {
+            if (dir === 'pull') this.pullTowardWithoutPassing(opponent, player, amt);
+            else this.pushAway(opponent, player, amt);
+          }
+          break;
+        }
         case 'optional_hand_to_gauge': {
           if (extra && extra.handToGaugeUid) {
             const hIdx = player.hand.findIndex(c => c.uid === extra.handToGaugeUid);
@@ -4624,42 +4634,65 @@ class Engine {
     }
 
     // Validate Gauge cost for Ultras/Fatalities and Force cost for paid Specials (forced Wild Swing if unaffordable).
-    const payAttackCosts = (player, card, sel) => {
-      const gCost = (card.type === 'ultra' || this.isFatalityCard(card)) ? this.effectiveUltraGaugeCost(player, card) : 0;
-      const fCost = this.effectiveStrikeForceCost(player, card);
-      const gaugeAvail = this.gaugeCount(player);
-      const forceUids = fCost > 0 ? this.pickExactForceCards(player, fCost) : [];
-      if (gaugeAvail < gCost || forceUids == null) {
-        const reason = gaugeAvail < gCost ? `${gCost} Gauge` : `${fCost} Force`;
-        this.logMsg(`${player.name}'s ${card.name} is INVALID (can't pay ${reason}) \u2014 must Wild Swing.`, 'immune', player.id);
+    // Official rule: when a Wild Swing reveals an affordable Force Special or Ultra, the player may decline
+    // to validate it, discarding it (firing drawIfInvalid hooks) and Wild Swinging again.
+    function* payAttackCosts(engineRef, player, card, sel) {
+      const gCost = (card.type === 'ultra' || engineRef.isFatalityCard(card)) ? engineRef.effectiveUltraGaugeCost(player, card) : 0;
+      const fCost = engineRef.effectiveStrikeForceCost(player, card);
+      const gaugeAvail = engineRef.gaugeCount(player);
+      const forceUids = fCost > 0 ? engineRef.pickExactForceCards(player, fCost) : [];
+      const invalidateAndReswing = (reasonText) => {
+        engineRef.logMsg(reasonText, 'immune', player.id);
         if (card.hooks && card.hooks.drawIfInvalid) {
-          this.draw(player, card.hooks.drawIfInvalid);
-          this.logMsg(`${player.name} draws ${card.hooks.drawIfInvalid} (${card.name} invalid).`, 'draw', player.id);
+          engineRef.draw(player, card.hooks.drawIfInvalid);
+          engineRef.logMsg(`${player.name} draws ${card.hooks.drawIfInvalid} (${card.name} invalid).`, 'draw', player.id);
         }
-        if (this.isFatalityCard(card)) {
-          this.removeFatalityFromGame(player, card._baseCard || card, 'Invalid');
+        if (engineRef.isFatalityCard(card)) {
+          engineRef.removeFatalityFromGame(player, card._baseCard || card, 'Invalid');
         } else if (card.neverLeavesPlay) {
           if (card.key === 'hc_deus_ex_machina') player._deusSummoned = false;
         } else {
           player.discard.push(card._baseCard || card);
         }
-        const rs = this.resolveStrikeCardSelection(player, { type: 'wildswing' });
+        const rs = engineRef.resolveStrikeCardSelection(player, { type: 'wildswing' });
         if (!rs) return false;
         if (player.id === A.id) { aCard = rs.card; attackerSel.card = rs.card; attackerSel.fromWildSwing = true; attackerSel.fromChargedCard = false; }
         else { dCard = rs.card; defenderSel.card = rs.card; defenderSel.fromWildSwing = true; defenderSel.fromChargedCard = false; }
-        return payAttackCosts(player, (player.id === A.id ? aCard : dCard), (player.id === A.id ? attackerSel : defenderSel));
+        return true;
+      };
+      if (gaugeAvail < gCost || forceUids == null) {
+        const reason = gaugeAvail < gCost ? `${gCost} Gauge` : `${fCost} Force`;
+        if (!invalidateAndReswing(`${player.name}'s ${card.name} is INVALID (can't pay ${reason}) \u2014 must Wild Swing.`)) return false;
+        return yield* payAttackCosts(engineRef, player, (player.id === A.id ? aCard : dCard), (player.id === A.id ? attackerSel : defenderSel));
+      }
+      if (sel && sel.fromWildSwing && (gCost > 0 || fCost > 0) && !engineRef.isFatalityCard(card)) {
+        const keepWild = yield {
+          type: 'wild_swing_validate',
+          playerId: player.id,
+          cardName: card.name,
+          cardKey: card.key,
+          gaugeCost: gCost,
+          forceCost: fCost,
+          drawIfInvalid: (card.hooks && card.hooks.drawIfInvalid) || 0,
+          deckCount: player.deck.length,
+          reshuffleUsed: !!player.reshuffleUsed,
+        };
+        if (keepWild === false) {
+          if (!invalidateAndReswing(`${player.name} declines to validate ${card.name} \u2014 must Wild Swing again.`)) return false;
+          return yield* payAttackCosts(engineRef, player, (player.id === A.id ? aCard : dCard), (player.id === A.id ? attackerSel : defenderSel));
+        }
       }
       if (gCost > 0) {
-        const spent = this.spendGauge(player, gCost);
+        const spent = engineRef.spendGauge(player, gCost);
         player.discard.push(...spent);
-        this.logMsg(`${player.name} pays ${gCost} Gauge for ${card.name}.`, 'gauge', player.id);
+        engineRef.logMsg(`${player.name} pays ${gCost} Gauge for ${card.name}.`, 'gauge', player.id);
       }
       if (fCost > 0 && forceUids.length > 0) {
-        this.payForceFromHandOrGauge(player, forceUids, card.name);
+        engineRef.payForceFromHandOrGauge(player, forceUids, card.name);
       }
       return true;
-    };
-    if (!payAttackCosts(A, aCard, attackerSel) || !payAttackCosts(D, dCard, defenderSel)) {
+    }
+    if (!(yield* payAttackCosts(this, A, aCard, attackerSel)) || !(yield* payAttackCosts(this, D, dCard, defenderSel))) {
       return {
         roundNum,
         nextActive: this.other(initiator),
@@ -5804,15 +5837,40 @@ class Engine {
         }
       }
       if (attCard.hooks && attCard.hooks.beforeInteractiveDraw) {
-        const wantsDraw = yield {
-          type: 'named_choice_effect',
-          playerId: attacker.id,
-          promptText: `${attCard.name} — Before: You may draw a card:`,
-          options: [{ key: 'draw_1', label: 'Draw 1 card' }],
-          allowDecline: true,
-        };
-        if (wantsDraw === 'draw_1' || wantsDraw === true) {
-          engine.draw(attacker, 1);
+        const dSpec = attCard.hooks.beforeInteractiveDraw;
+        if (dSpec && typeof dSpec === 'object') {
+          if (!dSpec.ifWasHit || attacker.strikeState.wasHit) {
+            const minD = dSpec.min != null ? dSpec.min : 0;
+            const maxD = dSpec.max != null ? dSpec.max : 1;
+            const opts = [];
+            for (let k = Math.max(1, minD); k <= maxD; k++) {
+              opts.push({ key: `draw_${k}`, label: `Draw ${k}` });
+            }
+            const pick = yield {
+              type: 'named_choice_effect',
+              playerId: attacker.id,
+              promptText: `${attCard.name} — Before: You may draw ${minD === 0 ? `up to ${maxD}` : `${minD}–${maxD}`}:`,
+              options: opts,
+              allowDecline: minD === 0,
+            };
+            if (typeof pick === 'string' && pick.startsWith('draw_')) {
+              const cnt = parseInt(pick.slice(5), 10) || 0;
+              if (cnt > 0) engine.draw(attacker, cnt);
+            } else if (pick === true) {
+              engine.draw(attacker, maxD);
+            }
+          }
+        } else {
+          const wantsDraw = yield {
+            type: 'named_choice_effect',
+            playerId: attacker.id,
+            promptText: `${attCard.name} — Before: You may draw a card:`,
+            options: [{ key: 'draw_1', label: 'Draw 1 card' }],
+            allowDecline: true,
+          };
+          if (wantsDraw === 'draw_1' || wantsDraw === true) {
+            engine.draw(attacker, 1);
+          }
         }
       }
       if (attCard.hooks && attCard.hooks.beforePlayNestedAttack) {
@@ -6378,6 +6436,17 @@ class Engine {
             };
             if (choice === 'close') engine.closeSelf(attacker, defender, amt);
             else if (choice === 'retreat') engine.retreatSelf(attacker, defender, amt);
+          } else if (spec.mode === 'retreat_up_to') {
+            const { spaces, stepBySpace } = engine.getRetreatSpaces(attacker, defender, spec.min || 0, spec.max || 2);
+            const defaultSpace = engine.chooseDefaultTeleportSpace(attacker, defender, spaces, null);
+            const answer = yield {
+              type: 'self_move', timing: 'hit', mode: 'retreat',
+              playerId: attacker.id, cardName: attCard.name, cardKey: attCard.key,
+              spaces, stepBySpace, selfPos: attacker.pos, opponentPos: defender.pos, defaultSpace,
+            };
+            const targetPos = (Number.isInteger(answer) && spaces.includes(answer)) ? answer : defaultSpace;
+            const steps = stepBySpace[targetPos] != null ? stepBySpace[targetPos] : 0;
+            if (steps > 0) engine.retreatSelf(attacker, defender, steps);
           } else if (spec.amount && !spec.max) {
             const amt = spec.amount;
             const choice = yield {
@@ -6617,6 +6686,19 @@ class Engine {
             if (dir === 'advance') engine.pushToward(defender, attacker, 1);
             else engine.pushAway(defender, attacker, 1);
           }
+          if (defender.life > 0 && b.card && b.card.boost && b.card.boost.onHitChoice === 'push_1_or_2') {
+            const ch = yield {
+              type: 'named_choice_effect', playerId: attacker.id,
+              promptText: `${b.card.name} — Hit: Push 1 or 2:`,
+              options: [
+                { key: 'push_1', label: 'Push 1' },
+                { key: 'push_2', label: 'Push 2' },
+              ],
+              allowDecline: false,
+            };
+            const pAmt = ch === 'push_1' ? 1 : 2;
+            engine.pushAway(defender, attacker, pAmt);
+          }
           if (defender.life > 0 && b.card && b.card.boost && b.card.boost.hitChoice === 'draw_or_advantage') {
             const ch = yield {
               type: 'named_choice_effect', playerId: attacker.id,
@@ -6640,6 +6722,9 @@ class Engine {
               if (!koWinnerId) koWinnerId = attacker.id;
               return;
             }
+          }
+          if (defender.life > 0 && b.card.boost.onHitZonePick) {
+            yield* handleZonePick(attacker, b.card.boost.onHitZonePick, b.card.name);
           }
           if (defender.life > 0 && defender.poisoned && !engine.gameOver && b.card.boost.hitOptionalDetonatePoison) {
             const lossAmt = b.card.boost.hitOptionalDetonatePoison;
@@ -7034,6 +7119,16 @@ class Engine {
           };
           if (choice === 'close') engine.closeSelf(attacker, defender, amt);
           else if (choice === 'retreat') engine.retreatSelf(attacker, defender, amt);
+        } else if (spec.mode === 'optional_advance') {
+          const amt = spec.amount || 1;
+          const choice = yield {
+            type: 'named_choice_effect',
+            playerId: attacker.id,
+            promptText: `${item.cardName} — After: You may Advance ${amt}:`,
+            options: [{ key: 'advance', label: `Advance ${amt}` }],
+            allowDecline: true,
+          };
+          if (choice === 'advance') engine.advanceSelf(attacker, defender, amt, true);
         } else if (spec.mode === 'advance_up_to') {
           const { spaces, stepBySpace } = engine.getAdvanceSpaces(attacker, defender, spec.min || 0, spec.max || 2);
           const defaultSpace = engine.chooseDefaultTeleportSpace(attacker, defender, spaces, null);

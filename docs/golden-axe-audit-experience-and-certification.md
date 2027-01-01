@@ -2,14 +2,14 @@
 
 **Date:** 2026-12-31  
 **Fighters:** `axbattler` (**Ax Battler**), `tyris` (**Tyris Flare**), `gilius` (**Gilius Thunderhead**), `deathadder` (**Death Adder**)  
-**Status:** **Level 1 — Ready-to-Play Certified (4/4 ✅)**  
-**Companion Docs:** [`./fighter-certification-registry.md`](./fighter-certification-registry.md) · [`./golden-axe-characters-design.md`](./golden-axe-characters-design.md) · [`./fighter-ai-audit-playbook.md`](./fighter-ai-audit-playbook.md) · [`./custom-fighter-wr-watchlist.md`](./custom-fighter-wr-watchlist.md) · [`../GLOSSARY.md`](../GLOSSARY.md)
+**Status:** **Level 1 (`Playable`) + `screened` Balance Status (4/4 ✅)**  
+**Companion Docs:** [`./fighter-certification-registry.md`](./fighter-certification-registry.md) · [`./adr/0028-fighter-readiness-certification-and-balance-status.md`](./adr/0028-fighter-readiness-certification-and-balance-status.md) · [`./golden-axe-characters-design.md`](./golden-axe-characters-design.md) · [`./fighter-ai-audit-playbook.md`](./fighter-ai-audit-playbook.md) · [`./custom-fighter-wr-watchlist.md`](./custom-fighter-wr-watchlist.md) · [`../GLOSSARY.md`](../GLOSSARY.md)
 
 ---
 
-## 1. Level 1 Ready-to-Play Certification
+## 1. Level 1 (`Playable`) Ready-to-Play Certification
 
-**Level 1 (Ready-to-Play)** certifies that a fighter is mechanically faithful, cross-layer consistent, localized, stable under **Enemy CPU** / **Modern Planner** play (`0` illegal fallbacks, `0` draws), and sits inside the `40%–60%` **Balance Gauntlet** screening band (`n = 24` games/fighter). It is distinct from **Level 2 (Full Balance Certification)**, which requires `runs=5, rollouts=64` (`n = 120` games/fighter).
+**Level 1 (`Playable`)** is the baseline **Fighter Readiness Tier** certifying that a fighter is mechanically faithful, cross-layer consistent, localized, portrait-approved, and stable under **Enemy CPU** / **Modern Planner** play (`0` illegal fallbacks, `0` draws). Because Golden Axe are **Custom Fighters**, they also hold **`screened` Balance Status** inside the `40%–60%` **Balance Gauntlet** band (`n = 24` games/fighter, `rollouts=16`). Under [ADR-0028](./adr/0028-fighter-readiness-certification-and-balance-status.md), advancing them to **Level 2 (`Vetted`)** requires both the two-pass self-play & opponent-counterplay audit and **`balanced` Balance Status** (`runs=5, rollouts=64`, `n >= 72` games/fighter).
 
 ### Certification Gate Checklist
 
@@ -40,8 +40,8 @@ _\*Gilius post-Option A ability tune; pre-tune baseline was `7–17–0` (**`29.
 ### Golden Axe Head-to-Head (`12` games, pre-Option A)
 - `axbattler vs tyris`: `1–1` · `tyris vs deathadder`: `1–1` · `gilius vs deathadder`: `1–1` · `axbattler vs deathadder`: `1–1` · `tyris vs gilius`: `1–1` · `axbattler vs gilius`: `0–2`
 
-### Next Milestone: Level 2 (Full Balance Certification)
-Run full confirmation with tighter confidence intervals when ready:
+### Next Milestone: `balanced` Balance Status & Level 2 (`Vetted`)
+Run high-sample **Balance Gauntlet** confirmation (`runs=5, rollouts=64`, `n = 120` games/fighter) to upgrade **Balance Status** from `screened` to `balanced` — which, alongside the two-pass self-play & opponent-counterplay audit, unlocks **Level 2 (`Vetted`)**:
 ```powershell
 node scripts/benchmark-ai.mjs --mode=balance --fighters=axbattler,tyris,gilius,deathadder --runs=5 --rollouts=64
 ```

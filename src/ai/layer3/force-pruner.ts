@@ -1578,6 +1578,30 @@ export function buildCanonicalBoostChoice(
     } else {
       choice.moveDirection = advFit >= retFit ? 'advance' : 'retreat';
     }
+    if (choiceKind === 'direction' && b.choice && b.choice.thenHandToGauge) {
+      const excludeSet = new Set([card.uid, ...baseForceUids]);
+      const remaining = player.hand.filter((c) => !excludeSet.has(c.uid));
+      if (remaining.length > 0) {
+        const plan = selectCanonicalForce(engine, player, opp, 1, {
+          targetDist: choice.moveDirection === 'advance' ? advDist : retDist,
+          excludeUids: [...excludeSet],
+          allowGauge: false,
+          charDef,
+        });
+        if (plan && plan.forceUids[0]) {
+          choice.handToGaugeUid = plan.forceUids[0];
+          const mCard = remaining.find((c) => c.uid === plan.forceUids[0]);
+          if (mCard) choice.handToGaugeKey = mCard.key;
+        }
+      }
+    }
+  } else if (choiceKind === 'optional_opp_move') {
+    const dir = (b.choice && b.choice.direction) === 'pull' ? 'pull' : 'push';
+    const amt = (b.choice && b.choice.amount) || 1;
+    const stayFit = handRangeFitAtDist(player, opp, dist, charDef, card.uid) + rangeThreatAdjustment(dist, opp, charDef, oppCharDef);
+    const nextDist = dir === 'pull' ? Math.max(1, dist - amt) : Math.min(8, dist + amt);
+    const movedFit = handRangeFitAtDist(player, opp, nextDist, charDef, card.uid) + rangeThreatAdjustment(nextDist, opp, charDef, oppCharDef);
+    choice.pushPullDirection = movedFit >= stayFit ? dir : 'skip';
   } else if (choiceKind === 'optional_hand_to_gauge') {
     const excludeSet = new Set([card.uid, ...baseForceUids]);
     const remaining = player.hand.filter((c) => !excludeSet.has(c.uid));
@@ -2553,7 +2577,7 @@ export function enumerateCanonicalNeutralMacros(
           bSum.mayTriggerStrike ||
           (card.boost.conditionalMayTriggerStrike && postDistForFollowup === 1)) &&
         !card.boost.triggersStrike &&
-        !card.boost.bonusAction
+        (!card.boost.bonusAction || (charDef && charDef.mayStrikeAfterContinuousBoost && card.boost.continuous))
       );
 
       // Branch high-impact modal Boost choices so IS-MCTS searches both options instead of 1 guess
