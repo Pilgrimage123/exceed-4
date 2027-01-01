@@ -5105,7 +5105,7 @@
     display:flex;flex-direction:column;flex-shrink:0;
   }
   .sl-stage-scope{
-    position:relative;padding:128px 18px 10px;
+    position:relative;padding:168px 18px 10px;
     display:flex;flex-direction:column;align-items:center;gap:6px;
   }
   .sl-arena-frame{
@@ -5129,9 +5129,9 @@
     font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:700;color:#7e93b8;
   }
   .sl-board .token.has-standee .standee-anchor{
-    position:relative;width:120px;height:176px;display:flex;align-items:flex-end;justify-content:center;
+    position:relative;width:120px;height:calc(156px * var(--standee-scale, 1));display:flex;align-items:flex-end;justify-content:center;
   }
-  .sl-board .token.has-standee .standee-img{max-height:176px;opacity:0;}
+  .sl-board .token.has-standee .standee-img{max-height:none;height:100%;opacity:0;}
   .sl-board .token.has-standee .standee-sprite[data-stage-rendered="false"] .standee-img{opacity:1;}
   .sl-timeline-slot{width:100%;min-height:24px;display:flex;justify-content:center;}
   .sl-telemetry{

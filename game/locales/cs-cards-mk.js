@@ -1,4 +1,4 @@
-// Czech ('cs') Locale Overlay — Mortal Kombat Roster (Scorpion, Sub-Zero, Raiden, Goro, Johnny Cage, Sonya Blade, Liu Kang & Baraka, 64 cards)
+// Czech ('cs') Locale Overlay — Mortal Kombat Roster (10 fighters, 80 cards)
 (function () {
   if (typeof I18n === 'undefined') return;
   I18n.registerLocale('cs', {

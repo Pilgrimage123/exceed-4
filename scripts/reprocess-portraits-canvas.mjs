@@ -38,6 +38,7 @@ function findBrowser() {
     '/usr/bin/google-chrome',
     '/usr/bin/chromium',
     '/usr/bin/chromium-browser',
+    '/ms-playwright/chrome-headless-shell-linux64/chrome-headless-shell',
   ];
   for (const c of candidates) {
     if (fs.existsSync(c)) return c;
@@ -714,7 +715,7 @@ async function main() {
   const browser = spawn(
     browserPath,
     [
-      '--headless=new',
+      ...(browserPath.includes('headless-shell') ? [] : ['--headless=new']),
       '--disable-gpu',
       '--no-sandbox',
       '--disable-dev-shm-usage',

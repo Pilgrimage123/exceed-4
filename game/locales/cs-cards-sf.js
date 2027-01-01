@@ -1,4 +1,4 @@
-// Czech ('cs') Locale Overlay — Street Fighter Roster (17 fighters, 119 cards)
+// Czech ('cs') Locale Overlay — Street Fighter Roster (26 fighters, 182 cards)
 (function () {
   if (typeof I18n === 'undefined') return;
   I18n.registerLocale('cs', {

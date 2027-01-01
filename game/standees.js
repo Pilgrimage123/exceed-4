@@ -113,8 +113,8 @@ const FIGHTER_STANDEES = {
         src: '/assets/standees/ryu_hadoken_cast.webp',
         calibration: {"width":478,"height":640,"anchorXRatio":0.5025,"footBottomRatio":0.9781,"headTopRatio":0.0219,"muzzleRel":{"dx":0.2175,"h":0.56},"impactRel":{"dx":0.0175,"h":0.54}},
         uvSockets: {
-          leadHand: { normX: 0.94, h: 0.70 },
-          rearHand: { normX: 0.91, h: 0.63 },
+          leadHand: { normX: 0.881, h: 0.69 },
+          rearHand: { normX: 0.897, h: 0.637 },
           leadFoot: { normX: 0.74, h: 0.07 },
           rearFoot: { normX: 0.14, h: 0.06 },
           chest: { normX: 0.48, h: 0.72 },
@@ -125,12 +125,38 @@ const FIGHTER_STANDEES = {
         src: '/assets/standees/ryu_metsu_charge.webp',
         calibration: {"width":478,"height":640,"anchorXRatio":0.5357,"footBottomRatio":0.9781,"headTopRatio":0.0219,"muzzleRel":{"dx":0.1843,"h":0.56},"impactRel":{"dx":-0.0157,"h":0.54}},
         uvSockets: {
-          leadHand: { normX: 0.84, h: 0.58 },
-          rearHand: { normX: 0.80, h: 0.51 },
+          leadHand: { normX: 0.818, h: 0.598 },
+          rearHand: { normX: 0.801, h: 0.523 },
           leadFoot: { normX: 0.74, h: 0.07 },
           rearFoot: { normX: 0.14, h: 0.06 },
           chest: { normX: 0.48, h: 0.70 },
           head: { normX: 0.55, h: 0.90 },
+        },
+      },
+      shoryuken_rise: {
+        src: '/assets/standees/ryu_shoryuken.webp',
+        heightScale: 1.06,
+        calibration: {"width":478,"height":640,"anchorXRatio":0.5332,"footBottomRatio":0.9938,"headTopRatio":0.0125,"muzzleRel":{"dx":0.1868,"h":0.56},"impactRel":{"dx":-0.0132,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.83, h: 0.94 },
+          rearHand: { normX: 0.48, h: 0.71 },
+          leadFoot: { normX: 0.53, h: 0.25 },
+          rearFoot: { normX: 0.14, h: 0.04 },
+          chest: { normX: 0.50, h: 0.69 },
+          head: { normX: 0.57, h: 0.82 },
+        },
+      },
+      side_kick: {
+        src: '/assets/standees/ryu_side_kick.webp',
+        heightScale: 0.76,
+        calibration: {"width":1024,"height":572,"anchorXRatio":0.49,"footBottomRatio":0.8881,"headTopRatio":0.0822,"muzzleRel":{"dx":0.23,"h":0.56},"impactRel":{"dx":0.03,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.53, h: 0.62 },
+          rearHand: { normX: 0.33, h: 0.61 },
+          leadFoot: { normX: 0.84, h: 0.54 },
+          rearFoot: { normX: 0.54, h: 0.19 },
+          chest: { normX: 0.39, h: 0.64 },
+          head: { normX: 0.37, h: 0.81 },
         },
       },
     },
@@ -142,7 +168,7 @@ const FIGHTER_STANDEES = {
     supportedFacings: ['left', 'right'],
     heightScale: 1.02,
     aspectRatio: 896 / 1200,
-    footOffsetPct: 2.2,
+    footOffsetPct: 1.25,
     footCenterPct: 50,
     shadowWidthPct: 76,
     matteMode: 'none',
@@ -167,7 +193,7 @@ const FIGHTER_STANDEES = {
         uvSockets: {
           leadHand: { normX: 0.66, h: 0.19 },
           rearHand: { normX: 0.23, h: 0.66 },
-          leadFoot: { normX: 0.86, h: 0.18 },
+          leadFoot: { normX: 0.864, h: 0.185 },
           rearFoot: { normX: 0.09, h: 0.16 },
           chest: { normX: 0.52, h: 0.64 },
           head: { normX: 0.73, h: 0.74 },
@@ -249,8 +275,8 @@ const FIGHTER_STANDEES = {
         src: '/assets/standees/ken_hadoken_cast.webp',
         calibration: {"width":478,"height":640,"anchorXRatio":0.5159,"footBottomRatio":0.9875,"headTopRatio":0.0219,"muzzleRel":{"dx":0.2041,"h":0.56},"impactRel":{"dx":0.0041,"h":0.54}},
         uvSockets: {
-          leadHand: { normX: 0.93, h: 0.72 },
-          rearHand: { normX: 0.90, h: 0.64 },
+          leadHand: { normX: 0.912, h: 0.714 },
+          rearHand: { normX: 0.899, h: 0.646 },
           leadFoot: { normX: 0.82, h: 0.06 },
           rearFoot: { normX: 0.14, h: 0.06 },
           chest: { normX: 0.46, h: 0.72 },
@@ -261,17 +287,31 @@ const FIGHTER_STANDEES = {
   },
   cammy: {
     src: '/assets/standees/cammy_standee.webp',
-    calibration: {"width":478,"height":640,"anchorXRatio":0.5249,"footBottomRatio":0.9859,"headTopRatio":0.025,"muzzleRel":{"dx":0.1951,"h":0.56},"impactRel":{"dx":-0.0049,"h":0.54}},
+    calibration: {"width":478,"height":640,"anchorXRatio":0.4792,"footBottomRatio":0.9906,"headTopRatio":0.0109,"muzzleRel":{"dx":0.2408,"h":0.56},"impactRel":{"dx":0.0408,"h":0.54}},
     nativeFacing: 'right',
     supportedFacings: ['left', 'right'],
-    heightScale: 1.00,
-    aspectRatio: 896 / 1200,
-    footOffsetPct: 2.4,
+    heightScale: 0.94,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 0.9,
     footCenterPct: 50,
     shadowWidthPct: 74,
     matteMode: 'none',
     vfxPolicy: 'procedural_exceed_only',
     visualProfile: { primary: '#10b981', secondary: '#ff2a4b', trailColor: '#10b981', crossupColor: '#10b981', boostRingColor: '#10b981', dustColor: '#34d399', rimColor: '#10b981', rimSecondary: '#6ee7b7' },
+    frames: {
+      idle: {
+        src: '/assets/standees/cammy_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.4792,"footBottomRatio":0.9906,"headTopRatio":0.0109,"muzzleRel":{"dx":0.2408,"h":0.56},"impactRel":{"dx":0.0408,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.87, h: 0.80 },
+          rearHand: { normX: 0.55, h: 0.79 },
+          leadFoot: { normX: 0.74, h: 0.06 },
+          rearFoot: { normX: 0.14, h: 0.05 },
+          chest: { normX: 0.52, h: 0.70 },
+          head: { normX: 0.56, h: 0.89 },
+        },
+      },
+    },
   },
   zangief: {
     src: '/assets/standees/zangief_standee.webp',
@@ -280,12 +320,26 @@ const FIGHTER_STANDEES = {
     supportedFacings: ['left', 'right'],
     heightScale: 1.24,
     aspectRatio: 896 / 1200,
-    footOffsetPct: 2.1,
+    footOffsetPct: 1.25,
     footCenterPct: 50,
     shadowWidthPct: 92,
     matteMode: 'none',
     vfxPolicy: 'procedural_exceed_only',
     visualProfile: { primary: '#ef4444', secondary: '#fde047', trailColor: '#ef4444', crossupColor: '#ef4444', boostRingColor: '#ef4444', dustColor: '#a8a29e', rimColor: '#ef4444', rimSecondary: '#fde047' },
+    frames: {
+      idle: {
+        src: '/assets/standees/zangief_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.5012,"footBottomRatio":0.9875,"headTopRatio":0.0172,"muzzleRel":{"dx":0.2188,"h":0.56},"impactRel":{"dx":0.0188,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.86, h: 0.49 },
+          rearHand: { normX: 0.30, h: 0.47 },
+          leadFoot: { normX: 0.77, h: 0.06 },
+          rearFoot: { normX: 0.19, h: 0.05 },
+          chest: { normX: 0.54, h: 0.70 },
+          head: { normX: 0.58, h: 0.90 },
+        },
+      },
+    },
   },
   axbattler: {
     src: '/assets/standees/axbattler_standee.webp',
@@ -298,6 +352,9 @@ const FIGHTER_STANDEES = {
     footCenterPct: 50,
     shadowWidthPct: 82,
     matteMode: 'none',
+    combatStyle: 'two_hand_broadsword',
+    weaponRig: { pommelSocket: 'weaponPommel', gripSocket: 'weaponGrip', tipSocket: 'weaponTip', radiusUv: 0.17 },
+    verletZone: { anchorSocket: 'head', uMin: 0.28, uMax: 0.72, hMin: 0.74, hMax: 0.96, side: 'rear', maxOffsetPx: 10 },
     vfxPolicy: 'procedural_exceed_only',
     visualProfile: { primary: '#f59e0b', secondary: '#fcd34d', trailColor: '#f59e0b', crossupColor: '#f59e0b', boostRingColor: '#f59e0b', dustColor: '#c29b6e', rimColor: '#f59e0b', rimSecondary: '#fcd34d' },
     frames: {
@@ -307,10 +364,59 @@ const FIGHTER_STANDEES = {
         uvSockets: {
           leadHand: { normX: 0.67, h: 0.56 },
           rearHand: { normX: 0.63, h: 0.51 },
+          weaponPommel: { normX: 0.60, h: 0.47 },
+          weaponGrip: { normX: 0.67, h: 0.55 },
           weaponTip: { normX: 0.96, h: 0.90 },
           leadFoot: { normX: 0.75, h: 0.06 },
           rearFoot: { normX: 0.14, h: 0.05 },
           chest: { normX: 0.54, h: 0.72 },
+          head: { normX: 0.56, h: 0.89 },
+        },
+      },
+      coil_low: {
+        src: '/assets/standees/axbattler_coil_low.webp',
+        heightScale: 0.94,
+        calibration: {"width":478,"height":640,"anchorXRatio":0.5211,"footBottomRatio":0.9828,"headTopRatio":0.0266,"muzzleRel":{"dx":0.1989,"h":0.56},"impactRel":{"dx":-0.0011,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.83, h: 0.80 },
+          rearHand: { normX: 0.90, h: 0.79 },
+          weaponPommel: { normX: 0.95, h: 0.78 },
+          weaponGrip: { normX: 0.85, h: 0.80 },
+          weaponTip: { normX: 0.18, h: 0.95 },
+          leadFoot: { normX: 0.74, h: 0.08 },
+          rearFoot: { normX: 0.14, h: 0.06 },
+          chest: { normX: 0.56, h: 0.68 },
+          head: { normX: 0.68, h: 0.80 },
+        },
+      },
+      strike_extend: {
+        src: '/assets/standees/axbattler_strike_extend.webp',
+        heightScale: 0.86,
+        calibration: {"width":1024,"height":572,"anchorXRatio":0.4144,"footBottomRatio":0.9615,"headTopRatio":0.0752,"muzzleRel":{"dx":0.3056,"h":0.56},"impactRel":{"dx":0.1056,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.65, h: 0.65 },
+          rearHand: { normX: 0.60, h: 0.65 },
+          weaponPommel: { normX: 0.61, h: 0.65 },
+          weaponGrip: { normX: 0.65, h: 0.65 },
+          weaponTip: { normX: 0.93, h: 0.68 },
+          leadFoot: { normX: 0.34, h: 0.18 },
+          rearFoot: { normX: 0.07, h: 0.09 },
+          chest: { normX: 0.42, h: 0.69 },
+          head: { normX: 0.48, h: 0.83 },
+        },
+      },
+      recoil_guard: {
+        src: '/assets/standees/axbattler_recoil_guard.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.5193,"footBottomRatio":0.9828,"headTopRatio":0.0156,"muzzleRel":{"dx":0.2007,"h":0.56},"impactRel":{"dx":0.0007,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.66, h: 0.57 },
+          rearHand: { normX: 0.67, h: 0.51 },
+          weaponPommel: { normX: 0.66, h: 0.46 },
+          weaponGrip: { normX: 0.66, h: 0.56 },
+          weaponTip: { normX: 0.68, h: 0.94 },
+          leadFoot: { normX: 0.74, h: 0.07 },
+          rearFoot: { normX: 0.14, h: 0.05 },
+          chest: { normX: 0.53, h: 0.72 },
           head: { normX: 0.56, h: 0.89 },
         },
       },
@@ -320,7 +426,9 @@ const FIGHTER_STANDEES = {
         uvSockets: {
           leadHand: { normX: 0.78, h: 0.89 },
           rearHand: { normX: 0.32, h: 0.42 },
-          weaponTip: { normX: 0.05, h: 0.16 },
+          weaponPommel: { normX: 0.36, h: 0.46 },
+          weaponGrip: { normX: 0.32, h: 0.42 },
+          weaponTip: { normX: 0.052, h: 0.16 },
           leadFoot: { normX: 0.76, h: 0.06 },
           rearFoot: { normX: 0.25, h: 0.05 },
           chest: { normX: 0.54, h: 0.66 },
@@ -366,9 +474,9 @@ const FIGHTER_STANDEES = {
         heightScale: 0.86,
         calibration: {"width":480,"height":640,"anchorXRatio":0.5149,"footBottomRatio":0.9891,"headTopRatio":0.1766,"muzzleRel":{"dx":0.2051,"h":0.56},"impactRel":{"dx":0.0051,"h":0.54}},
         uvSockets: {
-          leadHand: { normX: 0.90, h: 0.45 },
+          leadHand: { normX: 0.881, h: 0.437 },
           rearHand: { normX: 0.14, h: 0.55 },
-          weaponPommel: { normX: 0.05, h: 0.59 },
+          weaponPommel: { normX: 0.05, h: 0.574 },
           weaponGrip: { normX: 0.14, h: 0.55 },
           weaponTip: { normX: 0.63, h: 0.21 },
           leadFoot: { normX: 0.74, h: 0.06 },
@@ -382,11 +490,11 @@ const FIGHTER_STANDEES = {
         heightScale: 0.84,
         calibration: {"width":1024,"height":576,"anchorXRatio":0.3655,"footBottomRatio":0.9653,"headTopRatio":0.0694,"muzzleRel":{"dx":0.3545,"h":0.56},"impactRel":{"dx":0.1545,"h":0.54}},
         uvSockets: {
-          leadHand: { normX: 0.21, h: 0.58 },
+          leadHand: { normX: 0.214, h: 0.588 },
           rearHand: { normX: 0.64, h: 0.72 },
           weaponPommel: { normX: 0.58, h: 0.71 },
           weaponGrip: { normX: 0.64, h: 0.72 },
-          weaponTip: { normX: 0.96, h: 0.73 },
+          weaponTip: { normX: 0.959, h: 0.724 },
           leadFoot: { normX: 0.49, h: 0.08 },
           rearFoot: { normX: 0.12, h: 0.07 },
           chest: { normX: 0.40, h: 0.68 },
@@ -401,7 +509,7 @@ const FIGHTER_STANDEES = {
           rearHand: { normX: 0.34, h: 0.54 },
           weaponPommel: { normX: 0.21, h: 0.47 },
           weaponGrip: { normX: 0.34, h: 0.54 },
-          weaponTip: { normX: 0.85, h: 0.84 },
+          weaponTip: { normX: 0.848, h: 0.844 },
           leadFoot: { normX: 0.74, h: 0.06 },
           rearFoot: { normX: 0.14, h: 0.05 },
           chest: { normX: 0.51, h: 0.70 },
@@ -414,13 +522,13 @@ const FIGHTER_STANDEES = {
         uvSockets: {
           leadHand: { normX: 0.89, h: 0.70 },
           rearHand: { normX: 0.18, h: 0.74 },
-          weaponPommel: { normX: 0.09, h: 0.72 },
+          weaponPommel: { normX: 0.09, h: 0.731 },
           weaponGrip: { normX: 0.18, h: 0.74 },
           weaponTip: { normX: 0.67, h: 0.96 },
           leadFoot: { normX: 0.74, h: 0.06 },
           rearFoot: { normX: 0.14, h: 0.05 },
           chest: { normX: 0.50, h: 0.70 },
-          head: { normX: 0.53, h: 0.86 },
+          head: { normX: 0.53, h: 0.845 },
         },
       },
     },
@@ -436,6 +544,9 @@ const FIGHTER_STANDEES = {
     footCenterPct: 50,
     shadowWidthPct: 86,
     matteMode: 'none',
+    combatStyle: 'two_hand_battle_axe',
+    weaponRig: { pommelSocket: 'weaponPommel', gripSocket: 'weaponGrip', tipSocket: 'weaponTip', radiusUv: 0.19 },
+    verletZone: { anchorSocket: 'head', uMin: 0.22, uMax: 0.54, hMin: 0.54, hMax: 0.86, side: 'rear', maxOffsetPx: 11 },
     vfxPolicy: 'procedural_exceed_only',
     visualProfile: { primary: '#38bdf8', secondary: '#fef08a', trailColor: '#fef08a', crossupColor: '#38bdf8', boostRingColor: '#fef08a', dustColor: '#a8a29e', rimColor: '#38bdf8', rimSecondary: '#fef08a' },
     frames: {
@@ -445,11 +556,61 @@ const FIGHTER_STANDEES = {
         uvSockets: {
           leadHand: { normX: 0.66, h: 0.60 },
           rearHand: { normX: 0.35, h: 0.45 },
+          weaponPommel: { normX: 0.27, h: 0.40 },
+          weaponGrip: { normX: 0.66, h: 0.60 },
           weaponTip: { normX: 0.86, h: 0.69 },
           leadFoot: { normX: 0.79, h: 0.07 },
           rearFoot: { normX: 0.16, h: 0.06 },
           chest: { normX: 0.48, h: 0.63 },
           head: { normX: 0.53, h: 0.84 },
+        },
+      },
+      coil_low: {
+        src: '/assets/standees/gilius_coil_low.webp',
+        heightScale: 0.86,
+        calibration: {"width":478,"height":640,"anchorXRatio":0.4895,"footBottomRatio":0.9797,"headTopRatio":0.0266,"muzzleRel":{"dx":0.2305,"h":0.56},"impactRel":{"dx":0.0305,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.77, h: 0.80 },
+          rearHand: { normX: 0.39, h: 0.80 },
+          weaponPommel: { normX: 0.86, h: 0.79 },
+          weaponGrip: { normX: 0.39, h: 0.80 },
+          weaponTip: { normX: 0.12, h: 0.80 },
+          leadFoot: { normX: 0.78, h: 0.08 },
+          rearFoot: { normX: 0.16, h: 0.07 },
+          chest: { normX: 0.52, h: 0.60 },
+          head: { normX: 0.55, h: 0.84 },
+        },
+      },
+      strike_extend: {
+        src: '/assets/standees/gilius_strike_extend.webp',
+        heightScale: 0.78,
+        calibration: {"width":1024,"height":572,"anchorXRatio":0.5482,"footBottomRatio":0.9808,"headTopRatio":0.028,"muzzleRel":{"dx":0.1718,"h":0.56},"impactRel":{"dx":-0.0282,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.69, h: 0.56 },
+          rearHand: { normX: 0.58, h: 0.51 },
+          weaponPommel: { normX: 0.55, h: 0.50 },
+          weaponGrip: { normX: 0.69, h: 0.56 },
+          weaponTip: { normX: 0.91, h: 0.62 },
+          leadFoot: { normX: 0.49, h: 0.08 },
+          rearFoot: { normX: 0.13, h: 0.07 },
+          chest: { normX: 0.41, h: 0.63 },
+          head: { normX: 0.52, h: 0.79 },
+        },
+      },
+      recoil_guard: {
+        src: '/assets/standees/gilius_recoil_guard.webp',
+        heightScale: 0.96,
+        calibration: {"width":478,"height":640,"anchorXRatio":0.549,"footBottomRatio":0.9531,"headTopRatio":0.0297,"muzzleRel":{"dx":0.171,"h":0.56},"impactRel":{"dx":-0.029,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.77, h: 0.62 },
+          rearHand: { normX: 0.79, h: 0.46 },
+          weaponPommel: { normX: 0.80, h: 0.40 },
+          weaponGrip: { normX: 0.77, h: 0.62 },
+          weaponTip: { normX: 0.76, h: 0.92 },
+          leadFoot: { normX: 0.71, h: 0.10 },
+          rearFoot: { normX: 0.14, h: 0.08 },
+          chest: { normX: 0.46, h: 0.56 },
+          head: { normX: 0.58, h: 0.71 },
         },
       },
       spell_channel: {
@@ -458,7 +619,9 @@ const FIGHTER_STANDEES = {
         uvSockets: {
           leadHand: { normX: 0.77, h: 0.88 },
           rearHand: { normX: 0.26, h: 0.37 },
-          weaponTip: { normX: 0.49, h: 0.25 },
+          weaponPommel: { normX: 0.14, h: 0.42 },
+          weaponGrip: { normX: 0.26, h: 0.37 },
+          weaponTip: { normX: 0.46, h: 0.285 },
           leadFoot: { normX: 0.77, h: 0.07 },
           rearFoot: { normX: 0.28, h: 0.06 },
           chest: { normX: 0.50, h: 0.56 },
@@ -472,7 +635,7 @@ const FIGHTER_STANDEES = {
     calibration: {"width":478,"height":640,"anchorXRatio":0.4777,"footBottomRatio":0.9875,"headTopRatio":0.0094,"muzzleRel":{"dx":0.2423,"h":0.56},"impactRel":{"dx":0.0423,"h":0.54}},
     nativeFacing: 'right',
     supportedFacings: ['left', 'right'],
-    heightScale: 1.34,
+    heightScale: 1.32,
     aspectRatio: 896 / 1200,
     footOffsetPct: 1.4,
     footCenterPct: 50,
@@ -498,24 +661,38 @@ const FIGHTER_STANDEES = {
   },
   cviper: {
     src: '/assets/standees/cviper_standee.webp',
-    calibration: {"width":478,"height":640,"anchorXRatio":0.4709,"footBottomRatio":0.9969,"headTopRatio":0.0031,"muzzleRel":{"dx":0.2491,"h":0.56},"impactRel":{"dx":0.0491,"h":0.54}},
+    calibration: {"width":478,"height":640,"anchorXRatio":0.4646,"footBottomRatio":0.9875,"headTopRatio":0.0094,"muzzleRel":{"dx":0.2554,"h":0.56},"impactRel":{"dx":0.0554,"h":0.54}},
     nativeFacing: 'right',
     supportedFacings: ['left', 'right'],
-    heightScale: 1.04,
-    aspectRatio: 896 / 1200,
-    footOffsetPct: 2.7,
-    footCenterPct: 51,
-    shadowWidthPct: 72,
+    heightScale: 0.99,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 1.3,
+    footCenterPct: 50,
+    shadowWidthPct: 74,
     matteMode: 'none',
     vfxPolicy: 'procedural_exceed_only',
     visualProfile: { primary: '#f59e0b', secondary: '#38bdf8', trailColor: '#f59e0b', crossupColor: '#f59e0b', boostRingColor: '#f59e0b', dustColor: '#94a3b8', rimColor: '#f59e0b', rimSecondary: '#38bdf8' },
+    frames: {
+      idle: {
+        src: '/assets/standees/cviper_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.4646,"footBottomRatio":0.9875,"headTopRatio":0.0094,"muzzleRel":{"dx":0.2554,"h":0.56},"impactRel":{"dx":0.0554,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.86, h: 0.80 },
+          rearHand: { normX: 0.55, h: 0.79 },
+          leadFoot: { normX: 0.75, h: 0.06 },
+          rearFoot: { normX: 0.14, h: 0.05 },
+          chest: { normX: 0.52, h: 0.71 },
+          head: { normX: 0.56, h: 0.88 },
+        },
+      },
+    },
   },
   chunli: {
     src: '/assets/standees/chunli_standee.webp',
     calibration: {"width":480,"height":640,"anchorXRatio":0.4436,"footBottomRatio":0.9719,"headTopRatio":0.05,"muzzleRel":{"dx":0.2764,"h":0.56},"impactRel":{"dx":0.0764,"h":0.54}},
     nativeFacing: 'right',
     supportedFacings: ['left', 'right'],
-    heightScale: 0.98,
+    heightScale: 1.00,
     aspectRatio: 480 / 640,
     footOffsetPct: 2.8,
     footCenterPct: 50,
@@ -543,11 +720,11 @@ const FIGHTER_STANDEES = {
     calibration: {"width":480,"height":640,"anchorXRatio":0.4849,"footBottomRatio":0.9781,"headTopRatio":0.0328,"muzzleRel":{"dx":0.2351,"h":0.56},"impactRel":{"dx":0.0351,"h":0.54}},
     nativeFacing: 'right',
     supportedFacings: ['left', 'right'],
-    heightScale: 1.22,
+    heightScale: 1.31,
     aspectRatio: 480 / 640,
     footOffsetPct: 2.2,
     footCenterPct: 50,
-    shadowWidthPct: 84,
+    shadowWidthPct: 88,
     matteMode: 'none',
     vfxPolicy: 'procedural_exceed_only',
     visualProfile: { primary: '#f97316', secondary: '#ef4444', trailColor: '#fbbf24', crossupColor: '#f97316', boostRingColor: '#f97316', dustColor: '#d6b899', rimColor: '#fbbf24', rimSecondary: '#ef4444' },
@@ -599,7 +776,7 @@ const FIGHTER_STANDEES = {
     calibration: {"width":640,"height":640,"anchorXRatio":0.4503,"footBottomRatio":0.9766,"headTopRatio":0.0422,"muzzleRel":{"dx":0.2697,"h":0.56},"impactRel":{"dx":0.0697,"h":0.54}},
     nativeFacing: 'right',
     supportedFacings: ['left', 'right'],
-    heightScale: 0.85,
+    heightScale: 0.89,
     aspectRatio: 640 / 640,
     footOffsetPct: 2.3,
     footCenterPct: 50,
@@ -614,7 +791,7 @@ const FIGHTER_STANDEES = {
         uvSockets: {
           leadHand: { normX: 0.69, h: 0.76 },
           rearHand: { normX: 0.44, h: 0.53 },
-          weaponTip: { normX: 0.76, h: 0.88 },
+          weaponTip: { normX: 0.754, h: 0.873 },
           leadFoot: { normX: 0.78, h: 0.11 },
           rearFoot: { normX: 0.27, h: 0.09 },
           chest: { normX: 0.50, h: 0.66 },
@@ -628,11 +805,11 @@ const FIGHTER_STANDEES = {
     calibration: {"width":480,"height":640,"anchorXRatio":0.4612,"footBottomRatio":0.9781,"headTopRatio":0.0344,"muzzleRel":{"dx":0.2588,"h":0.56},"impactRel":{"dx":0.0588,"h":0.54}},
     nativeFacing: 'right',
     supportedFacings: ['left', 'right'],
-    heightScale: 1.12,
+    heightScale: 1.25,
     aspectRatio: 480 / 640,
     footOffsetPct: 2.2,
     footCenterPct: 50,
-    shadowWidthPct: 82,
+    shadowWidthPct: 88,
     matteMode: 'none',
     vfxPolicy: 'procedural_exceed_only',
     visualProfile: { primary: '#e2e8f0', secondary: '#ef4444', trailColor: '#f8fafc', crossupColor: '#e2e8f0', boostRingColor: '#ef4444', dustColor: '#94a3b8', rimColor: '#f8fafc', rimSecondary: '#ef4444' },
@@ -643,7 +820,7 @@ const FIGHTER_STANDEES = {
         uvSockets: {
           leadHand: { normX: 0.72, h: 0.62 },
           rearHand: { normX: 0.20, h: 0.44 },
-          weaponTip: { normX: 0.91, h: 0.25 },
+          weaponTip: { normX: 0.91, h: 0.255 },
           leadFoot: { normX: 0.72, h: 0.09 },
           rearFoot: { normX: 0.16, h: 0.08 },
           chest: { normX: 0.50, h: 0.65 },
@@ -657,7 +834,7 @@ const FIGHTER_STANDEES = {
     calibration: {"width":640,"height":640,"anchorXRatio":0.5015,"footBottomRatio":0.9734,"headTopRatio":0.0344,"muzzleRel":{"dx":0.2185,"h":0.56},"impactRel":{"dx":0.0185,"h":0.54}},
     nativeFacing: 'right',
     supportedFacings: ['left', 'right'],
-    heightScale: 1.34,
+    heightScale: 1.38,
     aspectRatio: 640 / 640,
     footOffsetPct: 2.7,
     footCenterPct: 50,
@@ -756,11 +933,2233 @@ const FIGHTER_STANDEES = {
         uvSockets: {
           leadHand: { normX: 0.69, h: 0.69 },
           rearHand: { normX: 0.84, h: 0.86 },
-          weaponTip: { normX: 0.94, h: 0.77 },
+          weaponTip: { normX: 0.933, h: 0.778 },
           leadFoot: { normX: 0.73, h: 0.06 },
           rearFoot: { normX: 0.14, h: 0.06 },
           chest: { normX: 0.49, h: 0.72 },
           head: { normX: 0.55, h: 0.86 },
+        },
+      },
+    },
+  },
+  mbison: {
+    src: '/assets/standees/mbison_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.4526,"footBottomRatio":0.9844,"headTopRatio":0.0203,"muzzleRel":{"dx":0.2674,"h":0.56},"impactRel":{"dx":0.0674,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.08,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 1.6,
+    footCenterPct: 50,
+    shadowWidthPct: 80,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#a855f7', secondary: '#e879f9', trailColor: '#9333ea', crossupColor: '#c084fc', boostRingColor: '#a855f7', dustColor: '#94a3b8', rimColor: '#c084fc', rimSecondary: '#ef4444' },
+    frames: {
+      idle: {
+        src: '/assets/standees/mbison_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.4526,"footBottomRatio":0.9844,"headTopRatio":0.0203,"muzzleRel":{"dx":0.2674,"h":0.56},"impactRel":{"dx":0.0674,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.86, h: 0.80 },
+          rearHand: { normX: 0.55, h: 0.74 },
+          leadFoot: { normX: 0.75, h: 0.06 },
+          rearFoot: { normX: 0.14, h: 0.06 },
+          chest: { normX: 0.50, h: 0.69 },
+          head: { normX: 0.54, h: 0.89 },
+        },
+      },
+    },
+  },
+  dan: {
+    src: '/assets/standees/dan_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.4939,"footBottomRatio":0.9781,"headTopRatio":0.025,"muzzleRel":{"dx":0.2261,"h":0.56},"impactRel":{"dx":0.0261,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.02,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 2.2,
+    footCenterPct: 50,
+    shadowWidthPct: 76,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#ec4899', secondary: '#f472b6', trailColor: '#f472b6', crossupColor: '#ec4899', boostRingColor: '#ec4899', dustColor: '#cbd5e1', rimColor: '#f472b6', rimSecondary: '#fde047' },
+    frames: {
+      idle: {
+        src: '/assets/standees/dan_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.4939,"footBottomRatio":0.9781,"headTopRatio":0.025,"muzzleRel":{"dx":0.2261,"h":0.56},"impactRel":{"dx":0.0261,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.88, h: 0.81 },
+          rearHand: { normX: 0.55, h: 0.79 },
+          leadFoot: { normX: 0.74, h: 0.06 },
+          rearFoot: { normX: 0.14, h: 0.06 },
+          chest: { normX: 0.50, h: 0.70 },
+          head: { normX: 0.55, h: 0.89 },
+        },
+      },
+    },
+  },
+  blanka: {
+    src: '/assets/standees/blanka_standee.webp',
+    calibration: {"width":640,"height":640,"anchorXRatio":0.5521,"footBottomRatio":0.9891,"headTopRatio":0.0141,"muzzleRel":{"dx":0.1679,"h":0.56},"impactRel":{"dx":-0.0321,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.09,
+    aspectRatio: 640 / 640,
+    footOffsetPct: 1.1,
+    footCenterPct: 50,
+    shadowWidthPct: 92,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#22c55e', secondary: '#38bdf8', trailColor: '#38bdf8', crossupColor: '#4ade80', boostRingColor: '#38bdf8', dustColor: '#a8a29e', rimColor: '#38bdf8', rimSecondary: '#fde047' },
+    frames: {
+      idle: {
+        src: '/assets/standees/blanka_standee.webp',
+        calibration: {"width":640,"height":640,"anchorXRatio":0.5521,"footBottomRatio":0.9891,"headTopRatio":0.0141,"muzzleRel":{"dx":0.1679,"h":0.56},"impactRel":{"dx":-0.0321,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.86, h: 0.50 },
+          rearHand: { normX: 0.53, h: 0.21 },
+          leadFoot: { normX: 0.77, h: 0.07 },
+          rearFoot: { normX: 0.17, h: 0.07 },
+          chest: { normX: 0.57, h: 0.56 },
+          head: { normX: 0.65, h: 0.74 },
+        },
+      },
+    },
+  },
+  dhalsim: {
+    src: '/assets/standees/dhalsim_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.4784,"footBottomRatio":0.9781,"headTopRatio":0.0406,"muzzleRel":{"dx":0.2416,"h":0.56},"impactRel":{"dx":0.0416,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.02,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 2.2,
+    footCenterPct: 50,
+    shadowWidthPct: 74,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#f97316', secondary: '#facc15', trailColor: '#fb923c', crossupColor: '#f59e0b', boostRingColor: '#f97316', dustColor: '#d6b899', rimColor: '#fb923c', rimSecondary: '#fde047' },
+    frames: {
+      idle: {
+        src: '/assets/standees/dhalsim_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.4784,"footBottomRatio":0.9781,"headTopRatio":0.0406,"muzzleRel":{"dx":0.2416,"h":0.56},"impactRel":{"dx":0.0416,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.88, h: 0.79 },
+          rearHand: { normX: 0.40, h: 0.63 },
+          leadFoot: { normX: 0.74, h: 0.06 },
+          rearFoot: { normX: 0.14, h: 0.06 },
+          chest: { normX: 0.49, h: 0.71 },
+          head: { normX: 0.55, h: 0.88 },
+        },
+      },
+    },
+  },
+  ehonda: {
+    src: '/assets/standees/ehonda_standee.webp',
+    calibration: {"width":640,"height":640,"anchorXRatio":0.4943,"footBottomRatio":0.9891,"headTopRatio":0.0203,"muzzleRel":{"dx":0.2257,"h":0.56},"impactRel":{"dx":0.0257,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.06,
+    aspectRatio: 640 / 640,
+    footOffsetPct: 1.1,
+    footCenterPct: 50,
+    shadowWidthPct: 98,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#2563eb', secondary: '#ef4444', trailColor: '#3b82f6', crossupColor: '#60a5fa', boostRingColor: '#2563eb', dustColor: '#d6b899', rimColor: '#3b82f6', rimSecondary: '#ef4444' },
+    frames: {
+      idle: {
+        src: '/assets/standees/ehonda_standee.webp',
+        calibration: {"width":640,"height":640,"anchorXRatio":0.4943,"footBottomRatio":0.9891,"headTopRatio":0.0203,"muzzleRel":{"dx":0.2257,"h":0.56},"impactRel":{"dx":0.0257,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.88, h: 0.69 },
+          rearHand: { normX: 0.30, h: 0.56 },
+          leadFoot: { normX: 0.79, h: 0.08 },
+          rearFoot: { normX: 0.16, h: 0.07 },
+          chest: { normX: 0.50, h: 0.68 },
+          head: { normX: 0.54, h: 0.86 },
+        },
+      },
+    },
+  },
+  balrog: {
+    src: '/assets/standees/balrog_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.4867,"footBottomRatio":0.9891,"headTopRatio":0.0234,"muzzleRel":{"dx":0.2333,"h":0.56},"impactRel":{"dx":0.0333,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.16,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 1.1,
+    footCenterPct: 50,
+    shadowWidthPct: 82,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#ef4444', secondary: '#3b82f6', trailColor: '#ef4444', crossupColor: '#f59e0b', boostRingColor: '#3b82f6', dustColor: '#a8a29e', rimColor: '#ef4444', rimSecondary: '#fbbf24' },
+    frames: {
+      idle: {
+        src: '/assets/standees/balrog_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.4867,"footBottomRatio":0.9891,"headTopRatio":0.0234,"muzzleRel":{"dx":0.2333,"h":0.56},"impactRel":{"dx":0.0333,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.86, h: 0.79 },
+          rearHand: { normX: 0.54, h: 0.78 },
+          leadFoot: { normX: 0.76, h: 0.07 },
+          rearFoot: { normX: 0.14, h: 0.06 },
+          chest: { normX: 0.50, h: 0.69 },
+          head: { normX: 0.55, h: 0.90 },
+        },
+      },
+    },
+  },
+  juri: {
+    src: '/assets/standees/juri_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.456,"footBottomRatio":0.9766,"headTopRatio":0.0094,"muzzleRel":{"dx":0.264,"h":0.56},"impactRel":{"dx":0.064,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 0.95,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 2.3,
+    footCenterPct: 50,
+    shadowWidthPct: 74,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#a855f7', secondary: '#ec4899', trailColor: '#c084fc', crossupColor: '#e879f9', boostRingColor: '#a855f7', dustColor: '#cbd5e1', rimColor: '#d946ef', rimSecondary: '#f472b6' },
+    frames: {
+      idle: {
+        src: '/assets/standees/juri_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.456,"footBottomRatio":0.9766,"headTopRatio":0.0094,"muzzleRel":{"dx":0.264,"h":0.56},"impactRel":{"dx":0.064,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.87, h: 0.80 },
+          rearHand: { normX: 0.50, h: 0.74 },
+          leadFoot: { normX: 0.73, h: 0.06 },
+          rearFoot: { normX: 0.14, h: 0.06 },
+          chest: { normX: 0.52, h: 0.70 },
+          head: { normX: 0.55, h: 0.89 },
+        },
+      },
+    },
+  },
+  ibuki: {
+    src: '/assets/standees/ibuki_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.5187,"footBottomRatio":0.9906,"headTopRatio":0.0156,"muzzleRel":{"dx":0.2013,"h":0.56},"impactRel":{"dx":0.0013,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 0.96,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 0.9,
+    footCenterPct: 50,
+    shadowWidthPct: 74,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#14b8a6', secondary: '#f472b6', trailColor: '#2dd4bf', crossupColor: '#5eead4', boostRingColor: '#14b8a6', dustColor: '#cbd5e1', rimColor: '#2dd4bf', rimSecondary: '#f9a8d4' },
+    frames: {
+      idle: {
+        src: '/assets/standees/ibuki_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.5187,"footBottomRatio":0.9906,"headTopRatio":0.0156,"muzzleRel":{"dx":0.2013,"h":0.56},"impactRel":{"dx":0.0013,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.72, h: 0.67 },
+          rearHand: { normX: 0.30, h: 0.50 },
+          weaponTip: { normX: 0.943, h: 0.603 },
+          leadFoot: { normX: 0.74, h: 0.07 },
+          rearFoot: { normX: 0.14, h: 0.05 },
+          chest: { normX: 0.54, h: 0.66 },
+          head: { normX: 0.57, h: 0.80 },
+        },
+      },
+    },
+  },
+  rashid: {
+    src: '/assets/standees/rashid_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.4848,"footBottomRatio":0.9891,"headTopRatio":0.025,"muzzleRel":{"dx":0.2352,"h":0.56},"impactRel":{"dx":0.0352,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.03,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 1.1,
+    footCenterPct: 50,
+    shadowWidthPct: 76,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#10b981', secondary: '#fbbf24', trailColor: '#34d399', crossupColor: '#2dd4bf', boostRingColor: '#10b981', dustColor: '#e7d5b8', rimColor: '#34d399', rimSecondary: '#fbbf24' },
+    frames: {
+      idle: {
+        src: '/assets/standees/rashid_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.4848,"footBottomRatio":0.9891,"headTopRatio":0.025,"muzzleRel":{"dx":0.2352,"h":0.56},"impactRel":{"dx":0.0352,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.87, h: 0.79 },
+          rearHand: { normX: 0.54, h: 0.78 },
+          leadFoot: { normX: 0.75, h: 0.06 },
+          rearFoot: { normX: 0.14, h: 0.06 },
+          chest: { normX: 0.51, h: 0.69 },
+          head: { normX: 0.54, h: 0.89 },
+        },
+      },
+    },
+  },
+  fang: {
+    src: '/assets/standees/fang_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.4846,"footBottomRatio":0.9828,"headTopRatio":0.0281,"muzzleRel":{"dx":0.2354,"h":0.56},"impactRel":{"dx":0.0354,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.24,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 1.7,
+    footCenterPct: 50,
+    shadowWidthPct: 80,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#84cc16', secondary: '#9333ea', trailColor: '#a3e635', crossupColor: '#a855f7', boostRingColor: '#84cc16', dustColor: '#a8a29e', rimColor: '#a3e635', rimSecondary: '#c084fc' },
+    frames: {
+      idle: {
+        src: '/assets/standees/fang_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.4846,"footBottomRatio":0.9828,"headTopRatio":0.0281,"muzzleRel":{"dx":0.2354,"h":0.56},"impactRel":{"dx":0.0354,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.89, h: 0.72 },
+          rearHand: { normX: 0.36, h: 0.70 },
+          leadFoot: { normX: 0.76, h: 0.06 },
+          rearFoot: { normX: 0.13, h: 0.05 },
+          chest: { normX: 0.49, h: 0.69 },
+          head: { normX: 0.56, h: 0.84 },
+        },
+      },
+    },
+  },
+  kimberly: {
+    src: '/assets/standees/kimberly_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.5014,"footBottomRatio":0.9875,"headTopRatio":0.0359,"muzzleRel":{"dx":0.2186,"h":0.56},"impactRel":{"dx":0.0186,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 0.97,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 1.3,
+    footCenterPct: 50,
+    shadowWidthPct: 76,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#06b6d4', secondary: '#f43f5e', trailColor: '#22d3ee', crossupColor: '#ec4899', boostRingColor: '#06b6d4', dustColor: '#cbd5e1', rimColor: '#22d3ee', rimSecondary: '#f472b6' },
+    frames: {
+      idle: {
+        src: '/assets/standees/kimberly_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.5014,"footBottomRatio":0.9875,"headTopRatio":0.0359,"muzzleRel":{"dx":0.2186,"h":0.56},"impactRel":{"dx":0.0186,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.86, h: 0.80 },
+          rearHand: { normX: 0.48, h: 0.74 },
+          leadFoot: { normX: 0.75, h: 0.06 },
+          rearFoot: { normX: 0.14, h: 0.05 },
+          chest: { normX: 0.55, h: 0.70 },
+          head: { normX: 0.58, h: 0.88 },
+        },
+      },
+    },
+  },
+  rose: {
+    src: '/assets/standees/rose_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.5236,"footBottomRatio":0.9891,"headTopRatio":0.0172,"muzzleRel":{"dx":0.1964,"h":0.56},"impactRel":{"dx":-0.0036,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.03,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 1.1,
+    footCenterPct: 50,
+    shadowWidthPct: 76,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#a855f7', secondary: '#facc15', trailColor: '#c084fc', crossupColor: '#fbbf24', boostRingColor: '#e11d48', dustColor: '#cbd5e1', rimColor: '#c084fc', rimSecondary: '#fde047' },
+    frames: {
+      idle: {
+        src: '/assets/standees/rose_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.5236,"footBottomRatio":0.9891,"headTopRatio":0.0172,"muzzleRel":{"dx":0.1964,"h":0.56},"impactRel":{"dx":-0.0036,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.74, h: 0.68 },
+          rearHand: { normX: 0.46, h: 0.72 },
+          leadFoot: { normX: 0.74, h: 0.06 },
+          rearFoot: { normX: 0.14, h: 0.05 },
+          chest: { normX: 0.52, h: 0.70 },
+          head: { normX: 0.52, h: 0.86 },
+        },
+      },
+    },
+  },
+  laura: {
+    src: '/assets/standees/laura_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.4972,"footBottomRatio":0.9781,"headTopRatio":0.0156,"muzzleRel":{"dx":0.2228,"h":0.56},"impactRel":{"dx":0.0228,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.00,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 2.2,
+    footCenterPct: 50,
+    shadowWidthPct: 76,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#22c55e', secondary: '#facc15', trailColor: '#4ade80', crossupColor: '#fde047', boostRingColor: '#22c55e', dustColor: '#cbd5e1', rimColor: '#4ade80', rimSecondary: '#facc15' },
+    frames: {
+      idle: {
+        src: '/assets/standees/laura_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.4972,"footBottomRatio":0.9781,"headTopRatio":0.0156,"muzzleRel":{"dx":0.2228,"h":0.56},"impactRel":{"dx":0.0228,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.86, h: 0.79 },
+          rearHand: { normX: 0.54, h: 0.78 },
+          leadFoot: { normX: 0.75, h: 0.06 },
+          rearFoot: { normX: 0.14, h: 0.05 },
+          chest: { normX: 0.52, h: 0.70 },
+          head: { normX: 0.55, h: 0.90 },
+        },
+      },
+    },
+  },
+  birdie: {
+    src: '/assets/standees/birdie_standee.webp',
+    calibration: {"width":640,"height":640,"anchorXRatio":0.5038,"footBottomRatio":0.9906,"headTopRatio":0.0172,"muzzleRel":{"dx":0.2162,"h":0.56},"impactRel":{"dx":0.0162,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.21,
+    aspectRatio: 1.0,
+    footOffsetPct: 0.9,
+    footCenterPct: 50,
+    shadowWidthPct: 90,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#f59e0b', secondary: '#ef4444', trailColor: '#fbbf24', crossupColor: '#f97316', boostRingColor: '#eab308', dustColor: '#a8a29e', rimColor: '#fbbf24', rimSecondary: '#94a3b8' },
+    frames: {
+      idle: {
+        src: '/assets/standees/birdie_standee.webp',
+        calibration: {"width":640,"height":640,"anchorXRatio":0.5038,"footBottomRatio":0.9906,"headTopRatio":0.0172,"muzzleRel":{"dx":0.2162,"h":0.56},"impactRel":{"dx":0.0162,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.76, h: 0.72 },
+          rearHand: { normX: 0.40, h: 0.54 },
+          weaponTip: { normX: 0.78, h: 0.54 },
+          leadFoot: { normX: 0.73, h: 0.06 },
+          rearFoot: { normX: 0.24, h: 0.05 },
+          chest: { normX: 0.51, h: 0.64 },
+          head: { normX: 0.55, h: 0.80 },
+        },
+      },
+    },
+  },
+  gouken: {
+    src: '/assets/standees/gouken_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.4779,"footBottomRatio":0.9766,"headTopRatio":0.0391,"muzzleRel":{"dx":0.2421,"h":0.56},"impactRel":{"dx":0.0421,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.07,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 2.3,
+    footCenterPct: 50,
+    shadowWidthPct: 78,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#38bdf8', secondary: '#f59e0b', trailColor: '#7dd3fc', crossupColor: '#0ea5e9', boostRingColor: '#38bdf8', dustColor: '#cbd5e1', rimColor: '#7dd3fc', rimSecondary: '#e2e8f0' },
+    frames: {
+      idle: {
+        src: '/assets/standees/gouken_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.4779,"footBottomRatio":0.9766,"headTopRatio":0.0391,"muzzleRel":{"dx":0.2421,"h":0.56},"impactRel":{"dx":0.0421,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.88, h: 0.79 },
+          rearHand: { normX: 0.35, h: 0.58 },
+          leadFoot: { normX: 0.75, h: 0.06 },
+          rearFoot: { normX: 0.14, h: 0.05 },
+          chest: { normX: 0.49, h: 0.67 },
+          head: { normX: 0.54, h: 0.89 },
+        },
+      },
+    },
+  },
+  urien: {
+    src: '/assets/standees/urien_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.4475,"footBottomRatio":0.9781,"headTopRatio":0.0313,"muzzleRel":{"dx":0.2725,"h":0.56},"impactRel":{"dx":0.0725,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.13,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 2.2,
+    footCenterPct: 50,
+    shadowWidthPct: 80,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#f59e0b', secondary: '#fef08a', trailColor: '#fbbf24', crossupColor: '#fde047', boostRingColor: '#f59e0b', dustColor: '#d6c5a3', rimColor: '#fbbf24', rimSecondary: '#fef08a' },
+    frames: {
+      idle: {
+        src: '/assets/standees/urien_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.4475,"footBottomRatio":0.9781,"headTopRatio":0.0313,"muzzleRel":{"dx":0.2725,"h":0.56},"impactRel":{"dx":0.0725,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.89, h: 0.81 },
+          rearHand: { normX: 0.24, h: 0.50 },
+          leadFoot: { normX: 0.75, h: 0.06 },
+          rearFoot: { normX: 0.13, h: 0.05 },
+          chest: { normX: 0.49, h: 0.72 },
+          head: { normX: 0.54, h: 0.90 },
+        },
+      },
+    },
+  },
+  scorpion: {
+    src: '/assets/standees/scorpion_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.5176,"footBottomRatio":0.9859,"headTopRatio":0.025,"muzzleRel":{"dx":0.2024,"h":0.56},"impactRel":{"dx":0.0024,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.09,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 1.4,
+    footCenterPct: 50,
+    shadowWidthPct: 76,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#f97316', secondary: '#facc15', trailColor: '#fb923c', crossupColor: '#facc15', boostRingColor: '#ea580c', dustColor: '#a8a29e', rimColor: '#f97316', rimSecondary: '#fde047' },
+    frames: {
+      idle: {
+        src: '/assets/standees/scorpion_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.5176,"footBottomRatio":0.9859,"headTopRatio":0.025,"muzzleRel":{"dx":0.2024,"h":0.56},"impactRel":{"dx":0.0024,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.86, h: 0.79 },
+          rearHand: { normX: 0.53, h: 0.78 },
+          weaponTip: { normX: 0.918, h: 0.479 },
+          leadFoot: { normX: 0.75, h: 0.06 },
+          rearFoot: { normX: 0.14, h: 0.05 },
+          chest: { normX: 0.52, h: 0.70 },
+          head: { normX: 0.55, h: 0.90 },
+        },
+      },
+    },
+  },
+  subzero: {
+    src: '/assets/standees/subzero_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.4814,"footBottomRatio":0.9906,"headTopRatio":0.0234,"muzzleRel":{"dx":0.2386,"h":0.56},"impactRel":{"dx":0.0386,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.09,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 0.9,
+    footCenterPct: 50,
+    shadowWidthPct: 76,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#0ea5e9', secondary: '#67e8f9', trailColor: '#38bdf8', crossupColor: '#67e8f9', boostRingColor: '#0284c7', dustColor: '#cbd5e1', rimColor: '#38bdf8', rimSecondary: '#bae6fd' },
+    frames: {
+      idle: {
+        src: '/assets/standees/subzero_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.4814,"footBottomRatio":0.9906,"headTopRatio":0.0234,"muzzleRel":{"dx":0.2386,"h":0.56},"impactRel":{"dx":0.0386,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.87, h: 0.80 },
+          rearHand: { normX: 0.45, h: 0.62 },
+          leadFoot: { normX: 0.75, h: 0.06 },
+          rearFoot: { normX: 0.14, h: 0.05 },
+          chest: { normX: 0.52, h: 0.71 },
+          head: { normX: 0.55, h: 0.90 },
+        },
+      },
+    },
+  },
+  raiden: {
+    src: '/assets/standees/raiden_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.4956,"footBottomRatio":0.9859,"headTopRatio":0.0109,"muzzleRel":{"dx":0.2244,"h":0.56},"impactRel":{"dx":0.0244,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.20,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 1.4,
+    footCenterPct: 50,
+    shadowWidthPct: 84,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#38bdf8', secondary: '#e0f2fe', trailColor: '#60a5fa', crossupColor: '#7dd3fc', boostRingColor: '#2563eb', dustColor: '#cbd5e1', rimColor: '#38bdf8', rimSecondary: '#bae6fd' },
+    frames: {
+      idle: {
+        src: '/assets/standees/raiden_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.4956,"footBottomRatio":0.9859,"headTopRatio":0.0109,"muzzleRel":{"dx":0.2244,"h":0.56},"impactRel":{"dx":0.0244,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.86, h: 0.80 },
+          rearHand: { normX: 0.56, h: 0.79 },
+          leadFoot: { normX: 0.75, h: 0.07 },
+          rearFoot: { normX: 0.14, h: 0.06 },
+          chest: { normX: 0.53, h: 0.71 },
+          head: { normX: 0.55, h: 0.89 },
+        },
+      },
+    },
+  },
+  johnnycage: {
+    src: '/assets/standees/johnnycage_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.486,"footBottomRatio":0.9891,"headTopRatio":0.0141,"muzzleRel":{"dx":0.234,"h":0.56},"impactRel":{"dx":0.034,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.07,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 1.1,
+    footCenterPct: 50,
+    shadowWidthPct: 76,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#22c55e', secondary: '#86efac', trailColor: '#10b981', crossupColor: '#4ade80', boostRingColor: '#16a34a', dustColor: '#cbd5e1', rimColor: '#22c55e', rimSecondary: '#fde047' },
+    frames: {
+      idle: {
+        src: '/assets/standees/johnnycage_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.486,"footBottomRatio":0.9891,"headTopRatio":0.0141,"muzzleRel":{"dx":0.234,"h":0.56},"impactRel":{"dx":0.034,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.86, h: 0.79 },
+          rearHand: { normX: 0.56, h: 0.79 },
+          leadFoot: { normX: 0.75, h: 0.07 },
+          rearFoot: { normX: 0.14, h: 0.06 },
+          chest: { normX: 0.53, h: 0.71 },
+          head: { normX: 0.55, h: 0.89 },
+        },
+      },
+    },
+  },
+  sonya: {
+    src: '/assets/standees/sonya_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.4867,"footBottomRatio":0.9734,"headTopRatio":0.0328,"muzzleRel":{"dx":0.2333,"h":0.56},"impactRel":{"dx":0.0333,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.02,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 2.7,
+    footCenterPct: 50,
+    shadowWidthPct: 74,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#ec4899', secondary: '#84cc16', trailColor: '#f472b6', crossupColor: '#f43f5e', boostRingColor: '#ec4899', dustColor: '#cbd5e1', rimColor: '#f472b6', rimSecondary: '#a3e635' },
+    frames: {
+      idle: {
+        src: '/assets/standees/sonya_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.4867,"footBottomRatio":0.9734,"headTopRatio":0.0328,"muzzleRel":{"dx":0.2333,"h":0.56},"impactRel":{"dx":0.0333,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.86, h: 0.74 },
+          rearHand: { normX: 0.48, h: 0.75 },
+          leadFoot: { normX: 0.83, h: 0.08 },
+          rearFoot: { normX: 0.14, h: 0.07 },
+          chest: { normX: 0.51, h: 0.69 },
+          head: { normX: 0.53, h: 0.85 },
+        },
+      },
+    },
+  },
+  liukang: {
+    src: '/assets/standees/liukang_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.4717,"footBottomRatio":0.9844,"headTopRatio":0.0266,"muzzleRel":{"dx":0.2483,"h":0.56},"impactRel":{"dx":0.0483,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.03,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 1.6,
+    footCenterPct: 50,
+    shadowWidthPct: 76,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#ef4444', secondary: '#fbbf24', trailColor: '#f97316', crossupColor: '#fb923c', boostRingColor: '#dc2626', dustColor: '#d6b899', rimColor: '#f97316', rimSecondary: '#fde047' },
+    frames: {
+      idle: {
+        src: '/assets/standees/liukang_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.4717,"footBottomRatio":0.9844,"headTopRatio":0.0266,"muzzleRel":{"dx":0.2483,"h":0.56},"impactRel":{"dx":0.0483,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.86, h: 0.80 },
+          rearHand: { normX: 0.56, h: 0.79 },
+          leadFoot: { normX: 0.75, h: 0.07 },
+          rearFoot: { normX: 0.14, h: 0.06 },
+          chest: { normX: 0.52, h: 0.71 },
+          head: { normX: 0.55, h: 0.89 },
+        },
+      },
+    },
+  },
+  baraka: {
+    src: '/assets/standees/baraka_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.4706,"footBottomRatio":0.9859,"headTopRatio":0.0313,"muzzleRel":{"dx":0.2494,"h":0.56},"impactRel":{"dx":0.0494,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.07,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 1.4,
+    footCenterPct: 50,
+    shadowWidthPct: 80,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#dc2626', secondary: '#e2e8f0', trailColor: '#ef4444', crossupColor: '#f87171', boostRingColor: '#b91c1c', dustColor: '#a8a29e', rimColor: '#ef4444', rimSecondary: '#f97316' },
+    frames: {
+      idle: {
+        src: '/assets/standees/baraka_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.4706,"footBottomRatio":0.9859,"headTopRatio":0.0313,"muzzleRel":{"dx":0.2494,"h":0.56},"impactRel":{"dx":0.0494,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.86, h: 0.80 },
+          rearHand: { normX: 0.45, h: 0.63 },
+          weaponGrip: { normX: 0.84, h: 0.74 },
+          weaponTip: { normX: 0.983, h: 0.889 },
+          leadFoot: { normX: 0.75, h: 0.07 },
+          rearFoot: { normX: 0.14, h: 0.06 },
+          chest: { normX: 0.52, h: 0.72 },
+          head: { normX: 0.55, h: 0.89 },
+        },
+      },
+    },
+  },
+  kenshi: {
+    src: '/assets/standees/kenshi_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.4862,"footBottomRatio":0.9891,"headTopRatio":0.0188,"muzzleRel":{"dx":0.2338,"h":0.56},"impactRel":{"dx":0.0338,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.07,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 1.1,
+    footCenterPct: 50,
+    shadowWidthPct: 78,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#06b6d4', secondary: '#e11d48', trailColor: '#22d3ee', crossupColor: '#67e8f9', boostRingColor: '#0891b2', dustColor: '#94a3b8', rimColor: '#22d3ee', rimSecondary: '#f43f5e' },
+    frames: {
+      idle: {
+        src: '/assets/standees/kenshi_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.4862,"footBottomRatio":0.9891,"headTopRatio":0.0188,"muzzleRel":{"dx":0.2338,"h":0.56},"impactRel":{"dx":0.0338,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.89, h: 0.75 },
+          rearHand: { normX: 0.40, h: 0.63 },
+          weaponGrip: { normX: 0.40, h: 0.63 },
+          weaponPommel: { normX: 0.26, h: 0.55 },
+          weaponTip: { normX: 0.90, h: 0.93 },
+          leadFoot: { normX: 0.74, h: 0.07 },
+          rearFoot: { normX: 0.14, h: 0.06 },
+          chest: { normX: 0.50, h: 0.73 },
+          head: { normX: 0.55, h: 0.89 },
+        },
+      },
+    },
+  },
+  kitana: {
+    src: '/assets/standees/kitana_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.495,"footBottomRatio":0.9875,"headTopRatio":0.0328,"muzzleRel":{"dx":0.225,"h":0.56},"impactRel":{"dx":0.025,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.02,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 1.3,
+    footCenterPct: 50,
+    shadowWidthPct: 76,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#2563eb', secondary: '#93c5fd', trailColor: '#3b82f6', crossupColor: '#60a5fa', boostRingColor: '#1d4ed8', dustColor: '#cbd5e1', rimColor: '#3b82f6', rimSecondary: '#e2e8f0' },
+    frames: {
+      idle: {
+        src: '/assets/standees/kitana_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.495,"footBottomRatio":0.9875,"headTopRatio":0.0328,"muzzleRel":{"dx":0.225,"h":0.56},"impactRel":{"dx":0.025,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.74, h: 0.77 },
+          rearHand: { normX: 0.27, h: 0.49 },
+          weaponGrip: { normX: 0.74, h: 0.77 },
+          weaponTip: { normX: 0.97, h: 0.79 },
+          leadFoot: { normX: 0.76, h: 0.06 },
+          rearFoot: { normX: 0.13, h: 0.05 },
+          chest: { normX: 0.51, h: 0.69 },
+          head: { normX: 0.54, h: 0.88 },
+        },
+      },
+    },
+  },
+  haggar: {
+    src: '/assets/standees/haggar_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.4816,"footBottomRatio":0.9875,"headTopRatio":0.0344,"muzzleRel":{"dx":0.2384,"h":0.56},"impactRel":{"dx":0.0384,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.19,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 1.3,
+    footCenterPct: 50,
+    shadowWidthPct: 86,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#f59e0b', secondary: '#fde047', trailColor: '#fbbf24', crossupColor: '#f97316', boostRingColor: '#15803d', dustColor: '#c2a684', rimColor: '#f59e0b', rimSecondary: '#4ade80' },
+    frames: {
+      idle: {
+        src: '/assets/standees/haggar_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.4816,"footBottomRatio":0.9875,"headTopRatio":0.0344,"muzzleRel":{"dx":0.2384,"h":0.56},"impactRel":{"dx":0.0384,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.88, h: 0.80 },
+          rearHand: { normX: 0.49, h: 0.74 },
+          leadFoot: { normX: 0.76, h: 0.07 },
+          rearFoot: { normX: 0.14, h: 0.06 },
+          chest: { normX: 0.54, h: 0.72 },
+          head: { normX: 0.56, h: 0.89 },
+        },
+      },
+    },
+  },
+  cody: {
+    src: '/assets/standees/cody_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.4958,"footBottomRatio":0.9859,"headTopRatio":0.0234,"muzzleRel":{"dx":0.2242,"h":0.56},"impactRel":{"dx":0.0242,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.07,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 1.4,
+    footCenterPct: 50,
+    shadowWidthPct: 76,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#38bdf8', secondary: '#fbbf24', trailColor: '#7dd3fc', crossupColor: '#0ea5e9', boostRingColor: '#2563eb', dustColor: '#d6c5a3', rimColor: '#38bdf8', rimSecondary: '#fde047' },
+    frames: {
+      idle: {
+        src: '/assets/standees/cody_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.4958,"footBottomRatio":0.9859,"headTopRatio":0.0234,"muzzleRel":{"dx":0.2242,"h":0.56},"impactRel":{"dx":0.0242,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.86, h: 0.80 },
+          rearHand: { normX: 0.55, h: 0.79 },
+          leadFoot: { normX: 0.76, h: 0.07 },
+          rearFoot: { normX: 0.14, h: 0.05 },
+          chest: { normX: 0.52, h: 0.71 },
+          head: { normX: 0.55, h: 0.90 },
+        },
+      },
+    },
+  },
+  guy: {
+    src: '/assets/standees/guy_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.4873,"footBottomRatio":0.9859,"headTopRatio":0.0234,"muzzleRel":{"dx":0.2327,"h":0.56},"impactRel":{"dx":0.0327,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.04,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 1.4,
+    footCenterPct: 50,
+    shadowWidthPct: 76,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#ea580c', secondary: '#f472b6', trailColor: '#f97316', crossupColor: '#fb923c', boostRingColor: '#dc2626', dustColor: '#cbd5e1', rimColor: '#f97316', rimSecondary: '#f9a8d4' },
+    frames: {
+      idle: {
+        src: '/assets/standees/guy_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.4873,"footBottomRatio":0.9859,"headTopRatio":0.0234,"muzzleRel":{"dx":0.2327,"h":0.56},"impactRel":{"dx":0.0327,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.87, h: 0.80 },
+          rearHand: { normX: 0.48, h: 0.70 },
+          leadFoot: { normX: 0.76, h: 0.07 },
+          rearFoot: { normX: 0.14, h: 0.05 },
+          chest: { normX: 0.52, h: 0.71 },
+          head: { normX: 0.55, h: 0.89 },
+        },
+      },
+    },
+  },
+  maki: {
+    src: '/assets/standees/maki_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.467,"footBottomRatio":0.9813,"headTopRatio":0.0234,"muzzleRel":{"dx":0.253,"h":0.56},"impactRel":{"dx":0.053,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.00,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 1.9,
+    footCenterPct: 50,
+    shadowWidthPct: 74,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#ef4444', secondary: '#fbbf24', trailColor: '#f97316', crossupColor: '#fb923c', boostRingColor: '#dc2626', dustColor: '#d6b899', rimColor: '#ef4444', rimSecondary: '#fde047' },
+    frames: {
+      idle: {
+        src: '/assets/standees/maki_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.467,"footBottomRatio":0.9813,"headTopRatio":0.0234,"muzzleRel":{"dx":0.253,"h":0.56},"impactRel":{"dx":0.053,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.81, h: 0.80 },
+          rearHand: { normX: 0.39, h: 0.58 },
+          weaponGrip: { normX: 0.81, h: 0.80 },
+          weaponPommel: { normX: 0.73, h: 0.61 },
+          weaponTip: { normX: 0.94, h: 0.83 },
+          leadFoot: { normX: 0.82, h: 0.07 },
+          rearFoot: { normX: 0.13, h: 0.06 },
+          chest: { normX: 0.52, h: 0.69 },
+          head: { normX: 0.54, h: 0.84 },
+        },
+      },
+    },
+  },
+  poison: {
+    src: '/assets/standees/poison_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.5031,"footBottomRatio":0.9891,"headTopRatio":0.0156,"muzzleRel":{"dx":0.2169,"h":0.56},"impactRel":{"dx":0.0169,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.00,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 1.1,
+    footCenterPct: 50,
+    shadowWidthPct: 74,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#ec4899', secondary: '#c084fc', trailColor: '#f472b6', crossupColor: '#e879f9', boostRingColor: '#db2777', dustColor: '#cbd5e1', rimColor: '#ec4899', rimSecondary: '#a855f7' },
+    frames: {
+      idle: {
+        src: '/assets/standees/poison_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.5031,"footBottomRatio":0.9891,"headTopRatio":0.0156,"muzzleRel":{"dx":0.2169,"h":0.56},"impactRel":{"dx":0.0169,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.75, h: 0.61 },
+          rearHand: { normX: 0.28, h: 0.58 },
+          weaponGrip: { normX: 0.28, h: 0.58 },
+          weaponPommel: { normX: 0.20, h: 0.54 },
+          weaponTip: { normX: 0.83, h: 0.83 },
+          leadFoot: { normX: 0.75, h: 0.06 },
+          rearFoot: { normX: 0.14, h: 0.05 },
+          chest: { normX: 0.53, h: 0.71 },
+          head: { normX: 0.55, h: 0.86 },
+        },
+      },
+    },
+  },
+  hugo: {
+    src: '/assets/standees/hugo_standee.webp',
+    calibration: {"width":640,"height":640,"anchorXRatio":0.502,"footBottomRatio":0.9938,"headTopRatio":0.0188,"muzzleRel":{"dx":0.218,"h":0.56},"impactRel":{"dx":0.018,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.33,
+    aspectRatio: 1,
+    footOffsetPct: 0.6,
+    footCenterPct: 50,
+    shadowWidthPct: 98,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#ec4899', secondary: '#fbbf24', trailColor: '#f472b6', crossupColor: '#f97316', boostRingColor: '#db2777', dustColor: '#d6c5a3', rimColor: '#f43f5e', rimSecondary: '#fde047' },
+    frames: {
+      idle: {
+        src: '/assets/standees/hugo_standee.webp',
+        calibration: {"width":640,"height":640,"anchorXRatio":0.502,"footBottomRatio":0.9938,"headTopRatio":0.0188,"muzzleRel":{"dx":0.218,"h":0.56},"impactRel":{"dx":0.018,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.83, h: 0.60 },
+          rearHand: { normX: 0.40, h: 0.56 },
+          leadFoot: { normX: 0.68, h: 0.08 },
+          rearFoot: { normX: 0.25, h: 0.07 },
+          chest: { normX: 0.50, h: 0.72 },
+          head: { normX: 0.58, h: 0.87 },
+        },
+      },
+    },
+  },
+  abigail: {
+    src: '/assets/standees/abigail_standee.webp',
+    calibration: {"width":640,"height":640,"anchorXRatio":0.4851,"footBottomRatio":0.9922,"headTopRatio":0.0188,"muzzleRel":{"dx":0.2349,"h":0.56},"impactRel":{"dx":0.0349,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.33,
+    aspectRatio: 1,
+    footOffsetPct: 0.8,
+    footCenterPct: 50,
+    shadowWidthPct: 102,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#f97316', secondary: '#ef4444', trailColor: '#fb923c', crossupColor: '#f59e0b', boostRingColor: '#dc2626', dustColor: '#a8a29e', rimColor: '#f97316', rimSecondary: '#fde047' },
+    frames: {
+      idle: {
+        src: '/assets/standees/abigail_standee.webp',
+        calibration: {"width":640,"height":640,"anchorXRatio":0.4851,"footBottomRatio":0.9922,"headTopRatio":0.0188,"muzzleRel":{"dx":0.2349,"h":0.56},"impactRel":{"dx":0.0349,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.85, h: 0.65 },
+          rearHand: { normX: 0.25, h: 0.47 },
+          leadFoot: { normX: 0.74, h: 0.08 },
+          rearFoot: { normX: 0.21, h: 0.06 },
+          chest: { normX: 0.52, h: 0.66 },
+          head: { normX: 0.59, h: 0.79 },
+        },
+      },
+    },
+  },
+  sodom: {
+    src: '/assets/standees/sodom_standee.webp',
+    calibration: {"width":640,"height":640,"anchorXRatio":0.4413,"footBottomRatio":0.9891,"headTopRatio":0.0156,"muzzleRel":{"dx":0.2787,"h":0.56},"impactRel":{"dx":0.0787,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.24,
+    aspectRatio: 1,
+    footOffsetPct: 1.1,
+    footCenterPct: 50,
+    shadowWidthPct: 88,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#dc2626', secondary: '#f59e0b', trailColor: '#ef4444', crossupColor: '#fbbf24', boostRingColor: '#b91c1c', dustColor: '#d6b899', rimColor: '#ef4444', rimSecondary: '#fcd34d' },
+    frames: {
+      idle: {
+        src: '/assets/standees/sodom_standee.webp',
+        calibration: {"width":640,"height":640,"anchorXRatio":0.4413,"footBottomRatio":0.9891,"headTopRatio":0.0156,"muzzleRel":{"dx":0.2787,"h":0.56},"impactRel":{"dx":0.0787,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.70, h: 0.52 },
+          rearHand: { normX: 0.23, h: 0.46 },
+          weaponGrip: { normX: 0.70, h: 0.52 },
+          weaponPommel: { normX: 0.65, h: 0.44 },
+          weaponTip: { normX: 0.93, h: 0.86 },
+          leadFoot: { normX: 0.65, h: 0.07 },
+          rearFoot: { normX: 0.14, h: 0.05 },
+          chest: { normX: 0.45, h: 0.63 },
+          head: { normX: 0.49, h: 0.79 },
+        },
+      },
+    },
+  },
+  belger: {
+    src: '/assets/standees/belger_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.4875,"footBottomRatio":0.9844,"headTopRatio":0.0203,"muzzleRel":{"dx":0.2325,"h":0.56},"impactRel":{"dx":0.0325,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.06,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 1.6,
+    footCenterPct: 50,
+    shadowWidthPct: 76,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#a855f7', secondary: '#facc15', trailColor: '#c084fc', crossupColor: '#e11d48', boostRingColor: '#9333ea', dustColor: '#cbd5e1', rimColor: '#a855f7', rimSecondary: '#fde047' },
+    frames: {
+      idle: {
+        src: '/assets/standees/belger_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.4875,"footBottomRatio":0.9844,"headTopRatio":0.0203,"muzzleRel":{"dx":0.2325,"h":0.56},"impactRel":{"dx":0.0325,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.70, h: 0.71 },
+          rearHand: { normX: 0.50, h: 0.73 },
+          weaponGrip: { normX: 0.50, h: 0.73 },
+          weaponPommel: { normX: 0.39, h: 0.75 },
+          weaponTip: { normX: 0.82, h: 0.72 },
+          leadFoot: { normX: 0.75, h: 0.07 },
+          rearFoot: { normX: 0.14, h: 0.05 },
+          chest: { normX: 0.49, h: 0.65 },
+          head: { normX: 0.54, h: 0.89 },
+        },
+      },
+    },
+  },
+  rolento: {
+    src: '/assets/standees/rolento_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.511,"footBottomRatio":0.9922,"headTopRatio":0.0328,"muzzleRel":{"dx":0.209,"h":0.56},"impactRel":{"dx":0.009,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.05,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 0.8,
+    footCenterPct: 50,
+    shadowWidthPct: 76,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#ef4444', secondary: '#f59e0b', trailColor: '#f87171', crossupColor: '#84cc16', boostRingColor: '#dc2626', dustColor: '#c2a684', rimColor: '#ef4444', rimSecondary: '#fbbf24' },
+    frames: {
+      idle: {
+        src: '/assets/standees/rolento_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.511,"footBottomRatio":0.9922,"headTopRatio":0.0328,"muzzleRel":{"dx":0.209,"h":0.56},"impactRel":{"dx":0.009,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.77, h: 0.61 },
+          rearHand: { normX: 0.52, h: 0.59 },
+          weaponGrip: { normX: 0.52, h: 0.59 },
+          weaponPommel: { normX: 0.48, h: 0.53 },
+          weaponTip: { normX: 0.90, h: 0.86 },
+          leadFoot: { normX: 0.75, h: 0.07 },
+          rearFoot: { normX: 0.14, h: 0.06 },
+          chest: { normX: 0.50, h: 0.73 },
+          head: { normX: 0.55, h: 0.87 },
+        },
+      },
+    },
+  },
+  axel: {
+    src: '/assets/standees/axel_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.4967,"footBottomRatio":0.9859,"headTopRatio":0.0219,"muzzleRel":{"dx":0.2233,"h":0.56},"impactRel":{"dx":0.0233,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.06,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 1.4,
+    footCenterPct: 50,
+    shadowWidthPct: 76,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#f97316', secondary: '#fde047', trailColor: '#fbbf24', crossupColor: '#ef4444', boostRingColor: '#ea580c', dustColor: '#d6c5a3', rimColor: '#f97316', rimSecondary: '#fef08a' },
+    frames: {
+      idle: {
+        src: '/assets/standees/axel_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.4967,"footBottomRatio":0.9859,"headTopRatio":0.0219,"muzzleRel":{"dx":0.2233,"h":0.56},"impactRel":{"dx":0.0233,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.86, h: 0.80 },
+          rearHand: { normX: 0.55, h: 0.79 },
+          leadFoot: { normX: 0.76, h: 0.08 },
+          rearFoot: { normX: 0.14, h: 0.05 },
+          chest: { normX: 0.51, h: 0.70 },
+          head: { normX: 0.55, h: 0.90 },
+        },
+      },
+    },
+  },
+  blaze: {
+    src: '/assets/standees/blaze_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.4973,"footBottomRatio":0.9906,"headTopRatio":0.0172,"muzzleRel":{"dx":0.2227,"h":0.56},"impactRel":{"dx":0.0227,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 0.99,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 0.9,
+    footCenterPct: 50,
+    shadowWidthPct: 74,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#ef4444', secondary: '#38bdf8', trailColor: '#38bdf8', crossupColor: '#f43f5e', boostRingColor: '#dc2626', dustColor: '#cbd5e1', rimColor: '#38bdf8', rimSecondary: '#fb7185' },
+    frames: {
+      idle: {
+        src: '/assets/standees/blaze_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.4973,"footBottomRatio":0.9906,"headTopRatio":0.0172,"muzzleRel":{"dx":0.2227,"h":0.56},"impactRel":{"dx":0.0227,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.86, h: 0.79 },
+          rearHand: { normX: 0.52, h: 0.73 },
+          leadFoot: { normX: 0.76, h: 0.06 },
+          rearFoot: { normX: 0.15, h: 0.05 },
+          chest: { normX: 0.54, h: 0.70 },
+          head: { normX: 0.56, h: 0.88 },
+        },
+      },
+    },
+  },
+  adam: {
+    src: '/assets/standees/adam_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.4977,"footBottomRatio":0.9859,"headTopRatio":0.0234,"muzzleRel":{"dx":0.2223,"h":0.56},"impactRel":{"dx":0.0223,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.08,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 1.4,
+    footCenterPct: 50,
+    shadowWidthPct: 78,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#eab308', secondary: '#ef4444', trailColor: '#facc15', crossupColor: '#f59e0b', boostRingColor: '#ca8a04', dustColor: '#cbd5e1', rimColor: '#facc15', rimSecondary: '#f87171' },
+    frames: {
+      idle: {
+        src: '/assets/standees/adam_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.4977,"footBottomRatio":0.9859,"headTopRatio":0.0234,"muzzleRel":{"dx":0.2223,"h":0.56},"impactRel":{"dx":0.0223,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.86, h: 0.80 },
+          rearHand: { normX: 0.56, h: 0.79 },
+          leadFoot: { normX: 0.76, h: 0.07 },
+          rearFoot: { normX: 0.14, h: 0.06 },
+          chest: { normX: 0.50, h: 0.69 },
+          head: { normX: 0.55, h: 0.89 },
+        },
+      },
+    },
+  },
+  maxthunder: {
+    src: '/assets/standees/maxthunder_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.4835,"footBottomRatio":0.9859,"headTopRatio":0.0391,"muzzleRel":{"dx":0.2365,"h":0.56},"impactRel":{"dx":0.0365,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.22,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 1.4,
+    footCenterPct: 50,
+    shadowWidthPct: 88,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#dc2626', secondary: '#38bdf8', trailColor: '#60a5fa', crossupColor: '#f59e0b', boostRingColor: '#b91c1c', dustColor: '#d6b899', rimColor: '#38bdf8', rimSecondary: '#fbbf24' },
+    frames: {
+      idle: {
+        src: '/assets/standees/maxthunder_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.4835,"footBottomRatio":0.9859,"headTopRatio":0.0391,"muzzleRel":{"dx":0.2365,"h":0.56},"impactRel":{"dx":0.0365,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.88, h: 0.80 },
+          rearHand: { normX: 0.49, h: 0.72 },
+          leadFoot: { normX: 0.76, h: 0.07 },
+          rearFoot: { normX: 0.14, h: 0.06 },
+          chest: { normX: 0.56, h: 0.72 },
+          head: { normX: 0.56, h: 0.88 },
+        },
+      },
+    },
+  },
+  skate: {
+    src: '/assets/standees/skate_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.4987,"footBottomRatio":0.9953,"headTopRatio":0.0219,"muzzleRel":{"dx":0.2213,"h":0.56},"impactRel":{"dx":0.0213,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 0.92,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 0.5,
+    footCenterPct: 50,
+    shadowWidthPct: 72,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#06b6d4', secondary: '#facc15', trailColor: '#22d3ee', crossupColor: '#fde047', boostRingColor: '#0891b2', dustColor: '#cbd5e1', rimColor: '#22d3ee', rimSecondary: '#fde047' },
+    frames: {
+      idle: {
+        src: '/assets/standees/skate_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.4987,"footBottomRatio":0.9953,"headTopRatio":0.0219,"muzzleRel":{"dx":0.2213,"h":0.56},"impactRel":{"dx":0.0213,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.87, h: 0.77 },
+          rearHand: { normX: 0.49, h: 0.74 },
+          leadFoot: { normX: 0.73, h: 0.09 },
+          rearFoot: { normX: 0.16, h: 0.09 },
+          chest: { normX: 0.51, h: 0.65 },
+          head: { normX: 0.58, h: 0.86 },
+        },
+      },
+    },
+  },
+  roo: {
+    src: '/assets/standees/roo_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.4821,"footBottomRatio":0.9891,"headTopRatio":0.0203,"muzzleRel":{"dx":0.2379,"h":0.56},"impactRel":{"dx":0.0379,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 0.94,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 1.1,
+    footCenterPct: 50,
+    shadowWidthPct: 78,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#f59e0b', secondary: '#ef4444', trailColor: '#fbbf24', crossupColor: '#3b82f6', boostRingColor: '#d97706', dustColor: '#d6b899', rimColor: '#fbbf24', rimSecondary: '#ef4444' },
+    frames: {
+      idle: {
+        src: '/assets/standees/roo_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.4821,"footBottomRatio":0.9891,"headTopRatio":0.0203,"muzzleRel":{"dx":0.2379,"h":0.56},"impactRel":{"dx":0.0379,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.86, h: 0.72 },
+          rearHand: { normX: 0.52, h: 0.69 },
+          leadFoot: { normX: 0.76, h: 0.08 },
+          rearFoot: { normX: 0.19, h: 0.06 },
+          chest: { normX: 0.50, h: 0.62 },
+          head: { normX: 0.62, h: 0.82 },
+        },
+      },
+    },
+  },
+  ash: {
+    src: '/assets/standees/ash_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.5008,"footBottomRatio":0.9891,"headTopRatio":0.0234,"muzzleRel":{"dx":0.2192,"h":0.56},"impactRel":{"dx":0.0192,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.07,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 1.1,
+    footCenterPct: 50,
+    shadowWidthPct: 76,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#e11d48', secondary: '#a855f7', trailColor: '#f43f5e', crossupColor: '#c084fc', boostRingColor: '#be123c', dustColor: '#94a3b8', rimColor: '#f43f5e', rimSecondary: '#a855f7' },
+    frames: {
+      idle: {
+        src: '/assets/standees/ash_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.5008,"footBottomRatio":0.9891,"headTopRatio":0.0234,"muzzleRel":{"dx":0.2192,"h":0.56},"impactRel":{"dx":0.0192,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.86, h: 0.78 },
+          rearHand: { normX: 0.54, h: 0.78 },
+          leadFoot: { normX: 0.76, h: 0.07 },
+          rearFoot: { normX: 0.14, h: 0.05 },
+          chest: { normX: 0.54, h: 0.69 },
+          head: { normX: 0.56, h: 0.89 },
+        },
+      },
+    },
+  },
+  mrx: {
+    src: '/assets/standees/mrx_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.4743,"footBottomRatio":0.9828,"headTopRatio":0.0234,"muzzleRel":{"dx":0.2457,"h":0.56},"impactRel":{"dx":0.0457,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.10,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 1.7,
+    footCenterPct: 50,
+    shadowWidthPct: 80,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#dc2626', secondary: '#f59e0b', trailColor: '#fbbf24', crossupColor: '#ef4444', boostRingColor: '#b91c1c', dustColor: '#94a3b8', rimColor: '#f59e0b', rimSecondary: '#ef4444' },
+    frames: {
+      idle: {
+        src: '/assets/standees/mrx_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.4743,"footBottomRatio":0.9828,"headTopRatio":0.0234,"muzzleRel":{"dx":0.2457,"h":0.56},"impactRel":{"dx":0.0457,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.71, h: 0.63 },
+          rearHand: { normX: 0.44, h: 0.59 },
+          weaponGrip: { normX: 0.44, h: 0.59 },
+          weaponPommel: { normX: 0.24, h: 0.52 },
+          weaponTip: { normX: 0.87, h: 0.73 },
+          leadFoot: { normX: 0.76, h: 0.06 },
+          rearFoot: { normX: 0.14, h: 0.05 },
+          chest: { normX: 0.53, h: 0.74 },
+          head: { normX: 0.56, h: 0.89 },
+        },
+      },
+    },
+  },
+  shiva: {
+    src: '/assets/standees/shiva_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.4824,"footBottomRatio":0.9844,"headTopRatio":0.0156,"muzzleRel":{"dx":0.2376,"h":0.56},"impactRel":{"dx":0.0376,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.08,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 1.6,
+    footCenterPct: 50,
+    shadowWidthPct: 78,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#6366f1', secondary: '#22d3ee', trailColor: '#38bdf8', crossupColor: '#a855f7', boostRingColor: '#4f46e5', dustColor: '#cbd5e1', rimColor: '#22d3ee', rimSecondary: '#a855f7' },
+    frames: {
+      idle: {
+        src: '/assets/standees/shiva_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.4824,"footBottomRatio":0.9844,"headTopRatio":0.0156,"muzzleRel":{"dx":0.2376,"h":0.56},"impactRel":{"dx":0.0376,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.87, h: 0.78 },
+          rearHand: { normX: 0.47, h: 0.65 },
+          leadFoot: { normX: 0.76, h: 0.07 },
+          rearFoot: { normX: 0.14, h: 0.05 },
+          chest: { normX: 0.52, h: 0.71 },
+          head: { normX: 0.55, h: 0.88 },
+        },
+      },
+    },
+  },
+  nora: {
+    src: '/assets/standees/nora_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.505,"footBottomRatio":0.9906,"headTopRatio":0.0156,"muzzleRel":{"dx":0.215,"h":0.56},"impactRel":{"dx":0.015,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.01,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 0.9,
+    footCenterPct: 50,
+    shadowWidthPct: 74,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#dc2626', secondary: '#f43f5e', trailColor: '#fb7185', crossupColor: '#e879f9', boostRingColor: '#be123c', dustColor: '#cbd5e1', rimColor: '#f43f5e', rimSecondary: '#fbbf24' },
+    frames: {
+      idle: {
+        src: '/assets/standees/nora_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.505,"footBottomRatio":0.9906,"headTopRatio":0.0156,"muzzleRel":{"dx":0.215,"h":0.56},"impactRel":{"dx":0.015,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.86, h: 0.80 },
+          rearHand: { normX: 0.54, h: 0.77 },
+          weaponGrip: { normX: 0.54, h: 0.77 },
+          weaponPommel: { normX: 0.59, h: 0.73 },
+          weaponTip: { normX: 0.80, h: 0.62 },
+          leadFoot: { normX: 0.76, h: 0.06 },
+          rearFoot: { normX: 0.14, h: 0.05 },
+          chest: { normX: 0.54, h: 0.66 },
+          head: { normX: 0.56, h: 0.89 },
+        },
+      },
+    },
+  },
+  jet: {
+    src: '/assets/standees/jet_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.4939,"footBottomRatio":0.9875,"headTopRatio":0.025,"muzzleRel":{"dx":0.2261,"h":0.56},"impactRel":{"dx":0.0261,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.07,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 1.3,
+    footCenterPct: 50,
+    shadowWidthPct: 76,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#f97316', secondary: '#e2e8f0', trailColor: '#fb923c', crossupColor: '#ef4444', boostRingColor: '#ea580c', dustColor: '#cbd5e1', rimColor: '#f97316', rimSecondary: '#fde047' },
+    frames: {
+      idle: {
+        src: '/assets/standees/jet_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.4939,"footBottomRatio":0.9875,"headTopRatio":0.025,"muzzleRel":{"dx":0.2261,"h":0.56},"impactRel":{"dx":0.0261,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.86, h: 0.79 },
+          rearHand: { normX: 0.52, h: 0.76 },
+          leadFoot: { normX: 0.76, h: 0.08 },
+          rearFoot: { normX: 0.14, h: 0.06 },
+          chest: { normX: 0.53, h: 0.69 },
+          head: { normX: 0.57, h: 0.89 },
+        },
+      },
+    },
+  },
+  ragna: {
+    src: '/assets/standees/ragna_standee.webp',
+    calibration: {"width":640,"height":640,"anchorXRatio":0.5,"footBottomRatio":0.9906,"headTopRatio":0.0281,"muzzleRel":{"dx":0.22,"h":0.56},"impactRel":{"dx":0.02,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.07,
+    aspectRatio: 1,
+    footOffsetPct: 0.9,
+    footCenterPct: 50,
+    shadowWidthPct: 86,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#dc2626', secondary: '#1e1b4b', trailColor: '#ef4444', crossupColor: '#b91c1c', boostRingColor: '#991b1b', dustColor: '#94a3b8', rimColor: '#ef4444', rimSecondary: '#f43f5e' },
+    frames: {
+      idle: {
+        src: '/assets/standees/ragna_standee.webp',
+        calibration: {"width":640,"height":640,"anchorXRatio":0.5,"footBottomRatio":0.9906,"headTopRatio":0.0281,"muzzleRel":{"dx":0.22,"h":0.56},"impactRel":{"dx":0.02,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.81, h: 0.55 },
+          rearHand: { normX: 0.23, h: 0.53 },
+          weaponGrip: { normX: 0.23, h: 0.53 },
+          weaponPommel: { normX: 0.12, h: 0.61 },
+          weaponTip: { normX: 0.65, h: 0.13 },
+          leadFoot: { normX: 0.74, h: 0.06 },
+          rearFoot: { normX: 0.22, h: 0.05 },
+          chest: { normX: 0.51, h: 0.66 },
+          head: { normX: 0.55, h: 0.85 },
+        },
+      },
+    },
+  },
+  jin: {
+    src: '/assets/standees/jin_standee.webp',
+    calibration: {"width":640,"height":640,"anchorXRatio":0.475,"footBottomRatio":0.9797,"headTopRatio":0.0406,"muzzleRel":{"dx":0.245,"h":0.56},"impactRel":{"dx":0.045,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.05,
+    aspectRatio: 1,
+    footOffsetPct: 2.0,
+    footCenterPct: 50,
+    shadowWidthPct: 82,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#0ea5e9', secondary: '#bae6fd', trailColor: '#38bdf8', crossupColor: '#60a5fa', boostRingColor: '#0284c7', dustColor: '#e2e8f0', rimColor: '#38bdf8', rimSecondary: '#e0f2fe' },
+    frames: {
+      idle: {
+        src: '/assets/standees/jin_standee.webp',
+        calibration: {"width":640,"height":640,"anchorXRatio":0.475,"footBottomRatio":0.9797,"headTopRatio":0.0406,"muzzleRel":{"dx":0.245,"h":0.56},"impactRel":{"dx":0.045,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.70, h: 0.76 },
+          rearHand: { normX: 0.29, h: 0.52 },
+          weaponGrip: { normX: 0.29, h: 0.52 },
+          weaponPommel: { normX: 0.18, h: 0.48 },
+          weaponTip: { normX: 0.84, h: 0.77 },
+          leadFoot: { normX: 0.65, h: 0.07 },
+          rearFoot: { normX: 0.26, h: 0.06 },
+          chest: { normX: 0.48, h: 0.69 },
+          head: { normX: 0.49, h: 0.86 },
+        },
+      },
+    },
+  },
+  noel: {
+    src: '/assets/standees/noel_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.4943,"footBottomRatio":0.9781,"headTopRatio":0.05,"muzzleRel":{"dx":0.2257,"h":0.56},"impactRel":{"dx":0.0257,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 0.94,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 2.2,
+    footCenterPct: 50,
+    shadowWidthPct: 74,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#2563eb', secondary: '#dc2626', trailColor: '#60a5fa', crossupColor: '#38bdf8', boostRingColor: '#1d4ed8', dustColor: '#e2e8f0', rimColor: '#38bdf8', rimSecondary: '#ef4444' },
+    frames: {
+      idle: {
+        src: '/assets/standees/noel_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.4943,"footBottomRatio":0.9781,"headTopRatio":0.05,"muzzleRel":{"dx":0.2257,"h":0.56},"impactRel":{"dx":0.0257,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.78, h: 0.75 },
+          rearHand: { normX: 0.72, h: 0.58 },
+          weaponGrip: { normX: 0.78, h: 0.75 },
+          weaponPommel: { normX: 0.736, h: 0.728 },
+          weaponTip: { normX: 0.93, h: 0.79 },
+          leadFoot: { normX: 0.82, h: 0.06 },
+          rearFoot: { normX: 0.14, h: 0.05 },
+          chest: { normX: 0.50, h: 0.69 },
+          head: { normX: 0.52, h: 0.87 },
+        },
+      },
+    },
+  },
+  tager: {
+    src: '/assets/standees/tager_standee.webp',
+    calibration: {"width":640,"height":640,"anchorXRatio":0.4924,"footBottomRatio":0.9906,"headTopRatio":0.0203,"muzzleRel":{"dx":0.2276,"h":0.56},"impactRel":{"dx":0.0276,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.33,
+    aspectRatio: 1,
+    footOffsetPct: 0.9,
+    footCenterPct: 50,
+    shadowWidthPct: 100,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#dc2626', secondary: '#f59e0b', trailColor: '#ef4444', crossupColor: '#fbbf24', boostRingColor: '#b91c1c', dustColor: '#94a3b8', rimColor: '#f59e0b', rimSecondary: '#ef4444' },
+    frames: {
+      idle: {
+        src: '/assets/standees/tager_standee.webp',
+        calibration: {"width":640,"height":640,"anchorXRatio":0.4924,"footBottomRatio":0.9906,"headTopRatio":0.0203,"muzzleRel":{"dx":0.2276,"h":0.56},"impactRel":{"dx":0.0276,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.82, h: 0.65 },
+          rearHand: { normX: 0.34, h: 0.49 },
+          leadFoot: { normX: 0.72, h: 0.06 },
+          rearFoot: { normX: 0.25, h: 0.06 },
+          chest: { normX: 0.51, h: 0.68 },
+          head: { normX: 0.53, h: 0.84 },
+        },
+      },
+    },
+  },
+  nu13: {
+    src: '/assets/standees/nu13_standee.webp',
+    calibration: {"width":640,"height":640,"anchorXRatio":0.495,"footBottomRatio":0.9797,"headTopRatio":0.0266,"muzzleRel":{"dx":0.225,"h":0.56},"impactRel":{"dx":0.025,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 0.93,
+    aspectRatio: 1,
+    footOffsetPct: 2.0,
+    footCenterPct: 50,
+    shadowWidthPct: 78,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#38bdf8', secondary: '#e2e8f0', trailColor: '#60a5fa', crossupColor: '#818cf8', boostRingColor: '#2563eb', dustColor: '#cbd5e1', rimColor: '#38bdf8', rimSecondary: '#c084fc' },
+    frames: {
+      idle: {
+        src: '/assets/standees/nu13_standee.webp',
+        calibration: {"width":640,"height":640,"anchorXRatio":0.495,"footBottomRatio":0.9797,"headTopRatio":0.0266,"muzzleRel":{"dx":0.225,"h":0.56},"impactRel":{"dx":0.025,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.82, h: 0.69 },
+          rearHand: { normX: 0.43, h: 0.72 },
+          leadFoot: { normX: 0.828, h: 0.06 },
+          rearFoot: { normX: 0.25, h: 0.05 },
+          chest: { normX: 0.51, h: 0.66 },
+          head: { normX: 0.52, h: 0.81 },
+        },
+      },
+    },
+  },
+  bang: {
+    src: '/assets/standees/bang_standee.webp',
+    calibration: {"width":640,"height":640,"anchorXRatio":0.5333,"footBottomRatio":0.9953,"headTopRatio":0.0297,"muzzleRel":{"dx":0.1867,"h":0.56},"impactRel":{"dx":-0.0133,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.11,
+    aspectRatio: 1,
+    footOffsetPct: 0.5,
+    footCenterPct: 50,
+    shadowWidthPct: 84,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#ef4444', secondary: '#f59e0b', trailColor: '#fb923c', crossupColor: '#fde047', boostRingColor: '#dc2626', dustColor: '#cbd5e1', rimColor: '#f59e0b', rimSecondary: '#ef4444' },
+    frames: {
+      idle: {
+        src: '/assets/standees/bang_standee.webp',
+        calibration: {"width":640,"height":640,"anchorXRatio":0.5333,"footBottomRatio":0.9953,"headTopRatio":0.0297,"muzzleRel":{"dx":0.1867,"h":0.56},"impactRel":{"dx":-0.0133,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.53, h: 0.67 },
+          rearHand: { normX: 0.28, h: 0.65 },
+          leadFoot: { normX: 0.72, h: 0.05 },
+          rearFoot: { normX: 0.25, h: 0.05 },
+          chest: { normX: 0.49, h: 0.61 },
+          head: { normX: 0.52, h: 0.79 },
+        },
+      },
+    },
+  },
+  platinum: {
+    src: '/assets/standees/platinum_standee.webp',
+    calibration: {"width":640,"height":640,"anchorXRatio":0.4881,"footBottomRatio":0.9828,"headTopRatio":0.0438,"muzzleRel":{"dx":0.2319,"h":0.56},"impactRel":{"dx":0.0319,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 0.86,
+    aspectRatio: 1,
+    footOffsetPct: 1.7,
+    footCenterPct: 50,
+    shadowWidthPct: 70,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#ec4899', secondary: '#fbbf24', trailColor: '#f472b6', crossupColor: '#38bdf8', boostRingColor: '#db2777', dustColor: '#e2e8f0', rimColor: '#fbbf24', rimSecondary: '#f472b6' },
+    frames: {
+      idle: {
+        src: '/assets/standees/platinum_standee.webp',
+        calibration: {"width":640,"height":640,"anchorXRatio":0.4881,"footBottomRatio":0.9828,"headTopRatio":0.0438,"muzzleRel":{"dx":0.2319,"h":0.56},"impactRel":{"dx":0.0319,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.62, h: 0.64 },
+          rearHand: { normX: 0.41, h: 0.68 },
+          weaponGrip: { normX: 0.62, h: 0.64 },
+          weaponPommel: { normX: 0.22, h: 0.73 },
+          weaponTip: { normX: 0.87, h: 0.74 },
+          leadFoot: { normX: 0.73, h: 0.08 },
+          rearFoot: { normX: 0.24, h: 0.07 },
+          chest: { normX: 0.48, h: 0.62 },
+          head: { normX: 0.48, h: 0.84 },
+        },
+      },
+    },
+  },
+  taokaka: {
+    src: '/assets/standees/taokaka_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.4906,"footBottomRatio":0.9766,"headTopRatio":0.0625,"muzzleRel":{"dx":0.2294,"h":0.56},"impactRel":{"dx":0.0294,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 0.97,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 2.3,
+    footCenterPct: 50,
+    shadowWidthPct: 78,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#eab308', secondary: '#dc2626', trailColor: '#facc15', crossupColor: '#f87171', boostRingColor: '#ca8a04', dustColor: '#fef08a', rimColor: '#facc15', rimSecondary: '#ef4444' },
+    frames: {
+      idle: {
+        src: '/assets/standees/taokaka_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.4906,"footBottomRatio":0.9766,"headTopRatio":0.0625,"muzzleRel":{"dx":0.2294,"h":0.56},"impactRel":{"dx":0.0294,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.78, h: 0.62 },
+          rearHand: { normX: 0.25, h: 0.56 },
+          leadFoot: { normX: 0.82, h: 0.08 },
+          rearFoot: { normX: 0.14, h: 0.06 },
+          chest: { normX: 0.51, h: 0.62 },
+          head: { normX: 0.54, h: 0.82 },
+        },
+      },
+    },
+  },
+  makoto: {
+    src: '/assets/standees/makoto_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.5,"footBottomRatio":0.9719,"headTopRatio":0.0406,"muzzleRel":{"dx":0.22,"h":0.56},"impactRel":{"dx":0.02,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 0.98,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 2.8,
+    footCenterPct: 50,
+    shadowWidthPct: 80,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#f59e0b', secondary: '#1d4ed8', trailColor: '#fbbf24', crossupColor: '#60a5fa', boostRingColor: '#d97706', dustColor: '#fde68a', rimColor: '#fbbf24', rimSecondary: '#3b82f6' },
+    frames: {
+      idle: {
+        src: '/assets/standees/makoto_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.5,"footBottomRatio":0.9719,"headTopRatio":0.0406,"muzzleRel":{"dx":0.22,"h":0.56},"impactRel":{"dx":0.02,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.84, h: 0.73 },
+          rearHand: { normX: 0.42, h: 0.55 },
+          weaponGrip: { normX: 0.84, h: 0.73 },
+          weaponPommel: { normX: 0.76, h: 0.58 },
+          weaponTip: { normX: 0.93, h: 0.73 },
+          leadFoot: { normX: 0.82, h: 0.08 },
+          rearFoot: { normX: 0.15, h: 0.06 },
+          chest: { normX: 0.52, h: 0.67 },
+          head: { normX: 0.53, h: 0.85 },
+        },
+      },
+    },
+  },
+  mai: {
+    src: '/assets/standees/mai_standee.webp',
+    calibration: {"width":640,"height":640,"anchorXRatio":0.4582,"footBottomRatio":0.9813,"headTopRatio":0.0359,"muzzleRel":{"dx":0.2618,"h":0.56},"impactRel":{"dx":0.0618,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.01,
+    aspectRatio: 1,
+    footOffsetPct: 1.9,
+    footCenterPct: 50,
+    shadowWidthPct: 76,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#2563eb', secondary: '#a855f7', trailColor: '#60a5fa', crossupColor: '#c084fc', boostRingColor: '#1d4ed8', dustColor: '#e2e8f0', rimColor: '#38bdf8', rimSecondary: '#c084fc' },
+    frames: {
+      idle: {
+        src: '/assets/standees/mai_standee.webp',
+        calibration: {"width":640,"height":640,"anchorXRatio":0.4582,"footBottomRatio":0.9813,"headTopRatio":0.0359,"muzzleRel":{"dx":0.2618,"h":0.56},"impactRel":{"dx":0.0618,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.62, h: 0.53 },
+          rearHand: { normX: 0.49, h: 0.46 },
+          weaponGrip: { normX: 0.49, h: 0.46 },
+          weaponPommel: { normX: 0.16, h: 0.80 },
+          weaponTip: { normX: 0.90, h: 0.08 },
+          leadFoot: { normX: 0.57, h: 0.07 },
+          rearFoot: { normX: 0.33, h: 0.05 },
+          chest: { normX: 0.48, h: 0.67 },
+          head: { normX: 0.49, h: 0.82 },
+        },
+      },
+    },
+  },
+  rachel: {
+    src: '/assets/standees/rachel_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.5019,"footBottomRatio":0.9813,"headTopRatio":0.0344,"muzzleRel":{"dx":0.2181,"h":0.56},"impactRel":{"dx":0.0181,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 0.87,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 1.9,
+    footCenterPct: 50,
+    shadowWidthPct: 72,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#dc2626', secondary: '#a855f7', trailColor: '#f43f5e', crossupColor: '#c084fc', boostRingColor: '#991b1b', dustColor: '#cbd5e1', rimColor: '#f43f5e', rimSecondary: '#c084fc' },
+    frames: {
+      idle: {
+        src: '/assets/standees/rachel_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.5019,"footBottomRatio":0.9813,"headTopRatio":0.0344,"muzzleRel":{"dx":0.2181,"h":0.56},"impactRel":{"dx":0.0181,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.72, h: 0.69 },
+          rearHand: { normX: 0.25, h: 0.68 },
+          weaponGrip: { normX: 0.72, h: 0.69 },
+          weaponPommel: { normX: 0.84, h: 0.70 },
+          weaponTip: { normX: 0.17, h: 0.90 },
+          leadFoot: { normX: 0.56, h: 0.05 },
+          rearFoot: { normX: 0.40, h: 0.09 },
+          chest: { normX: 0.53, h: 0.61 },
+          head: { normX: 0.54, h: 0.82 },
+        },
+      },
+    },
+  },
+  sol: {
+    src: '/assets/standees/sol_standee.webp',
+    calibration: {"width":640,"height":640,"anchorXRatio":0.4914,"footBottomRatio":0.9891,"headTopRatio":0.0203,"muzzleRel":{"dx":0.2286,"h":0.56},"impactRel":{"dx":0.0286,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.05,
+    aspectRatio: 1,
+    footOffsetPct: 1.1,
+    footCenterPct: 50,
+    shadowWidthPct: 86,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#dc2626', secondary: '#f97316', trailColor: '#fb923c', crossupColor: '#fde047', boostRingColor: '#b91c1c', dustColor: '#fed7aa', rimColor: '#f97316', rimSecondary: '#ef4444' },
+    frames: {
+      idle: {
+        src: '/assets/standees/sol_standee.webp',
+        calibration: {"width":640,"height":640,"anchorXRatio":0.4914,"footBottomRatio":0.9891,"headTopRatio":0.0203,"muzzleRel":{"dx":0.2286,"h":0.56},"impactRel":{"dx":0.0286,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.76, h: 0.72 },
+          rearHand: { normX: 0.36, h: 0.56 },
+          weaponGrip: { normX: 0.76, h: 0.72 },
+          weaponPommel: { normX: 0.85, h: 0.67 },
+          weaponTip: { normX: 0.27, h: 0.93 },
+          leadFoot: { normX: 0.73, h: 0.07 },
+          rearFoot: { normX: 0.24, h: 0.05 },
+          chest: { normX: 0.51, h: 0.64 },
+          head: { normX: 0.54, h: 0.83 },
+        },
+      },
+    },
+  },
+  ky: {
+    src: '/assets/standees/ky_standee.webp',
+    calibration: {"width":640,"height":640,"anchorXRatio":0.485,"footBottomRatio":0.9797,"headTopRatio":0.0422,"muzzleRel":{"dx":0.235,"h":0.56},"impactRel":{"dx":0.035,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.05,
+    aspectRatio: 1,
+    footOffsetPct: 2.0,
+    footCenterPct: 50,
+    shadowWidthPct: 80,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#2563eb', secondary: '#fbbf24', trailColor: '#60a5fa', crossupColor: '#38bdf8', boostRingColor: '#1d4ed8', dustColor: '#e2e8f0', rimColor: '#38bdf8', rimSecondary: '#fbbf24' },
+    frames: {
+      idle: {
+        src: '/assets/standees/ky_standee.webp',
+        calibration: {"width":640,"height":640,"anchorXRatio":0.485,"footBottomRatio":0.9797,"headTopRatio":0.0422,"muzzleRel":{"dx":0.235,"h":0.56},"impactRel":{"dx":0.035,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.70, h: 0.76 },
+          rearHand: { normX: 0.29, h: 0.50 },
+          weaponGrip: { normX: 0.29, h: 0.50 },
+          weaponPommel: { normX: 0.19, h: 0.48 },
+          weaponTip: { normX: 0.85, h: 0.77 },
+          leadFoot: { normX: 0.65, h: 0.07 },
+          rearFoot: { normX: 0.26, h: 0.06 },
+          chest: { normX: 0.49, h: 0.67 },
+          head: { normX: 0.49, h: 0.86 },
+        },
+      },
+    },
+  },
+  chipp: {
+    src: '/assets/standees/chipp_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.4894,"footBottomRatio":0.9906,"headTopRatio":0.0141,"muzzleRel":{"dx":0.2306,"h":0.56},"impactRel":{"dx":0.0306,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.02,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 0.9,
+    footCenterPct: 50,
+    shadowWidthPct: 82,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#a855f7', secondary: '#e2e8f0', trailColor: '#c084fc', crossupColor: '#38bdf8', boostRingColor: '#7e22ce', dustColor: '#cbd5e1', rimColor: '#c084fc', rimSecondary: '#38bdf8' },
+    frames: {
+      idle: {
+        src: '/assets/standees/chipp_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.4894,"footBottomRatio":0.9906,"headTopRatio":0.0141,"muzzleRel":{"dx":0.2306,"h":0.56},"impactRel":{"dx":0.0306,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.87, h: 0.77 },
+          rearHand: { normX: 0.56, h: 0.74 },
+          weaponGrip: { normX: 0.56, h: 0.74 },
+          weaponPommel: { normX: 0.28, h: 0.69 },
+          weaponTip: { normX: 0.21, h: 0.84 },
+          leadFoot: { normX: 0.78, h: 0.05 },
+          rearFoot: { normX: 0.14, h: 0.04 },
+          chest: { normX: 0.50, h: 0.67 },
+          head: { normX: 0.56, h: 0.88 },
+        },
+      },
+    },
+  },
+  millia: {
+    src: '/assets/standees/millia_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.505,"footBottomRatio":0.9844,"headTopRatio":0.0438,"muzzleRel":{"dx":0.215,"h":0.56},"impactRel":{"dx":0.015,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.02,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 1.6,
+    footCenterPct: 50,
+    shadowWidthPct: 76,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#eab308', secondary: '#38bdf8', trailColor: '#fde047', crossupColor: '#60a5fa', boostRingColor: '#ca8a04', dustColor: '#fef08a', rimColor: '#facc15', rimSecondary: '#38bdf8' },
+    frames: {
+      idle: {
+        src: '/assets/standees/millia_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.505,"footBottomRatio":0.9844,"headTopRatio":0.0438,"muzzleRel":{"dx":0.215,"h":0.56},"impactRel":{"dx":0.015,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.65, h: 0.79 },
+          rearHand: { normX: 0.48, h: 0.58 },
+          leadFoot: { normX: 0.69, h: 0.06 },
+          rearFoot: { normX: 0.33, h: 0.04 },
+          chest: { normX: 0.54, h: 0.67 },
+          head: { normX: 0.55, h: 0.83 },
+        },
+      },
+    },
+  },
+  faust: {
+    src: '/assets/standees/faust_standee.webp',
+    calibration: {"width":640,"height":640,"anchorXRatio":0.5469,"footBottomRatio":0.9891,"headTopRatio":0.0531,"muzzleRel":{"dx":0.1731,"h":0.66},"impactRel":{"dx":-0.0269,"h":0.58}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.40,
+    aspectRatio: 1,
+    footOffsetPct: 1.1,
+    footCenterPct: 50,
+    shadowWidthPct: 92,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#10b981', secondary: '#dc2626', trailColor: '#34d399', crossupColor: '#a855f7', boostRingColor: '#059669', dustColor: '#cbd5e1', rimColor: '#34d399', rimSecondary: '#ef4444' },
+    frames: {
+      idle: {
+        src: '/assets/standees/faust_standee.webp',
+        calibration: {"width":640,"height":640,"anchorXRatio":0.5469,"footBottomRatio":0.9891,"headTopRatio":0.0531,"muzzleRel":{"dx":0.1731,"h":0.66},"impactRel":{"dx":-0.0269,"h":0.58}},
+        uvSockets: {
+          leadHand: { normX: 0.76, h: 0.66 },
+          rearHand: { normX: 0.47, h: 0.51 },
+          weaponGrip: { normX: 0.47, h: 0.51 },
+          weaponPommel: { normX: 0.29, h: 0.28 },
+          weaponTip: { normX: 0.911, h: 0.969 },
+          leadFoot: { normX: 0.73, h: 0.06 },
+          rearFoot: { normX: 0.35, h: 0.05 },
+          chest: { normX: 0.55, h: 0.68 },
+          head: { normX: 0.57, h: 0.90 },
+        },
+      },
+    },
+  },
+  axl: {
+    src: '/assets/standees/axl_standee.webp',
+    calibration: {"width":640,"height":640,"anchorXRatio":0.505,"footBottomRatio":0.9906,"headTopRatio":0.05,"muzzleRel":{"dx":0.215,"h":0.56},"impactRel":{"dx":0.015,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.05,
+    aspectRatio: 1,
+    footOffsetPct: 0.9,
+    footCenterPct: 50,
+    shadowWidthPct: 84,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#f59e0b', secondary: '#ef4444', trailColor: '#fb923c', crossupColor: '#38bdf8', boostRingColor: '#d97706', dustColor: '#fde68a', rimColor: '#f59e0b', rimSecondary: '#ef4444' },
+    frames: {
+      idle: {
+        src: '/assets/standees/axl_standee.webp',
+        calibration: {"width":640,"height":640,"anchorXRatio":0.505,"footBottomRatio":0.9906,"headTopRatio":0.05,"muzzleRel":{"dx":0.215,"h":0.56},"impactRel":{"dx":0.015,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.76, h: 0.68 },
+          rearHand: { normX: 0.29, h: 0.48 },
+          weaponGrip: { normX: 0.76, h: 0.68 },
+          weaponPommel: { normX: 0.21, h: 0.49 },
+          weaponTip: { normX: 0.82, h: 0.82 },
+          leadFoot: { normX: 0.69, h: 0.06 },
+          rearFoot: { normX: 0.28, h: 0.05 },
+          chest: { normX: 0.52, h: 0.67 },
+          head: { normX: 0.53, h: 0.85 },
+        },
+      },
+    },
+  },
+  baiken: {
+    src: '/assets/standees/baiken_standee.webp',
+    calibration: {"width":640,"height":640,"anchorXRatio":0.4774,"footBottomRatio":0.9906,"headTopRatio":0.0281,"muzzleRel":{"dx":0.2426,"h":0.56},"impactRel":{"dx":0.0426,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 0.96,
+    aspectRatio: 1,
+    footOffsetPct: 0.9,
+    footCenterPct: 50,
+    shadowWidthPct: 78,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#f472b6', secondary: '#dc2626', trailColor: '#fda4af', crossupColor: '#fb7185', boostRingColor: '#be123c', dustColor: '#e2e8f0', rimColor: '#fda4af', rimSecondary: '#ef4444' },
+    frames: {
+      idle: {
+        src: '/assets/standees/baiken_standee.webp',
+        calibration: {"width":640,"height":640,"anchorXRatio":0.4774,"footBottomRatio":0.9906,"headTopRatio":0.0281,"muzzleRel":{"dx":0.2426,"h":0.56},"impactRel":{"dx":0.0426,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.70, h: 0.55 },
+          rearHand: { normX: 0.34, h: 0.51 },
+          weaponGrip: { normX: 0.70, h: 0.55 },
+          weaponPommel: { normX: 0.65, h: 0.45 },
+          weaponTip: { normX: 0.92, h: 0.87 },
+          leadFoot: { normX: 0.67, h: 0.05 },
+          rearFoot: { normX: 0.31, h: 0.04 },
+          chest: { normX: 0.51, h: 0.65 },
+          head: { normX: 0.51, h: 0.82 },
+        },
+      },
+    },
+  },
+  anji: {
+    src: '/assets/standees/anji_standee.webp',
+    calibration: {"width":640,"height":640,"anchorXRatio":0.475,"footBottomRatio":0.9812,"headTopRatio":0.0453,"muzzleRel":{"dx":0.245,"h":0.56},"impactRel":{"dx":0.045,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.06,
+    aspectRatio: 1,
+    footOffsetPct: 1.9,
+    footCenterPct: 50,
+    shadowWidthPct: 86,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#2563eb', secondary: '#fbbf24', trailColor: '#60a5fa', crossupColor: '#34d399', boostRingColor: '#1d4ed8', dustColor: '#fde68a', rimColor: '#38bdf8', rimSecondary: '#fbbf24' },
+    frames: {
+      idle: {
+        src: '/assets/standees/anji_standee.webp',
+        calibration: {"width":640,"height":640,"anchorXRatio":0.475,"footBottomRatio":0.9812,"headTopRatio":0.0453,"muzzleRel":{"dx":0.245,"h":0.56},"impactRel":{"dx":0.045,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.81, h: 0.78 },
+          rearHand: { normX: 0.22, h: 0.56 },
+          weaponGrip: { normX: 0.81, h: 0.78 },
+          weaponPommel: { normX: 0.14, h: 0.55 },
+          weaponTip: { normX: 0.92, h: 0.86 },
+          leadFoot: { normX: 0.70, h: 0.05 },
+          rearFoot: { normX: 0.27, h: 0.05 },
+          chest: { normX: 0.48, h: 0.68 },
+          head: { normX: 0.51, h: 0.86 },
+        },
+      },
+    },
+  },
+  giovanna: {
+    src: '/assets/standees/giovanna_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.492,"footBottomRatio":0.9734,"headTopRatio":0.0391,"muzzleRel":{"dx":0.228,"h":0.56},"impactRel":{"dx":0.028,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.00,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 2.7,
+    footCenterPct: 50,
+    shadowWidthPct: 78,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#10b981', secondary: '#ea580c', trailColor: '#34d399', crossupColor: '#6ee7b7', boostRingColor: '#059669', dustColor: '#cbd5e1', rimColor: '#34d399', rimSecondary: '#fb923c' },
+    frames: {
+      idle: {
+        src: '/assets/standees/giovanna_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.492,"footBottomRatio":0.9734,"headTopRatio":0.0391,"muzzleRel":{"dx":0.228,"h":0.56},"impactRel":{"dx":0.028,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.84, h: 0.71 },
+          rearHand: { normX: 0.45, h: 0.74 },
+          leadFoot: { normX: 0.83, h: 0.06 },
+          rearFoot: { normX: 0.14, h: 0.06 },
+          chest: { normX: 0.53, h: 0.67 },
+          head: { normX: 0.55, h: 0.85 },
+        },
+      },
+    },
+  },
+  ramlethal: {
+    src: '/assets/standees/ramlethal_standee.webp',
+    calibration: {"width":640,"height":640,"anchorXRatio":0.479,"footBottomRatio":0.9797,"headTopRatio":0.0563,"muzzleRel":{"dx":0.241,"h":0.56},"impactRel":{"dx":0.041,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.00,
+    aspectRatio: 1,
+    footOffsetPct: 2.0,
+    footCenterPct: 50,
+    shadowWidthPct: 82,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#10b981', secondary: '#f8fafc', trailColor: '#34d399', crossupColor: '#facc15', boostRingColor: '#059669', dustColor: '#e2e8f0', rimColor: '#34d399', rimSecondary: '#fbbf24' },
+    frames: {
+      idle: {
+        src: '/assets/standees/ramlethal_standee.webp',
+        calibration: {"width":640,"height":640,"anchorXRatio":0.479,"footBottomRatio":0.9797,"headTopRatio":0.0563,"muzzleRel":{"dx":0.241,"h":0.56},"impactRel":{"dx":0.041,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.63, h: 0.50 },
+          rearHand: { normX: 0.37, h: 0.46 },
+          weaponGrip: { normX: 0.37, h: 0.46 },
+          weaponPommel: { normX: 0.30, h: 0.53 },
+          weaponTip: { normX: 0.73, h: 0.21 },
+          leadFoot: { normX: 0.61, h: 0.07 },
+          rearFoot: { normX: 0.37, h: 0.05 },
+          chest: { normX: 0.50, h: 0.65 },
+          head: { normX: 0.52, h: 0.83 },
+        },
+      },
+    },
+  },
+  jacko: {
+    src: '/assets/standees/jacko_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.4759,"footBottomRatio":0.9719,"headTopRatio":0.0391,"muzzleRel":{"dx":0.2441,"h":0.56},"impactRel":{"dx":0.0441,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 0.98,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 2.8,
+    footCenterPct: 50,
+    shadowWidthPct: 78,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#f97316', secondary: '#e2e8f0', trailColor: '#fb923c', crossupColor: '#facc15', boostRingColor: '#ea580c', dustColor: '#fed7aa', rimColor: '#fb923c', rimSecondary: '#f43f5e' },
+    frames: {
+      idle: {
+        src: '/assets/standees/jacko_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.4759,"footBottomRatio":0.9719,"headTopRatio":0.0391,"muzzleRel":{"dx":0.2441,"h":0.56},"impactRel":{"dx":0.0441,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.85, h: 0.73 },
+          rearHand: { normX: 0.37, h: 0.60 },
+          leadFoot: { normX: 0.81, h: 0.06 },
+          rearFoot: { normX: 0.14, h: 0.05 },
+          chest: { normX: 0.51, h: 0.66 },
+          head: { normX: 0.55, h: 0.85 },
+        },
+      },
+    },
+  },
+  ino: {
+    src: '/assets/standees/ino_standee.webp',
+    calibration: {"width":640,"height":640,"anchorXRatio":0.495,"footBottomRatio":0.9922,"headTopRatio":0.0125,"muzzleRel":{"dx":0.225,"h":0.56},"impactRel":{"dx":0.025,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.06,
+    aspectRatio: 1,
+    footOffsetPct: 0.8,
+    footCenterPct: 50,
+    shadowWidthPct: 78,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#dc2626', secondary: '#a855f7', trailColor: '#f43f5e', crossupColor: '#c084fc', boostRingColor: '#b91c1c', dustColor: '#e2e8f0', rimColor: '#f43f5e', rimSecondary: '#c084fc' },
+    frames: {
+      idle: {
+        src: '/assets/standees/ino_standee.webp',
+        calibration: {"width":640,"height":640,"anchorXRatio":0.495,"footBottomRatio":0.9922,"headTopRatio":0.0125,"muzzleRel":{"dx":0.225,"h":0.56},"impactRel":{"dx":0.025,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.67, h: 0.62 },
+          rearHand: { normX: 0.35, h: 0.54 },
+          weaponGrip: { normX: 0.67, h: 0.62 },
+          weaponPommel: { normX: 0.29, h: 0.48 },
+          weaponTip: { normX: 0.77, h: 0.69 },
+          leadFoot: { normX: 0.69, h: 0.04 },
+          rearFoot: { normX: 0.31, h: 0.04 },
+          chest: { normX: 0.48, h: 0.65 },
+          head: { normX: 0.51, h: 0.79 },
+        },
+      },
+    },
+  },
+  leo: {
+    src: '/assets/standees/leo_standee.webp',
+    calibration: {"width":640,"height":640,"anchorXRatio":0.515,"footBottomRatio":0.9969,"headTopRatio":0.0219,"muzzleRel":{"dx":0.205,"h":0.56},"impactRel":{"dx":0.005,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.12,
+    aspectRatio: 1,
+    footOffsetPct: 0.3,
+    footCenterPct: 50,
+    shadowWidthPct: 86,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#d97706', secondary: '#dc2626', trailColor: '#fbbf24', crossupColor: '#f87171', boostRingColor: '#b45309', dustColor: '#fde68a', rimColor: '#f59e0b', rimSecondary: '#dc2626' },
+    frames: {
+      idle: {
+        src: '/assets/standees/leo_standee.webp',
+        calibration: {"width":640,"height":640,"anchorXRatio":0.515,"footBottomRatio":0.9969,"headTopRatio":0.0219,"muzzleRel":{"dx":0.205,"h":0.56},"impactRel":{"dx":0.005,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.80, h: 0.80 },
+          rearHand: { normX: 0.25, h: 0.43 },
+          weaponGrip: { normX: 0.25, h: 0.43 },
+          weaponPommel: { normX: 0.19, h: 0.46 },
+          weaponTip: { normX: 0.80, h: 0.26 },
+          leadFoot: { normX: 0.67, h: 0.06 },
+          rearFoot: { normX: 0.31, h: 0.05 },
+          chest: { normX: 0.54, h: 0.65 },
+          head: { normX: 0.53, h: 0.85 },
+        },
+      },
+    },
+  },
+  nagoriyuki: {
+    src: '/assets/standees/nagoriyuki_standee.webp',
+    calibration: {"width":640,"height":640,"anchorXRatio":0.49,"footBottomRatio":0.9938,"headTopRatio":0.0141,"muzzleRel":{"dx":0.23,"h":0.56},"impactRel":{"dx":0.03,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.18,
+    aspectRatio: 1,
+    footOffsetPct: 0.6,
+    footCenterPct: 50,
+    shadowWidthPct: 88,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#dc2626', secondary: '#e2e8f0', trailColor: '#f43f5e', crossupColor: '#fb7185', boostRingColor: '#991b1b', dustColor: '#e2e8f0', rimColor: '#ef4444', rimSecondary: '#f8fafc' },
+    frames: {
+      idle: {
+        src: '/assets/standees/nagoriyuki_standee.webp',
+        calibration: {"width":640,"height":640,"anchorXRatio":0.49,"footBottomRatio":0.9938,"headTopRatio":0.0141,"muzzleRel":{"dx":0.23,"h":0.56},"impactRel":{"dx":0.03,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.57, h: 0.54 },
+          rearHand: { normX: 0.40, h: 0.48 },
+          weaponGrip: { normX: 0.40, h: 0.48 },
+          weaponPommel: { normX: 0.30, h: 0.42 },
+          weaponTip: { normX: 0.92, h: 0.83 },
+          leadFoot: { normX: 0.69, h: 0.05 },
+          rearFoot: { normX: 0.20, h: 0.04 },
+          chest: { normX: 0.50, h: 0.66 },
+          head: { normX: 0.49, h: 0.84 },
+        },
+      },
+    },
+  },
+  slayer: {
+    src: '/assets/standees/slayer_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.515,"footBottomRatio":0.9875,"headTopRatio":0.0266,"muzzleRel":{"dx":0.205,"h":0.56},"impactRel":{"dx":0.005,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.07,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 1.3,
+    footCenterPct: 50,
+    shadowWidthPct: 84,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#991b1b', secondary: '#cbd5e1', trailColor: '#f43f5e', crossupColor: '#fbbf24', boostRingColor: '#7f1d1d', dustColor: '#cbd5e1', rimColor: '#ef4444', rimSecondary: '#e2e8f0' },
+    frames: {
+      idle: {
+        src: '/assets/standees/slayer_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.515,"footBottomRatio":0.9875,"headTopRatio":0.0266,"muzzleRel":{"dx":0.205,"h":0.56},"impactRel":{"dx":0.005,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.86, h: 0.83 },
+          rearHand: { normX: 0.57, h: 0.77 },
+          leadFoot: { normX: 0.73, h: 0.05 },
+          rearFoot: { normX: 0.15, h: 0.04 },
+          chest: { normX: 0.53, h: 0.67 },
+          head: { normX: 0.53, h: 0.86 },
+        },
+      },
+    },
+  },
+  testament: {
+    src: '/assets/standees/testament_standee.webp',
+    calibration: {"width":640,"height":640,"anchorXRatio":0.495,"footBottomRatio":0.9906,"headTopRatio":0.0359,"muzzleRel":{"dx":0.225,"h":0.56},"impactRel":{"dx":0.025,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.12,
+    aspectRatio: 1,
+    footOffsetPct: 0.9,
+    footCenterPct: 50,
+    shadowWidthPct: 82,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#9f1239', secondary: '#cbd5e1', trailColor: '#fb7185', crossupColor: '#c084fc', boostRingColor: '#881337', dustColor: '#94a3b8', rimColor: '#f43f5e', rimSecondary: '#e2e8f0' },
+    frames: {
+      idle: {
+        src: '/assets/standees/testament_standee.webp',
+        calibration: {"width":640,"height":640,"anchorXRatio":0.495,"footBottomRatio":0.9906,"headTopRatio":0.0359,"muzzleRel":{"dx":0.225,"h":0.56},"impactRel":{"dx":0.025,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.65, h: 0.44 },
+          rearHand: { normX: 0.43, h: 0.44 },
+          weaponGrip: { normX: 0.43, h: 0.44 },
+          weaponPommel: { normX: 0.82, h: 0.07 },
+          weaponTip: { normX: 0.46, h: 0.94 },
+          leadFoot: { normX: 0.59, h: 0.05 },
+          rearFoot: { normX: 0.39, h: 0.04 },
+          chest: { normX: 0.51, h: 0.65 },
+          head: { normX: 0.51, h: 0.80 },
+        },
+      },
+    },
+  },
+  happychaos: {
+    src: '/assets/standees/happychaos_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.495,"footBottomRatio":0.9922,"headTopRatio":0.0203,"muzzleRel":{"dx":0.225,"h":0.56},"impactRel":{"dx":0.025,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.06,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 0.8,
+    footCenterPct: 50,
+    shadowWidthPct: 80,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#38bdf8', secondary: '#a855f7', trailColor: '#60a5fa', crossupColor: '#fbbf24', boostRingColor: '#0284c7', dustColor: '#cbd5e1', rimColor: '#38bdf8', rimSecondary: '#c084fc' },
+    frames: {
+      idle: {
+        src: '/assets/standees/happychaos_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.495,"footBottomRatio":0.9922,"headTopRatio":0.0203,"muzzleRel":{"dx":0.225,"h":0.56},"impactRel":{"dx":0.025,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.74, h: 0.52 },
+          rearHand: { normX: 0.37, h: 0.48 },
+          weaponGrip: { normX: 0.74, h: 0.52 },
+          weaponPommel: { normX: 0.72, h: 0.51 },
+          weaponTip: { normX: 0.93, h: 0.42 },
+          leadFoot: { normX: 0.65, h: 0.08 },
+          rearFoot: { normX: 0.31, h: 0.04 },
+          chest: { normX: 0.49, h: 0.66 },
+          head: { normX: 0.51, h: 0.83 },
+        },
+      },
+    },
+  },
+  goldlewis: {
+    src: '/assets/standees/goldlewis_standee.webp',
+    calibration: {"width":640,"height":640,"anchorXRatio":0.515,"footBottomRatio":0.9906,"headTopRatio":0.0234,"muzzleRel":{"dx":0.205,"h":0.56},"impactRel":{"dx":0.005,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.23,
+    aspectRatio: 1,
+    footOffsetPct: 0.9,
+    footCenterPct: 50,
+    shadowWidthPct: 88,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#eab308', secondary: '#475569', trailColor: '#facc15', crossupColor: '#38bdf8', boostRingColor: '#ca8a04', dustColor: '#fde68a', rimColor: '#facc15', rimSecondary: '#94a3b8' },
+    frames: {
+      idle: {
+        src: '/assets/standees/goldlewis_standee.webp',
+        calibration: {"width":640,"height":640,"anchorXRatio":0.515,"footBottomRatio":0.9906,"headTopRatio":0.0234,"muzzleRel":{"dx":0.205,"h":0.56},"impactRel":{"dx":0.005,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.70, h: 0.73 },
+          rearHand: { normX: 0.45, h: 0.55 },
+          weaponGrip: { normX: 0.45, h: 0.55 },
+          weaponPommel: { normX: 0.25, h: 0.50 },
+          weaponTip: { normX: 0.76, h: 0.79 },
+          leadFoot: { normX: 0.69, h: 0.06 },
+          rearFoot: { normX: 0.35, h: 0.05 },
+          chest: { normX: 0.52, h: 0.68 },
+          head: { normX: 0.52, h: 0.87 },
+        },
+      },
+    },
+  },
+  zato1: {
+    src: '/assets/standees/zato1_standee.webp',
+    calibration: {"width":478,"height":640,"anchorXRatio":0.5007,"footBottomRatio":0.9828,"headTopRatio":0.0641,"muzzleRel":{"dx":0.2193,"h":0.56},"impactRel":{"dx":0.0193,"h":0.54}},
+    nativeFacing: 'right',
+    supportedFacings: ['left', 'right'],
+    heightScale: 1.09,
+    aspectRatio: 478 / 640,
+    footOffsetPct: 1.7,
+    footCenterPct: 50,
+    shadowWidthPct: 78,
+    matteMode: 'none',
+    vfxPolicy: 'procedural_exceed_only',
+    visualProfile: { primary: '#475569', secondary: '#a855f7', trailColor: '#94a3b8', crossupColor: '#c084fc', boostRingColor: '#334155', dustColor: '#cbd5e1', rimColor: '#c084fc', rimSecondary: '#64748b' },
+    frames: {
+      idle: {
+        src: '/assets/standees/zato1_standee.webp',
+        calibration: {"width":478,"height":640,"anchorXRatio":0.5007,"footBottomRatio":0.9828,"headTopRatio":0.0641,"muzzleRel":{"dx":0.2193,"h":0.56},"impactRel":{"dx":0.0193,"h":0.54}},
+        uvSockets: {
+          leadHand: { normX: 0.81, h: 0.74 },
+          rearHand: { normX: 0.51, h: 0.71 },
+          leadFoot: { normX: 0.82, h: 0.06 },
+          rearFoot: { normX: 0.22, h: 0.05 },
+          chest: { normX: 0.50, h: 0.66 },
+          head: { normX: 0.53, h: 0.84 },
         },
       },
     },
@@ -1725,7 +4124,10 @@ const StandeeAssets = (() => {
           }
         }
       }
-      if (k === 'axbattler' || k === 'gilius') {
+      if (k === 'axbattler') {
+        ensureSummonLoaded('tyris_magic_potion');
+      }
+      if (k === 'gilius') {
         ensureSummonLoaded('tyris_magic_potion');
       }
       if (k === 'tyris') {
@@ -2443,31 +4845,36 @@ function resolveStrikeSocketName(characterKey, cardKey) {
   }
   if (charKey === 'axbattler' || charKey === 'gilius' || charKey === 'deathadder') {
     if (cKey === 'grasp') return 'leadHand';
+    if (cKey === 'gilius_dwarven_headbutt') return 'head';
+    if (cKey === 'gilius_dwarven_tackle' || cKey === 'ax_flying_tackle') return 'chest';
     return 'weaponTip';
   }
-  if (charKey === 'ryu' || charKey === 'ken') {
-    if (
-      cKey === 'sweep' ||
-      cKey === 'spike' ||
-      cKey === 'donkey_kick' ||
-      cKey === 'axe_kick' ||
-      cKey === 'tatsumaki_ryu' ||
-      cKey === 'tatsumaki_ken' ||
-      cKey === 'guren_senpukyaku' ||
-      cKey === 'dive'
-    ) {
-      return 'leadFoot';
-    }
-    return 'leadHand';
-  }
-  if (
+  const isFootCard = (
     cKey === 'sweep' ||
     cKey === 'dive' ||
     cKey === 'spike' ||
+    cKey === 'donkey_kick' ||
+    cKey === 'axe_kick' ||
+    cKey === 'knee_bash' ||
     cKey === 'cannon_spike' ||
     cKey === 'dive_kick' ||
-    cKey === 'razors_edge_slicer'
-  ) {
+    cKey === 'razors_edge_slicer' ||
+    cKey === 'tiger_knee' ||
+    cKey === 'urien_violence_knee_drop' ||
+    cKey === 'goro_telestomp' ||
+    cKey === 'tager_magna_tech_wheel' ||
+    cKey === 'laura_sunset_wheel' ||
+    cKey === 'guy_tornado_sweep' ||
+    cKey === 'poison_shocking_heel' ||
+    cKey === 'somersault_skull_diver' ||
+    cKey === 'tatsumaki_ryu' ||
+    cKey === 'tatsumaki_ken' ||
+    cKey === 'guren_senpukyaku' ||
+    cKey === 'tatsumaki_zankukyaku' ||
+    cKey === 'gouken_tatsumaki_gorasen' ||
+    /(^|_)(kick|dropkick|head_stomp|telestomp|sweep_kick|heel|knee)(_|$)/i.test(cKey)
+  );
+  if (isFootCard) {
     return 'leadFoot';
   }
   return 'leadHand';
@@ -2481,10 +4888,102 @@ function resolveStrikeSocketName(characterKey, cardKey) {
 // projectile, and aura specs tailored to Ryu, Ken, Cammy & Zangief's martial style.
 function inferImpactZone(cardKey) {
   const k = String(cardKey || '').replace(/^gg_/, '');
-  if (k === 'sweep' || k === 'razors_edge_slicer') return 'low';
-  if (k === 'assault' || k === 'dive' || k === 'axe_kick' || k === 'deathadder_crushing_judgment') return 'overhead';
-  if (k === 'shoryuken_ryu' || k === 'shoryuken_ken' || k === 'metsu_shoryuken' || k === 'shinryuken' || k === 'cannon_spike') return 'uppercut';
-  if (k.startsWith('hadoken') || k === 'metsu_hadoken' || k === 'tyris_ember_bolt' || k === 'tyris_fire_pillars' || k === 'tyris_dragons_breath' || k === 'deathadder_golden_axe_shockwave') return 'projectile';
+  if (
+    k === 'sweep' ||
+    k === 'razors_edge_slicer' ||
+    k === 'ax_earth_tremor' ||
+    k === 'low_kick' ||
+    k === 'low_step_kick' ||
+    k === 'double_sweep_kick' ||
+    k === 'guy_tornado_sweep' ||
+    k === 'subzero_ice_slide' ||
+    k === 'mrx_signal_slide' ||
+    k === 'sliding_kick' ||
+    k === 'balrog_dash_low' ||
+    k === 'slide_head'
+  ) {
+    return 'low';
+  }
+  if (
+    k === 'assault' ||
+    k === 'dive' ||
+    k === 'axe_kick' ||
+    k === 'dive_kick' ||
+    k === 'cannonball' ||
+    k === 'flipping_axe_kick' ||
+    k === 'head_stomp_chunli' ||
+    k === 'head_stomp_mbison' ||
+    k === 'somersault_skull_diver' ||
+    k === 'may_overhead_kiss' ||
+    k === 'goro_telestomp' ||
+    k === 'urien_violence_knee_drop' ||
+    k === 'deathadder_crushing_judgment' ||
+    k === 'deathadder_golden_axe_overhead' ||
+    k === 'gilius_iron_beard_overhead' ||
+    k === 'ax_chicken_leg_bizarrian' ||
+    k === 'adam_chopper_overhead' ||
+    k === 'gold_bt_drop' ||
+    k === 'jet_mach_divebomb' ||
+    k === 'roo_kangaroo_dropkick' ||
+    k === 'unholy_diver'
+  ) {
+    return 'overhead';
+  }
+  if (
+    k === 'shoryuken_ryu' ||
+    k === 'shoryuken_ken' ||
+    k === 'metsu_shoryuken' ||
+    k === 'shinryuken' ||
+    k === 'cannon_spike' ||
+    k === 'goshoryuken' ||
+    k === 'tiger_uppercut' ||
+    k === 'flash_kick' ||
+    k === 'johnnycage_rising_shadow' ||
+    k === 'johnnycage_head_uppercut' ||
+    k === 'makoto_lunatic_upper' ||
+    k === 'gouken_forbidden_shoryuken' ||
+    k === 'kenshi_rising_karma' ||
+    k === 'cody_criminal_upper' ||
+    k === 'axel_grand_upper' ||
+    k === 'axel_grand_fire_upper' ||
+    k === 'adam_sword_upper' ||
+    k === 'adam_air_raid_upper' ||
+    k === 'arbiter_sign_rising'
+  ) {
+    return 'uppercut';
+  }
+  if (
+    k.startsWith('hadoken') ||
+    k === 'metsu_hadoken' ||
+    k === 'tyris_ember_bolt' ||
+    k === 'tyris_fire_pillars' ||
+    k === 'tyris_dragons_breath' ||
+    k === 'ax_volcano_eruption' ||
+    k === 'ax_earthshaker' ||
+    k === 'gilius_thunder_bolt' ||
+    k === 'gilius_thunderheads_wrath' ||
+    k === 'deathadder_golden_axe_shockwave' ||
+    k === 'tiger_shot' ||
+    k === 'low_tiger_shot' ||
+    k === 'tiger_cannon' ||
+    k === 'sonic_boom' ||
+    k === 'sonic_hurricane' ||
+    k === 'tager_spark_bolt' ||
+    k === 'dhalsim_yoga_fire' ||
+    k === 'dhalsim_yoga_flame' ||
+    k === 'dhalsim_yoga_blast' ||
+    k === 'rashid_whirlwind_shot' ||
+    k === 'hc_cheap_shot' ||
+    k === 'raiden_lightning_bolt' ||
+    k === 'goro_green_fireball' ||
+    k === 'liukang_dragon_fireball' ||
+    k === 'liukang_low_fireball' ||
+    k === 'laura_bolt_charge' ||
+    k === 'belger_tri_bolt_volley' ||
+    k === 'makoto_comet_cannon'
+  ) {
+    return 'projectile';
+  }
   return 'mid';
 }
 
@@ -2717,8 +5216,8 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
           poseKind: isTyris
             ? 'tyris_amazon_backvault'
             : (isAx ? 'ax_barbarian_backstep' : (isGilius ? 'gilius_iron_stepback' : 'deathadder_tyrant_stepback')),
-          frameKey: isTyris ? 'recoil_guard' : 'idle',
-          frameSequence: isTyris
+          frameKey: (isTyris || isAx || isGilius) ? 'recoil_guard' : 'idle',
+          frameSequence: (isTyris || isAx || isGilius)
             ? [
               { at: 0.0, frameKey: 'coil_low' },
               { at: 0.14, frameKey: 'recoil_guard' },
@@ -2909,13 +5408,17 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
             ? 'tyris_longsword_flourish'
             : (isGilius
               ? 'gilius_axe_thump'
-              : (isDeathAdder ? 'deathadder_golden_axe_heft' : (isKen ? 'ken_knuckle_crack' : 'ryu_headband_focus'))))));
+              : (isDeathAdder ? 'deathadder_golden_axe_heft' : (isKen ? 'ken_knuckle_crack' : (isRyu ? 'ryu_headband_focus' : 'prepare_focus')))))));
     const isHeavyPrep = isZangief || isGilius || isDeathAdder;
     const isAgilePrep = isCammy || isKen || isTyris;
     return {
       ...base,
       track: 1,
       poseKind,
+      frameKey: (isAx || isTyris || isGilius) ? 'coil_low' : ((isRyu || isKen) ? 'cross_windup' : 'idle'),
+      frameSequence: (isAx || isTyris || isGilius)
+        ? [{ at: 0.0, frameKey: 'coil_low' }, { at: 0.72, frameKey: 'idle' }]
+        : ((isRyu || isKen) ? [{ at: 0.0, frameKey: 'cross_windup' }, { at: 0.72, frameKey: 'idle' }] : null),
       durationSec: 0.38,
       hopHeight: isCammy || isTyris ? 8 : (isKen ? 6 : 0),
       pelvis: {
@@ -2960,19 +5463,30 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
             ? 'tyris_dragon_potion_install'
             : (isGilius
               ? 'gilius_thunder_potion_install'
-              : (isDeathAdder ? 'deathadder_chaos_aura_install' : (isKen ? 'ken_flame_install' : 'ryu_ki_install'))))));
+              : (isDeathAdder ? 'deathadder_chaos_aura_install' : (isKen ? 'ken_flame_install' : (isRyu ? 'ryu_ki_install' : 'boost_install')))))));
     const isHeavyBoost = isZangief || isGilius || isDeathAdder;
     return {
       ...base,
       track: 1,
       poseKind,
-      frameKey: isTyris ? 'spell_channel' : 'idle',
-      frameSequence: isTyris
+      frameKey: (isTyris || isAx || isGilius) ? 'spell_channel' : (isRyu ? 'metsu_charge' : (isKen ? 'hadoken_windup' : 'idle')),
+      frameSequence: (isTyris || isAx || isGilius)
         ? [
           { at: 0.0, frameKey: 'spell_channel' },
           { at: 0.84, frameKey: 'idle' },
         ]
-        : null,
+        : (isRyu
+          ? [
+            { at: 0.0, frameKey: 'hadoken_windup' },
+            { at: 0.25, frameKey: 'metsu_charge' },
+            { at: 0.84, frameKey: 'idle' },
+          ]
+          : (isKen
+            ? [
+              { at: 0.0, frameKey: 'hadoken_windup' },
+              { at: 0.84, frameKey: 'idle' },
+            ]
+            : null)),
       durationSec: 0.44,
       pelvis: { dx: 0, dy: 6, rotRad: -0.03, scaleX: isHeavyBoost ? 1.10 : 1.05 },
       waist: { dx: 4, dy: 3, rotRad: -0.08, scaleX: isHeavyBoost ? 1.14 : 1.08 },
@@ -2983,7 +5497,7 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
       flashWhiteMs: reduced ? 0 : 45,
       flashColorHex: primaryTrailColor,
       vfx: {
-        type: isTyris ? 'ga_magic_potion' : 'boost_install',
+        type: (isTyris || isAx || isGilius) ? 'ga_magic_potion' : 'boost_install',
         color: primaryTrailColor,
         accent: isCammy ? '#ff2a4b' : '#fde047',
       },
@@ -3019,6 +5533,26 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
     return {
       ...base,
       poseKind: 'exceed_awakening',
+      frameKey: (isAx || isGilius || isTyris) ? 'spell_channel' : (isRyu ? 'metsu_charge' : (isKen ? 'hadoken_windup' : 'idle')),
+      frameSequence: (isAx || isGilius || isTyris)
+        ? [
+          { at: 0.0, frameKey: 'coil_low' },
+          { at: 0.18, frameKey: 'spell_channel' },
+          { at: 0.88, frameKey: 'idle' },
+        ]
+        : (isRyu
+          ? [
+            { at: 0.0, frameKey: 'hadoken_windup' },
+            { at: 0.18, frameKey: 'metsu_charge' },
+            { at: 0.88, frameKey: 'idle' },
+          ]
+          : (isKen
+            ? [
+              { at: 0.0, frameKey: 'hadoken_windup' },
+              { at: 0.20, frameKey: 'cross_strike' },
+              { at: 0.88, frameKey: 'idle' },
+            ]
+            : null)),
       durationSec: reduced ? 0.55 : 1.55,
       pelvis: { dx: 0, dy: 8, rotRad: 0, scaleX: isHeavyExceed ? 1.10 : 1.05 },
       waist: { dx: 3, dy: 4, rotRad: -0.09, scaleX: isHeavyExceed ? 1.14 : 1.08 },
@@ -3122,21 +5656,49 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
       cKey === 'tyris_fire_pillars' ||
       cKey === 'tyris_dragons_breath'
     );
+    const isAxSpellReveal = isAx && (
+      cKey === 'ax_volcano_eruption' ||
+      cKey === 'ax_earthshaker'
+    );
+    const isGiliusSpellReveal = isGilius && (
+      cKey === 'gilius_thunder_bolt' ||
+      cKey === 'gilius_thunderheads_wrath'
+    );
     const tyrisRevealFrame = isTyris
       ? (isTyrisSpellReveal ? 'spell_channel' : (cKey === 'block' ? 'recoil_guard' : 'coil_low'))
       : null;
+    const axRevealFrame = isAx
+      ? (isAxSpellReveal ? 'spell_channel' : ((cKey === 'block' || cKey === 'ax_barbarian_parry') ? 'recoil_guard' : 'coil_low'))
+      : null;
+    const giliusRevealFrame = isGilius
+      ? (isGiliusSpellReveal ? 'spell_channel' : ((cKey === 'block' || cKey === 'gilius_storm_brace') ? 'recoil_guard' : 'coil_low'))
+      : null;
+    const ryuRevealFrame = isRyu
+      ? (isRyuOrKenSweep || cKey === 'shoryuken_ryu' || cKey === 'metsu_shoryuken'
+        ? 'sweep_windup'
+        : (cKey === 'one_inch_punch' || cKey === 'focus'
+          ? 'hadoken_windup'
+          : (cKey === 'block' ? 'cross_retreat' : 'cross_windup')))
+      : null;
+    const kenRevealFrame = isKen
+      ? (isRyuOrKenSweep || cKey === 'shoryuken_ken' || cKey === 'shinryuken'
+        ? 'sweep_windup'
+        : (cKey === 'focus'
+          ? 'hadoken_windup'
+          : (cKey === 'block' ? 'cross_retreat' : 'cross_windup')))
+      : null;
+    const gaRevealFrame = tyrisRevealFrame || axRevealFrame || giliusRevealFrame;
+    const activeRevealFrame = isRyuOrKenSweep
+      ? 'sweep_windup'
+      : (isRyuOrKenCross ? 'cross_windup' : (ryuRevealFrame || kenRevealFrame || gaRevealFrame || 'idle'));
 
     return {
       ...base,
       poseKind: fromWildSwing
         ? 'wild_swing_gamble'
         : (isZangiefIronWallCard ? 'zangief_iron_wall_lock' : (isZangief && criticalPaid ? 'zangief_red_armor_coil' : 'windup')),
-      frameKey: isRyuOrKenSweep ? 'sweep_windup' : (isRyuOrKenCross ? 'cross_windup' : (tyrisRevealFrame || 'idle')),
-      frameSequence: isRyuOrKenSweep
-        ? [{ at: 0.0, frameKey: 'sweep_windup' }]
-        : (isRyuOrKenCross
-          ? [{ at: 0.0, frameKey: 'cross_windup' }]
-          : (tyrisRevealFrame ? [{ at: 0.0, frameKey: tyrisRevealFrame }] : null)),
+      frameKey: activeRevealFrame,
+      frameSequence: activeRevealFrame !== 'idle' ? [{ at: 0.0, frameKey: activeRevealFrame }] : null,
       durationSec: 0.44,
       ironWallChains: isZangiefIronWallCard,
       pelvis: { dx: isFaster ? -5 : -3, dy: isRyuOrKenSweep ? 11 : (isFaster ? 9 : 6), rotRad: fromWildSwing ? 0.08 : -0.05, scaleX: isZangief ? 1.07 : 1.03 },
@@ -3343,19 +5905,21 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
     // GOLDEN AXE BEFORE-MOVEMENT CHOREOGRAPHY (Charges, Lunges, Mounts & Boss Leaps)
     // ============================================================
     if (cKey === 'ax_flying_tackle' || cKey === 'ax_chicken_leg_bizarrian') {
-      const isBizarrian = cKey === 'ax_chicken_leg_bizarrian';
+      const isBlitz = cKey === 'ax_chicken_leg_bizarrian';
       return {
         ...base,
         track: 0,
-        poseKind: isBizarrian ? 'ax_bizarrian_charge' : 'ax_flying_tackle_rush',
+        poseKind: isBlitz ? 'ax_barbarian_blitz_rush' : 'ax_flying_tackle_rush',
+        frameKey: 'coil_low',
+        frameSequence: [{ at: 0.0, frameKey: 'coil_low' }],
         durationSec: 0.36,
-        hopHeight: isBizarrian ? 36 : 24,
-        airWindow: [0.08, 0.92],
-        pelvis: { dx: 14, dy: -2, rotRad: 0.16, scaleX: 1.12 },
-        waist: { dx: 22, dy: 0, rotRad: 0.24, scaleX: 1.16 },
-        head: { dx: 26, dy: 2, rotRad: 0.18, scaleX: 1.02 },
-        springPreset: { scaleX: 1.18, scaleY: 0.84, stiffness: 390, damping: 20 },
-        afterimage: { count: 4, spacingMs: 20, alpha: 0.36, color: isExceeded ? '#f97316' : '#fbbf24' },
+        hopHeight: isBlitz ? 44 : 34,
+        airWindow: [0.06, 0.94],
+        pelvis: { dx: 16, dy: -4, rotRad: 0.18, scaleX: 1.14 },
+        waist: { dx: 24, dy: -2, rotRad: 0.26, scaleX: 1.18 },
+        head: { dx: 28, dy: 0, rotRad: 0.20, scaleX: 1.04 },
+        springPreset: { scaleX: 1.22, scaleY: 0.80, stiffness: 400, damping: 18 },
+        afterimage: { count: 5, spacingMs: 18, alpha: 0.42, color: isExceeded ? '#f97316' : '#fbbf24' },
         vfx: { type: 'dust', color: isExceeded ? '#f97316' : '#d6c7b2', accent: '#fde047' },
       };
     }
@@ -3388,15 +5952,17 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
         ...base,
         track: 0,
         poseKind: isHeadbutt ? 'gilius_headbutt_charge' : 'gilius_tackle_charge',
+        frameKey: 'coil_low',
+        frameSequence: [{ at: 0.0, frameKey: 'coil_low' }],
         durationSec: 0.36,
-        hopHeight: isHeadbutt ? 18 : 10,
-        airWindow: [0.10, 0.90],
-        pelvis: { dx: 12, dy: 8, rotRad: 0.14, scaleX: 1.14 },
-        waist: { dx: 22, dy: 8, rotRad: 0.24, scaleX: 1.18 },
-        head: { dx: 28, dy: 10, rotRad: isHeadbutt ? 0.32 : 0.20, scaleX: 1.06 },
-        springPreset: { scaleX: 1.20, scaleY: 0.82, stiffness: 370, damping: 19 },
-        afterimage: { count: 3, spacingMs: 22, alpha: 0.34, color: isExceeded ? '#38bdf8' : '#cbd5e1' },
-        vfx: { type: 'ground_crater', color: isExceeded ? '#38bdf8' : '#94a3b8', accent: '#e0f2fe' },
+        hopHeight: isHeadbutt ? 28 : 16,
+        airWindow: [0.06, 0.94],
+        pelvis: { dx: 16, dy: 8, rotRad: 0.18, scaleX: 1.18 },
+        waist: { dx: 28, dy: 8, rotRad: 0.30, scaleX: 1.24 },
+        head: { dx: 34, dy: 10, rotRad: isHeadbutt ? 0.38 : 0.26, scaleX: 1.10 },
+        springPreset: { scaleX: 1.26, scaleY: 0.78, stiffness: 390, damping: 17 },
+        afterimage: { count: 5, spacingMs: 18, alpha: 0.42, color: isExceeded ? '#38bdf8' : '#fef08a' },
+        vfx: { type: 'ground_crater', color: isExceeded ? '#38bdf8' : '#94a3b8', accent: '#fef08a' },
       };
     }
 
@@ -3471,8 +6037,8 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
           ...base,
           track: 0,
           poseKind: isAx ? 'ax_broadsword_lunge' : (isTyris ? 'tyris_acrobatic_vault' : (isGilius ? 'gilius_axe_hop' : 'deathadder_crashing_slam_hop')),
-          frameKey: isTyris ? 'coil_low' : 'idle',
-          frameSequence: isTyris ? [{ at: 0.0, frameKey: 'coil_low' }] : null,
+          frameKey: (isTyris || isAx || isGilius) ? 'coil_low' : 'idle',
+          frameSequence: (isTyris || isAx || isGilius) ? [{ at: 0.0, frameKey: 'coil_low' }] : null,
           durationSec: isDeathAdder ? 0.42 : (isTyris ? 0.32 : (isGilius ? 0.36 : 0.35)),
           hopHeight: isDeathAdder ? 30 : (isTyris ? 50 : (isGilius ? 26 : 36)),
           airWindow: [0.08, 0.90],
@@ -3493,6 +6059,12 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
         ...base,
         track: 0,
         poseKind: 'dive_crossup',
+        frameKey: (isRyu || isKen) ? 'cross_retreat' : 'idle',
+        frameSequence: isRyu
+          ? [{ at: 0.0, frameKey: 'cross_retreat' }, { at: 0.72, frameKey: 'side_kick' }]
+          : (isKen
+            ? [{ at: 0.0, frameKey: 'cross_retreat' }, { at: 0.72, frameKey: 'sweep_flare' }]
+            : null),
         durationSec: 0.36,
         hopHeight: isKen ? 46 : 38,
         airWindow: [0.08, 0.92],
@@ -3512,6 +6084,20 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
         ...base,
         track: 0,
         poseKind: 'tatsumaki_advance',
+        frameKey: isRyu ? 'side_kick' : (isKen ? 'sweep_flare' : 'idle'),
+        frameSequence: isRyu
+          ? [
+            { at: 0.0, frameKey: 'cross_retreat' },
+            { at: 0.14, frameKey: 'side_kick' },
+            { at: 0.88, frameKey: 'idle' },
+          ]
+          : (isKen
+            ? [
+              { at: 0.0, frameKey: 'cross_retreat' },
+              { at: 0.14, frameKey: 'sweep_flare' },
+              { at: 0.88, frameKey: 'idle' },
+            ]
+            : null),
         durationSec: 0.38,
         hopHeight: cKey === 'guren_senpukyaku' ? 34 : (isKen ? 30 : 24),
         airWindow: [0.06, 0.94],
@@ -3572,8 +6158,8 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
           ...base,
           track: 0,
           poseKind: isAx ? 'ax_broadsword_charge' : (isTyris ? 'tyris_saber_dash' : (isGilius ? 'gilius_shoulder_rush' : 'deathadder_menacing_march')),
-          frameKey: isTyris ? 'coil_low' : 'idle',
-          frameSequence: isTyris ? [{ at: 0.0, frameKey: 'coil_low' }] : null,
+          frameKey: (isTyris || isAx || isGilius) ? 'coil_low' : 'idle',
+          frameSequence: (isTyris || isAx || isGilius) ? [{ at: 0.0, frameKey: 'coil_low' }] : null,
           durationSec: isDeathAdder ? 0.38 : (isTyris ? 0.30 : 0.34),
           hopHeight: isDeathAdder ? 4 : (isGilius ? 8 : (isTyris ? 16 : 12)),
           airWindow: [0.10, 0.90],
@@ -3593,6 +6179,8 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
         ...base,
         track: 0,
         poseKind: isKen ? 'thunder_kick_approach' : 'collarbone_approach',
+        frameKey: (isRyu || isKen) ? 'cross_windup' : 'idle',
+        frameSequence: (isRyu || isKen) ? [{ at: 0.0, frameKey: 'cross_windup' }] : null,
         durationSec: 0.34,
         hopHeight: isKen ? 26 : 18,
         airWindow: [0.08, 0.94],
@@ -3604,12 +6192,14 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
       };
     }
 
-    if (cKey === 'shoryuken_ryu' || cKey === 'shoryuken_ken' || cKey === 'knee_bash') {
+    if (cKey === 'shoryuken_ryu' || cKey === 'metsu_shoryuken' || cKey === 'shoryuken_ken' || cKey === 'knee_bash') {
       const isKnee = cKey === 'knee_bash';
       return {
         ...base,
         track: 0,
         poseKind: isKnee ? 'knee_rush_approach' : 'dragon_step_approach',
+        frameKey: ((isRyu && !isKnee) || isKen) ? 'sweep_windup' : 'idle',
+        frameSequence: ((isRyu && !isKnee) || isKen) ? [{ at: 0.0, frameKey: 'sweep_windup' }] : null,
         durationSec: 0.28,
         hopHeight: isKnee ? 12 : 8,
         pelvis: { dx: 10, dy: 6, rotRad: 0.10, scaleX: 1.08 },
@@ -3624,6 +6214,8 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
         ...base,
         track: 0,
         poseKind: 'axe_kick_approach',
+        frameKey: isKen ? 'cross_windup' : 'idle',
+        frameSequence: isKen ? [{ at: 0.0, frameKey: 'cross_windup' }] : null,
         durationSec: 0.3,
         hopHeight: 18,
         pelvis: { dx: 6, dy: 0, rotRad: 0.06, scaleX: 1 },
@@ -3633,10 +6225,13 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
       };
     }
     // Generic before move
+    const beforeDashFrame = (isTyris || isAx || isGilius) ? 'coil_low' : ((isRyu || isKen) ? 'cross_windup' : 'idle');
     return {
       ...base,
       track: 0,
       poseKind: 'advance_dash',
+      frameKey: beforeDashFrame,
+      frameSequence: beforeDashFrame !== 'idle' ? [{ at: 0.0, frameKey: beforeDashFrame }] : null,
       durationSec: 0.3,
       hopHeight: 10,
       cammyCrossUpHeelFlash: isCammyCrossUpActive,
@@ -3778,11 +6373,19 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
       cKey === 'tyris_fire_pillars' ||
       cKey === 'tyris_dragons_breath'
     );
-    if (isTyrisCasterWhiff) {
+    const isAxCasterWhiff = isAx && (
+      cKey === 'ax_volcano_eruption' ||
+      cKey === 'ax_earthshaker'
+    );
+    const isGiliusCasterWhiff = isGilius && (
+      cKey === 'gilius_thunder_bolt' ||
+      cKey === 'gilius_thunderheads_wrath'
+    );
+    if (isTyrisCasterWhiff || isAxCasterWhiff || isGiliusCasterWhiff) {
       return {
         ...base,
         clipMode: 'whiff_3clip',
-        poseKind: 'tyris_spell_whiff',
+        poseKind: isGiliusCasterWhiff ? 'gilius_spell_whiff' : (isAxCasterWhiff ? 'ax_spell_whiff' : 'tyris_spell_whiff'),
         isCaster: true,
         frameKey: 'spell_channel',
         frameSequence: [
@@ -3795,12 +6398,18 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
         waist: { dx: -2, dy: 0, rotRad: -0.08, scaleX: 1.06 },
         head: { dx: 0, dy: -2, rotRad: -0.08, scaleX: 1 },
         springPreset: { scaleX: 0.94, scaleY: 1.08, stiffness: 360, damping: 20 },
-        vfx: { type: 'whiff_dust', color: cKey === 'tyris_magic_potion' ? '#38bdf8' : '#fb923c' },
+        vfx: { type: 'whiff_dust', color: (cKey === 'tyris_magic_potion' || isGiliusCasterWhiff) ? '#38bdf8' : (isAxCasterWhiff ? '#f59e0b' : '#fb923c') },
       };
     }
     const isRyuOrKenSweepWhiff = (isRyu || isKen) && cKey === 'sweep';
     const isRyuOrKenCrossWhiff = (isRyu || isKen) && cKey === 'cross';
-    const isTyrisMeleeWhiff = isTyris && !isProjectile;
+    const isRyuShoryuWhiff = isRyu && (cKey === 'shoryuken_ryu' || cKey === 'metsu_shoryuken');
+    const isRyuKickWhiff = isRyu && (cKey === 'tatsumaki_ryu' || cKey === 'donkey_kick' || cKey === 'spike' || cKey === 'dive');
+    const isRyuPalmWhiff = isRyu && (cKey === 'one_inch_punch' || cKey === 'focus' || cKey === 'grasp' || cKey === 'assault');
+    const isKenShoryuWhiff = isKen && (cKey === 'shoryuken_ken' || cKey === 'shinryuken');
+    const isKenKickWhiff = isKen && (cKey === 'tatsumaki_ken' || cKey === 'guren_senpukyaku' || cKey === 'axe_kick' || cKey === 'spike' || cKey === 'dive');
+    const isKenStrikeWhiff = isKen && (cKey === 'knee_bash' || cKey === 'assault' || cKey === 'grasp' || cKey === 'focus');
+    const isGaMeleeWhiff = (isTyris || isAx || isGilius) && !isProjectile;
     const sweepWhiffSlide = isRyuOrKenSweepWhiff
       ? {
         enabled: true,
@@ -3813,11 +6422,64 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
         whiffMaxSpaces: isKen ? 2.60 : 2.55,
       }
       : null;
+    const ryuOtherWhiffFrame = isRyuShoryuWhiff
+      ? 'shoryuken_rise'
+      : (isRyuKickWhiff
+        ? 'side_kick'
+        : (isRyuPalmWhiff ? (cKey === 'one_inch_punch' ? 'hadoken_cast' : 'cross_strike') : (isRyu && cKey === 'block' ? 'cross_retreat' : null)));
+    const kenOtherWhiffFrame = isKenShoryuWhiff
+      ? 'cross_retreat'
+      : (isKenKickWhiff
+        ? 'sweep_flare'
+        : (isKenStrikeWhiff ? 'cross_strike' : (isKen && cKey === 'block' ? 'cross_retreat' : null)));
+    const ryuOtherWhiffSeq = isRyuShoryuWhiff
+      ? [
+        { at: 0.0, frameKey: 'sweep_windup' },
+        { at: 0.14, frameKey: 'shoryuken_rise' },
+        { at: 0.72, frameKey: 'cross_retreat' },
+        { at: 0.88, frameKey: 'idle' },
+      ]
+      : (isRyuKickWhiff
+        ? [
+          { at: 0.0, frameKey: 'cross_windup' },
+          { at: 0.15, frameKey: 'side_kick' },
+          { at: 0.70, frameKey: 'cross_windup' },
+          { at: 0.88, frameKey: 'idle' },
+        ]
+        : (isRyuPalmWhiff
+          ? [
+            { at: 0.0, frameKey: cKey === 'one_inch_punch' ? 'hadoken_windup' : 'cross_windup' },
+            { at: 0.15, frameKey: cKey === 'one_inch_punch' ? 'hadoken_cast' : 'cross_strike' },
+            { at: 0.68, frameKey: 'cross_windup' },
+            { at: 0.88, frameKey: 'idle' },
+          ]
+          : (isRyu && cKey === 'block' ? [{ at: 0.0, frameKey: 'cross_retreat' }, { at: 0.84, frameKey: 'idle' }] : null)));
+    const kenOtherWhiffSeq = isKenShoryuWhiff
+      ? [
+        { at: 0.0, frameKey: 'sweep_windup' },
+        { at: 0.14, frameKey: 'cross_retreat' },
+        { at: 0.86, frameKey: 'idle' },
+      ]
+      : (isKenKickWhiff
+        ? [
+          { at: 0.0, frameKey: 'cross_windup' },
+          { at: 0.15, frameKey: 'sweep_flare' },
+          { at: 0.74, frameKey: 'cross_windup' },
+          { at: 0.88, frameKey: 'idle' },
+        ]
+        : (isKenStrikeWhiff
+          ? [
+            { at: 0.0, frameKey: cKey === 'knee_bash' ? 'sweep_windup' : 'cross_windup' },
+            { at: 0.15, frameKey: 'cross_strike' },
+            { at: 0.70, frameKey: 'cross_windup' },
+            { at: 0.88, frameKey: 'idle' },
+          ]
+          : (isKen && cKey === 'block' ? [{ at: 0.0, frameKey: 'cross_retreat' }, { at: 0.84, frameKey: 'idle' }] : null)));
     return {
       ...base,
       clipMode: 'whiff_3clip',
       poseKind: 'whiff_overextend',
-      frameKey: isRyuOrKenSweepWhiff ? 'sweep_active' : (isRyuOrKenCrossWhiff ? 'cross_strike' : (isTyrisMeleeWhiff ? 'strike_extend' : 'idle')),
+      frameKey: isRyuOrKenSweepWhiff ? 'sweep_active' : (isRyuOrKenCrossWhiff ? 'cross_strike' : (ryuOtherWhiffFrame || kenOtherWhiffFrame || (isGaMeleeWhiff ? 'strike_extend' : 'idle'))),
       frameSequence: isRyuOrKenSweepWhiff
         ? (isKen
           ? [
@@ -3840,15 +6502,17 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
             { at: 0.62, frameKey: 'cross_windup' },
             { at: 0.86, frameKey: 'idle' },
           ]
-          : (isTyrisMeleeWhiff
+          : (ryuOtherWhiffSeq || kenOtherWhiffSeq || (isGaMeleeWhiff
             ? [
               { at: 0.0, frameKey: 'coil_low' },
               { at: 0.16, frameKey: 'strike_extend' },
               { at: 0.78, frameKey: 'idle' },
             ]
-            : null)),
-      weaponTrail: isTyrisMeleeWhiff,
+            : null))),
+      weaponTrail: isGaMeleeWhiff,
       durationSec: isRyuOrKenSweepWhiff ? (isKen ? 0.76 : 0.70) : (isRyuOrKenCrossWhiff ? 0.58 : 0.44),
+      hopHeight: (isRyuShoryuWhiff || isKenShoryuWhiff) ? 38 : (((isRyuKickWhiff && cKey === 'tatsumaki_ryu') || (isKenKickWhiff && (cKey === 'tatsumaki_ken' || cKey === 'guren_senpukyaku'))) ? 20 : 0),
+      airWindow: (isRyuShoryuWhiff || isKenShoryuWhiff) ? [0.10, 0.82] : base.airWindow,
       lungePx: isRyuOrKenSweepWhiff ? 44 : 38,
       dynamicLunge: true,
       slideReach: sweepWhiffSlide,
@@ -3904,7 +6568,7 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
     // GOLDEN AXE SPECIAL & ULTRA CHOREOGRAPHY (Weapons + Thematic Magic Ultras)
     // ============================================================
 
-    // --- AX BATTLER (Two-Handed Broadsword + Earth/Volcano Magic) ---
+    // --- AX BATTLER (Two-Handed Broadsword + Earth/Volcano Magic, NO mount) ---
     if (cKey === 'ax_volcano_eruption') {
       // ULTRA (2G — Arcade Lv4 volcano caster stance beneath 2 hovering blue Magic Pots)
       return {
@@ -3912,20 +6576,27 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
         poseKind: 'ax_volcano_eruption_cast',
         dynamicLunge: false,
         frameKey: 'spell_channel',
-        frameSequence: [{ at: 0.0, frameKey: 'spell_channel' }, { at: 0.86, frameKey: 'idle' }],
+        frameSequence: [
+          { at: 0.0, frameKey: 'coil_low' },
+          { at: 0.11, frameKey: 'spell_channel' },
+          { at: 0.88, frameKey: 'idle' },
+        ],
         impactZone: 'projectile',
         isCaster: true,
-        torsoTorqueRad: -0.10,
-        durationSec: 0.96,
-        hopHeight: 8,
+        torsoTorqueRad: -0.14,
+        superfreeze: reduced ? null : { cardName: 'VOLCANO ERUPTION', accent: '#fde047' },
+        battleScar: { kind: 'scorch', color: '#f97316' },
+        durationSec: 1.02,
+        hopHeight: 12,
         lungePx: -6,
-        pelvis: { dx: -2, dy: 2, rotRad: -0.05, scaleX: 1.04 },
-        waist: { dx: -2, dy: -2, rotRad: -0.09, scaleX: 1.08 },
-        head: { dx: 0, dy: -4, rotRad: -0.10, scaleX: 1.02 },
-        springPreset: { scaleX: 0.92, scaleY: 1.12, stiffness: 390, damping: 18 },
-        flashWhiteMs: reduced ? 0 : 85,
+        pelvis: { dx: -3, dy: 2, rotRad: -0.06, scaleX: 1.06 },
+        waist: { dx: -3, dy: -3, rotRad: -0.11, scaleX: 1.10 },
+        head: { dx: 0, dy: -5, rotRad: -0.12, scaleX: 1.04 },
+        springPreset: { scaleX: 0.90, scaleY: 1.14, stiffness: 390, damping: 17 },
+        flashWhiteMs: reduced ? 0 : 95,
         flashColorHex: '#f97316',
-        afterimage: { count: 4, spacingMs: 24, alpha: 0.40, color: '#f97316' },
+        afterimage: { count: 5, spacingMs: 20, alpha: 0.44, color: '#f97316' },
+        cameraPunch: reduced ? 0 : 0.054,
         vfx: {
           type: 'ga_volcano_eruption',
           color: '#f97316',
@@ -3934,7 +6605,7 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
           isExceeded,
           magicPotCount: 2,
           reachPx: smearReach,
-          durationSec: 0.98,
+          durationSec: 1.04,
         },
         hitstopSec: hitstop,
         shake: reduced ? 'none' : 'ultra',
@@ -3948,20 +6619,27 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
         poseKind: 'ax_earthshaker_slam',
         dynamicLunge: false,
         frameKey: 'spell_channel',
-        frameSequence: [{ at: 0.0, frameKey: 'spell_channel' }, { at: 0.86, frameKey: 'idle' }],
+        frameSequence: [
+          { at: 0.0, frameKey: 'coil_low' },
+          { at: 0.11, frameKey: 'spell_channel' },
+          { at: 0.90, frameKey: 'idle' },
+        ],
         impactZone: 'projectile',
         isCaster: true,
-        torsoTorqueRad: -0.12,
-        durationSec: 1.04,
-        hopHeight: 10,
+        torsoTorqueRad: -0.16,
+        superfreeze: reduced ? null : { cardName: 'EARTHSHAKER', accent: '#fde047' },
+        battleScar: { kind: 'crater', color: '#ea580c' },
+        durationSec: 1.12,
+        hopHeight: 16,
         lungePx: -6,
-        pelvis: { dx: -3, dy: 2, rotRad: -0.06, scaleX: 1.06 },
-        waist: { dx: -3, dy: -3, rotRad: -0.12, scaleX: 1.10 },
-        head: { dx: 0, dy: -5, rotRad: -0.14, scaleX: 1.04 },
-        springPreset: { scaleX: 0.90, scaleY: 1.15, stiffness: 380, damping: 17 },
-        flashWhiteMs: reduced ? 0 : 90,
+        pelvis: { dx: -4, dy: 2, rotRad: -0.07, scaleX: 1.08 },
+        waist: { dx: -4, dy: -4, rotRad: -0.14, scaleX: 1.14 },
+        head: { dx: 0, dy: -6, rotRad: -0.16, scaleX: 1.06 },
+        springPreset: { scaleX: 0.88, scaleY: 1.18, stiffness: 380, damping: 16 },
+        flashWhiteMs: reduced ? 0 : 110,
         flashColorHex: '#fbbf24',
-        afterimage: { count: 5, spacingMs: 22, alpha: 0.44, color: '#f97316' },
+        afterimage: { count: 6, spacingMs: 18, alpha: 0.48, color: '#f97316' },
+        cameraPunch: reduced ? 0 : 0.066,
         vfx: {
           type: 'ga_earthshaker',
           color: '#ea580c',
@@ -3970,7 +6648,7 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
           isExceeded,
           magicPotCount: 3,
           reachPx: smearReach,
-          durationSec: 1.06,
+          durationSec: 1.14,
         },
         hitstopSec: hitstop,
         shake: reduced ? 'none' : 'ultra',
@@ -3982,46 +6660,103 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
       return {
         ...attackBase,
         poseKind: isParry ? 'ax_barbarian_parry_riposte' : 'ax_broadsword_cleave',
-        durationSec: 0.42,
-        lungePx: isParry ? 24 : 32,
-        pelvis: { dx: 12, dy: 6, rotRad: 0.10, scaleX: 1.12 },
-        waist: { dx: 24 + ikReach * 0.5, dy: 4, rotRad: 0.22, scaleX: 1.16 },
-        head: { dx: 20, dy: 4, rotRad: 0.14, scaleX: 1.02 },
-        springPreset: { scaleX: 1.18, scaleY: 0.85, stiffness: 390, damping: 20 },
-        flashWhiteMs: isParry && !reduced ? 65 : 0,
-        flashColorHex: '#fde047',
-        afterimage: { count: 3, spacingMs: 22, alpha: 0.34, color: isExceeded ? '#f97316' : '#e2e8f0' },
+        frameKey: 'strike_extend',
+        frameSequence: isParry
+          ? [
+            { at: 0.0, frameKey: 'recoil_guard' },
+            { at: 0.20, frameKey: 'strike_extend' },
+            { at: 0.84, frameKey: 'idle' },
+          ]
+          : [
+            { at: 0.0, frameKey: 'coil_low' },
+            { at: 0.14, frameKey: 'strike_extend' },
+            { at: 0.84, frameKey: 'idle' },
+          ],
+        weaponTrail: true,
+        torsoTorqueRad: isParry ? 0.28 : 0.30,
+        impactZone: 'mid',
+        durationSec: 0.50,
+        hopHeight: isParry ? 10 : 14,
+        lungePx: isParry ? 32 : 36,
+        pelvis: { dx: 14, dy: 6, rotRad: 0.12, scaleX: 1.16 },
+        waist: { dx: 26 + ikReach * 0.5, dy: 4, rotRad: 0.26, scaleX: 1.20 },
+        head: { dx: 22, dy: 4, rotRad: 0.16, scaleX: 1.04 },
+        springPreset: { scaleX: 1.22, scaleY: 0.82, stiffness: 390, damping: 18 },
+        flashWhiteMs: reduced ? 0 : (isParry ? 85 : 55),
+        flashColorHex: isParry ? '#fde047' : (isExceeded ? '#f97316' : '#fef08a'),
+        afterimage: { count: 4, spacingMs: 18, alpha: 0.42, color: isExceeded ? '#f97316' : '#fde047' },
+        cameraPunch: reduced ? 0 : 0.036,
         vfx: {
           type: 'ga_weapon_slash',
           color: isExceeded ? '#f97316' : '#cbd5e1',
           accent: isExceeded ? '#fde047' : '#ffffff',
           style: isParry ? 'broadsword_riposte' : 'broadsword_cleave',
           isExceeded,
+          visualIntensity: isExceeded ? 1.20 : 0.86,
           reachPx: smearReach,
         },
         hitstopSec: hitstop,
-        shake,
+        shake: reduced ? 'none' : 'heavy',
       };
     }
 
     if (cKey === 'ax_flying_tackle' || cKey === 'ax_chicken_leg_bizarrian') {
-      const isBizarrian = cKey === 'ax_chicken_leg_bizarrian';
+      const isBlitz = cKey === 'ax_chicken_leg_bizarrian';
       return {
         ...attackBase,
-        poseKind: isBizarrian ? 'ax_bizarrian_tail_whip' : 'ax_flying_tackle_impact',
-        durationSec: 0.40,
-        hopHeight: isBizarrian ? 22 : 12,
-        lungePx: 32,
-        pelvis: { dx: 14, dy: 6, rotRad: 0.14, scaleX: 1.16 },
-        waist: { dx: 24 + ikReach * 0.45, dy: 6, rotRad: 0.24, scaleX: 1.20 },
-        head: { dx: 24, dy: 6, rotRad: 0.18, scaleX: 1.04 },
-        springPreset: { scaleX: 1.22, scaleY: 0.82, stiffness: 380, damping: 18 },
-        afterimage: { count: 4, spacingMs: 20, alpha: 0.36, color: isBizarrian ? '#fbbf24' : '#f97316' },
-        vfx: isBizarrian
-          ? { type: 'ga_weapon_slash', color: '#f59e0b', accent: '#fde047', style: 'broadsword_cleave', isExceeded, reachPx: smearReach }
-          : { type: 'ground_crater', color: '#f97316', accent: '#fde047', reachPx: smearReach },
+        poseKind: isBlitz ? 'ax_barbarian_whirlwind_cleave' : 'ax_flying_tackle_impact',
+        frameKey: 'strike_extend',
+        frameSequence: isBlitz
+          ? [
+            { at: 0.0, frameKey: 'coil_low' },
+            { at: 0.14, frameKey: 'strike_extend' },
+            { at: 0.78, frameKey: 'recoil_guard' },
+            { at: 0.90, frameKey: 'idle' },
+          ]
+          : [
+            { at: 0.0, frameKey: 'coil_low' },
+            { at: 0.14, frameKey: 'strike_extend' },
+            { at: 0.84, frameKey: 'idle' },
+          ],
+        weaponTrail: isBlitz,
+        torsoTorqueRad: isBlitz ? 0.36 : 0.26,
+        impactZone: isBlitz ? 'overhead' : 'mid',
+        stageSummon: null,
+        durationSec: isBlitz ? 0.56 : 0.48,
+        hopHeight: isBlitz ? 54 : 28,
+        airWindow: isBlitz ? [0.06, 0.72] : [0.06, 0.78],
+        wholeSpinRad: 0,
+        lungePx: isBlitz ? 40 : 42,
+        pelvis: { dx: 16, dy: 6, rotRad: 0.16, scaleX: 1.20 },
+        waist: { dx: 28 + ikReach * 0.45, dy: 6, rotRad: 0.28, scaleX: 1.24 },
+        head: { dx: 26, dy: 6, rotRad: 0.20, scaleX: 1.06 },
+        springPreset: { scaleX: 1.26, scaleY: 0.78, stiffness: 380, damping: 17 },
+        flashWhiteMs: reduced ? 0 : (isBlitz ? 75 : 65),
+        flashColorHex: isExceeded ? '#f97316' : '#fde047',
+        afterimage: { count: 5, spacingMs: 18, alpha: 0.44, color: isExceeded ? '#f97316' : '#fbbf24' },
+        ...(isBlitz ? {
+          battleScar: { kind: 'crater', color: isExceeded ? '#f97316' : '#b45309' },
+        } : {}),
+        cameraPunch: reduced ? 0 : (isBlitz ? 0.044 : 0.038),
+        vfx: isBlitz
+          ? {
+            type: 'ga_weapon_slash',
+            color: isExceeded ? '#f97316' : '#f59e0b',
+            accent: '#fde047',
+            style: 'axe_overhead',
+            isExceeded,
+            visualIntensity: isExceeded ? 1.25 : 0.96,
+            reachPx: smearReach,
+          }
+          : {
+            type: 'ground_crater',
+            atTarget: true,
+            color: isExceeded ? '#f97316' : '#f59e0b',
+            accent: '#fde047',
+            reachPx: smearReach,
+          },
         hitstopSec: hitstop,
-        shake,
+        shake: reduced ? 'none' : 'heavy',
       };
     }
 
@@ -4029,20 +6764,37 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
       return {
         ...attackBase,
         poseKind: 'ax_earth_tremor_slam',
-        durationSec: 0.48,
-        hopHeight: 16,
-        lungePx: 22,
-        pelvis: { dx: 10, dy: 12, rotRad: 0.12, scaleX: 1.16 },
-        waist: { dx: 20, dy: 10, rotRad: 0.24, scaleX: 1.20 },
-        head: { dx: 18, dy: 10, rotRad: 0.18, scaleX: 1.02 },
-        springPreset: { scaleX: 1.22, scaleY: 0.80, stiffness: 360, damping: 18 },
+        frameKey: 'strike_extend',
+        frameSequence: [
+          { at: 0.0, frameKey: 'coil_low' },
+          { at: 0.16, frameKey: 'strike_extend' },
+          { at: 0.86, frameKey: 'idle' },
+        ],
+        weaponTrail: true,
+        torsoTorqueRad: 0.28,
+        impactZone: 'low',
+        durationSec: 0.54,
+        hopHeight: 24,
+        lungePx: 28,
+        pelvis: { dx: 12, dy: 12, rotRad: 0.14, scaleX: 1.20 },
+        waist: { dx: 22, dy: 10, rotRad: 0.26, scaleX: 1.24 },
+        head: { dx: 20, dy: 10, rotRad: 0.20, scaleX: 1.04 },
+        springPreset: { scaleX: 1.26, scaleY: 0.78, stiffness: 360, damping: 17 },
+        flashWhiteMs: reduced ? 0 : 65,
+        flashColorHex: isExceeded ? '#f97316' : '#fbbf24',
+        afterimage: { count: 4, spacingMs: 20, alpha: 0.40, color: isExceeded ? '#f97316' : '#d97706' },
+        battleScar: { kind: 'crater', color: isExceeded ? '#f97316' : '#92400e' },
+        cameraPunch: reduced ? 0 : 0.040,
         vfx: {
           type: 'ga_earth_tremor',
-          color: '#f97316',
-          accent: '#fde047',
+          color: isExceeded ? '#f97316' : '#b45309',
+          accent: isExceeded ? '#fde047' : '#fbbf24',
           isExceeded,
+          innateElemental: true,
+          visualIntensity: isExceeded ? 1.38 : ((isEX || criticalPaid) ? 1.18 : 0.86),
           reachPx: smearReach,
-          durationSec: 0.62,
+          releaseAtSec: 0.08,
+          durationSec: 0.72,
         },
         hitstopSec: hitstop,
         shake: reduced ? 'none' : 'heavy',
@@ -4061,7 +6813,7 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
         impactZone: 'projectile',
         isCaster: true,
         torsoTorqueRad: -0.14,
-        superfreeze: { cardName: 'FIRE PILLARS', accent: '#fde047' },
+        superfreeze: reduced ? null : { cardName: 'FIRE PILLARS', accent: '#fde047' },
         battleScar: { kind: 'scorch', color: '#ff4d2e' },
         durationSec: 1.00,
         hopHeight: 8,
@@ -4100,7 +6852,7 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
         isCaster: true,
         torsoTorqueRad: -0.16,
         stageSummon: 'tyris_dragon_head',
-        superfreeze: { cardName: "DRAGON'S BREATH", accent: '#fde047' },
+        superfreeze: reduced ? null : { cardName: "DRAGON'S BREATH", accent: '#fde047' },
         battleScar: { kind: 'scorch', color: '#ff3b1f' },
         durationSec: 1.02,
         hopHeight: 10,
@@ -4245,7 +6997,7 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
       };
     }
 
-    // --- GILIUS THUNDERHEAD (Double-Headed Battle-Axe + Armored Counter + Thunder Magic) ---
+    // --- GILIUS THUNDERHEAD (Double-Bladed Dwarven Battle-Axe + Horned Headbutt + Iron-Wall Counter + Thunder Magic, NO mount) ---
     if (cKey === 'gilius_thunder_bolt') {
       // ULTRA (1G — Arcade Lv1/Lv2 self-channeled lightning + target steam plume beneath 1 hovering blue Magic Pot)
       return {
@@ -4253,20 +7005,38 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
         poseKind: 'gilius_thunder_bolt_call',
         dynamicLunge: false,
         frameKey: 'spell_channel',
-        frameSequence: [{ at: 0.0, frameKey: 'spell_channel' }, { at: 0.86, frameKey: 'idle' }],
+        frameSequence: [
+          { at: 0.0, frameKey: 'coil_low' },
+          { at: 0.12, frameKey: 'spell_channel' },
+          { at: 0.88, frameKey: 'idle' },
+        ],
         impactZone: 'projectile',
         isCaster: true,
-        torsoTorqueRad: -0.10,
-        durationSec: 0.92,
-        hopHeight: 8,
+        torsoTorqueRad: -0.14,
+        durationSec: 1.02,
+        hopHeight: 10,
         lungePx: -6,
-        pelvis: { dx: -2, dy: 2, rotRad: -0.04, scaleX: 1.06 },
-        waist: { dx: -2, dy: -2, rotRad: -0.08, scaleX: 1.10 },
-        head: { dx: 0, dy: -4, rotRad: -0.10, scaleX: 1.04 },
-        springPreset: { scaleX: 1.04, scaleY: 0.98, stiffness: 390, damping: 18 },
-        flashWhiteMs: reduced ? 0 : 90,
+        pelvis: { dx: -3, dy: 3, rotRad: -0.05, scaleX: 1.08 },
+        waist: { dx: -3, dy: -3, rotRad: -0.10, scaleX: 1.12 },
+        head: { dx: 0, dy: -5, rotRad: -0.12, scaleX: 1.06 },
+        springPreset: { scaleX: 0.94, scaleY: 1.10, stiffness: 390, damping: 17 },
+        flashWhiteMs: reduced ? 0 : 95,
         flashColorHex: '#38bdf8',
-        afterimage: { count: 4, spacingMs: 22, alpha: 0.42, color: '#38bdf8' },
+        afterimage: { count: 5, spacingMs: 20, alpha: 0.46, color: '#38bdf8' },
+        superfreeze: reduced ? null : {
+          durationSec: 0.34,
+          cardName: 'THUNDER BOLT',
+          subtitle: '1G DWARVEN LIGHTNING',
+          color: '#38bdf8',
+          accent: '#fef08a',
+        },
+        battleScar: {
+          kind: 'scorch',
+          color: '#38bdf8',
+          accent: '#e0f2fe',
+          radiusPx: 54,
+        },
+        cameraPunch: reduced ? 0 : 0.048,
         vfx: {
           type: 'ga_thunder_bolt',
           color: '#38bdf8',
@@ -4275,7 +7045,7 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
           isExceeded,
           magicPotCount: 1,
           reachPx: smearReach,
-          durationSec: 0.96,
+          durationSec: 1.04,
         },
         hitstopSec: hitstop,
         shake: reduced ? 'none' : 'ultra',
@@ -4289,20 +7059,39 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
         poseKind: 'gilius_thunderheads_wrath_storm',
         dynamicLunge: false,
         frameKey: 'spell_channel',
-        frameSequence: [{ at: 0.0, frameKey: 'spell_channel' }, { at: 0.88, frameKey: 'idle' }],
+        frameSequence: [
+          { at: 0.0, frameKey: 'coil_low' },
+          { at: 0.12, frameKey: 'spell_channel' },
+          { at: 0.90, frameKey: 'idle' },
+        ],
         impactZone: 'projectile',
         isCaster: true,
-        torsoTorqueRad: -0.12,
-        durationSec: 1.04,
-        hopHeight: 10,
+        torsoTorqueRad: -0.16,
+        durationSec: 1.16,
+        hopHeight: 14,
         lungePx: -6,
-        pelvis: { dx: -3, dy: 2, rotRad: -0.05, scaleX: 1.08 },
-        waist: { dx: -3, dy: -3, rotRad: -0.10, scaleX: 1.12 },
-        head: { dx: 0, dy: -5, rotRad: -0.12, scaleX: 1.04 },
-        springPreset: { scaleX: 0.94, scaleY: 1.10, stiffness: 380, damping: 17 },
-        flashWhiteMs: reduced ? 0 : 95,
+        pelvis: { dx: -4, dy: 3, rotRad: -0.06, scaleX: 1.10 },
+        waist: { dx: -4, dy: -4, rotRad: -0.12, scaleX: 1.16 },
+        head: { dx: 0, dy: -6, rotRad: -0.14, scaleX: 1.06 },
+        springPreset: { scaleX: 0.92, scaleY: 1.14, stiffness: 380, damping: 16 },
+        flashWhiteMs: reduced ? 0 : 110,
         flashColorHex: '#e0f2fe',
-        afterimage: { count: 5, spacingMs: 20, alpha: 0.46, color: '#38bdf8' },
+        afterimage: { count: 6, spacingMs: 18, alpha: 0.50, color: '#38bdf8' },
+        superfreeze: reduced ? null : {
+          durationSec: 0.44,
+          cardName: "THUNDERHEAD'S WRATH",
+          subtitle: '2G SKY-SPLITTING STORM',
+          color: '#38bdf8',
+          accent: '#fef08a',
+        },
+        battleScar: {
+          kind: 'crater',
+          color: '#38bdf8',
+          accent: '#fef08a',
+          radiusPx: 68,
+        },
+        gridShockwave: true,
+        cameraPunch: reduced ? 0 : 0.064,
         vfx: {
           type: 'ga_thunderheads_wrath',
           color: '#38bdf8',
@@ -4311,7 +7100,7 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
           isExceeded,
           magicPotCount: 2,
           reachPx: smearReach,
-          durationSec: 1.06,
+          durationSec: 1.18,
         },
         hitstopSec: hitstop,
         shake: reduced ? 'none' : 'ultra',
@@ -4323,20 +7112,41 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
       return {
         ...attackBase,
         poseKind: isOverhead ? 'gilius_overhead_axe_smash' : 'gilius_battle_axe_cleave',
-        durationSec: 0.44,
-        hopHeight: isOverhead ? 22 : 6,
-        lungePx: 26,
-        pelvis: { dx: 10, dy: 10, rotRad: 0.10, scaleX: 1.18 },
-        waist: { dx: 24 + ikReach * 0.45, dy: 8, rotRad: 0.24, scaleX: 1.22 },
-        head: { dx: 20, dy: 8, rotRad: 0.16, scaleX: 1.06 },
-        springPreset: { scaleX: 1.22, scaleY: 0.80, stiffness: 360, damping: 18 },
-        afterimage: { count: 3, spacingMs: 22, alpha: 0.36, color: isExceeded ? '#38bdf8' : '#cbd5e1' },
+        frameKey: 'strike_extend',
+        frameSequence: [
+          { at: 0.0, frameKey: 'coil_low' },
+          { at: isOverhead ? 0.18 : 0.16, frameKey: 'strike_extend' },
+          { at: isOverhead ? 0.86 : 0.84, frameKey: 'idle' },
+        ],
+        weaponTrail: true,
+        torsoTorqueRad: isOverhead ? 0.34 : 0.30,
+        impactZone: isOverhead ? 'overhead' : 'mid',
+        durationSec: isOverhead ? 0.60 : 0.56,
+        hopHeight: isOverhead ? 42 : 16,
+        lungePx: isOverhead ? 38 : 34,
+        pelvis: { dx: 14, dy: 10, rotRad: 0.14, scaleX: 1.24 },
+        waist: { dx: 28 + ikReach * 0.45, dy: 8, rotRad: isOverhead ? 0.30 : 0.26, scaleX: 1.28 },
+        head: { dx: 24, dy: 8, rotRad: 0.20, scaleX: 1.08 },
+        springPreset: { scaleX: 1.28, scaleY: 0.76, stiffness: 370, damping: 17 },
+        flashWhiteMs: reduced ? 0 : (isOverhead ? 75 : 55),
+        flashColorHex: isExceeded ? '#38bdf8' : '#fef08a',
+        afterimage: { count: isOverhead ? 5 : 4, spacingMs: 18, alpha: 0.44, color: isExceeded ? '#38bdf8' : '#fef08a' },
+        ...(isOverhead ? {
+          battleScar: {
+            kind: 'crater',
+            color: isExceeded ? '#38bdf8' : '#94a3b8',
+            accent: '#fef08a',
+            radiusPx: 48,
+          },
+        } : {}),
+        cameraPunch: reduced ? 0 : (isOverhead ? 0.046 : 0.036),
         vfx: {
           type: 'ga_weapon_slash',
           color: isExceeded ? '#38bdf8' : '#cbd5e1',
-          accent: isExceeded ? '#e0f2fe' : '#ffffff',
+          accent: isExceeded ? '#fef08a' : '#ffffff',
           style: isOverhead ? 'axe_overhead' : 'axe_cleave',
           isExceeded,
+          visualIntensity: isExceeded ? 1.24 : (isOverhead ? 0.98 : 0.88),
           reachPx: smearReach,
         },
         hitstopSec: hitstop,
@@ -4349,14 +7159,33 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
       return {
         ...attackBase,
         poseKind: isHeadbutt ? 'gilius_horned_headbutt' : 'gilius_shoulder_ram',
-        durationSec: 0.40,
-        hopHeight: isHeadbutt ? 14 : 6,
-        lungePx: 30,
-        pelvis: { dx: 12, dy: 8, rotRad: 0.12, scaleX: 1.18 },
-        waist: { dx: 22 + ikReach * 0.45, dy: 8, rotRad: 0.24, scaleX: 1.22 },
-        head: { dx: 28, dy: 10, rotRad: isHeadbutt ? 0.32 : 0.20, scaleX: 1.08 },
-        springPreset: { scaleX: 1.24, scaleY: 0.80, stiffness: 370, damping: 18 },
-        vfx: { type: 'ground_crater', color: isExceeded ? '#38bdf8' : '#f59e0b', accent: '#ffffff', reachPx: smearReach },
+        frameKey: 'strike_extend',
+        frameSequence: isHeadbutt
+          ? [
+            { at: 0.0, frameKey: 'coil_low' },
+            { at: 0.12, frameKey: 'strike_extend' },
+            { at: 0.78, frameKey: 'recoil_guard' },
+            { at: 0.90, frameKey: 'idle' },
+          ]
+          : [
+            { at: 0.0, frameKey: 'coil_low' },
+            { at: 0.12, frameKey: 'strike_extend' },
+            { at: 0.82, frameKey: 'idle' },
+          ],
+        weaponTrail: !isHeadbutt,
+        torsoTorqueRad: isHeadbutt ? 0.28 : 0.26,
+        durationSec: 0.50,
+        hopHeight: isHeadbutt ? 26 : 18,
+        lungePx: isHeadbutt ? 42 : 40,
+        pelvis: { dx: 16, dy: 8, rotRad: 0.16, scaleX: 1.24 },
+        waist: { dx: 28 + ikReach * 0.45, dy: 8, rotRad: 0.30, scaleX: 1.28 },
+        head: { dx: isHeadbutt ? 36 : 30, dy: 10, rotRad: isHeadbutt ? 0.38 : 0.24, scaleX: 1.14 },
+        springPreset: { scaleX: 1.30, scaleY: 0.74, stiffness: 380, damping: 16 },
+        flashWhiteMs: reduced ? 0 : (isHeadbutt ? 75 : 60),
+        flashColorHex: isExceeded ? '#38bdf8' : '#fef08a',
+        afterimage: { count: 5, spacingMs: 18, alpha: 0.44, color: isExceeded ? '#38bdf8' : '#fef08a' },
+        cameraPunch: reduced ? 0 : (isHeadbutt ? 0.040 : 0.038),
+        vfx: { type: 'ground_crater', atTarget: true, color: isExceeded ? '#38bdf8' : '#f59e0b', accent: '#ffffff', reachPx: smearReach },
         hitstopSec: hitstop,
         shake: reduced ? 'none' : 'heavy',
       };
@@ -4366,14 +7195,25 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
       return {
         ...attackBase,
         poseKind: 'gilius_storm_brace_counter',
-        durationSec: 0.44,
-        lungePx: 22,
-        pelvis: { dx: 8, dy: 10, rotRad: 0.06, scaleX: 1.18 },
-        waist: { dx: 18 + ikReach * 0.4, dy: 8, rotRad: 0.16, scaleX: 1.24 },
-        head: { dx: 14, dy: 6, rotRad: 0.10, scaleX: 1.06 },
-        springPreset: { scaleX: 1.22, scaleY: 0.82, stiffness: 380, damping: 20 },
-        flashWhiteMs: reduced ? 0 : 75,
+        frameKey: 'strike_extend',
+        frameSequence: [
+          { at: 0.0, frameKey: 'recoil_guard' },
+          { at: 0.24, frameKey: 'strike_extend' },
+          { at: 0.86, frameKey: 'idle' },
+        ],
+        weaponTrail: true,
+        torsoTorqueRad: 0.28,
+        durationSec: 0.56,
+        hopHeight: 10,
+        lungePx: 32,
+        pelvis: { dx: 12, dy: 10, rotRad: 0.10, scaleX: 1.22 },
+        waist: { dx: 24 + ikReach * 0.4, dy: 8, rotRad: 0.22, scaleX: 1.26 },
+        head: { dx: 20, dy: 6, rotRad: 0.14, scaleX: 1.06 },
+        springPreset: { scaleX: 1.26, scaleY: 0.78, stiffness: 390, damping: 18 },
+        flashWhiteMs: reduced ? 0 : 90,
         flashColorHex: '#38bdf8',
+        afterimage: { count: 4, spacingMs: 18, alpha: 0.44, color: '#38bdf8' },
+        cameraPunch: reduced ? 0 : 0.038,
         vfx: {
           type: 'ga_weapon_slash',
           color: '#38bdf8',
@@ -4381,7 +7221,7 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
           style: 'axe_cleave',
           isExceeded,
           innateElemental: true,
-          visualIntensity: isExceeded ? 1.0 : 0.45,
+          visualIntensity: isExceeded ? 1.25 : 0.92,
           reachPx: smearReach,
         },
         hitstopSec: hitstop,
@@ -4395,6 +7235,8 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
       return {
         ...attackBase,
         poseKind: 'deathadder_crushing_judgment_cleave',
+        superfreeze: reduced ? null : { cardName: 'CRUSHING JUDGMENT', accent: '#fde047' },
+        battleScar: { kind: 'crater', color: '#dc2626' },
         durationSec: 0.94,
         hopHeight: 38,
         airWindow: [0.06, 0.56],
@@ -4425,6 +7267,8 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
       return {
         ...attackBase,
         poseKind: 'deathadder_wrath_cataclysm',
+        superfreeze: reduced ? null : { cardName: 'WRATH OF THE GOLDEN AXE', accent: '#fde047' },
+        battleScar: { kind: 'crater', color: '#fde047' },
         durationSec: 1.06,
         hopHeight: 26,
         airWindow: [0.08, 0.62],
@@ -4681,6 +7525,7 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
       return {
         ...attackBase,
         poseKind: 'gyro_drive_smasher_finisher',
+        superfreeze: reduced ? null : { cardName: 'GYRO DRIVE SMASHER', accent: '#10b981' },
         durationSec: 0.56,
         hopHeight: 64,
         airWindow: [0.05, 0.94],
@@ -4710,6 +7555,7 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
       return {
         ...attackBase,
         poseKind: 'cqc_neck_scissors_throw',
+        superfreeze: reduced ? null : { cardName: 'CQC', accent: '#10b981' },
         durationSec: 0.52,
         hopHeight: 36,
         airWindow: [0.10, 0.88],
@@ -4882,6 +7728,7 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
       return {
         ...attackBase,
         poseKind: 'siberian_blizzard_slam',
+        superfreeze: reduced ? null : { cardName: 'SIBERIAN BLIZZARD', accent: '#ef4444' },
         durationSec: 0.56,
         hopHeight: 78,
         airWindow: [0.05, 0.90],
@@ -4912,6 +7759,7 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
       return {
         ...attackBase,
         poseKind: 'ultimate_atomic_buster_cataclysm',
+        superfreeze: reduced ? null : { cardName: 'ULTIMATE ATOMIC BUSTER', accent: '#ef4444' },
         durationSec: 0.64,
         hopHeight: 96,
         airWindow: [0.04, 0.94],
@@ -4953,7 +7801,7 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
           dynamicLunge: false,
           ikReachPx: 12,
           poseKind: 'metsu_hadoken_blast',
-          superfreeze: isRyu ? { cardName: 'METSU HADOKEN', accent: '#38bdf8' } : null,
+          superfreeze: (isRyu && !reduced) ? { cardName: 'METSU HADOKEN', accent: '#38bdf8' } : null,
           battleScar: isRyu ? { kind: 'scorch', color: '#38bdf8' } : null,
           impactZone: 'projectile',
           torsoTorqueRad: 0.16,
@@ -5133,16 +7981,37 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
 
     if (cKey === 'shoryuken_ryu' || cKey === 'shoryuken_ken' || cKey === 'metsu_shoryuken' || cKey === 'shinryuken') {
       const isUltra = cKey === 'metsu_shoryuken' || cKey === 'shinryuken';
-      const ryuUltraSf = (isRyu && cKey === 'metsu_shoryuken') ? { cardName: 'METSU SHORYUKEN', accent: '#38bdf8' } : null;
-      const ryuUltraScar = (isRyu && cKey === 'metsu_shoryuken') ? { kind: 'crater', color: '#38bdf8' } : null;
+      const ultraSf = !reduced
+        ? (isRyu && cKey === 'metsu_shoryuken'
+          ? { cardName: 'METSU SHORYUKEN', accent: '#38bdf8' }
+          : (isKen && cKey === 'shinryuken' ? { cardName: 'SHINRYUKEN', accent: '#ff6b2b' } : null))
+        : null;
+      const ultraScar = (isRyu && cKey === 'metsu_shoryuken')
+        ? { kind: 'crater', color: '#38bdf8' }
+        : ((isKen && cKey === 'shinryuken') ? { kind: 'crater', color: '#ff6b2b' } : null);
       const isFlaming = isKen || cKey === 'shinryuken';
       return {
         ...attackBase,
         poseKind: 'shoryuken_rise',
-        torsoTorqueRad: isRyu ? (isUltra ? 0.22 : 0.18) : 0,
+        frameKey: isRyu ? 'shoryuken_rise' : (isKen ? 'cross_retreat' : 'idle'),
+        frameSequence: isRyu
+          ? [
+            { at: 0.0, frameKey: 'sweep_windup' },
+            { at: 0.10, frameKey: 'shoryuken_rise' },
+            { at: 0.84, frameKey: 'cross_retreat' },
+            { at: 0.94, frameKey: 'idle' },
+          ]
+          : (isKen
+            ? [
+              { at: 0.0, frameKey: 'sweep_windup' },
+              { at: 0.12, frameKey: 'cross_retreat' },
+              { at: 0.88, frameKey: 'idle' },
+            ]
+            : null),
+        torsoTorqueRad: (isRyu || isKen) ? (isUltra ? 0.22 : 0.18) : 0,
         impactZone: 'uppercut',
-        superfreeze: ryuUltraSf,
-        battleScar: ryuUltraScar,
+        superfreeze: ultraSf,
+        battleScar: ultraScar,
         durationSec: isUltra ? 0.52 : 0.42,
         hopHeight: isUltra ? 76 : (isKen ? 60 : 52),
         airWindow: [0.06, 0.92],
@@ -5171,7 +8040,24 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
       return {
         ...attackBase,
         poseKind: 'tatsumaki_strike',
-        torsoTorqueRad: isRyu ? 0.14 : 0,
+        superfreeze: (isKen && isGuren && !reduced) ? { cardName: 'GUREN SENPUKYAKU', accent: '#ff5f38' } : null,
+        frameKey: isRyu ? 'side_kick' : (isKen ? 'sweep_flare' : 'idle'),
+        frameSequence: isRyu
+          ? [
+            { at: 0.0, frameKey: 'cross_windup' },
+            { at: 0.10, frameKey: 'side_kick' },
+            { at: 0.84, frameKey: 'cross_retreat' },
+            { at: 0.94, frameKey: 'idle' },
+          ]
+          : (isKen
+            ? [
+              { at: 0.0, frameKey: 'cross_windup' },
+              { at: 0.10, frameKey: 'sweep_flare' },
+              { at: 0.84, frameKey: 'cross_retreat' },
+              { at: 0.94, frameKey: 'idle' },
+            ]
+            : null),
+        torsoTorqueRad: (isRyu || isKen) ? 0.14 : 0,
         durationSec: isGuren ? 0.5 : 0.4,
         hopHeight: isGuren ? 36 : (isKen ? 30 : 24),
         airWindow: [0.05, 0.92],
@@ -5232,10 +8118,10 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
           poseKind: isAx
             ? 'ax_low_broadsword_sweep'
             : (isTyris ? 'tyris_low_longsword_sweep' : (isGilius ? 'gilius_low_axe_sweep' : 'deathadder_low_golden_axe_sweep')),
-          frameKey: isTyris ? 'strike_extend' : 'idle',
-          frameSequence: isTyris ? [{ at: 0.0, frameKey: 'coil_low' }, { at: 0.18, frameKey: 'strike_extend' }, { at: 0.84, frameKey: 'idle' }] : null,
-          weaponTrail: isTyris,
-          torsoTorqueRad: isTyris ? 0.24 : 0,
+          frameKey: (isTyris || isAx || isGilius) ? 'strike_extend' : 'idle',
+          frameSequence: (isTyris || isAx || isGilius) ? [{ at: 0.0, frameKey: 'coil_low' }, { at: 0.18, frameKey: 'strike_extend' }, { at: 0.84, frameKey: 'idle' }] : null,
+          weaponTrail: isTyris || isAx || isGilius,
+          torsoTorqueRad: (isTyris || isAx || isGilius) ? 0.24 : 0,
           impactZone: 'low',
           durationSec: 0.42,
           lungePx: 30,
@@ -5315,57 +8201,75 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
           shake,
         };
       }
-      const ryuRangeExtraSec = Math.min(2, Math.max(0, rangeSpaces - 1)) * 0.08;
+      if (isRyu) {
+        const ryuRangeExtraSec = Math.min(2, Math.max(0, rangeSpaces - 1)) * 0.08;
+        return {
+          ...attackBase,
+          poseKind: 'ryu_cr_hk_sweep',
+          torsoTorqueRad: 0.16,
+          frameKey: 'sweep_active',
+          frameSequence: [
+            { at: 0.0, frameKey: 'sweep_windup' },
+            { at: 0.10, frameKey: 'sweep_active' },
+            { at: 0.62, frameKey: 'sweep_windup' },
+            { at: 0.88, frameKey: 'idle' },
+          ],
+          hitstopTriggerU: 0.18,
+          durationSec: +(0.68 + ryuRangeExtraSec).toFixed(2),
+          lungePx: 34,
+          slideReach: {
+            enabled: true,
+            style: 'karate_heel_slide',
+            peakU: 0.18,
+            holdEndU: 0.50,
+            returnEndU: 0.94,
+            holdDrift: 0.03,
+            clearanceRatio: 0.58,
+            whiffMaxSpaces: 2.55,
+          },
+          pelvis: { dx: 12 + ikReach * 0.65, dy: 14, rotRad: -0.05, scaleX: 1.18 },
+          waist: { dx: 8 + ikReach * 0.3, dy: 10, rotRad: -0.07, scaleX: 1.08 },
+          head: { dx: 4, dy: 8, rotRad: 0.02, scaleX: 1 },
+          springPreset: { scaleX: 1.18, scaleY: 0.83, stiffness: 340, damping: 19 },
+          afterimage: isExceeded
+            ? { count: rangeSpaces >= 2 ? 6 : 4, spacingMs: 26, alpha: 0.38, color: '#38bdf8' }
+            : { count: rangeSpaces >= 2 ? 4 : 2, spacingMs: 32, alpha: 0.20, color: '#cbd5e1' },
+          vfx: isExceeded
+            ? {
+              type: 'ryu_ashi_barai_ki_sweep',
+              color: '#38bdf8',
+              accent: '#ffffff',
+              reachPx: smearReach,
+              isExceeded: true,
+              followSlide: true,
+              style: 'karate_heel_slide',
+            }
+            : {
+              type: 'physical_sweep_dust',
+              color: '#cbd5e1',
+              accent: '#ffffff',
+              reachPx: smearReach,
+              isExceeded: false,
+              followSlide: true,
+              style: 'karate_heel_slide',
+            },
+          hitstopSec: hitstop,
+          shake,
+        };
+      }
       return {
         ...attackBase,
-        poseKind: 'ryu_cr_hk_sweep',
-        torsoTorqueRad: 0.16,
-        frameKey: 'sweep_active',
-        frameSequence: [
-          { at: 0.0, frameKey: 'sweep_windup' },
-          { at: 0.10, frameKey: 'sweep_active' },
-          { at: 0.62, frameKey: 'sweep_windup' },
-          { at: 0.88, frameKey: 'idle' },
-        ],
-        hitstopTriggerU: 0.18,
-        durationSec: +(0.68 + ryuRangeExtraSec).toFixed(2),
-        lungePx: 34,
-        slideReach: {
-          enabled: true,
-          style: 'karate_heel_slide',
-          peakU: 0.18,
-          holdEndU: 0.50,
-          returnEndU: 0.94,
-          holdDrift: 0.03,
-          clearanceRatio: 0.58,
-          whiffMaxSpaces: 2.55,
-        },
-        pelvis: { dx: 12 + ikReach * 0.65, dy: 14, rotRad: -0.05, scaleX: 1.18 },
-        waist: { dx: 8 + ikReach * 0.3, dy: 10, rotRad: -0.07, scaleX: 1.08 },
+        poseKind: 'low_sweep',
+        frameKey: 'idle',
+        frameSequence: null,
+        durationSec: 0.42,
+        lungePx: 30,
+        pelvis: { dx: 12 + ikReach * 0.55, dy: 14, rotRad: -0.06, scaleX: 1.16 },
+        waist: { dx: 8 + ikReach * 0.3, dy: 10, rotRad: -0.08, scaleX: 1.08 },
         head: { dx: 4, dy: 8, rotRad: 0.02, scaleX: 1 },
-        springPreset: { scaleX: 1.18, scaleY: 0.83, stiffness: 340, damping: 19 },
-        afterimage: isExceeded
-          ? { count: rangeSpaces >= 2 ? 6 : 4, spacingMs: 26, alpha: 0.38, color: '#38bdf8' }
-          : { count: rangeSpaces >= 2 ? 4 : 2, spacingMs: 32, alpha: 0.20, color: '#cbd5e1' },
-        vfx: isExceeded
-          ? {
-            type: 'ryu_ashi_barai_ki_sweep',
-            color: '#38bdf8',
-            accent: '#ffffff',
-            reachPx: smearReach,
-            isExceeded: true,
-            followSlide: true,
-            style: 'karate_heel_slide',
-          }
-          : {
-            type: 'physical_sweep_dust',
-            color: '#cbd5e1',
-            accent: '#ffffff',
-            reachPx: smearReach,
-            isExceeded: false,
-            followSlide: true,
-            style: 'karate_heel_slide',
-          },
+        springPreset: { scaleX: 1.18, scaleY: 0.84, stiffness: 360, damping: 20 },
+        afterimage: { count: 2, spacingMs: 28, alpha: 0.24, color: primaryTrailColor },
+        vfx: { type: 'sweep_arc', color: primaryTrailColor, accent: '#ffffff', reachPx: smearReach },
         hitstopSec: hitstop,
         shake,
       };
@@ -5411,9 +8315,9 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
           poseKind: isAx
             ? 'ax_cross_broadsword_cut'
             : (isTyris ? 'tyris_cross_saber_cut' : (isGilius ? 'gilius_cross_axe_hack' : 'deathadder_cross_golden_axe_slash')),
-          frameKey: isTyris ? 'strike_extend' : 'idle',
-          frameSequence: isTyris ? [{ at: 0.0, frameKey: 'coil_low' }, { at: 0.10, frameKey: 'strike_extend' }, { at: 0.78, frameKey: 'idle' }] : null,
-          weaponTrail: isTyris,
+          frameKey: (isTyris || isAx || isGilius) ? 'strike_extend' : 'idle',
+          frameSequence: (isTyris || isAx || isGilius) ? [{ at: 0.0, frameKey: 'coil_low' }, { at: 0.10, frameKey: 'strike_extend' }, { at: 0.78, frameKey: 'idle' }] : null,
+          weaponTrail: isTyris || isAx || isGilius,
           impactZone: 'mid',
           durationSec: 0.38,
           lungePx: 26,
@@ -5434,42 +8338,60 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
           shake: reduced ? 'none' : 'light',
         };
       }
+      if (isRyu || isKen) {
+        return {
+          ...attackBase,
+          poseKind: isKen ? 'ken_backfist_tag' : 'ryu_cr_mk_poke',
+          torsoTorqueRad: isRyu ? 0.14 : 0,
+          frameKey: 'cross_strike',
+          frameSequence: [
+            { at: 0.0, frameKey: 'cross_windup' },
+            { at: 0.15, frameKey: 'cross_strike' },
+            { at: 0.76, frameKey: 'cross_windup' },
+            { at: 0.88, frameKey: 'idle' },
+          ],
+          hitstopTriggerU: 0.17,
+          durationSec: isKen ? 0.58 : 0.56,
+          lungePx: isKen ? 28 : 24,
+          pelvis: { dx: 8 + ikReach * 0.35, dy: isKen ? 2 : 5, rotRad: 0.06, scaleX: 1.07 },
+          waist: { dx: (isKen ? 22 : 18) + ikReach * 0.55, dy: isKen ? 2 : 3, rotRad: 0.15, scaleX: 1.09 },
+          head: { dx: 18, dy: 2, rotRad: 0.08, scaleX: 1 },
+          springPreset: { scaleX: 1.15, scaleY: 0.89, stiffness: 380, damping: 22 },
+          afterimage: isExceeded
+            ? { count: 4, spacingMs: 24, alpha: 0.38, color: isKen ? '#ff5f38' : '#38bdf8' }
+            : (isKen ? { count: 2, spacingMs: 30, alpha: 0.22, color: '#cbd5e1' } : null),
+          vfx: isExceeded
+            ? {
+              type: isKen ? 'ken_crimson_cross_whip' : 'ryu_denjin_cross_lance',
+              color: isKen ? '#ff5f38' : '#38bdf8',
+              accent: isKen ? '#fde047' : '#ffffff',
+              reachPx: smearReach,
+              isExceeded: true,
+            }
+            : {
+              type: 'physical_cross_snap',
+              color: '#e2e8f0',
+              accent: '#ffffff',
+              reachPx: smearReach,
+              isExceeded: false,
+            },
+          hitstopSec: hitstop,
+          shake: reduced ? 'none' : 'light',
+        };
+      }
       return {
         ...attackBase,
-        poseKind: isKen ? 'ken_backfist_tag' : 'ryu_cr_mk_poke',
-        torsoTorqueRad: isRyu ? 0.14 : 0,
-        frameKey: 'cross_strike',
-        frameSequence: [
-          { at: 0.0, frameKey: 'cross_windup' },
-          { at: 0.15, frameKey: 'cross_strike' },
-          { at: 0.76, frameKey: 'cross_windup' },
-          { at: 0.88, frameKey: 'idle' },
-        ],
-        hitstopTriggerU: 0.17,
-        durationSec: isKen ? 0.58 : 0.56,
-        lungePx: isKen ? 28 : 24,
-        pelvis: { dx: 8 + ikReach * 0.35, dy: isKen ? 2 : 5, rotRad: 0.06, scaleX: 1.07 },
-        waist: { dx: (isKen ? 22 : 18) + ikReach * 0.55, dy: isKen ? 2 : 3, rotRad: 0.15, scaleX: 1.09 },
-        head: { dx: 18, dy: 2, rotRad: 0.08, scaleX: 1 },
-        springPreset: { scaleX: 1.15, scaleY: 0.89, stiffness: 380, damping: 22 },
-        afterimage: isExceeded
-          ? { count: 4, spacingMs: 24, alpha: 0.38, color: isKen ? '#ff5f38' : '#38bdf8' }
-          : (isKen ? { count: 2, spacingMs: 30, alpha: 0.22, color: '#cbd5e1' } : null),
-        vfx: isExceeded
-          ? {
-            type: isKen ? 'ken_crimson_cross_whip' : 'ryu_denjin_cross_lance',
-            color: isKen ? '#ff5f38' : '#38bdf8',
-            accent: isKen ? '#fde047' : '#ffffff',
-            reachPx: smearReach,
-            isExceeded: true,
-          }
-          : {
-            type: 'physical_cross_snap',
-            color: '#e2e8f0',
-            accent: '#ffffff',
-            reachPx: smearReach,
-            isExceeded: false,
-          },
+        poseKind: 'cross_strike',
+        frameKey: 'idle',
+        frameSequence: null,
+        durationSec: 0.38,
+        lungePx: 24,
+        pelvis: { dx: 8 + ikReach * 0.35, dy: 4, rotRad: 0.06, scaleX: 1.07 },
+        waist: { dx: 18 + ikReach * 0.55, dy: 3, rotRad: 0.15, scaleX: 1.10 },
+        head: { dx: 16, dy: 2, rotRad: 0.08, scaleX: 1 },
+        springPreset: { scaleX: 1.14, scaleY: 0.89, stiffness: 380, damping: 22 },
+        afterimage: { count: 2, spacingMs: 26, alpha: 0.24, color: primaryTrailColor },
+        vfx: { type: 'strike_slash', color: primaryTrailColor, accent: '#ffffff', reachPx: smearReach },
         hitstopSec: hitstop,
         shake: reduced ? 'none' : 'light',
       };
@@ -5520,9 +8442,11 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
           poseKind: isAx
             ? 'ax_hilt_check_toss'
             : (isTyris ? 'tyris_pommel_trip_throw' : (isGilius ? 'gilius_horned_tussle_throw' : 'deathadder_tyrant_collar_toss')),
-          frameKey: isTyris ? 'strike_extend' : 'idle',
-          frameSequence: isTyris ? [{ at: 0.0, frameKey: 'coil_low' }, { at: 0.14, frameKey: 'strike_extend' }, { at: 0.80, frameKey: 'idle' }] : null,
-          torsoTorqueRad: isTyris ? 0.16 : 0,
+          frameKey: (isTyris || isAx || isGilius) ? 'strike_extend' : 'idle',
+          frameSequence: (isTyris || isAx || isGilius) ? [{ at: 0.0, frameKey: 'coil_low' }, { at: 0.14, frameKey: 'strike_extend' }, { at: 0.80, frameKey: 'idle' }] : null,
+          torsoTorqueRad: (isTyris || isAx || isGilius) ? 0.18 : 0,
+          isThrowAttack: isAx || isTyris || isGilius,
+          clearanceRatio: (isAx || isGilius) ? 0.34 : undefined,
           durationSec: 0.40,
           hopHeight: isDeathAdder ? 12 : 6,
           lungePx: 28,
@@ -5537,7 +8461,23 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
       }
       return {
         ...attackBase,
-        poseKind: isKen ? 'ken_knee_throw' : 'ryu_seoi_nage',
+        poseKind: isKen ? 'ken_knee_throw' : (isRyu ? 'ryu_seoi_nage' : 'throw_slam'),
+        frameKey: isRyu ? 'metsu_charge' : (isKen ? 'hadoken_windup' : 'idle'),
+        frameSequence: isRyu
+          ? [
+            { at: 0.0, frameKey: 'cross_windup' },
+            { at: 0.14, frameKey: 'metsu_charge' },
+            { at: 0.78, frameKey: 'cross_strike' },
+            { at: 0.90, frameKey: 'idle' },
+          ]
+          : (isKen
+            ? [
+              { at: 0.0, frameKey: 'cross_windup' },
+              { at: 0.14, frameKey: 'hadoken_windup' },
+              { at: 0.78, frameKey: 'cross_strike' },
+              { at: 0.90, frameKey: 'idle' },
+            ]
+            : null),
         torsoTorqueRad: isRyu ? 0.18 : 0,
         isThrowAttack: true,
         clearanceRatio: 0.32,
@@ -5595,10 +8535,10 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
           poseKind: isAx
             ? 'ax_assault_overhead_cleave'
             : (isTyris ? 'tyris_assault_saber_lunge' : (isGilius ? 'gilius_assault_axe_chop' : 'deathadder_assault_golden_cleave')),
-          frameKey: isTyris ? 'strike_extend' : 'idle',
-          frameSequence: isTyris ? [{ at: 0.0, frameKey: 'coil_low' }, { at: 0.14, frameKey: 'strike_extend' }, { at: 0.80, frameKey: 'idle' }] : null,
-          weaponTrail: isTyris,
-          torsoTorqueRad: isTyris ? 0.20 : 0,
+          frameKey: (isTyris || isAx || isGilius) ? 'strike_extend' : 'idle',
+          frameSequence: (isTyris || isAx || isGilius) ? [{ at: 0.0, frameKey: 'coil_low' }, { at: 0.14, frameKey: 'strike_extend' }, { at: 0.80, frameKey: 'idle' }] : null,
+          weaponTrail: isTyris || isAx || isGilius,
+          torsoTorqueRad: (isTyris || isAx || isGilius) ? 0.22 : 0,
           impactZone: 'overhead',
           durationSec: 0.38,
           hopHeight: isTyris ? 16 : 10,
@@ -5622,7 +8562,15 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
       return {
         ...attackBase,
         poseKind: isKen ? 'thunder_kick_chop' : 'collarbone_breaker',
-        torsoTorqueRad: isRyu ? 0.14 : 0,
+        frameKey: (isRyu || isKen) ? 'cross_strike' : 'idle',
+        frameSequence: (isRyu || isKen)
+          ? [
+            { at: 0.0, frameKey: 'cross_windup' },
+            { at: 0.14, frameKey: 'cross_strike' },
+            { at: 0.82, frameKey: 'idle' },
+          ]
+          : null,
+        torsoTorqueRad: (isRyu || isKen) ? 0.14 : 0,
         durationSec: 0.34,
         hopHeight: isKen ? 16 : 6,
         lungePx: 26,
@@ -5678,10 +8626,10 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
           poseKind: isAx
             ? 'ax_leaping_broadsword_drop'
             : (isTyris ? 'tyris_leaping_longsword_dive' : (isGilius ? 'gilius_leaping_axe_drop' : 'deathadder_leaping_golden_cleave')),
-          frameKey: isTyris ? 'strike_extend' : 'idle',
-          frameSequence: isTyris ? [{ at: 0.0, frameKey: 'coil_low' }, { at: 0.14, frameKey: 'strike_extend' }, { at: 0.82, frameKey: 'idle' }] : null,
-          weaponTrail: isTyris,
-          torsoTorqueRad: isTyris ? 0.20 : 0,
+          frameKey: (isTyris || isAx || isGilius) ? 'strike_extend' : 'idle',
+          frameSequence: (isTyris || isAx || isGilius) ? [{ at: 0.0, frameKey: 'coil_low' }, { at: 0.14, frameKey: 'strike_extend' }, { at: 0.82, frameKey: 'idle' }] : null,
+          weaponTrail: isTyris || isAx || isGilius,
+          torsoTorqueRad: (isTyris || isAx || isGilius) ? 0.22 : 0,
           durationSec: 0.38,
           hopHeight: isTyris ? 34 : 24,
           lungePx: 30,
@@ -5704,7 +8652,21 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
       return {
         ...attackBase,
         poseKind: 'dive_impact',
-        torsoTorqueRad: isRyu ? 0.12 : 0,
+        frameKey: isRyu ? 'side_kick' : (isKen ? 'sweep_flare' : 'idle'),
+        frameSequence: isRyu
+          ? [
+            { at: 0.0, frameKey: 'cross_retreat' },
+            { at: 0.16, frameKey: 'side_kick' },
+            { at: 0.84, frameKey: 'idle' },
+          ]
+          : (isKen
+            ? [
+              { at: 0.0, frameKey: 'cross_retreat' },
+              { at: 0.16, frameKey: 'sweep_flare' },
+              { at: 0.84, frameKey: 'idle' },
+            ]
+            : null),
+        torsoTorqueRad: (isRyu || isKen) ? 0.12 : 0,
         durationSec: 0.34,
         hopHeight: 20,
         lungePx: 28,
@@ -5762,10 +8724,10 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
           poseKind: isAx
             ? 'ax_broadsword_pierce'
             : (isTyris ? 'tyris_longsword_thrust' : (isGilius ? 'gilius_axe_hook_spike' : 'deathadder_golden_axe_pierce')),
-          frameKey: isTyris ? 'strike_extend' : 'idle',
-          frameSequence: isTyris ? [{ at: 0.0, frameKey: 'coil_low' }, { at: 0.14, frameKey: 'strike_extend' }, { at: 0.84, frameKey: 'idle' }] : null,
-          weaponTrail: isTyris,
-          torsoTorqueRad: isTyris ? 0.22 : 0,
+          frameKey: (isTyris || isAx || isGilius) ? 'strike_extend' : 'idle',
+          frameSequence: (isTyris || isAx || isGilius) ? [{ at: 0.0, frameKey: 'coil_low' }, { at: 0.14, frameKey: 'strike_extend' }, { at: 0.84, frameKey: 'idle' }] : null,
+          weaponTrail: isTyris || isAx || isGilius,
+          torsoTorqueRad: (isTyris || isAx || isGilius) ? 0.22 : 0,
           impactZone: 'mid',
           durationSec: 0.38,
           lungePx: 28,
@@ -5787,8 +8749,22 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
       }
       return {
         ...attackBase,
-        poseKind: isKen ? 'ken_roundhouse' : 'ryu_side_kick',
-        torsoTorqueRad: isRyu ? 0.18 : 0,
+        poseKind: isKen ? 'ken_roundhouse' : (isRyu ? 'ryu_side_kick' : 'piercing_kick'),
+        frameKey: isRyu ? 'side_kick' : (isKen ? 'sweep_flare' : 'idle'),
+        frameSequence: isRyu
+          ? [
+            { at: 0.0, frameKey: 'cross_windup' },
+            { at: 0.14, frameKey: 'side_kick' },
+            { at: 0.82, frameKey: 'idle' },
+          ]
+          : (isKen
+            ? [
+              { at: 0.0, frameKey: 'cross_windup' },
+              { at: 0.14, frameKey: 'sweep_flare' },
+              { at: 0.82, frameKey: 'idle' },
+            ]
+            : null),
+        torsoTorqueRad: (isRyu || isKen) ? 0.18 : 0,
         durationSec: 0.34,
         lungePx: 24,
         pelvis: { dx: 8 + ikReach * 0.5, dy: 2, rotRad: isKen ? 0.12 : -0.06, scaleX: 1.08 },
@@ -5843,10 +8819,10 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
           poseKind: isAx
             ? 'ax_broadsword_focus_counter'
             : (isTyris ? 'tyris_longsword_focus_riposte' : (isGilius ? 'gilius_iron_axe_counter' : 'deathadder_tyrant_focus_cleave')),
-          frameKey: isTyris ? 'strike_extend' : 'idle',
-          frameSequence: isTyris ? [{ at: 0.0, frameKey: 'coil_low' }, { at: 0.16, frameKey: 'strike_extend' }, { at: 0.84, frameKey: 'idle' }] : null,
-          weaponTrail: isTyris,
-          torsoTorqueRad: isTyris ? 0.22 : 0,
+          frameKey: (isTyris || isAx || isGilius) ? 'strike_extend' : 'idle',
+          frameSequence: (isTyris || isAx || isGilius) ? [{ at: 0.0, frameKey: 'coil_low' }, { at: 0.16, frameKey: 'strike_extend' }, { at: 0.84, frameKey: 'idle' }] : null,
+          weaponTrail: isTyris || isAx || isGilius,
+          torsoTorqueRad: (isTyris || isAx || isGilius) ? 0.22 : 0,
           durationSec: 0.42,
           lungePx: 28,
           pelvis: { dx: 10, dy: 8, rotRad: 0.08, scaleX: isDeathAdder || isGilius ? 1.16 : 1.10 },
@@ -5870,7 +8846,16 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
       return {
         ...attackBase,
         poseKind: isKen ? 'focus_backfist' : 'focus_palm',
-        torsoTorqueRad: isRyu ? 0.14 : 0,
+        frameKey: (isRyu || isKen) ? 'cross_strike' : 'idle',
+        frameSequence: (isRyu || isKen)
+          ? [
+            { at: 0.0, frameKey: 'cross_retreat' },
+            { at: 0.22, frameKey: 'hadoken_windup' },
+            { at: 0.34, frameKey: 'cross_strike' },
+            { at: 0.86, frameKey: 'idle' },
+          ]
+          : null,
+        torsoTorqueRad: (isRyu || isKen) ? 0.14 : 0,
         durationSec: 0.4,
         lungePx: 28,
         pelvis: { dx: 10, dy: 8, rotRad: 0.04, scaleX: 1.1 },
@@ -5887,6 +8872,14 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
       return {
         ...attackBase,
         poseKind: 'one_inch_punch',
+        frameKey: isRyu ? 'hadoken_cast' : 'idle',
+        frameSequence: isRyu
+          ? [
+            { at: 0.0, frameKey: 'hadoken_windup' },
+            { at: 0.16, frameKey: 'hadoken_cast' },
+            { at: 0.82, frameKey: 'idle' },
+          ]
+          : null,
         torsoTorqueRad: 0.18,
         durationSec: 0.38,
         lungePx: 20,
@@ -5901,10 +8894,26 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
     }
 
     if (cKey === 'donkey_kick' || cKey === 'axe_kick' || cKey === 'knee_bash') {
+      const isKenKnee = isKen && cKey === 'knee_bash';
+      const kenKickFrame = isKenKnee ? 'cross_strike' : 'sweep_flare';
       return {
         ...attackBase,
         poseKind: cKey,
-        torsoTorqueRad: isRyu ? 0.20 : 0,
+        frameKey: isRyu ? 'side_kick' : (isKen ? kenKickFrame : 'idle'),
+        frameSequence: isRyu
+          ? [
+            { at: 0.0, frameKey: 'cross_windup' },
+            { at: 0.14, frameKey: 'side_kick' },
+            { at: 0.82, frameKey: 'idle' },
+          ]
+          : (isKen
+            ? [
+              { at: 0.0, frameKey: isKenKnee ? 'sweep_windup' : 'cross_windup' },
+              { at: 0.14, frameKey: kenKickFrame },
+              { at: 0.82, frameKey: 'idle' },
+            ]
+            : null),
+        torsoTorqueRad: (isRyu || isKen) ? 0.20 : 0,
         durationSec: 0.36,
         hopHeight: cKey === 'axe_kick' ? 18 : 10,
         lungePx: 28,
@@ -5952,7 +8961,7 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
           poseKind: isAx
             ? 'ax_broadsword_guard'
             : (isTyris ? 'tyris_longsword_parry' : (isGilius ? 'gilius_axe_iron_guard' : 'deathadder_golden_axe_guard')),
-          frameKey: isTyris ? 'recoil_guard' : 'idle',
+          frameKey: (isTyris || isAx || isGilius) ? 'recoil_guard' : 'idle',
           durationSec: 0.34,
           pelvis: { dx: -2, dy: 7, rotRad: -0.04, scaleX: isDeathAdder || isGilius ? 1.12 : 1.06 },
           waist: { dx: -4, dy: 6, rotRad: -0.07, scaleX: isDeathAdder || isGilius ? 1.16 : 1.08 },
@@ -5964,6 +8973,10 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
       return {
         ...base,
         poseKind: 'guard_brace',
+        frameKey: (isRyu || isKen) ? 'cross_retreat' : 'idle',
+        frameSequence: (isRyu || isKen)
+          ? [{ at: 0.0, frameKey: 'cross_retreat' }, { at: 0.84, frameKey: 'idle' }]
+          : null,
         durationSec: 0.32,
         pelvis: { dx: -2, dy: 6, rotRad: -0.04, scaleX: 1.04 },
         waist: { dx: -6, dy: 6, rotRad: isKen ? -0.08 : -0.04, scaleX: 1.06 },
@@ -6015,7 +9028,7 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
             : (isGoldenAxe && cKey === 'block'
               ? (isAx ? 'ax_broadsword_guard' : (isTyris ? 'tyris_longsword_parry' : (isGilius ? 'gilius_axe_iron_guard' : 'deathadder_golden_axe_guard')))
               : 'guard_brace')),
-        frameKey: isTyris ? 'recoil_guard' : 'idle',
+        frameKey: (isTyris || isAx || isGilius) ? 'recoil_guard' : ((isRyu || isKen) ? 'cross_retreat' : 'idle'),
         durationSec: 0.32,
         lungePx: 0,
         ironWallChains: isZangiefIronWallCard,
@@ -6038,7 +9051,7 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
       return applyStatKeywordModifiers({
         ...base,
         track: 1,
-        frameKey: isTyris ? 'recoil_guard' : 'idle',
+        frameKey: (isTyris || isAx || isGilius) ? 'recoil_guard' : ((isRyu || isKen) ? 'cross_retreat' : 'idle'),
         impactZone: iz,
         poseKind: 'heavy_crumple_reel',
         durationSec: 0.46,
@@ -6064,7 +9077,7 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
     return {
       ...base,
       track: 2,
-      frameKey: isTyris ? 'recoil_guard' : 'idle',
+      frameKey: (isTyris || isAx || isGilius) ? 'recoil_guard' : ((isRyu || isKen) ? 'cross_retreat' : 'idle'),
       poseKind: 'super_armor_grit',
       durationSec: 0.28,
       lungePx: armorAbsorbed ? 0 : -4,
@@ -6162,7 +9175,7 @@ function _resolveStandeeChoreographyCore(characterKey, cardKey, phase, ctx = {})
   if (phase === 'stunned') {
     return {
       ...base,
-      frameKey: isTyris ? 'recoil_guard' : 'idle',
+      frameKey: (isTyris || isAx || isGilius) ? 'recoil_guard' : ((isRyu || isKen) ? 'cross_retreat' : 'idle'),
       poseKind: 'stunned',
       durationSec: 0.48,
       lungePx: -16,

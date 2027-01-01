@@ -254,7 +254,7 @@ Every *Streets of Rage* fighter obeys **all `ADR-0018` & `ADR-0020` guardrails**
 | **Syndicate Takedown** | Ultra | `3G` | `1–5` | `6 / 4 / 0 / 3` | `Ignore Guard. Hit: Push 3.` | `1F [+] +2 POW, +0~1 RNG.` |
 
 - **Audit & Anti-Clone:** `avgPow 4.14`, `avgSpd 4.14`, `avgArm 0.14`, `avgGrd 2.43` (`R1: 4`, `R2: 5`, `R3: 6`, `R4–5: 4`, `R6: 2`). Captures the iconic *Streets of Rage* final-boss two-phase arc (*The Throne* → *Off the Throne*): Mr. X taxes opponent Normals and board spacing behind Syndicate Continuous Boosts & Mooks early, then sacrifices his entire active Syndicate wall on Exceed to surge off the throne in a lethal gun-and-brawl turn (`ADR-0020` #1 compliant: all Sustain Boosts cost `1F`).
-- **Portrait Direction:** Mr. X in dark double-breasted Syndicate suit with crimson tie, slicked silver-grey hair, cigar smoke curling past a maniacal grin, cradling a brass-drum **Tommy gun** diagonally with blazing muzzle sparks on `#000000`.
+- **Portrait Direction:** Mr. X in dark double-breasted Syndicate suit with crimson tie, canonical long slicked-back jet-black hair (collar-length), exaggerated caricatured maniacal grin clenching a lit cigar with curling smoke, cradling a drum-mag **Tommy gun** diagonally with blazing muzzle sparks on `#000000`.
 
 ---
 

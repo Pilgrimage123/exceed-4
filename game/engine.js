@@ -8907,7 +8907,7 @@ class Engine {
 
   /**
    * Enumerate all legal neutral actions for `playerId` from the current Engine state.
-   * Covers all 41 fighters' movement caps, Force affordability, Boosts, Change Cards,
+   * Covers all 94 fighters' movement caps, Force affordability, Boosts, Change Cards,
    * Exceed, Character Actions, Burst Actions, Prepare, Reshuffle, and Strike.
    */
   getLegalNeutralActions(playerId, opts = {}) {

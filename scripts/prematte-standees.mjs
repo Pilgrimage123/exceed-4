@@ -25,6 +25,7 @@ function findBrowser() {
     '/usr/bin/google-chrome',
     '/usr/bin/chromium',
     '/usr/bin/chromium-browser',
+    '/ms-playwright/chrome-headless-shell-linux64/chrome-headless-shell',
   ];
   for (const c of candidates) {
     if (fs.existsSync(c)) return c;
@@ -273,18 +274,15 @@ async function main() {
   const { port } = server.address();
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'exceed-prematte-'));
 
-  const browser = spawn(
-    browserPath,
-    [
-      '--headless=new',
-      '--disable-gpu',
-      '--no-sandbox',
-      '--disable-dev-shm-usage',
-      `--user-data-dir=${userDataDir}`,
-      `http://127.0.0.1:${port}/`,
-    ],
-    { stdio: 'ignore' }
-  );
+  const browserArgs = [
+    ...(browserPath.includes('headless-shell') ? [] : ['--headless=new']),
+    '--disable-gpu',
+    '--no-sandbox',
+    '--disable-dev-shm-usage',
+    `--user-data-dir=${userDataDir}`,
+    `http://127.0.0.1:${port}/`,
+  ];
+  const browser = spawn(browserPath, browserArgs, { stdio: 'ignore' });
 
   const timeout = setTimeout(() => {
     rejectDone(new Error('Timed out waiting for headless browser pre-matting'));

@@ -605,7 +605,7 @@
         boostText: '[+] +1 Síla, +1 Rychlost.\nZásah: Můžeš utratit [2]. Pokud tak učiníš, Udrž tuto kartu.',
       },
 
-      // Jack-O
+      // Jack-O'
       jacko_chain_of_chiron: {
         text: 'Po: Postup nebo Ústup 1.',
         boostText: '[+] +1 Síla, +2 Zbroj.\nPo: Ztrať veškerou Zbroj. Můžeš přidat tuto kartu do Ukazatele.',

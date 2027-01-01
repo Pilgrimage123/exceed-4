@@ -85,10 +85,10 @@ test('StandeeLab replaces PortraitTester in exceed_poc.html and exposes full lab
   hitFx.setBoardScope(null);
 });
 
-test('StandeeLab roster is Standee-only (all 18) with accurate multi/custom/generic filters', () => {
+test('StandeeLab roster is Standee-only (all 94) with accurate multi/custom/generic filters', () => {
   const ctx = loadGameSandbox();
   const standeeKeys = Object.keys(vm.runInContext('FIGHTER_STANDEES', ctx));
-  assert.equal(standeeKeys.length, 18, 'Expected 18 FIGHTER_STANDEES fighters');
+  assert.equal(standeeKeys.length, 94, 'Expected 94 FIGHTER_STANDEES fighters');
 
   const all = ctx.StandeeLab.getFighterChoices('all');
   const multi = ctx.StandeeLab.getFighterChoices('multi');
@@ -98,13 +98,13 @@ test('StandeeLab roster is Standee-only (all 18) with accurate multi/custom/gene
 
   assert.equal(all.length, standeeKeys.length);
   assert.ok(all.every((f: { hasStandee: boolean }) => f.hasStandee));
-  assert.equal(counts.all, 18);
+  assert.equal(counts.all, 94);
   assert.equal(counts.multi, multi.length);
   assert.equal(counts.custom, custom.length);
   assert.equal(counts.generic, generic.length);
   assert.ok(multi.length >= 5, `Expected >= 5 multi-frame fighters, got ${multi.length}`);
   assert.equal(custom.length, 8, `Expected 8 custom-choreo fighters, got ${custom.length}`);
-  assert.equal(generic.length, 10, `Expected 10 generic-rig fighters, got ${generic.length}`);
+  assert.equal(generic.length, 86, `Expected 86 generic-rig fighters, got ${generic.length}`);
 });
 
 test('StandeeLab uses each fighter real card pool (GG_NORMALS, GORO_NORMALS, Specials/Ultras)', () => {

@@ -554,10 +554,42 @@ const HitParticleEngine = (() => {
               : null))));
     const isProjectileHit = !!lorePalette;
 
+    const SIGNATURE_HEADLINES = {
+      metsu_hadoken: 'METSU HADOKEN!!',
+      metsu_shoryuken: 'METSU SHORYUKEN!!',
+      hadoken_ryu: 'HADOKEN!!',
+      shoryuken_ryu: 'SHORYUKEN!!',
+      tatsumaki_ryu: 'TATSUMAKI!!',
+      one_inch_punch: 'ONE-INCH PUNCH!!',
+      donkey_kick: 'DONKEY KICK!!',
+      tyris_fire_pillars: 'FIRE PILLARS!!',
+      tyris_dragons_breath: "DRAGON'S BREATH!!",
+      tyris_magic_potion: 'ARCANE SURGE!!',
+      tyris_flame_ward: 'FLAME IMPACT!!',
+      tyris_ember_bolt: 'FLAME IMPACT!!',
+      tyris_amazon_saber: 'AMAZON SABER!!',
+      tyris_red_dragon_mount: 'RED DRAGON!!',
+      ax_volcano_eruption: 'VOLCANO ERUPTION!!',
+      ax_earthshaker: 'EARTHSHAKER!!',
+      ax_broadsword_slash: 'BROADSWORD SLASH!!',
+      ax_barbarian_parry: 'BARBARIAN PARRY!!',
+      ax_earth_tremor: 'QUAKE IMPACT!!',
+      ax_chicken_leg_bizarrian: 'BARBARIAN BLITZ!!',
+      ax_flying_tackle: 'BARBARIAN CRUSH!!',
+      gilius_thunder_bolt: 'THUNDER BOLT!!',
+      gilius_thunderheads_wrath: "THUNDERHEAD'S WRATH!!",
+      gilius_battle_axe_cleave: 'BATTLE-AXE CLEAVE!!',
+      gilius_iron_beard_overhead: 'IRON-BEARD CRUSH!!',
+      gilius_dwarven_headbutt: 'DWARVEN HEADBUTT!!',
+      gilius_dwarven_tackle: 'DWARVEN RAM!!',
+      gilius_storm_brace: 'STORM COUNTER!!',
+    };
+    const sigHeadline = SIGNATURE_HEADLINES[normCardKey] || null;
+
     if (confirmedLethal || cardType === 'ultra' || dmg >= 7) {
       const headline = confirmedLethal
         ? 'DESTRUCTIVE FINISH!!'
-        : (normCardKey === 'metsu_hadoken' ? 'METSU HADOKEN!!' : (cardType === 'ultra' ? 'ULTRA FINISH!!' : 'MAXIMUM IMPACT!!'));
+        : (sigHeadline || (cardType === 'ultra' ? 'ULTRA FINISH!!' : 'MAXIMUM IMPACT!!'));
       const subParts = [];
       if (cardName) subParts.push(cardName.toUpperCase());
       if (criticalPaid) subParts.push('CRITICAL');
@@ -587,8 +619,6 @@ const HitParticleEngine = (() => {
       const palette = lorePalette || ((criticalPaid && !isEX)
         ? PALETTES.critical
         : (isEX ? PALETTES.ex : PALETTES.heavy));
-      const isPotionSpell = normCardKey === 'tyris_magic_potion';
-      const isFlameSpell = normCardKey === 'tyris_flame_ward' || normCardKey === 'tyris_ember_bolt';
       const headline = guardBroken
         ? 'GUARD BREAK!!'
         : (criticalPaid && isEX
@@ -597,7 +627,7 @@ const HitParticleEngine = (() => {
                 ? 'CRITICAL HIT!!'
                 : (isEX
                     ? 'EX IMPACT!!'
-                    : (isPotionSpell ? 'ARCANE SURGE!!' : (isFlameSpell ? 'FLAME IMPACT!!' : 'HEAVY SLASH!!')))));
+                    : (sigHeadline || 'HEAVY SLASH!!'))));
       const subParts = [];
       if (cardName) subParts.push(cardName.toUpperCase());
       if (effArm > 0) subParts.push(`PIERCED ${effArm} ARM`);
@@ -630,7 +660,11 @@ const HitParticleEngine = (() => {
         tier: 'medium',
         palette: lorePalette || PALETTES.medium,
         isProjectile: isProjectileHit,
-        headline: effArm > 0 ? 'ARMOR CRUSH!' : (attackerExceeded && cardType === 'normal' ? 'EXCEED STRIKE!' : 'SOLID HIT!'),
+        headline: effArm > 0
+          ? 'ARMOR CRUSH!'
+          : (attackerExceeded && cardType === 'normal'
+              ? 'EXCEED STRIKE!'
+              : (sigHeadline || 'SOLID HIT!')),
         subline: (cardName ? cardName.toUpperCase() : 'CLEAN CONNECT') + excTag,
         dmgLabel: `-${dmg}`,
         badgeClass: 'tier-medium',

@@ -1471,6 +1471,9 @@ var StandeeLab = (() => {
     }
     state.activePresetId = null;
     state.activeCatalogId = null;
+    if (typeof StandeeAssets !== 'undefined' && StandeeAssets.preloadForMatch) {
+      StandeeAssets.preloadForMatch([state.p1Char, state.p2Char]);
+    }
     if (state.isOpen) {
       renderModal();
       attachStageToLab();
@@ -1594,9 +1597,10 @@ var StandeeLab = (() => {
       const spec = getStandeesMap()[charKey] || {};
       const src = (typeof withStandeeRev === 'function') ? withStandeeRev(spec.src || '') : (spec.src || '');
       const flipCls = facing === 'left' ? ' standee-flipped' : '';
+      const styleVars = `--standee-scale:${spec.heightScale || 1};--standee-foot-offset:${spec.footOffsetPct || 0}%;--standee-shadow-w:${spec.shadowWidthPct || 70}%;`;
       return `
         <div class="token has-standee ${pid}" data-pid="${pid}" data-char="${escHtml(charKey)}" data-facing="${facing}">
-          <div class="standee-anchor">
+          <div class="standee-anchor" style="${styleVars}">
             <div class="standee-shadow"></div>
             <div class="standee-ground-ring"></div>
             <div class="standee-sprite${flipCls}">

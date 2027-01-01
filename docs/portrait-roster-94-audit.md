@@ -302,19 +302,23 @@ Every single one of the **94** roster entries has all 4 canonical WebP assets pr
   `noel`, `taokaka`, `nu13`, `sagat`, `juri`, `ehonda`, `scorpion`, `sonya`, `rose`, `makoto`, `laura`, `kitana`, `ken`, `guile`, `nagoriyuki`, `mai`, `raiden`, `kenshi`, `may`, `shiva`.
   - Targeted fixes verified spotless: `raiden` hat-brim shadow protected (`{x:0.40, y:0.15, w:0.22, h:0.10}`), `kenshi` lower pants/crotch protected (`{x:0.40, y:0.72, w:0.22, h:0.18}`), `may` anchor-ring hole cleared (`[0.90, 0.12]`), `shiva` punch-arc seed added (`[0.80, 0.36]`).
 - **All Pop-outs Fixed Across the 94-Fighter Roster (`71` re-matted + `7` redrawn = `78` updated, zero `unmultGlowRegions` remaining on updated fighters).**
-- **Remaining Non-Pop-out Items:** `5` `P1` Source-Damaged redraws (`platinum`, `ken`, `guile`, `nagoriyuki`, `mai`), `2` `P2` Source-Damaged redraws (`ramlethal`, `belger`), and `3` minor Headshot/crop items (`ky`, `deathadder`, `poison`).
+- **2026-12-31 Targeted Redraws & Surgical Anatomy/Prop Fixes (`deathadder`, `nora`, `poison`):**
+  - **`deathadder`** (#73, Golden Axe): Upgraded to semi-realistic painterly shading with clearly visible molten-amber eyes, roaring axe-cleave pose, strictly **2 arms / 2 five-fingered hands** gripping the Golden Axe shaft (phantom 3rd hand removed), tightened Zangief-scale Headshot (`312,50,392×490`), and spotless `black-matte` + `seedBgPoints` pop-out.
+  - **`nora`** (#91, Streets of Rage 4): Upgraded to semi-realistic painterly shading with bright visible icy-blue eyes under her glossy crimson military cap, energetic action pose, and **100% logical single-strand braided bullwhip** (clean pommel butt cap with zero cord exiting the back of her grip, one unbroken overhead-to-right tapering lash, zero disconnected leg strands) + spotless `seedBgPoints` pop-out.
+  - **`poison`** (#78, Final Fight): Upgraded for full classic *Final Fight* / *USF4* lore fidelity (cropped white sleeveless tank top with no non-canon vest, black studded choker/armbands/wristbands, bare uncuffed `5+5` hands, blue denim cutoffs with silver chain belt & dangling hip handcuffs, fitted black studded biker cap, **classic short rigid equestrian riding crop with flat leather slapper tip**), tightened Cammy-scale Headshot (`356,14,368×460`), and spotless `seedBgPoints` pop-out.
+- **Remaining Non-Pop-out Items:** `5` `P1` Source-Damaged redraws (`platinum`, `ken`, `guile`, `nagoriyuki`, `mai`), `2` `P2` Source-Damaged redraws (`ramlethal`, `belger`), and `1` minor Headshot/crop item (`ky`).
 
 ---
 
 ## 5. What Is Left To Do
 
-All `P0` defects (7 redraws + 24 Pop-outs) and all roster Pop-out matting issues are resolved. Only **10 non-Pop-out polish items** plus a final live-browser visual pass remain:
+All `P0` defects (7 redraws + 24 Pop-outs), all roster Pop-out matting issues, and the `deathadder`/`poison`/`nora` portrait fixes are resolved. Only **8 non-Pop-out polish items** remain:
 
-### 5.1 Quick Headshot Re-Crops (`3` Pipeline-Damaged — no image generation needed)
+### 5.1 Quick Headshot Re-Crops (`1` Pipeline-Damaged remaining)
 These can be fixed immediately from the existing `720×720` `photos/<key>.webp` using `scripts/reprocess-portraits-canvas.mjs` (or a small crop helper):
 - [ ] **`ky`** (#38, `P1` — GG): Re-derive `headshots/ky.webp` cleanly from `photos/ky.webp` to eliminate the blotchy brown/dark matte artifacts baked into the top crown of his blonde hair.
-- [ ] **`deathadder`** (#73, `P1` — Golden Axe): Tighten `headshots/deathadder.webp` crop around his helm, glowing eyes, and mouth (currently ~28–30% face width because his tall horns dominate the upper half).
-- [ ] **`poison`** (#78, `P2` — Final Fight): Tighten `headshots/poison.webp` crop by trimming headroom above her leather cap so face scale rises closer to 38–42% (currently ~30–32%).
+- [x] **`deathadder`** (#73, `P1` — Golden Axe): Regenerated with semi-realistic painterly realism, visible molten-amber eyes, verified 2-hand axe grip, tightened Headshot (`312,50,392×490`), and rematted pop-out (`2026-12-31`).
+- [x] **`poison`** (#78, `P2` — Final Fight): Regenerated for classic *Final Fight* / *USF4* lore accuracy (white cropped tank top, bare uncuffed hands, hip handcuffs, classic short rigid equestrian riding crop), tightened Headshot (`356,14,368×460`), and rematted pop-out (`2026-12-31`).
 
 ### 5.2 `P1` Source-Damaged Redraws (`5` fighters — waiting on image-generation quota reset)
 Generate `1:1` painterly replacement art on `#000000` matching `ryu`/`cammy` and ingest via `node scripts/reprocess-portraits-canvas.mjs --ingest-raw ...`:

@@ -8298,7 +8298,7 @@ const NORA = [
   {
     key: 'nora_galsiaaaaa_riot', name: 'Galsiaaaaa! Riot', type: 'ultra', owner: 'nora', gaugeCost: 3,
     range: [2, 5], pow: 6, spd: 4, arm: 0, grd: 2,
-    text: 'Before: Upgrade all Galsias to Galsiaaaaa!.\nIf a Galsiaaaaa! is on or adjacent to the opponent, +2 POW and Ignore Armor.\nHit: Push 3.',
+    text: 'Before: Upgrade all Galsias to Galsiaaaaa!\nIf a Galsiaaaaa! is on or adjacent to the opponent, +2 POW and Ignore Armor.\nHit: Push 3.',
     boostText: '[+] Now: Place 1 Galsiaaaaa! adjacent to the opponent. +1 POW, +0~1 RNG.',
     hooks: {
       before(ctx) {
@@ -12999,7 +12999,7 @@ const CHARACTERS = {
   },
 
   jacko: {
-    key: 'jacko', name: 'Jack-O', exceedCost: 2, isStreetFighter: false, normals: GG_NORMALS,
+    key: 'jacko', name: "Jack-O'", exceedCost: 2, isStreetFighter: false, normals: GG_NORMALS,
     persona: { style: 'setup', preferredRanges: [1, 3], aggression: 0.58, defensiveHabit: 0.44, signatureKeys: ['jacko_chain_of_chiron', 'jacko_countdown', 'jacko_iron_pumpkin'] },
     innateText: 'Innate — {1} Action: Play a Continuous Boost from your hand (you cannot cancel it). Strike.',
     exceedText: 'Exceeded — When you Exceed, draw 3.\n{1} Action: Play a Continuous Boost from your hand or Gauge (you cannot cancel it). Strike.',
@@ -13180,7 +13180,7 @@ const CHARACTERS = {
     key: 'scorpion', name: 'Scorpion', exceedCost: 3, isStreetFighter: false, isMortalKombat: true, isCustom: true, normals: NORMALS,
     innateText: 'Innate — Once per turn, when you Pull the opponent, draw 1 card.',
     exceedText: 'Exceeded — Once per turn, when you Pull the opponent, draw 1 card. Before: You may spend {1} to Pull 1.',
-    blurb: 'Netherrealm spectre. Yanks foes into lethal range with chains, teleports behind their guard, and finishes weakened rivals with Toasty!.',
+    blurb: 'Netherrealm spectre. Yanks foes into lethal range with chains, teleports behind their guard, and finishes weakened rivals with Toasty!',
     specials: SCORPION,
     persona: { style: 'footsies', preferredRanges: [2, 4], aggression: 0.62, defensiveHabit: 0.38, signatureKeys: ['scorpion_spear', 'scorpion_hellport', 'scorpion_netherrealm_chains'] },
     preferredExceedReserveGauge: 2,

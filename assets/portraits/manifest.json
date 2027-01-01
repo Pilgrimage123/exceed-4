@@ -2327,15 +2327,36 @@
         "mode": "black-matte",
         "removeInteriorPockets": true,
         "edgeDecontam": true,
-        "protectRects": [],
+        "protectRects": [
+          {
+            "x": 0.3,
+            "y": 0.76,
+            "w": 0.37,
+            "h": 0.24
+          },
+          {
+            "x": 0.235,
+            "y": 0.455,
+            "w": 0.095,
+            "h": 0.075
+          }
+        ],
         "seedBgPoints": [
           [
-            0.24,
-            0.36
+            0.18,
+            0.56
           ],
           [
-            0.76,
+            0.74,
             0.62
+          ],
+          [
+            0.34,
+            0.24
+          ],
+          [
+            0.66,
+            0.28
           ]
         ],
         "unmultGlowRegions": []
@@ -2347,8 +2368,8 @@
         "w": 360,
         "h": 450
       },
-      "fullHash": "4aa28524dae43074c4826a99a2eb5b1ee86aa4e022539757030144465e120561",
-      "headshotHash": "4c9b88b3dd490616f1b4bf7b3c4f119163f3089b7da91105d3f4e0a6920912e5",
+      "fullHash": "8a0b2d788c1abef4d95e18c35eae239bc0c4c3b0101646f36e31ff37c190f646",
+      "headshotHash": "35507f27e244f755d90ae72359350771a9e608d2282b2dc5312d9caeef78f637",
       "notes": "",
       "popout": {
         "enabled": true,
@@ -2417,8 +2438,8 @@
             }
           ]
         },
-        "baseHash": "5a8e91b17f5bf060597d298ad2661c247063cf8d9625d78b77ada0c67ef1a8e3",
-        "overhangHash": "fbb2e09c5dd7f3b4da1ef25fbb1c03ebc2cf17898d8679303e264bcca66ad4bf"
+        "baseHash": "d06f53867d1006c1bae81ea191e7b88f7a659d8c8d559c0fb856e663ff521bf1",
+        "overhangHash": "697beb47dd1567b666574f557a4e9a53e8db1f47661704891924a59bc0563109"
       }
     },
     "ino": {
@@ -5373,34 +5394,50 @@
         "protectRects": [],
         "seedBgPoints": [
           [
-            0.05,
-            0.05
+            0.04,
+            0.04
           ],
           [
-            0.95,
-            0.05
+            0.96,
+            0.04
           ],
           [
-            0.05,
-            0.95
+            0.04,
+            0.96
           ],
           [
-            0.95,
-            0.95
+            0.96,
+            0.96
           ],
           [
-            0.66,
-            0.47
+            0.33,
+            0.61
+          ],
+          [
+            0.73,
+            0.72
+          ],
+          [
+            0.8,
+            0.77
+          ],
+          [
+            0.89,
+            0.8
+          ],
+          [
+            0.92,
+            0.75
           ]
         ],
         "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
-        "x": 220,
+        "x": 312,
         "y": 50,
-        "w": 424,
-        "h": 530
+        "w": 392,
+        "h": 490
       },
       "popout": {
         "enabled": true,
@@ -5411,18 +5448,18 @@
           "featherPx": 18,
           "organicFade": true,
           "edgeFeather": {
-            "leftPx": 8,
-            "rightPx": 8,
+            "leftPx": 10,
+            "rightPx": 10,
             "topPx": 0
           },
           "excludePolys": []
         },
-        "baseHash": "7c038bcd10ef21e27985ef638f6d6a4dc7b98ee324254f64f7798942d4284c7e",
-        "overhangHash": "cd0b553383ce34df82cf929044caba32f63f44e9e86acb82da43ad23cad8d183"
+        "baseHash": "256611ae098a7ab1a906a9d291a7088041e493427ce875e8e862fc7dff6f7ce3",
+        "overhangHash": "22278d63c1490613e5fb1e1ce424955071a532851d8755fc72f32d9b70905aba"
       },
-      "notes": "Golden Axe (1989) canonical Death Adder: bull-horned iron warlord helmet, spiked pauldrons & whipping crimson sash smashing forward with the blazing solid-gold Golden Axe",
-      "fullHash": "7653bf150bbbd34fefe1fab4e2937e3ff4d352f9ba70816fd67004535aac8458",
-      "headshotHash": "811a642508ce2525b42d3570371867eda5f5c137e4a6f46458edb7ea1b05ff46"
+      "notes": "Golden Axe (1989) canonical Death Adder: semi-realistic warlord with fierce visible molten-amber eyes, bull-horned iron helmet, spiked pauldrons & crimson sash gripping the blazing solid-gold Golden Axe with strictly two 5-fingered hands amid magma & chaos lightning",
+      "fullHash": "6eff4b9328af637de557978a7ea956831354906c6e778a900dcd8cea94b32247",
+      "headshotHash": "e9b03dfaa4cbc07e89d482181ae2eaee30730f7467ad1c6f16e747e4aaabeade"
     },
     "haggar": {
       "sourcePath": "public/assets/portraits/photos/haggar.webp",
@@ -5690,68 +5727,111 @@
       "locked": true,
       "backdrop": {
         "mode": "black-matte",
-        "removeInteriorPockets": false,
+        "removeInteriorPockets": true,
         "edgeDecontam": true,
-        "protectRects": [
-          {
-            "x": 0.44,
-            "y": 0.06,
-            "w": 0.12,
-            "h": 0.09
-          },
-          {
-            "x": 0.39,
-            "y": 0.38,
-            "w": 0.05,
-            "h": 0.09
-          }
-        ],
+        "protectRects": [],
         "seedBgPoints": [
           [
-            0.05,
-            0.05
+            0.04,
+            0.04
           ],
           [
-            0.95,
-            0.05
+            0.96,
+            0.04
           ],
           [
-            0.05,
-            0.95
+            0.04,
+            0.96
           ],
           [
-            0.95,
-            0.95
+            0.96,
+            0.96
           ],
           [
-            0.18,
+            0.15,
+            0.36
+          ],
+          [
+            0.14,
+            0.45
+          ],
+          [
+            0.13,
             0.56
           ],
           [
-            0.76,
-            0.52
-          ],
-          [
-            0.55,
-            0.88
-          ],
-          [
-            0.65,
-            0.62
+            0.12,
+            0.7
           ],
           [
             0.25,
-            0.7
+            0.8
+          ],
+          [
+            0.29,
+            0.58
+          ],
+          [
+            0.27,
+            0.61
+          ],
+          [
+            0.31,
+            0.63
+          ],
+          [
+            0.36,
+            0.71
+          ],
+          [
+            0.83,
+            0.24
+          ],
+          [
+            0.85,
+            0.39
+          ],
+          [
+            0.87,
+            0.36
+          ],
+          [
+            0.75,
+            0.42
+          ],
+          [
+            0.8,
+            0.44
+          ],
+          [
+            0.77,
+            0.46
+          ],
+          [
+            0.73,
+            0.56
+          ],
+          [
+            0.78,
+            0.52
+          ],
+          [
+            0.77,
+            0.54
+          ],
+          [
+            0.77,
+            0.83
           ]
         ],
         "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
-        "x": 348,
-        "y": 32,
-        "w": 328,
-        "h": 410
+        "x": 356,
+        "y": 14,
+        "w": 368,
+        "h": 460
       },
       "popout": {
         "enabled": true,
@@ -5762,18 +5842,18 @@
           "featherPx": 18,
           "organicFade": true,
           "edgeFeather": {
-            "leftPx": 8,
-            "rightPx": 8,
+            "leftPx": 10,
+            "rightPx": 10,
             "topPx": 0
           },
           "excludePolys": []
         },
-        "baseHash": "1c9ce1cab4fe2d46a50c5115623d65eb05bdf5d774606ab4c80fa0301c51043f",
-        "overhangHash": "1696c4af24e6aafd3cf48ce999d2eadd707b0a4c03b6aea7d72b1d345779f476"
+        "baseHash": "c68e1f49a103431f1c644675e5cf8126361cfa2dd0ca6295cfeccfa1871f9f77",
+        "overhangHash": "da86d502f3652cddb50263a78a84223993270699deea921814332689d71f2710"
       },
-      "notes": "Final Fight fighter: Poison, studded-cap acrobat snapping a neon-magenta coiled riding whip",
-      "fullHash": "95dd5abfecbbfe03dd67a8e39d8d3659dddd6cf186ca9bf71e77e043c95f2b10",
-      "headshotHash": "4dd1b470ccf2251f4bc709fab014e51e39d36cb8d3620261300a5a30a52947c0"
+      "notes": "Final Fight / USF4 canonical Poison: fitted black studded leather cap, hot-pink hair, black studded choker & armbands, cropped white tank top, denim cutoffs with silver chain belt & dangling hip handcuffs, holding classic short rigid equestrian riding crop with flat leather slapper tip",
+      "fullHash": "318b96adccbbfd9dc0e8acb8814758b48338c5469bc701225a0cf1ca203260fb",
+      "headshotHash": "7ad930b912e11a0a2263d65db3b1f2b7d471c5864df3ff7962a693be347d412d"
     },
     "hugo": {
       "sourcePath": "public/assets/portraits/photos/hugo.webp",
@@ -6707,10 +6787,10 @@
       },
       "fullCrop": null,
       "crop": {
-        "x": 333,
+        "x": 324,
         "y": 16,
-        "w": 384,
-        "h": 480
+        "w": 392,
+        "h": 490
       },
       "popout": {
         "enabled": true,
@@ -6727,12 +6807,12 @@
           },
           "excludePolys": []
         },
-        "baseHash": "94653129e4bf745b03a4c6945e8543dd8c41f5bde7699499c2d158175fd0c2c3",
-        "overhangHash": "878fb421d307be18e743710de9e81ffc490313e1199ff1f64da8098a265cc505"
+        "baseHash": "1493722090d78a00e6dd8988d396ca70eba63f521cfa8d8b4668db602b28fd15",
+        "overhangHash": "8779a1d67cf8764a457bedb6340ddacadcbce657afc6a915af010f2c08c89191"
       },
-      "notes": "Streets of Rage fighter: Mr. X Syndicate boss Tommy gun",
-      "fullHash": "f9a7aaf89fb89180caadd9e545c9d3efe49edb82ec2a57c14249556ec22b676e",
-      "headshotHash": "13ca3bd1b96ada8a5b6ae0987021406774882d23cd0d15fba254369656b77dce"
+      "notes": "Streets of Rage canonical Mr. X: long slicked-back jet-black hair, exaggerated caricatured villainous grin with cigar, pinstripe Syndicate suit & blazing drum-mag Tommy gun",
+      "fullHash": "669d5a3a16070a7bc533651f38f9e2074f9ff5ba811bc0f81a7ff74512a7b0b8",
+      "headshotHash": "af6c6a2c7e80ee9dca71658088c8354c87d819935f7810d8f9c3410985741b31"
     },
     "shiva": {
       "sourcePath": "public/assets/portraits/photos/shiva.webp",
@@ -6870,70 +6950,62 @@
         "protectRects": [],
         "seedBgPoints": [
           [
-            0.03,
-            0.03
+            0.04,
+            0.04
           ],
           [
-            0.97,
-            0.03
+            0.96,
+            0.04
           ],
           [
-            0.03,
-            0.97
+            0.04,
+            0.96
           ],
           [
-            0.97,
-            0.97
-          ],
-          [
-            0.24,
-            0.24
-          ],
-          [
-            0.15,
-            0.36
-          ],
-          [
-            0.22,
-            0.72
+            0.96,
+            0.96
           ],
           [
             0.34,
-            0.62
+            0.17
           ],
           [
-            0.37,
-            0.54
-          ],
-          [
-            0.78,
+            0.7,
             0.14
           ],
           [
-            0.88,
-            0.34
+            0.84,
+            0.24
+          ],
+          [
+            0.86,
+            0.35
           ],
           [
             0.76,
-            0.48
+            0.55
           ],
           [
-            0.64,
-            0.6
+            0.84,
+            0.56
           ],
           [
-            0.83,
-            0.72
+            0.71,
+            0.58
+          ],
+          [
+            0.7,
+            0.74
           ]
         ],
         "unmultGlowRegions": []
       },
       "fullCrop": null,
       "crop": {
-        "x": 318,
-        "y": 0,
-        "w": 394,
-        "h": 492
+        "x": 324,
+        "y": 66,
+        "w": 368,
+        "h": 460
       },
       "popout": {
         "enabled": true,
@@ -6944,18 +7016,18 @@
           "featherPx": 18,
           "organicFade": true,
           "edgeFeather": {
-            "leftPx": 8,
-            "rightPx": 8,
+            "leftPx": 10,
+            "rightPx": 10,
             "topPx": 0
           },
           "excludePolys": []
         },
-        "baseHash": "144cfca9c3f437916f8871f3720171544d9184f82ffff80d05c4eb3998dca709",
-        "overhangHash": "e31e2a23674f061e3d45ef93593e8b2c4605176d659b278c46a3130f5f20714f"
+        "baseHash": "5b9979999688d2eaffb5fce7b0d668db2f8f493f277aad2cc32ce8990a7f3156",
+        "overhangHash": "a993a8ec31951279fa48defc38d7b256278898fde704017f130e7ae21cb8b267"
       },
-      "notes": "Streets of Rage 4 fighter: Nora Cargo Ship whip dominatrix with Galsia tokens",
-      "fullHash": "ae47ba42127dde54196341de7b810837d342be75e176bbdbbc086e31e1e10205",
-      "headshotHash": "9eab987b2e2a1041ff48052fceaed9e003adaf78ab68ed450e4681930cf3b220"
+      "notes": "Streets of Rage 4 canonical Nora: semi-realistic painterly whip commander with bright visible icy-blue eyes, glossy crimson military cap, flowing silvery-blue hair, red leather corset & opera gloves cracking one continuous single-strand braided bullwhip from a clean pommel-capped grip",
+      "fullHash": "f233328902cf581c767fab7d7a2f9a9d8255368b643c717be523dd15079d1d38",
+      "headshotHash": "5aa9d5bd1e7fb43a6451a8a74ddd8019fe4962e57ed9182cf8abbdd68e7b4846"
     },
     "jet": {
       "sourcePath": "public/assets/portraits/photos/jet.webp",

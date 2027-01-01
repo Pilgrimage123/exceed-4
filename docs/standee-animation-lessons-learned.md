@@ -337,13 +337,105 @@ Turning static full-body standee illustrations (`ryu_standee.jpg`, `ken_standee.
 - **What to Avoid Next Time**:
   - Never call bare `npx` or trust `$LASTEXITCODE` alone in Windows PowerShell 5.1 after a `.ps1` shim invocation.
 
+### Pitfall 34: Male-Anchor Pose Cloning, 1-Arm Occluded Silhouettes & Rear-Hand Weapon Drift (Waves 4–5 Audit)
+- **What Happened**:
+  1. Anchoring `sonya` solely to `ryu_standee.webp` caused the generator to clone Ryu's wide male bodybuilder shoulders and biceps onto Sonya Blade—clashing with her sleek Special Forces build in `sonya.webp`.
+  2. In `kenshi`'s first standee, angling Sento across his chest completely occluded his left arm behind his torso (a **1-arm anatomy defect**—the inverse of Pitfall 15's 3-arm defect), leaving `rearHand` pointing at his right wrist/pommel instead of a second hand.
+  3. In `maki`'s first standee, her lead hand held a proper T-handled tonfa while her rear hand gripped a plain straight wooden stick with no perpendicular side handle.
+- **What We Learned to Do**:
+  - Pass a **physique-matched standee reference** (`chunli_standee.webp` alongside `ryu_standee.webp` for athletic female fighters) instead of using Ryu alone as the silhouette anchor.
+  - Prompt and verify **explicit silhouette separation for both arms, both 5-fingered hands, and both weapons** (e.g., Kenshi's rear right hand on Sento's hilt + lead left hand extended forward in an open-palm telekinetic guard; Maki gripping matching T-handled wooden tonfas in both hands).
+  - Inspect every wave on a **dark-checkerboard diagnostic contact sheet** overlaying labeled `uvSockets` circles and the dashed `anchorXRatio` line—missing limbs, wrong rear-hand weapons, and socket drift stand out immediately against the final alpha-WebP.
+- **What to Avoid Next Time**:
+  - Never anchor athletic female fighters exclusively to Ryu's male bodybuilder silhouette, never approve an occluded 1-arm pose, and never inspect only the lead-hand weapon while overlooking the rear hand.
+
+### Pitfall 35: Rear Props Skewing Pelvis `anchorXRatio` & High-Fill `visFrac` Inflating `effH` (Kitana, Poison, Sonya)
+- **What Happened**:
+  1. `kitana`'s open rear steel fan sits on the left inside the `35%..65%` vertical pelvis band, pulling `calibrateStandeeRgba`'s automatic `anchorXRatio` left to `0.3951` (over her rear thigh instead of her pelvis at `~0.495`) and skewing `muzzleRel.dx` (`0.3249`) / `impactRel.dx` (`0.1249`), shifting her off-center on the plinth and causing horizontal hip-shift on Cross-Up flips.
+  2. Assigning `heightScale` from lore centimeters alone without checking `effH = heightScale × (footBottomRatio − headTopRatio)` let tight-margin / high-ponytail / cap frames (`visFrac ≈ 0.97–0.985`) overshoot taller peers: 175 cm `poison` (`hs 1.03` → `effH 1.003`) and `sonya` (`hs 1.01` → `effH 0.994`) rendered taller than 175 cm Ryu (`0.975`), 178 cm Liu Kang (`0.987`), and 179 cm Guy (`1.001`).
+- **What We Learned to Do**:
+  - Check the dashed `anchorXRatio` line on every wave's contact sheet. Whenever an off-center weapon, fan, cape, or shield inside the `35%..65%` band pulls `anchorXRatio` off the true pelvis (typically outside `[0.45, 0.52]`), recenter `anchorXRatio` manually onto the pelvis and apply the **Co-Adjustment Invariant** (`muzzleRel.dx = 0.72 − anchorXRatio`, `impactRel.dx = 0.52 − anchorXRatio`) identically on both top-level `calibration` and `frames.idle.calibration`.
+  - Calibrate `heightScale` using **both** `effH` and `bodyH = heightScale × (head.h − (1 − footBottomRatio))` against neighboring roster anchors (`chunli` 169 cm, `ryu`/`cviper`/`laura` 175 cm, `guy` 179 cm, `cody`/`johnnycage` 185 cm, `haggar` 202 cm).
+- **What to Avoid Next Time**:
+  - Never accept an auto-calibrated `anchorXRatio` below `0.44` or above `0.55` without visually checking if a prop in the pelvis band skewed it, and never set `heightScale` without verifying `effH` and `bodyH` monotonicity against same-height peers.
+
+### Pitfall 36: Chroma-Green vs. White Backdrop Discipline, `<16 px` Enclosed Green Pockets & `src/assets/` Cleanup
+- **What Happened**:
+  1. `generate_image` writes into `src/assets/images/`; deleting only the `.jpg` files while leaving the empty `src/assets/` directory fails `tests/portraits.test.ts` (`Duplicate src/assets/ directory must not exist`).
+  2. In `baraka`'s tattered hem, tiny `<16 px` enclosed chroma-green pockets fell below `matteStandeeRgba`'s `holeMinSize >= 16` threshold, leaving faint green dots until cleared by a targeted canvas despill pass.
+  3. Green/olive-clad fighters (`johnnycage`, `sonya`, `haggar`) must be authored on `#FFFFFF` so green keying never erodes their attire, whereas white/silver-clad fighters (`raiden`, `liukang`, `baraka`, `kenshi`, `kitana`, `cody`, `guy`, `maki`, `poison`) require `#00D856` chroma-green to protect white clothing, wraps, hair bows, and steel blades.
+- **What We Learned to Do**:
+  - Run `rm -rf src/assets` immediately after copying generated `.jpg` files into `public/assets/standees/`.
+  - Run a Playwright pixel-level scan on every wave verifying `greenSpill === 0` (on all `#00D856` assets), `whiteFringe === 0`, `axDrift/htDrift/fbDrift === 0`, `footOffsetPct` parity, and opaque pixels (`alpha >= 128`) at every `uvSocket`, alongside live Standee Lab checks via `StandeeLab.setFighter('p1' | 'p2', charKey)`.
+- **What to Avoid Next Time**:
+  - Never author olive/green-clad fighters on `#00D856`, never leave an empty `src/assets/` folder behind after image generation, and never close a wave without a pixel-level `greenSpill` + socket-alpha + contact-sheet audit.
+
+### Pitfall 37: Daily `gemini-3.1-flash-image` Quota Pacing & Canonical Teal Eyes/Scrubs on `#00D856` (Wave 11)
+- **What Happened**:
+  1. Launching Wave 11 (`6` parallel `generate_image` requests) after two full waves earlier in the same day exhausted the 25/day `gemini-3.1-flash-image` quota after 4 images (`chipp`, `millia`, `faust`, `axl`), returning `resource_exhausted` on `baiken` and `anji`.
+  2. Pixel-level `greenSpill` scanning flagged two legit `<16 px` categories next to real enclosed `#00D856` pockets (`millia` hair/cuff gap, `axl` boot-lace loop, `chipp` sash slit): `faust`'s dark muted-teal surgical scrubs (`mildGreen`) and `axl`'s portrait-faithful bright teal irises (`g - max(r,b) = 25`). Blindly erasing every pixel matched by a loose green heuristic would have punched holes through `axl`'s eyes and `faust`'s shirt.
+- **What We Learned to Do**:
+  - Inspect coordinates and contact-sheet zooms before clearing any `greenSpill` / `mildGreen` hit: hard-clear only confirmed exterior/enclosed background pockets (`millia` `(177..181, 282..287)`, `axl` boot laces `(450..454, 540..547)`, `chipp` sash slit `(386..389, 320..323)`), keep muted-teal costumes (`faust`) completely untouched, and softly rebalance vivid teal eyes (`axl`) toward cyan (`g <= max(r,b) + 8`) rather than erasing them.
+  - When a partial wave stops cleanly due to daily quota (`4 / 6`), ship the clean assets + update `docs/standee-audit-report.md` with the exact remaining wave split so the next session resumes without losing state or re-generating completed fighters.
+- **What to Avoid Next Time**:
+  - Never retry hard daily `resource_exhausted` quota errors in a loop, and never run blind global color-deletion scripts over eye irises or teal garments without coordinate verification.
+
+### Pitfall 38: `base.hitstopTriggerU: 0.17` Freezing Melee Attacks Still Inside `coil_low` / `recoil_guard`
+- **What Happened**:
+  1. `applyStatKeywordModifiers` (`game/standees.js`) defaulted `choreo.hitstopTriggerU = 0.17` whenever `cardStats` did not supply a slower speed band, and `startChoreography` (`game/standee-stage.js`) evaluated `choreo.hitstopTriggerU != null ? choreo.hitstopTriggerU : defaultTriggerU`.
+  2. Moves whose `frameSequence` entered `strike_extend` or `spell_channel` later (`gilius_iron_beard_overhead` at `0.18`, `dive` at `0.18`, `ax_barbarian_parry` at `0.20`, `gilius_storm_brace` at `0.24`) inherited `0.17`, causing hitstop to freeze the attacker mid-windup on `coil_low` or `recoil_guard` instead of on peak extension.
+- **What We Learned to Do**:
+  - In `startChoreography` (`game/standee-stage.js`), derive `defaultTriggerU` directly from `choreo.frameSequence`: find the first `strike_extend` or `spell_channel` step and compute `defaultTriggerU = Math.max(0.17, strikeStep.at + 0.02)`, then clamp `resolvedTriggerU = Math.max(choreo.hitstopTriggerU != null ? choreo.hitstopTriggerU : 0.17, defaultTriggerU)`.
+- **What to Avoid Next Time**:
+  - Never let a fallback `0.17` on `choreo.hitstopTriggerU` override a later `strike_extend` / `spell_channel` keyframe timestamp; hitstop deferral must always honor the actual strike frame entry plus a `+0.02` safety margin.
+
+### Pitfall 39: `ga_weapon_slash` Firing During Windup, Portrait-Width Clamp & Mirror-Angle Sweep Direction
+- **What Happened**:
+  1. `ga_weapon_slash` originally started at `t = 0` while `activeFk` was still `'coil_low'` (with `weaponTip` tucked behind the fighter's head), capped ellipse radius `rx` against portrait `v.width * 0.44` (~50 px), and eased `wipe` linearly from `0`, making `ax_broadsword_slash` and `gilius_iron_beard_overhead` draw backward, undersized, or stalled arcs.
+  2. When facing left (`dir < 0`), slow early `wipe` during stalled windup rendered only the leading upper segment (`fullA1` downward), leaving a small disconnected arc floating above the defender's head.
+- **What We Learned to Do**:
+  - Gate `ga_weapon_slash` with `stillWindingUp` while `activeFk` is `'coil_low'` or `'recoil_guard'` (up to `v.elapsed < v.duration * 0.78`), latching `v._slashStartElapsed` only once the fighter enters the strike frame.
+  - Size `reachRadius` from rendered fighter height and `reachPx` (`Math.max(isLunge ? 88 : 96, Math.min(188, Math.max(v.height * 0.62, (v.reachPx || 140) * 0.66)))`), use tightened `ry = v.height * 0.44` and `cy = baseGY - v.height * 0.44` for `isOverhead`, accelerate `wipe = Math.min(1, 0.45 + st * 5.2)`, align `cx = tipPt.x - dir * rx * 0.66`, and render a tapered filled crescent smear polygon plus blazing rim stroke, white-gold glint, echo arc, and directional edge sparks.
+- **What to Avoid Next Time**:
+  - Never start weapon crescent smears on frame `0` when the strike uses a windup `coil_low` keyframe, and never clamp melee slash radii to portrait `v.width`.
+
+### Pitfall 40: `renderCanvas2DFallback` Portrait Squish, Off-Target `ground_crater` & Arena-Top Sky Overflow Over HUD
+- **What Happened**:
+  1. `renderCanvas2DFallback` (`game/standee-stage.js`) drew cached strike frames using portrait dimensions instead of calling `resolveActiveFrameSize(f, frameKey, _sizeOut)`, squishing landscape `1024×572` `strike_extend` poses into portrait boxes on fallback paths.
+  2. `ground_crater` spawned at attacker origin `v.x` rather than defender impact `v.targetX` on lunging body-check moves (`ax_flying_tackle`, `gilius_dwarven_headbutt`, `gilius_dwarven_tackle`).
+  3. `ga_volcano_eruption`, `ga_earthshaker`, and `ga_thunderheads_wrath` allowed `arenaTop` / `skyY` and tall plumes/halos to extend above `boardBounds.top` onto the Fighter HUD bar, while caster lightning centered at `v.x` covered Gilius's face and `ga_earthshaker`'s leftmost basalt spire overlapped Ax Battler.
+- **What We Learned to Do**:
+  - Always resolve frame dimensions via `resolveActiveFrameSize(f, frameKey, _sizeOut)` in `renderCanvas2DFallback`, set `atTarget: true` on lunging impact `ground_crater` VFX, clamp `arenaTop` / `skyY` cleanly inside the stage (`boardBounds.top + 8..14`), start `ga_earthshaker` spires at `v.x + v.facingSign * 64` ahead of Ax Battler, and target Gilius's caster bolt onto his raised weapon (`v.x - v.facingSign * 10`, `v.groundY - v.height * 0.72`).
+- **What to Avoid Next Time**:
+  - Never draw sky halos, mushroom crowns, or spire tips past `boardBounds.top` where they collide with UI HUD bars, and never place caster lightning or ground eruptions directly over the attacker's face.
+
+### Pitfall 41: Applying `wholeSpinRad: 2π` to 16:9 Landscape `strike_extend` Breakouts & Mount Removal Discipline
+- **What Happened**:
+  1. Assigning `wholeSpinRad: Math.PI * 2` to Ax Battler's horizontal leaping `1024×572` `strike_extend` frame (`ax_chicken_leg_bizarrian`) flipped him upside-down nose-first into the arena floor mid-animation in live Chromium screenshots.
+  2. Removing all mount summons (`axbattler_chicken_leg` deleted from `STAGE_SUMMONS`, `preloadForMatch`, `standee-stage.js`, and disk `public/assets/standees/summons/axbattler_chicken_leg.webp`; `gilius` mount-free) risked breaking `tests/golden-axe.test.ts` or Exceed deck lookups if the underlying card ID in `game/cards.js` were renamed.
+- **What We Learned to Do**:
+  - Replace full-body `2π` spins on wide landscape `strike_extend` frames with an upright airborne vault (`hopHeight: 54`, `wholeSpinRad: 0`), `coil_low → strike_extend → recoil_guard → idle` sequence, golden overhead `ga_weapon_slash`, afterimages, and `BARBARIAN BLITZ!!` headline (`game/playback.js`).
+  - Keep canonical card IDs (`ax_chicken_leg_bizarrian`) intact in engine card definitions while clearing `stageSummon: null` and removing summon assets/preload entries, enforcing `stageSummon ?? null === null` across all 15 cards of both fighters in `tests/standees.test.ts`.
+- **What to Avoid Next Time**:
+  - Never apply `wholeSpinRad: 2π` to horizontal leaping landscape `strike_extend` frames (always inspect mid-animation Chromium frames), and never break card keys when detaching mount visuals.
+
+### Pitfall 42: Socket/Zone Coverage (`resolveStrikeSocketName` / `inferImpactZone`) & Live Browser Verification Mechanics
+- **What Happened**:
+  1. `resolveStrikeSocketName` (`game/standees.js`) routed Golden Axe fighters to `'weaponTip'` for all non-`grasp` moves, mis-anchoring unarmed headbutts and tackles (`gilius_dwarven_headbutt` needs `'head'`; `gilius_dwarven_tackle` and `ax_flying_tackle` need `'chest'`). Likewise `inferImpactZone` needed explicit entries for `ax_earth_tremor` (`'low'`), `gilius_iron_beard_overhead` / `ax_chicken_leg_bizarrian` (`'overhead'`), and Golden Axe Ultras (`'projectile'`).
+  2. During live `playwright-cli` inspection, querying `G.p1` failed because `G` is a `GameController` exposing board state via `G.engine.P('p1')` / `G.engine.P('p2')`; furthermore, code edits to `game/` are not reflected in the built `exceed_poc.html` artifact until `compile_applet` regenerates the bundle.
+- **What We Learned to Do**:
+  - Add unit tests in `tests/standees.test.ts` verifying `resolveStrikeSocketName`, `inferImpactZone`, `stageSummon: null`, `atTarget`, and choreography outputs for every Special and Ultra of Ax Battler and Gilius.
+  - Initialize live Chromium harness matches via `pendingChar` / `pendingAiChar` + `startGame(...)`, pause and step deterministically with `StandeeStage.setLabTimeControl({ paused: true })`, `StandeeStage.stepLabFrame(1/60)`, and `StandeeStage.triggerChoreography(...)` to screenshot exact mid-strike frames (v1 → fix → v2 → fix → v3), always rebuild via `compile_applet` before final checks, and clean `.playwright-cli/` artifacts afterward.
+- **What to Avoid Next Time**:
+  - Never assume melee sockets default cleanly to `'weaponTip'` for body-check specials, never evaluate live-browser harnesses against stale bundles without rebuilding, and never skip mid-motion screenshot inspection across `playwright-cli` iterations.
+
 ---
 
 ## 3. Quick Reference Checklist for Future Standee Additions
 
 | Do This Next Time | Avoid This Next Time |
 | :--- | :--- |
-| **Enforce the Universal Zero Baked-In VFX Rule (`vfxPolicy: 'procedural_exceed_only'`)** on every standee and animation frame: 100% pure character anatomy & clothing on `#FFFFFF`. | Baking fire, ki, lightning, glowing fists, or motion-blur ribbons into standee JPEGs/PNGs. |
+| **Enforce the Universal Zero Baked-In VFX Rule (`vfxPolicy: 'procedural_exceed_only'`)** on every standee and animation frame: 100% pure character anatomy & clothing on `#FFFFFF` (or `#00D856` chroma-green for white/silver-clad fighters). | Baking fire, ki, lightning, glowing fists, or motion-blur ribbons into standee JPEGs/PNGs. |
 | **Gate elemental Normal-attack VFX and ambient rim glow to Exceeded state (`exceeded: true`)**, keeping Normal-state basic attacks grounded (`physical_sweep_dust`, `physical_cross_snap`). | Turning every un-Exceeded basic punch or sweep into a neon particle explosion that leaves nowhere to escalate when Exceed triggers. |
 | **Author multi-frame Paradigm 2 keyframes (`sweep_windup`, `sweep_active`, `cross_strike`, `cross_retreat`) with per-frame `uvSockets`** when limb topology changes radically from `idle`. | Relying solely on 4-Knot Spine shear to fake a horizontal floor sweep or tucked backflip from a standing idle pose. |
 | **Use `spinPlane: 'horizontal_flare'` (Y-axis cosine turn)** for grounded spinning kicks/sweeps, and reserve `spinPlane: 'xy'` for high airborne somersaults (`hopHeight >= 30 px`). | Rotating a grounded standee in the 2D XY plane where head and boots clip below the arena floor. |
@@ -368,4 +460,9 @@ Turning static full-body standee illustrations (`ryu_standee.jpg`, `ken_standee.
 | **Copy `image-generator` `.jpg` outputs from the artifact dir, run `prematte-standees.mjs --files "..." --out-json ...`**, and visually inspect final `.webp`s to measure `uvSockets` (especially `head` below raised hands). | Asking `image-generator` to save repo `.png`s directly, running global `prematte-standees.mjs`, or assuming `headTopRatio` matches `uvSockets.head`. |
 | **Preload shared **Stage Summons** (`tyris_magic_potion`) for every consuming fighter key** and draw shared cast-startup VFX before any painted-summon early-return `continue`. | Preloading shared summons only under their original fighter or placing `if (hasPaintedSummon) continue` ahead of startup overlays. |
 | **Use `.\node_modules\.bin\tsx.cmd` (or `npx.cmd`) in Windows PowerShell 5.1** and verify `$?` alongside `$LASTEXITCODE`. | Calling bare `npx` (`npx.ps1`), where a `PSSecurityException` leaves a stale `$LASTEXITCODE = 0` from the previous native command. |
-
+| **Match reference physique (`chunli_standee.webp` + `ryu_standee.webp` for athletic female fighters)** and verify 2 clearly separated arms, 2 hands, and accurate rear-hand weapons on a dark-checker socket contact sheet. | Cloning Ryu's male bodybuilder frame onto female fighters, shipping occluded 1-arm poses, or missing rear-hand weapon geometry (e.g., straight stick vs. T-handled tonfa). |
+| **Check `anchorXRatio` visually against the pelvis** (recentering + co-adjusting `muzzleRel`/`impactRel` when rear props skew it), calibrate `heightScale` via both `effH` and `bodyH`, delete `src/assets/` immediately, and run a pixel `greenSpill`/`whiteFringe`/socket-alpha scan. | Accepting prop-skewed `anchorXRatio < 0.44`, letting high-`visFrac` frames overshoot taller peers, putting green-clad fighters on `#00D856`, or leaving empty `src/assets/` directories behind. |
+| **Inspect every batch contact sheet for extra-limb artifacts before registration**: immediately delete & defer torso-overlapping 3-arm generations (`taokaka`) and always zoom-check any open-space surgical cleanup (`nu13`) so rectangular erasures never clip lower limbs. | Registering a 3-arm fighter into `FIGHTER_STANDEES` or applying unverified pixel-mask erasures without before/after zoom QA. |
+| **Clamp `resolvedTriggerU >= Math.max(0.17, strikeStep.at + 0.02)`** in `startChoreography` and hold `ga_weapon_slash` (`stillWindingUp`) until leaving `coil_low` / `recoil_guard`, sizing slash ellipses from rendered `v.height` / `reachPx`. | Letting default `0.17` `hitstopTriggerU` freeze late `strike_extend` windups, firing weapon smears during windup, or clamping slash arcs to portrait `v.width`. |
+| **Resolve canvas sizes via `resolveActiveFrameSize` in `renderCanvas2DFallback`**, spawn lunge craters with `atTarget: true`, keep `arenaTop`/`skyY` inside `boardBounds.top + 8..14`, and never apply `wholeSpinRad: 2π` to landscape `strike_extend` leaps. | Squishing `1024×572` strike frames in fallback draws, bleeding Ult halos over the Fighter HUD, covering caster faces with lightning/spires, or flipping horizontal leap frames upside-down mid-air. |
+| **Map unarmed headbutt/tackle sockets (`'head'`, `'chest'`) in `resolveStrikeSocketName` & zone cases in `inferImpactZone`**, keep card IDs intact when setting `stageSummon: null`, and capture mid-strike Chromium frames via `StandeeStage.setLabTimeControl` + `stepLabFrame`. | Routing tackles to `'weaponTip'`, dropping card IDs when removing mounts, or closing animation work without pausing and visually inspecting mid-motion browser screenshots. |

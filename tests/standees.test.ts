@@ -716,7 +716,7 @@ test('Universal procedural_exceed_only VFX policy and Multi-Frame Paradigm 2 Ryu
   ]);
 
   // Multi-frame registry for Ryu and Ken
-  assert.deepEqual(Array.from(res.ryuFrames), ['idle', 'sweep_windup', 'sweep_active', 'cross_windup', 'cross_strike', 'cross_retreat', 'hadoken_windup', 'hadoken_cast', 'metsu_charge']);
+  assert.deepEqual(Array.from(res.ryuFrames), ['idle', 'sweep_windup', 'sweep_active', 'cross_windup', 'cross_strike', 'cross_retreat', 'hadoken_windup', 'hadoken_cast', 'metsu_charge', 'shoryuken_rise', 'side_kick']);
   assert.deepEqual(Array.from(res.kenFrames), ['idle', 'sweep_windup', 'sweep_active', 'sweep_flare', 'cross_windup', 'cross_strike', 'cross_retreat', 'hadoken_windup', 'hadoken_cast']);
   assert.equal(res.ryuSweepActiveSpec.src, '/assets/standees/ryu_sweep.webp');
   assert.ok(res.ryuSweepActiveSpec.uvSockets.leadFoot.normX > 0.80, 'Ryu sweep_active leadFoot UV tracks extended sweeping foot');
@@ -1813,7 +1813,8 @@ test('Live-browser audit regressions: drainPendingFx gating, game-over cleanup, 
   assert.ok(stageSrc.includes('superfreezeSeq = null;\n      impactFrameTimer = 0;\n      activeSummons.length = 0;'), 'syncDomMetrics clears stage overlays when not playing / game_over');
   assert.ok(stageSrc.includes('if (att && att.pendingHitMove)'), 'fireContactOnce releases att.pendingHitMove');
   assert.ok(stageSrc.includes('if (pm.targetSpace != null) f.space = pm.targetSpace;'), 'launching pendingHitMove updates f.space');
-  assert.ok(stageSrc.includes('tipPt.x - v.facingSign * rx * 0.82'), 'ga_weapon_slash aligns leading edge to weaponTip instead of overshooting');
+  assert.ok(stageSrc.includes('tipPt.x - dir * rx * 0.66') && stageSrc.includes('!stillWindingUp'), 'ga_weapon_slash waits past windup and aligns leading edge to weaponTip without portrait-width clamp');
+  assert.ok(stageSrc.includes('defaultTriggerU = Math.max(0.17, strikeStep.at + 0.02)'), 'startChoreography defers hitstop past windup frames in frameSequence');
   assert.ok(stageSrc.includes("if (!p.castEmitted && p.castPayload && typeof EventBus !== 'undefined') {\n        p.castEmitted = true;\n        EventBus.emit('OnStrikeCast', p.castPayload);\n      }\n      if (!p.released)"), 'OnStrikeCast emits even when releaseAtSec <= 0');
 
   const res = vm.runInContext(`(() => {
@@ -1996,6 +1997,8 @@ test('Standee QA Gate: all registered FIGHTER_STANDEES have valid VP8X alpha Web
     assert.equal(buf.toString('ascii', 8, 12), 'WEBP', `${id}: missing WEBP signature`);
     assert.equal(buf.toString('ascii', 12, 16), 'VP8X', `${id}: must be VP8X alpha WebP`);
     assert.ok((buf[20] & 0x10) !== 0, `${id}: VP8X alpha flag must be set`);
+    const vp8xWidth = 1 + (buf[24] | (buf[25] << 8) | (buf[26] << 16));
+    const vp8xHeight = 1 + (buf[27] | (buf[28] << 8) | (buf[29] << 16));
 
     assert.ok(
       typeof spec.heightScale === 'number' && spec.heightScale >= 0.78 && spec.heightScale <= 1.40,
@@ -2004,9 +2007,28 @@ test('Standee QA Gate: all registered FIGHTER_STANDEES have valid VP8X alpha Web
 
     const cal = spec.calibration;
     assert.ok(cal && typeof cal === 'object', `${id}: missing calibration`);
+    assert.equal(cal.width, vp8xWidth, `${id}: calibration.width (${cal.width}) must match VP8X width (${vp8xWidth})`);
+    assert.equal(cal.height, vp8xHeight, `${id}: calibration.height (${cal.height}) must match VP8X height (${vp8xHeight})`);
     assert.ok(cal.anchorXRatio >= 0.25 && cal.anchorXRatio <= 0.75, `${id}: anchorXRatio ${cal.anchorXRatio} out of [0.25, 0.75]`);
     assert.ok(cal.footBottomRatio >= 0.80 && cal.footBottomRatio <= 1.0, `${id}: footBottomRatio ${cal.footBottomRatio} out of [0.80, 1.0]`);
     assert.ok(cal.headTopRatio >= 0.0 && cal.headTopRatio <= 0.25, `${id}: headTopRatio ${cal.headTopRatio} out of [0.0, 0.25]`);
+    if (cal.muzzleRel && typeof cal.muzzleRel.dx === 'number') {
+      assert.ok(
+        Math.abs((cal.anchorXRatio + cal.muzzleRel.dx) - 0.72) <= 0.002,
+        `${id}: anchorXRatio + muzzleRel.dx must equal 0.72 (got ${(cal.anchorXRatio + cal.muzzleRel.dx).toFixed(4)})`
+      );
+    }
+    if (cal.impactRel && typeof cal.impactRel.dx === 'number') {
+      assert.ok(
+        Math.abs((cal.anchorXRatio + cal.impactRel.dx) - 0.52) <= 0.002,
+        `${id}: anchorXRatio + impactRel.dx must equal 0.52 (got ${(cal.anchorXRatio + cal.impactRel.dx).toFixed(4)})`
+      );
+    }
+    const expectedFootPct = (1 - cal.footBottomRatio) * 100;
+    assert.ok(
+      typeof spec.footOffsetPct === 'number' && Math.abs(spec.footOffsetPct - expectedFootPct) <= 0.3,
+      `${id}: footOffsetPct (${spec.footOffsetPct}) drifted from calibration footBottomRatio (${expectedFootPct.toFixed(2)}%)`
+    );
 
     const vp = spec.visualProfile;
     assert.ok(vp && typeof vp === 'object', `${id}: missing visualProfile`);
@@ -2014,18 +2036,69 @@ test('Standee QA Gate: all registered FIGHTER_STANDEES have valid VP8X alpha Web
       assert.ok(typeof vp[k] === 'string' && hexRe.test(vp[k]), `${id}: visualProfile.${k} must be #rrggbb hex (got ${vp[k]})`);
     }
 
-    const sockets = spec.frames && spec.frames.idle && spec.frames.idle.uvSockets;
-    if (sockets) {
-      for (const [sk, sv] of Object.entries(sockets) as Array<[string, any]>) {
+    const frames = spec.frames && typeof spec.frames === 'object' ? Object.entries(spec.frames) : [];
+    for (const [fk, fSpec] of frames as Array<[string, any]>) {
+      assert.ok(fSpec && typeof fSpec.src === 'string' && fSpec.src.startsWith('/assets/standees/'), `${id}.${fk}: invalid src`);
+      const fPath = path.join(ROOT, 'public', fSpec.src.slice(1));
+      assert.ok(fs.existsSync(fPath), `${id}.${fk}: missing frame WebP ${fPath}`);
+      const fBuf = fs.readFileSync(fPath);
+      assert.ok(fBuf.length >= 30, `${id}.${fk}: WebP too small`);
+      assert.equal(fBuf.toString('ascii', 0, 4), 'RIFF', `${id}.${fk}: missing RIFF header`);
+      assert.equal(fBuf.toString('ascii', 8, 12), 'WEBP', `${id}.${fk}: missing WEBP signature`);
+      assert.equal(fBuf.toString('ascii', 12, 16), 'VP8X', `${id}.${fk}: must be VP8X alpha WebP`);
+      assert.ok((fBuf[20] & 0x10) !== 0, `${id}.${fk}: VP8X alpha flag must be set`);
+      const fw = 1 + (fBuf[24] | (fBuf[25] << 8) | (fBuf[26] << 16));
+      const fh = 1 + (fBuf[27] | (fBuf[28] << 8) | (fBuf[29] << 16));
+
+      const fCal = fSpec.calibration;
+      assert.ok(fCal && typeof fCal === 'object', `${id}.${fk}: missing calibration`);
+      assert.equal(fCal.width, fw, `${id}.${fk}: calibration.width (${fCal.width}) must match VP8X width (${fw})`);
+      assert.equal(fCal.height, fh, `${id}.${fk}: calibration.height (${fCal.height}) must match VP8X height (${fh})`);
+      assert.ok(fCal.anchorXRatio >= 0.25 && fCal.anchorXRatio <= 0.75, `${id}.${fk}: anchorXRatio ${fCal.anchorXRatio} out of [0.25, 0.75]`);
+      assert.ok(fCal.footBottomRatio >= 0.75 && fCal.footBottomRatio <= 1.0, `${id}.${fk}: footBottomRatio ${fCal.footBottomRatio} out of [0.75, 1.0]`);
+      assert.ok(fCal.headTopRatio >= 0.0 && fCal.headTopRatio <= 0.25, `${id}.${fk}: headTopRatio ${fCal.headTopRatio} out of [0.0, 0.25]`);
+      if (fCal.muzzleRel && typeof fCal.muzzleRel.dx === 'number') {
         assert.ok(
-          sv && typeof sv.normX === 'number' && sv.normX >= 0 && sv.normX <= 1 && typeof sv.h === 'number' && sv.h >= 0 && sv.h <= 1,
-          `${id}: uvSocket ${sk} out of [0,1] bounds (${JSON.stringify(sv)})`
+          Math.abs((fCal.anchorXRatio + fCal.muzzleRel.dx) - 0.72) <= 0.002,
+          `${id}.${fk}: anchorXRatio + muzzleRel.dx must equal 0.72`
         );
+      }
+      if (fCal.impactRel && typeof fCal.impactRel.dx === 'number') {
+        assert.ok(
+          Math.abs((fCal.anchorXRatio + fCal.impactRel.dx) - 0.52) <= 0.002,
+          `${id}.${fk}: anchorXRatio + impactRel.dx must equal 0.52`
+        );
+      }
+
+      const sockets = fSpec.uvSockets;
+      if (sockets) {
+        for (const [sk, sv] of Object.entries(sockets) as Array<[string, any]>) {
+          assert.ok(
+            sv && typeof sv.normX === 'number' && sv.normX >= 0 && sv.normX <= 1 && typeof sv.h === 'number' && sv.h >= 0 && sv.h <= 1,
+            `${id}.${fk}: uvSocket ${sk} out of [0,1] bounds (${JSON.stringify(sv)})`
+          );
+        }
       }
     }
   }
 
-  const wave0 = ['chunli', 'sagat', 'potemkin', 'may', 'hakumen', 'goro', 'guile', 'akuma', 'vega'];
+  const wave0 = [
+    'chunli', 'sagat', 'potemkin', 'may', 'hakumen', 'goro', 'guile', 'akuma', 'vega',
+    'mbison', 'dan', 'blanka', 'dhalsim', 'ehonda', 'balrog',
+    'juri', 'ibuki', 'rashid', 'fang', 'kimberly', 'rose',
+    'laura', 'birdie', 'gouken', 'urien', 'scorpion', 'subzero',
+    'raiden', 'johnnycage', 'sonya', 'liukang', 'baraka', 'kenshi',
+    'kitana', 'haggar', 'cody', 'guy', 'maki', 'poison',
+    'hugo', 'abigail', 'sodom', 'belger', 'rolento', 'axel',
+    'blaze', 'adam', 'maxthunder', 'skate', 'roo', 'ash',
+    'mrx', 'shiva', 'nora', 'jet', 'ragna', 'jin',
+    'noel', 'tager', 'nu13', 'bang', 'platinum',
+    'taokaka', 'makoto', 'mai', 'rachel', 'sol', 'ky',
+    'chipp', 'millia', 'faust', 'axl',
+    'baiken', 'anji', 'giovanna', 'ramlethal', 'jacko', 'ino',
+    'leo', 'nagoriyuki', 'slayer', 'testament', 'happychaos',
+    'goldlewis', 'zato1',
+  ];
   const byId = new Map(entries.map((e) => [e.id, e.spec]));
   for (const id of wave0) {
     const spec = byId.get(id);
@@ -2033,7 +2106,722 @@ test('Standee QA Gate: all registered FIGHTER_STANDEES have valid VP8X alpha Web
     const sockets = spec.frames && spec.frames.idle && spec.frames.idle.uvSockets;
     assert.ok(sockets, `Standee rollout fighter ${id} must have frames.idle.uvSockets populated`);
     for (const reqKey of ['leadHand', 'rearHand', 'leadFoot', 'rearFoot', 'chest', 'head']) {
-      assert.ok(sockets[reqKey], `Wave 0 fighter ${id} missing uvSocket ${reqKey}`);
+      assert.ok(sockets[reqKey], `Standee rollout fighter ${id} missing uvSocket ${reqKey}`);
     }
   }
+
+  // Weapon socket & canonical effective-height ordering checks (ADR-0026)
+  assert.ok(byId.get('birdie')?.frames?.idle?.uvSockets?.weaponTip, 'birdie must declare steel-chain weaponTip socket');
+  const effH = (id: string) => {
+    const s = byId.get(id);
+    assert.ok(s && s.calibration, `Missing spec/calibration for ${id}`);
+    return s.heightScale * (s.calibration.footBottomRatio - s.calibration.headTopRatio);
+  };
+  assert.ok(effH('sagat') > effH('birdie'), `Sagat (226 cm, ${effH('sagat').toFixed(3)}) must tower over Birdie (216 cm, ${effH('birdie').toFixed(3)})`);
+  assert.ok(effH('potemkin') > effH('abigail'), `Potemkin (258 cm, ${effH('potemkin').toFixed(3)}) must exceed Abigail (244 cm, ${effH('abigail').toFixed(3)})`);
+  assert.ok(effH('potemkin') > effH('deathadder'), `Potemkin (258 cm, ${effH('potemkin').toFixed(3)}) must exceed Death Adder (${effH('deathadder').toFixed(3)})`);
+  assert.ok(effH('ryu') > effH('roo'), `Ryu (175 cm, ${effH('ryu').toFixed(3)}) must exceed Roo (${effH('roo').toFixed(3)})`);
+  assert.ok(effH('chunli') > effH('nu13'), `Chun-Li (169 cm, ${effH('chunli').toFixed(3)}) must exceed Nu-13 (155 cm, ${effH('nu13').toFixed(3)})`);
+  assert.ok(effH('fang') > effH('maxthunder'), `F.A.N.G (212 cm, ${effH('fang').toFixed(3)}) must exceed Max Thunder (200 cm, ${effH('maxthunder').toFixed(3)})`);
 });
+
+test('Ax Battler complete loreful multi-frame animation, weaponRig, mount-free barbarian blitz, and all 15 cards', () => {
+  const ctx = loadGameSandbox();
+  const res = vm.runInContext(`(() => {
+    const spec = getStandeeSpec('axbattler');
+    const chickenSummon = getStageSummonSpec('axbattler_chicken_leg');
+    const frameKeys = Object.keys((spec && spec.frames) || {});
+
+    const cards = [
+      'ax_broadsword_slash',
+      'ax_flying_tackle',
+      'ax_earth_tremor',
+      'ax_barbarian_parry',
+      'ax_chicken_leg_bizarrian',
+      'ax_volcano_eruption',
+      'ax_earthshaker',
+      'sweep',
+      'cross',
+      'grasp',
+      'assault',
+      'dive',
+      'spike',
+      'focus',
+      'block',
+    ];
+    const hits = Object.fromEntries(cards.map(k => [
+      k,
+      resolveStandeeChoreography('axbattler', k, 'hit_attack', { damageDealt: 5, rangeSpaces: 2, exceeded: false }),
+    ]));
+    const tremorBase = resolveStandeeChoreography('axbattler', 'ax_earth_tremor', 'hit_attack', { damageDealt: 5, exceeded: false });
+    const tremorExceed = resolveStandeeChoreography('axbattler', 'ax_earth_tremor', 'hit_attack', { damageDealt: 6, exceeded: true });
+
+    const revealVolcano = resolveStandeeChoreography('axbattler', 'ax_volcano_eruption', 'reveal', {});
+    const revealParry = resolveStandeeChoreography('axbattler', 'ax_barbarian_parry', 'reveal', {});
+    const revealSlash = resolveStandeeChoreography('axbattler', 'ax_broadsword_slash', 'reveal', {});
+    const beforeBizarrian = resolveStandeeChoreography('axbattler', 'ax_chicken_leg_bizarrian', 'before', {});
+    const beforeDive = resolveStandeeChoreography('axbattler', 'dive', 'before', {});
+    const beforeAssault = resolveStandeeChoreography('axbattler', 'assault', 'before', {});
+    const whiffVolcano = resolveStandeeChoreography('axbattler', 'ax_volcano_eruption', 'range', { hitLanded: false });
+    const whiffSlash = resolveStandeeChoreography('axbattler', 'ax_broadsword_slash', 'range', { hitLanded: false });
+    const crossAfter = resolveStandeeChoreography('axbattler', 'cross', 'after', {});
+    const defendBlock = resolveStandeeChoreography('axbattler', 'block', 'hit_defend', { damageDealt: 0 });
+    const defendStun = resolveStandeeChoreography('axbattler', 'sweep', 'hit_defend', { damageDealt: 6, stunned: true });
+    const stunned = resolveStandeeChoreography('axbattler', null, 'stunned', {});
+    const boost = resolveStandeeChoreography('axbattler', 'ax_broadsword_slash', 'boost', {});
+    const exceed = resolveStandeeChoreography('axbattler', null, 'exceed', { exceeded: true });
+
+    const sockets = {
+      giliusHeadbutt: resolveStrikeSocketName('gilius', 'gilius_dwarven_headbutt'),
+      giliusTackle: resolveStrikeSocketName('gilius', 'gilius_dwarven_tackle'),
+      axTackle: resolveStrikeSocketName('axbattler', 'ax_flying_tackle'),
+    };
+    const zones = {
+      axTremor: inferImpactZone('ax_earth_tremor'),
+      axBlitz: inferImpactZone('ax_chicken_leg_bizarrian'),
+      axVolcano: inferImpactZone('ax_volcano_eruption'),
+      axEarthshaker: inferImpactZone('ax_earthshaker'),
+      giliusOverhead: inferImpactZone('gilius_iron_beard_overhead'),
+      giliusWrath: inferImpactZone('gilius_thunderheads_wrath'),
+    };
+
+    const headlines = {
+      volcano: HitParticleEngine.classifyHitTier({ cardKey: 'ax_volcano_eruption', cardType: 'ultra', damage: 6 }),
+      earthshaker: HitParticleEngine.classifyHitTier({ cardKey: 'ax_earthshaker', cardType: 'ultra', damage: 7 }),
+      tremor: HitParticleEngine.classifyHitTier({ cardKey: 'ax_earth_tremor', cardType: 'special', damage: 5 }),
+      bizarrian: HitParticleEngine.classifyHitTier({ cardKey: 'ax_chicken_leg_bizarrian', cardType: 'special', damage: 5 }),
+      tackle: HitParticleEngine.classifyHitTier({ cardKey: 'ax_flying_tackle', cardType: 'special', damage: 5 }),
+    };
+
+    return {
+      spec,
+      chickenSummon,
+      frameKeys,
+      hits,
+      tremorBase,
+      tremorExceed,
+      revealVolcano,
+      revealParry,
+      revealSlash,
+      beforeBizarrian,
+      beforeDive,
+      beforeAssault,
+      whiffVolcano,
+      whiffSlash,
+      crossAfter,
+      defendBlock,
+      defendStun,
+      stunned,
+      boost,
+      exceed,
+      sockets,
+      zones,
+      headlines,
+    };
+  })()`, ctx);
+
+  // 1. Complete 5-frame Action Rig, rigid weaponRig & hair verletZone
+  assert.equal(res.spec.combatStyle, 'two_hand_broadsword');
+  assert.ok(res.spec.weaponRig && res.spec.weaponRig.tipSocket === 'weaponTip' && res.spec.weaponRig.gripSocket === 'weaponGrip');
+  assert.ok(res.spec.verletZone && res.spec.verletZone.anchorSocket === 'head');
+  for (const fk of ['idle', 'coil_low', 'strike_extend', 'recoil_guard', 'spell_channel']) {
+    assert.ok(res.frameKeys.includes(fk), `axbattler missing action rig frame ${fk}`);
+    const f = res.spec.frames[fk];
+    assert.ok(f && f.src && f.calibration && f.uvSockets, `axbattler.${fk} must define src, calibration, uvSockets`);
+    for (const sk of ['weaponPommel', 'weaponGrip', 'weaponTip', 'leadHand', 'rearHand', 'head', 'chest']) {
+      assert.ok(f.uvSockets[sk], `axbattler.${fk} missing socket ${sk}`);
+    }
+    const diskPath = path.resolve(process.cwd(), 'public', f.src.replace(/^\//, ''));
+    assert.ok(fs.existsSync(diskPath), `Missing WebP asset on disk: ${diskPath}`);
+  }
+
+  // 2. Strictly NO mount summon on Ax Battler (chicken leg mount removed)
+  assert.equal(res.chickenSummon, null, 'STAGE_SUMMONS.axbattler_chicken_leg must be removed');
+  const chickenPath = path.resolve(process.cwd(), 'public/assets/standees/summons/axbattler_chicken_leg.webp');
+  assert.equal(fs.existsSync(chickenPath), false, 'axbattler_chicken_leg.webp mount asset must not exist on disk');
+  for (const [cardKey, ch] of Object.entries(res.hits) as Array<[string, any]>) {
+    assert.equal(ch.stageSummon ?? null, null, `axbattler ${cardKey} must not spawn any mount/stageSummon`);
+  }
+
+  // 3. All 15 cards & phases use energetic loreful multi-frame poses
+  assert.equal(res.hits.ax_volcano_eruption.frameKey, 'spell_channel');
+  assert.equal(res.hits.ax_volcano_eruption.isCaster, true);
+  assert.ok(res.hits.ax_volcano_eruption.lungePx <= 0);
+  assert.equal(res.hits.ax_volcano_eruption.superfreeze.cardName, 'VOLCANO ERUPTION');
+  assert.equal(res.hits.ax_volcano_eruption.battleScar.kind, 'scorch');
+
+  assert.equal(res.hits.ax_earthshaker.frameKey, 'spell_channel');
+  assert.equal(res.hits.ax_earthshaker.isCaster, true);
+  assert.ok(res.hits.ax_earthshaker.lungePx <= 0);
+  assert.equal(res.hits.ax_earthshaker.superfreeze.cardName, 'EARTHSHAKER');
+  assert.equal(res.hits.ax_earthshaker.battleScar.kind, 'crater');
+
+  assert.equal(res.hits.ax_chicken_leg_bizarrian.poseKind, 'ax_barbarian_whirlwind_cleave');
+  assert.equal(res.hits.ax_chicken_leg_bizarrian.frameKey, 'strike_extend');
+  assert.equal(res.hits.ax_chicken_leg_bizarrian.weaponTrail, true);
+  assert.equal(res.hits.ax_chicken_leg_bizarrian.battleScar.kind, 'crater');
+  assert.equal(res.hits.ax_barbarian_parry.frameSequence[0].frameKey, 'recoil_guard');
+  assert.equal(res.hits.ax_broadsword_slash.frameKey, 'strike_extend');
+  assert.equal(res.hits.ax_broadsword_slash.weaponTrail, true);
+  assert.equal(res.hits.ax_flying_tackle.frameKey, 'strike_extend');
+  assert.equal(res.hits.ax_flying_tackle.vfx.atTarget, true);
+  assert.equal(res.hits.ax_earth_tremor.frameKey, 'strike_extend');
+  assert.equal(res.hits.ax_earth_tremor.vfx.releaseAtSec, 0.08);
+  assert.ok(res.tremorExceed.vfx.visualIntensity > res.tremorBase.vfx.visualIntensity, 'Earth Tremor escalates VFX intensity when Exceeded');
+
+  assert.equal(res.sockets.giliusHeadbutt, 'head');
+  assert.equal(res.sockets.giliusTackle, 'chest');
+  assert.equal(res.sockets.axTackle, 'chest');
+  assert.equal(res.zones.axTremor, 'low');
+  assert.equal(res.zones.axBlitz, 'overhead');
+  assert.equal(res.zones.axVolcano, 'projectile');
+  assert.equal(res.zones.axEarthshaker, 'projectile');
+  assert.equal(res.zones.giliusOverhead, 'overhead');
+  assert.equal(res.zones.giliusWrath, 'projectile');
+
+  for (const meleeNormal of ['sweep', 'cross', 'grasp', 'assault', 'dive', 'spike', 'focus']) {
+    assert.equal(res.hits[meleeNormal].frameKey, 'strike_extend', `axbattler ${meleeNormal} should use strike_extend`);
+  }
+  assert.equal(res.hits.grasp.isThrowAttack, true);
+  assert.equal(res.hits.block.frameKey, 'recoil_guard');
+
+  assert.equal(res.revealVolcano.frameKey, 'spell_channel');
+  assert.equal(res.revealParry.frameKey, 'recoil_guard');
+  assert.equal(res.revealSlash.frameKey, 'coil_low');
+  assert.equal(res.beforeBizarrian.frameKey, 'coil_low');
+  assert.equal(res.beforeDive.frameKey, 'coil_low');
+  assert.equal(res.beforeAssault.frameKey, 'coil_low');
+  assert.equal(res.whiffVolcano.frameKey, 'spell_channel');
+  assert.equal(res.whiffVolcano.isCaster, true);
+  assert.equal(res.whiffSlash.frameKey, 'strike_extend');
+  assert.equal(res.crossAfter.frameKey, 'recoil_guard');
+  assert.equal(res.defendBlock.frameKey, 'recoil_guard');
+  assert.equal(res.defendStun.frameKey, 'recoil_guard');
+  assert.equal(res.stunned.frameKey, 'recoil_guard');
+  assert.equal(res.boost.frameKey, 'spell_channel');
+  assert.equal(res.exceed.frameKey, 'spell_channel');
+
+  // 4. Loreful Ax Battler hit headlines
+  assert.equal(res.headlines.volcano.headline, 'VOLCANO ERUPTION!!');
+  assert.equal(res.headlines.earthshaker.headline, 'EARTHSHAKER!!');
+  assert.equal(res.headlines.tremor.headline, 'QUAKE IMPACT!!');
+  assert.equal(res.headlines.bizarrian.headline, 'BARBARIAN BLITZ!!');
+  assert.equal(res.headlines.tackle.headline, 'BARBARIAN CRUSH!!');
+});
+
+test('Gilius Thunderhead complete loreful multi-frame animation, battle-axe weaponRig, thunder ultras, no mount summon, and all 15 cards', () => {
+  const ctx = loadGameSandbox();
+  const res = vm.runInContext(`(() => {
+    const spec = getStandeeSpec('gilius');
+    const tyrisSpec = getStandeeSpec('tyris');
+    const frameKeys = Object.keys((spec && spec.frames) || {});
+
+    const cards = [
+      'gilius_battle_axe_cleave',
+      'gilius_dwarven_headbutt',
+      'gilius_iron_beard_overhead',
+      'gilius_dwarven_tackle',
+      'gilius_storm_brace',
+      'gilius_thunder_bolt',
+      'gilius_thunderheads_wrath',
+      'sweep',
+      'cross',
+      'grasp',
+      'assault',
+      'dive',
+      'spike',
+      'focus',
+      'block',
+    ];
+    const hits = Object.fromEntries(cards.map(k => [
+      k,
+      resolveStandeeChoreography('gilius', k, 'hit_attack', { damageDealt: 5, rangeSpaces: 2, exceeded: false }),
+    ]));
+    const stormBraceBase = resolveStandeeChoreography('gilius', 'gilius_storm_brace', 'hit_attack', { damageDealt: 5, exceeded: false });
+    const stormBraceExceed = resolveStandeeChoreography('gilius', 'gilius_storm_brace', 'hit_attack', { damageDealt: 6, exceeded: true });
+
+    const revealThunder = resolveStandeeChoreography('gilius', 'gilius_thunderheads_wrath', 'reveal', {});
+    const revealBrace = resolveStandeeChoreography('gilius', 'gilius_storm_brace', 'reveal', {});
+    const revealCleave = resolveStandeeChoreography('gilius', 'gilius_battle_axe_cleave', 'reveal', {});
+    const beforeHeadbutt = resolveStandeeChoreography('gilius', 'gilius_dwarven_headbutt', 'before', {});
+    const beforeTackle = resolveStandeeChoreography('gilius', 'gilius_dwarven_tackle', 'before', {});
+    const beforeDive = resolveStandeeChoreography('gilius', 'dive', 'before', {});
+    const beforeAssault = resolveStandeeChoreography('gilius', 'assault', 'before', {});
+    const whiffWrath = resolveStandeeChoreography('gilius', 'gilius_thunderheads_wrath', 'range', { hitLanded: false });
+    const whiffCleave = resolveStandeeChoreography('gilius', 'gilius_battle_axe_cleave', 'range', { hitLanded: false });
+    const crossAfter = resolveStandeeChoreography('gilius', 'cross', 'after', {});
+    const defendBlock = resolveStandeeChoreography('gilius', 'block', 'hit_defend', { damageDealt: 0 });
+    const defendStun = resolveStandeeChoreography('gilius', 'sweep', 'hit_defend', { damageDealt: 6, stunned: true });
+    const stunned = resolveStandeeChoreography('gilius', null, 'stunned', {});
+    const boost = resolveStandeeChoreography('gilius', 'gilius_battle_axe_cleave', 'boost', {});
+    const exceed = resolveStandeeChoreography('gilius', null, 'exceed', { exceeded: true });
+
+    const headlines = {
+      bolt: HitParticleEngine.classifyHitTier({ cardKey: 'gilius_thunder_bolt', cardType: 'ultra', damage: 5 }),
+      wrath: HitParticleEngine.classifyHitTier({ cardKey: 'gilius_thunderheads_wrath', cardType: 'ultra', damage: 7 }),
+      cleave: HitParticleEngine.classifyHitTier({ cardKey: 'gilius_battle_axe_cleave', cardType: 'special', damage: 5 }),
+      overhead: HitParticleEngine.classifyHitTier({ cardKey: 'gilius_iron_beard_overhead', cardType: 'special', damage: 5 }),
+      headbutt: HitParticleEngine.classifyHitTier({ cardKey: 'gilius_dwarven_headbutt', cardType: 'special', damage: 5 }),
+      tackle: HitParticleEngine.classifyHitTier({ cardKey: 'gilius_dwarven_tackle', cardType: 'special', damage: 5 }),
+      brace: HitParticleEngine.classifyHitTier({ cardKey: 'gilius_storm_brace', cardType: 'special', damage: 5 }),
+    };
+
+    return {
+      spec,
+      tyrisHeightScale: tyrisSpec.heightScale,
+      frameKeys,
+      hits,
+      stormBraceBase,
+      stormBraceExceed,
+      revealThunder,
+      revealBrace,
+      revealCleave,
+      beforeHeadbutt,
+      beforeTackle,
+      beforeDive,
+      beforeAssault,
+      whiffWrath,
+      whiffCleave,
+      crossAfter,
+      defendBlock,
+      defendStun,
+      stunned,
+      boost,
+      exceed,
+      headlines,
+    };
+  })()`, ctx);
+
+  // 1. Complete 5-frame Action Rig, stocky dwarven stature, rigid battle-axe weaponRig & beard/hair verletZone
+  assert.equal(res.spec.combatStyle, 'two_hand_battle_axe');
+  assert.ok(res.spec.heightScale < res.tyrisHeightScale, 'Gilius must preserve stocky dwarven heightScale below Tyris');
+  assert.ok(res.spec.weaponRig && res.spec.weaponRig.tipSocket === 'weaponTip' && res.spec.weaponRig.gripSocket === 'weaponGrip');
+  assert.ok(res.spec.verletZone && res.spec.verletZone.anchorSocket === 'head');
+  for (const fk of ['idle', 'coil_low', 'strike_extend', 'recoil_guard', 'spell_channel']) {
+    assert.ok(res.frameKeys.includes(fk), `gilius missing action rig frame ${fk}`);
+    const f = res.spec.frames[fk];
+    assert.ok(f && f.src && f.calibration && f.uvSockets, `gilius.${fk} must define src, calibration, uvSockets`);
+    for (const sk of ['weaponPommel', 'weaponGrip', 'weaponTip', 'leadHand', 'rearHand', 'head', 'chest']) {
+      assert.ok(f.uvSockets[sk], `gilius.${fk} missing socket ${sk}`);
+    }
+    const diskPath = path.resolve(process.cwd(), 'public', f.src.replace(/^\//, ''));
+    assert.ok(fs.existsSync(diskPath), `Missing WebP asset on disk: ${diskPath}`);
+  }
+
+  // 2. Explicit constraint: NO dragon or Bizarrian mount stageSummon on any Gilius card
+  for (const [cardKey, ch] of Object.entries(res.hits as Record<string, any>)) {
+    assert.equal(ch.stageSummon ?? null, null, `gilius ${cardKey} must NOT spawn any dragon or mount stageSummon`);
+  }
+
+  // 3. All 15 cards & phases use loreful multi-frame poses
+  assert.equal(res.hits.gilius_thunder_bolt.frameKey, 'spell_channel');
+  assert.equal(res.hits.gilius_thunder_bolt.isCaster, true);
+  assert.ok(res.hits.gilius_thunder_bolt.lungePx <= 0);
+  assert.equal(res.hits.gilius_thunder_bolt.superfreeze.cardName, 'THUNDER BOLT');
+  assert.equal(res.hits.gilius_thunder_bolt.battleScar.kind, 'scorch');
+
+  assert.equal(res.hits.gilius_thunderheads_wrath.frameKey, 'spell_channel');
+  assert.equal(res.hits.gilius_thunderheads_wrath.isCaster, true);
+  assert.ok(res.hits.gilius_thunderheads_wrath.lungePx <= 0);
+  assert.equal(res.hits.gilius_thunderheads_wrath.superfreeze.cardName, "THUNDERHEAD'S WRATH");
+  assert.equal(res.hits.gilius_thunderheads_wrath.battleScar.kind, 'crater');
+
+  assert.equal(res.hits.gilius_battle_axe_cleave.frameKey, 'strike_extend');
+  assert.equal(res.hits.gilius_battle_axe_cleave.weaponTrail, true);
+  assert.equal(res.hits.gilius_iron_beard_overhead.frameKey, 'strike_extend');
+  assert.equal(res.hits.gilius_iron_beard_overhead.weaponTrail, true);
+  assert.equal(res.hits.gilius_iron_beard_overhead.battleScar.kind, 'crater');
+  assert.equal(res.hits.gilius_dwarven_headbutt.frameKey, 'strike_extend');
+  assert.equal(res.hits.gilius_dwarven_tackle.frameKey, 'strike_extend');
+  assert.equal(res.hits.gilius_storm_brace.frameSequence[0].frameKey, 'recoil_guard');
+  assert.equal(res.hits.gilius_storm_brace.frameKey, 'strike_extend');
+  assert.ok(res.stormBraceExceed.vfx.visualIntensity > res.stormBraceBase.vfx.visualIntensity, 'Storm Brace escalates VFX intensity when Exceeded');
+
+  for (const meleeNormal of ['sweep', 'cross', 'grasp', 'assault', 'dive', 'spike', 'focus']) {
+    assert.equal(res.hits[meleeNormal].frameKey, 'strike_extend', `gilius ${meleeNormal} should use strike_extend`);
+  }
+  assert.equal(res.hits.grasp.isThrowAttack, true);
+  assert.equal(res.hits.block.frameKey, 'recoil_guard');
+
+  assert.equal(res.revealThunder.frameKey, 'spell_channel');
+  assert.equal(res.revealBrace.frameKey, 'recoil_guard');
+  assert.equal(res.revealCleave.frameKey, 'coil_low');
+  assert.equal(res.beforeHeadbutt.frameKey, 'coil_low');
+  assert.equal(res.beforeTackle.frameKey, 'coil_low');
+  assert.equal(res.beforeDive.frameKey, 'coil_low');
+  assert.equal(res.beforeAssault.frameKey, 'coil_low');
+  assert.equal(res.whiffWrath.frameKey, 'spell_channel');
+  assert.equal(res.whiffWrath.isCaster, true);
+  assert.equal(res.whiffCleave.frameKey, 'strike_extend');
+  assert.equal(res.crossAfter.frameKey, 'recoil_guard');
+  assert.equal(res.defendBlock.frameKey, 'recoil_guard');
+  assert.equal(res.defendStun.frameKey, 'recoil_guard');
+  assert.equal(res.stunned.frameKey, 'recoil_guard');
+  assert.equal(res.boost.frameKey, 'spell_channel');
+  assert.equal(res.exceed.frameKey, 'spell_channel');
+
+  // 4. Loreful Gilius hit headlines
+  assert.equal(res.headlines.bolt.headline, 'THUNDER BOLT!!');
+  assert.equal(res.headlines.wrath.headline, "THUNDERHEAD'S WRATH!!");
+  assert.equal(res.headlines.cleave.headline, 'BATTLE-AXE CLEAVE!!');
+  assert.equal(res.headlines.overhead.headline, 'IRON-BEARD CRUSH!!');
+  assert.equal(res.headlines.headbutt.headline, 'DWARVEN HEADBUTT!!');
+  assert.equal(res.headlines.tackle.headline, 'DWARVEN RAM!!');
+  assert.equal(res.headlines.brace.headline, 'STORM COUNTER!!');
+});
+
+test('Ryu, Tyris, Ax Battler & Gilius animation parity: Breakout frames, reducedHitStop Superfreeze, headlines & weaponTip stage routing', () => {
+  const ctx = loadGameSandbox();
+  const res = vm.runInContext(`(() => {
+    const ryuSpec = getStandeeSpec('ryu');
+    const ryuFrameKeys = Object.keys((ryuSpec && ryuSpec.frames) || {});
+    const ryuCards = [
+      'hadoken_ryu', 'shoryuken_ryu', 'metsu_shoryuken', 'metsu_hadoken',
+      'tatsumaki_ryu', 'one_inch_punch', 'donkey_kick',
+      'sweep', 'cross', 'grasp', 'assault', 'dive', 'spike', 'focus', 'block',
+    ];
+    const ryuHits = Object.fromEntries(ryuCards.map(k => [
+      k,
+      resolveStandeeChoreography('ryu', k, 'hit_attack', { damageDealt: 5, rangeSpaces: 2, exceeded: false }),
+    ]));
+    const ryuReveals = Object.fromEntries(['metsu_hadoken', 'hadoken_ryu', 'shoryuken_ryu', 'metsu_shoryuken', 'sweep', 'cross'].map(k => [
+      k,
+      resolveStandeeChoreography('ryu', k, 'reveal', {}),
+    ]));
+    const ryuBefores = Object.fromEntries(['dive', 'tatsumaki_ryu', 'assault', 'shoryuken_ryu', 'metsu_shoryuken'].map(k => [
+      k,
+      resolveStandeeChoreography('ryu', k, 'before', {}),
+    ]));
+    const ryuWhiffs = Object.fromEntries(['metsu_hadoken', 'hadoken_ryu', 'shoryuken_ryu', 'metsu_shoryuken', 'donkey_kick', 'tatsumaki_ryu', 'one_inch_punch'].map(k => [
+      k,
+      resolveStandeeChoreography('ryu', k, 'range', { hitLanded: false }),
+    ]));
+    const ryuLifecycle = {
+      prepare: resolveStandeeChoreography('ryu', null, 'prepare', {}),
+      boost: resolveStandeeChoreography('ryu', 'hadoken_ryu', 'boost', {}),
+      exceed: resolveStandeeChoreography('ryu', null, 'exceed', { exceeded: true }),
+      defendBlock: resolveStandeeChoreography('ryu', 'block', 'hit_defend', { damageDealt: 0 }),
+      defendStun: resolveStandeeChoreography('ryu', 'sweep', 'hit_defend', { damageDealt: 6, stunned: true }),
+      defendGrit: resolveStandeeChoreography('ryu', 'focus', 'hit_defend', { damageDealt: 2, stunned: false, effectiveArmor: 2 }),
+      stunned: resolveStandeeChoreography('ryu', null, 'stunned', {}),
+    };
+
+    const crossFighter = {
+      tyrisPrepare: resolveStandeeChoreography('tyris', null, 'prepare', {}),
+      axPrepare: resolveStandeeChoreography('axbattler', null, 'prepare', {}),
+      giliusPrepare: resolveStandeeChoreography('gilius', null, 'prepare', {}),
+      tyrisExceed: resolveStandeeChoreography('tyris', null, 'exceed', { exceeded: true }),
+      axBoost: resolveStandeeChoreography('axbattler', 'ax_broadsword_slash', 'boost', {}),
+    };
+
+    const reducedSuperfreeze = {
+      tyrisPillars: resolveStandeeChoreography('tyris', 'tyris_fire_pillars', 'hit_attack', { damageDealt: 6, reducedHitStop: true }),
+      tyrisBreath: resolveStandeeChoreography('tyris', 'tyris_dragons_breath', 'hit_attack', { damageDealt: 6, reducedHitStop: true }),
+      ryuMetsuHado: resolveStandeeChoreography('ryu', 'metsu_hadoken', 'hit_attack', { damageDealt: 6, reducedHitStop: true }),
+      ryuMetsuShoryu: resolveStandeeChoreography('ryu', 'metsu_shoryuken', 'hit_attack', { damageDealt: 6, reducedHitStop: true }),
+      axVolcano: resolveStandeeChoreography('axbattler', 'ax_volcano_eruption', 'hit_attack', { damageDealt: 6, reducedHitStop: true }),
+      giliusBolt: resolveStandeeChoreography('gilius', 'gilius_thunder_bolt', 'hit_attack', { damageDealt: 6, reducedHitStop: true }),
+    };
+
+    const normalSuperfreeze = {
+      tyrisPillars: resolveStandeeChoreography('tyris', 'tyris_fire_pillars', 'hit_attack', { damageDealt: 6, reducedHitStop: false }),
+      tyrisBreath: resolveStandeeChoreography('tyris', 'tyris_dragons_breath', 'hit_attack', { damageDealt: 6, reducedHitStop: false }),
+      ryuMetsuHado: resolveStandeeChoreography('ryu', 'metsu_hadoken', 'hit_attack', { damageDealt: 6, reducedHitStop: false }),
+      ryuMetsuShoryu: resolveStandeeChoreography('ryu', 'metsu_shoryuken', 'hit_attack', { damageDealt: 6, reducedHitStop: false }),
+    };
+
+    const headlines = {
+      metsuHado: HitParticleEngine.classifyHitTier({ cardKey: 'metsu_hadoken', cardType: 'ultra', damage: 6 }),
+      metsuShoryu: HitParticleEngine.classifyHitTier({ cardKey: 'metsu_shoryuken', cardType: 'ultra', damage: 6 }),
+      shoryuken: HitParticleEngine.classifyHitTier({ cardKey: 'shoryuken_ryu', cardType: 'special', damage: 5 }),
+      tatsumaki: HitParticleEngine.classifyHitTier({ cardKey: 'tatsumaki_ryu', cardType: 'special', damage: 4 }),
+      oneInch: HitParticleEngine.classifyHitTier({ cardKey: 'one_inch_punch', cardType: 'special', damage: 5 }),
+      donkey: HitParticleEngine.classifyHitTier({ cardKey: 'donkey_kick', cardType: 'special', damage: 5 }),
+      hadoken: HitParticleEngine.classifyHitTier({ cardKey: 'hadoken_ryu', cardType: 'special', damage: 4 }),
+      firePillars: HitParticleEngine.classifyHitTier({ cardKey: 'tyris_fire_pillars', cardType: 'ultra', damage: 6 }),
+      dragonsBreath: HitParticleEngine.classifyHitTier({ cardKey: 'tyris_dragons_breath', cardType: 'ultra', damage: 6 }),
+      amazonSaber: HitParticleEngine.classifyHitTier({ cardKey: 'tyris_amazon_saber', cardType: 'special', damage: 5 }),
+      redDragon: HitParticleEngine.classifyHitTier({ cardKey: 'tyris_red_dragon_mount', cardType: 'special', damage: 5 }),
+      broadswordSlash: HitParticleEngine.classifyHitTier({ cardKey: 'ax_broadsword_slash', cardType: 'special', damage: 4 }),
+      barbarianParry: HitParticleEngine.classifyHitTier({ cardKey: 'ax_barbarian_parry', cardType: 'special', damage: 3 }),
+    };
+
+    return {
+      ryuSpec,
+      ryuFrameKeys,
+      ryuHits,
+      ryuReveals,
+      ryuBefores,
+      ryuWhiffs,
+      ryuLifecycle,
+      crossFighter,
+      reducedSuperfreeze,
+      normalSuperfreeze,
+      headlines,
+    };
+  })()`, ctx);
+
+  // 1. Validate new Ryu Breakout Action Frame assets & calibrations
+  for (const [fk, expectedW, expectedH] of [
+    ['shoryuken_rise', 478, 640],
+    ['side_kick', 1024, 572],
+  ] as Array<[string, number, number]>) {
+    assert.ok(res.ryuFrameKeys.includes(fk), `ryu missing Breakout frame ${fk}`);
+    const f = res.ryuSpec.frames[fk];
+    assert.ok(f && f.src && f.calibration && f.uvSockets, `ryu.${fk} missing metadata`);
+    const filePath = path.join(ROOT, 'public', f.src.slice(1));
+    assert.ok(fs.existsSync(filePath), `ryu.${fk} missing WebP file on disk: ${filePath}`);
+    const buf = fs.readFileSync(filePath);
+    assert.equal(buf.toString('ascii', 12, 16), 'VP8X', `ryu.${fk} must be VP8X`);
+    assert.ok((buf[20] & 0x10) !== 0, `ryu.${fk} must have VP8X alpha flag`);
+    const w = 1 + (buf[24] | (buf[25] << 8) | (buf[26] << 16));
+    const h = 1 + (buf[27] | (buf[28] << 8) | (buf[29] << 16));
+    assert.equal(w, expectedW, `ryu.${fk} width`);
+    assert.equal(h, expectedH, `ryu.${fk} height`);
+    assert.equal(f.calibration.width, expectedW);
+    assert.equal(f.calibration.height, expectedH);
+    assert.ok(Math.abs((f.calibration.anchorXRatio + f.calibration.muzzleRel.dx) - 0.72) <= 0.002);
+    for (const sk of ['leadHand', 'rearHand', 'leadFoot', 'rearFoot', 'chest', 'head']) {
+      assert.ok(f.uvSockets[sk], `ryu.${fk} missing socket ${sk}`);
+    }
+  }
+
+  // 2. Ryu all 15 cards & phases map to energetic non-idle poses returning to idle
+  assert.equal(res.ryuHits.shoryuken_ryu.frameKey, 'shoryuken_rise');
+  assert.equal(res.ryuHits.metsu_shoryuken.frameKey, 'shoryuken_rise');
+  assert.equal(res.ryuHits.donkey_kick.frameKey, 'side_kick');
+  assert.equal(res.ryuHits.tatsumaki_ryu.frameKey, 'side_kick');
+  assert.equal(res.ryuHits.spike.frameKey, 'side_kick');
+  assert.equal(res.ryuHits.dive.frameKey, 'side_kick');
+  assert.equal(res.ryuHits.hadoken_ryu.frameKey, 'hadoken_cast');
+  assert.equal(res.ryuHits.metsu_hadoken.frameKey, 'hadoken_cast');
+  assert.equal(res.ryuHits.one_inch_punch.frameKey, 'hadoken_cast');
+  assert.equal(res.ryuHits.assault.frameKey, 'cross_strike');
+  assert.equal(res.ryuHits.grasp.frameKey, 'metsu_charge');
+  assert.equal(res.ryuHits.focus.frameKey, 'cross_strike');
+  assert.equal(res.ryuHits.sweep.frameKey, 'sweep_active');
+  assert.equal(res.ryuHits.cross.frameKey, 'cross_strike');
+  assert.equal(res.ryuHits.block.frameKey, 'cross_retreat');
+  for (const [k, ch] of Object.entries(res.ryuHits) as Array<[string, any]>) {
+    assert.notEqual(ch.frameKey, 'idle', `ryu hit_attack ${k} must not use idle`);
+    if (Array.isArray(ch.frameSequence)) {
+      assert.equal(ch.frameSequence[ch.frameSequence.length - 1].frameKey, 'idle', `ryu ${k} frameSequence must end in idle`);
+    }
+  }
+
+  assert.equal(res.ryuReveals.metsu_hadoken.frameKey, 'metsu_charge');
+  assert.equal(res.ryuReveals.hadoken_ryu.frameKey, 'hadoken_windup');
+  assert.equal(res.ryuReveals.shoryuken_ryu.frameKey, 'sweep_windup');
+  assert.equal(res.ryuReveals.metsu_shoryuken.frameKey, 'sweep_windup');
+  assert.equal(res.ryuReveals.sweep.frameKey, 'sweep_windup');
+  assert.equal(res.ryuReveals.cross.frameKey, 'cross_windup');
+
+  for (const [k, ch] of Object.entries(res.ryuBefores) as Array<[string, any]>) {
+    assert.notEqual(ch.frameKey, 'idle', `ryu before ${k} must not use idle`);
+  }
+  assert.equal(res.ryuWhiffs.metsu_hadoken.frameKey, 'hadoken_cast');
+  assert.equal(res.ryuWhiffs.hadoken_ryu.frameKey, 'hadoken_cast');
+  assert.equal(res.ryuWhiffs.shoryuken_ryu.frameKey, 'shoryuken_rise');
+  assert.equal(res.ryuWhiffs.metsu_shoryuken.frameKey, 'shoryuken_rise');
+  assert.equal(res.ryuWhiffs.donkey_kick.frameKey, 'side_kick');
+  assert.equal(res.ryuWhiffs.tatsumaki_ryu.frameKey, 'side_kick');
+  assert.equal(res.ryuWhiffs.one_inch_punch.frameKey, 'hadoken_cast');
+
+  assert.equal(res.ryuLifecycle.prepare.frameKey, 'cross_windup');
+  assert.equal(res.ryuLifecycle.boost.frameKey, 'metsu_charge');
+  assert.equal(res.ryuLifecycle.exceed.frameKey, 'metsu_charge');
+  assert.equal(res.ryuLifecycle.defendBlock.frameKey, 'cross_retreat');
+  assert.equal(res.ryuLifecycle.defendStun.frameKey, 'cross_retreat');
+  assert.equal(res.ryuLifecycle.defendGrit.frameKey, 'cross_retreat');
+  assert.equal(res.ryuLifecycle.stunned.frameKey, 'cross_retreat');
+
+  // 3. Cross-fighter lifecycle & boost VFX parity
+  assert.equal(res.crossFighter.tyrisPrepare.frameKey, 'coil_low');
+  assert.equal(res.crossFighter.axPrepare.frameKey, 'coil_low');
+  assert.equal(res.crossFighter.giliusPrepare.frameKey, 'coil_low');
+  assert.equal(res.crossFighter.tyrisExceed.frameKey, 'spell_channel');
+  assert.equal(res.crossFighter.axBoost.vfx.type, 'ga_magic_potion');
+
+  // 4. reducedHitStop gates Superfreeze on all Ultra attacks
+  for (const [k, ch] of Object.entries(res.normalSuperfreeze) as Array<[string, any]>) {
+    assert.ok(ch.superfreeze && ch.superfreeze.cardName, `${k} must emit superfreeze when reducedHitStop is false`);
+  }
+  for (const [k, ch] of Object.entries(res.reducedSuperfreeze) as Array<[string, any]>) {
+    assert.equal(ch.superfreeze, null, `${k} must suppress superfreeze when reducedHitStop is true`);
+  }
+
+  // 5. Loreful signature impact headlines
+  assert.equal(res.headlines.metsuHado.headline, 'METSU HADOKEN!!');
+  assert.equal(res.headlines.metsuShoryu.headline, 'METSU SHORYUKEN!!');
+  assert.equal(res.headlines.shoryuken.headline, 'SHORYUKEN!!');
+  assert.equal(res.headlines.tatsumaki.headline, 'TATSUMAKI!!');
+  assert.equal(res.headlines.oneInch.headline, 'ONE-INCH PUNCH!!');
+  assert.equal(res.headlines.donkey.headline, 'DONKEY KICK!!');
+  assert.equal(res.headlines.hadoken.headline, 'HADOKEN!!');
+  assert.equal(res.headlines.firePillars.headline, 'FIRE PILLARS!!');
+  assert.equal(res.headlines.dragonsBreath.headline, "DRAGON'S BREATH!!");
+  assert.equal(res.headlines.amazonSaber.headline, 'AMAZON SABER!!');
+  assert.equal(res.headlines.redDragon.headline, 'RED DRAGON!!');
+  assert.equal(res.headlines.broadswordSlash.headline, 'BROADSWORD SLASH!!');
+  assert.equal(res.headlines.barbarianParry.headline, 'BARBARIAN PARRY!!');
+
+  // 6. Stage routing includes axbattler & gilius alongside tyris for weaponTip hoverShift & smear/keyword sockets
+  const stageSrc = fs.readFileSync(path.join(ROOT, 'game/standee-stage.js'), 'utf8');
+  assert.match(stageSrc, /ax_volcano_eruption.*potion|potion[\s\S]{0,160}ax_volcano_eruption/);
+  assert.match(stageSrc, /\(f\.charKey === 'tyris' \|\| f\.charKey === 'axbattler' \|\| f\.charKey === 'gilius'\)\s*\?\s*'weaponTip'/);
+  assert.match(stageSrc, /resolveStrikeSocketName\(f\.charKey,\s*f\.choreo && f\.choreo\.cardKey\)/);
+});
+
+test('Full 94-fighter choreography audit invariants: zero frame/poseKind/VFX leaks, Ken 9-frame parity, Ultra superfreeze, Faust socket & socket/zone routing', () => {
+  const ctx = loadGameSandbox();
+  const res = JSON.parse(vm.runInContext(`JSON.stringify((() => {
+    const commonKeys = ['sweep', 'cross', 'grasp', 'assault', 'dive', 'spike', 'focus', 'block'];
+    const missingFrameLeaks = [];
+    const poseKindLeaks = [];
+    const vfxLeaks = [];
+
+    for (const id of Object.keys(CHARACTERS)) {
+      const spec = FIGHTER_STANDEES[id];
+      const validFrames = new Set(Object.keys((spec && spec.frames) || { idle: true }));
+      const cardKeys = [...commonKeys, ...((CHARACTERS[id].specials || []).map(c => c.key || c.id).filter(Boolean))];
+      for (const ck of cardKeys) {
+        for (const phase of ['prepare', 'boost', 'exceed', 'reveal', 'before', 'range_whiff', 'hit_attack', 'hit_defend', 'after', 'stunned']) {
+          const realPhase = phase === 'range_whiff' ? 'range' : phase;
+          const pCtx = phase === 'range_whiff' ? { hitLanded: false } : { damageDealt: 5, exceeded: true };
+          const ch = resolveStandeeChoreography(id, ck, realPhase, pCtx);
+          if (ch.frameKey && !validFrames.has(ch.frameKey)) {
+            missingFrameLeaks.push({ id, ck, phase, frameKey: ch.frameKey });
+          }
+          if (Array.isArray(ch.frameSequence)) {
+            for (const step of ch.frameSequence) {
+              if (!validFrames.has(step.frameKey)) {
+                missingFrameLeaks.push({ id, ck, phase, seqFrameKey: step.frameKey });
+              }
+            }
+          }
+          const pk = ch.poseKind || '';
+          if (pk.startsWith('ryu_') && id !== 'ryu') poseKindLeaks.push({ id, ck, phase, pk });
+          if (pk.startsWith('ken_') && id !== 'ken') poseKindLeaks.push({ id, ck, phase, pk });
+          if (pk.startsWith('cammy_') && id !== 'cammy') poseKindLeaks.push({ id, ck, phase, pk });
+          if (pk.startsWith('zangief_') && id !== 'zangief') poseKindLeaks.push({ id, ck, phase, pk });
+          if ((pk.startsWith('ax_') || pk.startsWith('tyris_') || pk.startsWith('gilius_') || pk.startsWith('deathadder_')) && !['axbattler', 'tyris', 'gilius', 'deathadder'].includes(id)) {
+            poseKindLeaks.push({ id, ck, phase, pk });
+          }
+          const vt = (ch.vfx && ch.vfx.type) || '';
+          if (vt.startsWith('ryu_') && id !== 'ryu') vfxLeaks.push({ id, ck, phase, vt });
+          if (vt.startsWith('ken_') && id !== 'ken') vfxLeaks.push({ id, ck, phase, vt });
+        }
+      }
+    }
+
+    const kenCards = ['hadoken_ken', 'shoryuken_ken', 'shinryuken', 'tatsumaki_ken', 'guren_senpukyaku', 'axe_kick', 'knee_bash', 'sweep', 'cross', 'grasp', 'assault', 'dive', 'spike', 'focus', 'block'];
+    const kenHits = Object.fromEntries(kenCards.map(k => [k, resolveStandeeChoreography('ken', k, 'hit_attack', { damageDealt: 5, rangeSpaces: 2 })]));
+    const kenLifecycle = {
+      prepare: resolveStandeeChoreography('ken', null, 'prepare', {}),
+      boost: resolveStandeeChoreography('ken', 'focus', 'boost', {}),
+      exceed: resolveStandeeChoreography('ken', null, 'exceed', { exceeded: true }),
+      defendBlock: resolveStandeeChoreography('ken', 'block', 'hit_defend', { damageDealt: 0 }),
+      stunned: resolveStandeeChoreography('ken', null, 'stunned', {}),
+    };
+
+    const ultraSfPairs = [
+      ['ken', 'shinryuken'],
+      ['ken', 'guren_senpukyaku'],
+      ['cammy', 'gyro_drive_smasher'],
+      ['cammy', 'cqc'],
+      ['zangief', 'siberian_blizzard'],
+      ['zangief', 'ultimate_atomic_buster'],
+      ['deathadder', 'deathadder_crushing_judgment'],
+      ['deathadder', 'deathadder_wrath_of_the_golden_axe'],
+    ].map(([id, ck]) => ({
+      id,
+      ck,
+      normalSf: resolveStandeeChoreography(id, ck, 'hit_attack', { damageDealt: 7, reducedHitStop: false }).superfreeze,
+      reducedSf: resolveStandeeChoreography(id, ck, 'hit_attack', { damageDealt: 7, reducedHitStop: true }).superfreeze,
+    }));
+
+    const footChecks = [
+      ['chunli', 'spinning_bird_kick'],
+      ['guile', 'flash_kick'],
+      ['sagat', 'tiger_knee'],
+      ['ken', 'knee_bash'],
+      ['akuma', 'tatsumaki_zankukyaku'],
+      ['liukang', 'liukang_bicycle_kick'],
+      ['goro', 'goro_telestomp'],
+      ['johnnycage', 'johnnycage_shadow_kick'],
+      ['poison', 'poison_shocking_heel'],
+      ['roo', 'roo_kangaroo_dropkick'],
+    ].map(([id, ck]) => ({ id, ck, sock: resolveStrikeSocketName(id, ck) }));
+
+    const zoneChecks = {
+      lowSlide: inferImpactZone('subzero_ice_slide'),
+      lowKick: inferImpactZone('low_kick'),
+      overheadKiss: inferImpactZone('may_overhead_kiss'),
+      overheadStomp: inferImpactZone('goro_telestomp'),
+      upperTiger: inferImpactZone('tiger_uppercut'),
+      upperFlash: inferImpactZone('flash_kick'),
+      projTiger: inferImpactZone('tiger_shot'),
+      projSonic: inferImpactZone('sonic_boom'),
+      projLightning: inferImpactZone('raiden_lightning_bolt'),
+    };
+
+    const faustTip = FIGHTER_STANDEES.faust.frames.idle.uvSockets.weaponTip;
+
+    return {
+      missingFrameLeaks,
+      poseKindLeaks,
+      vfxLeaks,
+      kenHits,
+      kenLifecycle,
+      ultraSfPairs,
+      footChecks,
+      zoneChecks,
+      faustTip,
+    };
+  })())`, ctx));
+
+  assert.deepEqual(res.missingFrameLeaks, [], 'No fighter may receive a nonexistent frameKey or frameSequence step');
+  assert.deepEqual(res.poseKindLeaks, [], 'No generic fighter may inherit character-prefixed poseKind');
+  assert.deepEqual(res.vfxLeaks, [], 'No generic fighter may inherit character-prefixed VFX');
+
+  for (const [ck, ch] of Object.entries(res.kenHits) as Array<[string, any]>) {
+    assert.notEqual(ch.frameKey, 'idle', `ken hit_attack ${ck} must use Breakout action frame, not idle`);
+    if (Array.isArray(ch.frameSequence)) {
+      assert.equal(ch.frameSequence[ch.frameSequence.length - 1].frameKey, 'idle', `ken ${ck} frameSequence must return to idle`);
+    }
+  }
+  assert.equal(res.kenLifecycle.prepare.frameKey, 'cross_windup');
+  assert.equal(res.kenLifecycle.boost.frameKey, 'hadoken_windup');
+  assert.equal(res.kenLifecycle.exceed.frameKey, 'hadoken_windup');
+  assert.equal(res.kenLifecycle.defendBlock.frameKey, 'cross_retreat');
+  assert.equal(res.kenLifecycle.stunned.frameKey, 'cross_retreat');
+
+  for (const u of res.ultraSfPairs) {
+    assert.ok(u.normalSf && u.normalSf.cardName, `${u.id}:${u.ck} must emit superfreeze`);
+    assert.equal(u.reducedSf, null, `${u.id}:${u.ck} must respect reducedHitStop`);
+  }
+
+  for (const fc of res.footChecks) {
+    assert.equal(fc.sock, 'leadFoot', `${fc.id}:${fc.ck} must route strike socket to leadFoot`);
+  }
+
+  assert.equal(res.zoneChecks.lowSlide, 'low');
+  assert.equal(res.zoneChecks.lowKick, 'low');
+  assert.equal(res.zoneChecks.overheadKiss, 'overhead');
+  assert.equal(res.zoneChecks.overheadStomp, 'overhead');
+  assert.equal(res.zoneChecks.upperTiger, 'uppercut');
+  assert.equal(res.zoneChecks.upperFlash, 'uppercut');
+  assert.equal(res.zoneChecks.projTiger, 'projectile');
+  assert.equal(res.zoneChecks.projSonic, 'projectile');
+  assert.equal(res.zoneChecks.projLightning, 'projectile');
+
+  assert.deepEqual(res.faustTip, { normX: 0.911, h: 0.969 });
+
+  const metaJson = fs.readFileSync(path.join(ROOT, 'metadata.json'), 'utf8');
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.match(metaJson, /94 fighters/);
+  assert.match(indexHtml, /94 fighters/);
+  assert.equal(metaJson.includes('41 fighters'), false);
+  assert.equal(indexHtml.includes('41 fighters'), false);
+});
+

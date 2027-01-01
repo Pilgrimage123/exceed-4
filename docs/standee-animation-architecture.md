@@ -9,7 +9,7 @@
 
 ## 1. First-Principles Decomposition: Bridging Current Codebase to `60 FPS` Standees
 
-In **Exceed Revival**, a standee is simultaneously a **readable board token anchored to an integer Arena Space** and a **fighting-game combatant executing high-impact Strikes**. Treating it as a rigid DOM `<img>` limits combat expression to whole-box CSS keyframes (`tokenRecoilRight`, `tokenLungeRight`); replacing it naively with heavy 60-frame sprite sheets breaks single-bundle size limits and creates massive asset overhead across 41 fighters.
+In **Exceed Revival**, a standee is simultaneously a **readable board token anchored to an integer Arena Space** and a **fighting-game combatant executing high-impact Strikes**. Treating it as a rigid DOM `<img>` limits combat expression to whole-box CSS keyframes (`tokenRecoilRight`, `tokenLungeRight`); replacing it naively with heavy 60-frame sprite sheets breaks single-bundle size limits and creates massive asset overhead across 94 fighters.
 
 The system decomposes into five orthogonal layers, mapped directly to existing modules and target upgrades:
 
@@ -47,7 +47,7 @@ Use when a fighter has a dedicated multi-pose sheet (`Idle`, `Advance/Dash`, `St
 
 ## 2.5. Universal Rule: 100% VFX-Free Standee Frames & Procedural VFX Pipeline
 
-To guarantee visual fidelity, procedural scalability, and dynamic combat state progression across all 41 fighters, the engine enforces a strict separation between **physical fighter anatomy** and **fighting game VFX**:
+To guarantee visual fidelity, procedural scalability, and dynamic combat state progression across all 94 fighters, the engine enforces a strict separation between **physical fighter anatomy** and **fighting game VFX**:
 
 ### 1. Zero Baked Fighting Game VFX on Standee Image Frames
 - Every standee frame asset (including idle stances, strike windups, active extensions like `sweep_active` or `cross_strike`, recovery frames, and retreat motions like `ryu_backdash` or `ken_backflip`) **must contain exclusively the fighter's clean anatomical body, clothing, and weapons**.
@@ -76,7 +76,7 @@ To guarantee visual fidelity, procedural scalability, and dynamic combat state p
 
 ### Phase 1: Offline Asset Matting & Anchor Calibration (`scripts/bake-standees.mjs`)
 
-Currently, `StandeeAssets.ensureLoaded()` (`game/standees.js`) runs `matteStandeeRgba()` on the browser main thread on first render (`MAX_CANVAS_HEIGHT = 960`), and `FIGHTER_STANDEES` relies on manually tuned `heightScale`, `footOffsetPct`, `footCenterPct`, and `shadowWidthPct`. To scale cleanly to all 41 fighters without first-match frame hitches:
+Currently, `StandeeAssets.ensureLoaded()` (`game/standees.js`) runs `matteStandeeRgba()` on the browser main thread on first render (`MAX_CANVAS_HEIGHT = 960`), and `FIGHTER_STANDEES` relies on manually tuned `heightScale`, `footOffsetPct`, `footCenterPct`, and `shadowWidthPct`. To scale cleanly to all 94 fighters without first-match frame hitches:
 
 1. **Reuse Repo-Native Browser-Worker Pattern (`scripts/import-portraits.mjs`)**:
    - Serve raw standee assets over localhost (`--stage --serve`), process them once offline, and emit lossless pre-matted RGBA PNGs + mirrored directional variants (or metadata JSON) into `public/assets/standees/` + `FIGHTER_STANDEES` entries.

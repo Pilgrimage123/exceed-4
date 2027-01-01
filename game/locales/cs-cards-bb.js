@@ -1,4 +1,4 @@
-// Czech ('cs') Locale Overlay — BlazBlue Roster (10 fighters, 80 cards)
+// Czech ('cs') Locale Overlay — BlazBlue Roster (12 fighters, 96 cards)
 (function () {
   if (typeof I18n === 'undefined') return;
   I18n.registerLocale('cs', {

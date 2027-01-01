@@ -12237,7 +12237,7 @@
     },
     "jacko": {
       "key": "jacko",
-      "name": "Jack-O",
+      "name": "Jack-O'",
       "exceedCost": 2,
       "isStreetFighter": false,
       "persona": {
@@ -13269,7 +13269,7 @@
       "isCustom": true,
       "innateText": "Innate — Once per turn, when you Pull the opponent, draw 1 card.",
       "exceedText": "Exceeded — Once per turn, when you Pull the opponent, draw 1 card. Before: You may spend {1} to Pull 1.",
-      "blurb": "Netherrealm spectre. Yanks foes into lethal range with chains, teleports behind their guard, and finishes weakened rivals with Toasty!.",
+      "blurb": "Netherrealm spectre. Yanks foes into lethal range with chains, teleports behind their guard, and finishes weakened rivals with Toasty!",
       "specials": [
         {
           "key": "scorpion_spear",
@@ -23814,7 +23814,7 @@
           "spd": 4,
           "arm": 0,
           "grd": 2,
-          "text": "Before: Upgrade all Galsias to Galsiaaaaa!.\nIf a Galsiaaaaa! is on or adjacent to the opponent, +2 POW and Ignore Armor.\nHit: Push 3.",
+          "text": "Before: Upgrade all Galsias to Galsiaaaaa!\nIf a Galsiaaaaa! is on or adjacent to the opponent, +2 POW and Ignore Armor.\nHit: Push 3.",
           "boostText": "[+] Now: Place 1 Galsiaaaaa! adjacent to the opponent. +1 POW, +0~1 RNG.",
           "hooks": {},
           "boost": {
